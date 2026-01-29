@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nexus NAS - 超级完整原型 Minimal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; transition: none !important; animation: none !important; }
+        :root { --bg-primary: #fafafa; --bg-secondary: #ffffff; --border-color: #e5e5e5; --text-primary: #171717; --text-secondary: #737373; --accent: #171717; --radius: 8px; }
+        .minimal-bg { background: #fafafa; }
+        .minimal-card { background: #ffffff; border: 1px solid #e5e5e5; border-radius: var(--radius); }
+        .minimal-card:hover { border-color: #d4d4d4; }
+        .nav-item { position: relative; border-radius: 6px; }
+        .nav-item.active { background: #f5f5f5; color: #171717; font-weight: 500; }
+        .page { display: none; }
+        .page.active { display: block; }
+        .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 2px; }
+        .photo-item { aspect-ratio: 1; overflow: hidden; cursor: pointer; }
+        .photo-item:hover { opacity: 0.9; }
+        .btn-primary { background: #171717; color: white; padding: 8px 16px; border-radius: 6px; font-size: 14px; }
+        .btn-primary:hover { background: #404040; }
+        .btn-secondary { background: white; color: #171717; padding: 8px 16px; border-radius: 6px; font-size: 14px; border: 1px solid #e5e5e5; }
+        .btn-secondary:hover { background: #f5f5f5; }
+        .minimal-switch { width: 44px; height: 24px; background: #e5e5e5; border-radius: 12px; position: relative; cursor: pointer; }
+        .minimal-switch.active { background: #171717; }
+        .minimal-switch::after { content: ''; position: absolute; width: 20px; height: 20px; background: white; border-radius: 50%; top: 2px; left: 2px; box-shadow: 0 1px 2px rgba(0,0,0,0.1); }
+        .minimal-switch.active::after { transform: translateX(20px); }
+        .minimal-tag { padding: 4px 10px; border-radius: 4px; font-size: 12px; border: 1px solid #e5e5e5; }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: #d4d4d4; border-radius: 3px; }
+        /* 暗色模式 */
+        body.dark-mode { background: #0a0a0a; color: #f5f5f5; }
+        body.dark-mode .minimal-card { background: #1a1a1a; border-color: #2a2a2a; color: #f5f5f5; }
+        body.dark-mode .bg-white { background: #1a1a1a; }
+        body.dark-mode .border-neutral-200 { border-color: #2a2a2a; }
+        body.dark-mode .border-neutral-100 { border-color: #1f1f1f; }
+        body.dark-mode .text-neutral-600 { color: #a0a0a0; }
+        body.dark-mode .text-neutral-400 { color: #808080; }
+        body.dark-mode .text-neutral-500 { color: #909090; }
+        body.dark-mode .bg-neutral-100 { background: #1f1f1f; }
+        body.dark-mode .bg-neutral-50 { background: #151515; }
+        body.dark-mode .bg-neutral-900 { background: #f5f5f5; }
+        body.dark-mode .text-neutral-900 { color: #0a0a0a; }
+        body.dark-mode .btn-primary { background: #f5f5f5; color: #0a0a0a; }
+        body.dark-mode .btn-secondary { background: transparent; border-color: #2a2a2a; color: #f5f5f5; }
+        body.dark-mode input, body.dark-mode select { background: #1a1a1a; border-color: #2a2a2a; color: #f5f5f5; }
+        body.dark-mode header { background: #1a1a1a; border-color: #2a2a2a; }
+    </style>
+</head>
+<body class="minimal-bg text-neutral-900 min-h-screen">
+    <div class="flex h-screen overflow-hidden">
+        <aside class="w-56 bg-white border-r border-neutral-200 flex flex-col">
+            <div class="p-4 border-b border-neutral-100">
+                <div class="flex items-center gap-2">
+                    <div class="w-8 h-8 rounded-lg bg-neutral-900 flex items-center justify-center"><i class="fas fa-cloud text-white text-sm"></i></div>
+                    <span class="text-lg font-semibold tracking-tight">Nexus</span>
+                </div>
+            </div>
+            <nav class="flex-1 p-2 space-y-0.5">
+                <a href="#" onclick="showPage('dashboard')" class="nav-item active flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-neutral-600 hover:bg-neutral-100" data-page="dashboard"><i class="fas fa-th-large w-4 text-center"></i><span>仪表盘</span></a>
+                <a href="#" onclick="showPage('files')" class="nav-item flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-neutral-600 hover:bg-neutral-100" data-page="files"><i class="fas fa-folder w-4 text-center"></i><span>文件管理</span></a>
+                <a href="#" onclick="showPage('upload')" class="nav-item flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-neutral-600 hover:bg-neutral-100" data-page="upload"><i class="fas fa-cloud-upload-alt w-4 text-center"></i><span>上传中心</span></a>
+                <a href="#" onclick="showPage('media')" class="nav-item flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-neutral-600 hover:bg-neutral-100" data-page="media"><i class="fas fa-images w-4 text-center"></i><span>媒体中心</span></a>
+                <a href="#" onclick="showPage('ai-album')" class="nav-item flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-neutral-600 hover:bg-neutral-100" data-page="ai-album"><i class="fas fa-brain w-4 text-center"></i><span>AI 相册</span></a>
+                <a href="#" onclick="showPage('storage')" class="nav-item flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-neutral-600 hover:bg-neutral-100" data-page="storage"><i class="fas fa-hdd w-4 text-center"></i><span>存储管理</span></a>
+                <a href="#" onclick="showPage('docker')" class="nav-item flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-neutral-600 hover:bg-neutral-100" data-page="docker"><i class="fab fa-docker w-4 text-center"></i><span>Docker</span></a>
+                <a href="#" onclick="showPage('download')" class="nav-item flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-neutral-600 hover:bg-neutral-100" data-page="download"><i class="fas fa-download w-4 text-center"></i><span>下载中心</span></a>
+                <a href="#" onclick="showPage('backup')" class="nav-item flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-neutral-600 hover:bg-neutral-100" data-page="backup"><i class="fas fa-shield-alt w-4 text-center"></i><span>备份恢复</span></a>
+                <a href="#" onclick="showPage('users')" class="nav-item flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-neutral-600 hover:bg-neutral-100" data-page="users"><i class="fas fa-users w-4 text-center"></i><span>用户管理</span></a>
+                <a href="#" onclick="showPage('audit')" class="nav-item flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-neutral-600 hover:bg-neutral-100" data-page="audit"><i class="fas fa-clipboard-list w-4 text-center"></i><span>审计日志</span></a>
+                <a href="#" onclick="showPage('security')" class="nav-item flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-neutral-600 hover:bg-neutral-100" data-page="security"><i class="fas fa-lock w-4 text-center"></i><span>安全中心</span></a>
+                <a href="#" onclick="showPage('settings')" class="nav-item flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-neutral-600 hover:bg-neutral-100" data-page="settings"><i class="fas fa-cog w-4 text-center"></i><span>设置</span></a>
+            </nav>
+            <div class="p-3 border-t border-neutral-100">
+                <div class="minimal-card p-3">
+                    <div class="flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-green-500"></div><span class="text-sm">系统正常</span></div>
+                    <div class="mt-2">
+                        <div class="flex justify-between text-xs text-neutral-500 mb-1"><span>存储使用</span><span>72%</span></div>
+                        <div class="w-full bg-neutral-100 rounded-full h-1"><div class="bg-neutral-900 h-1 rounded-full" style="width: 72%"></div></div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <main class="flex-1 overflow-hidden flex flex-col">
+            <header class="h-14 bg-white border-b border-neutral-200 flex items-center justify-between px-4 relative z-20">
+                <div class="flex items-center gap-3 flex-1">
+                    <div class="relative flex-1 max-w-md">
+                        <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 text-sm"></i>
+                        <input type="text" placeholder="搜索文件、文件夹..." class="w-full bg-neutral-50 border border-neutral-200 rounded-lg pl-9 pr-3 py-1.5 text-sm focus:outline-none focus:border-neutral-400">
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="toggleDarkMode()" class="px-3 py-1.5 rounded-lg border border-neutral-200 text-sm hover:bg-neutral-50" title="切换暗色模式"><i class="fas fa-moon mr-1"></i>暗色</button>
+                    <button class="w-8 h-8 rounded-lg hover:bg-neutral-100 flex items-center justify-center relative"><i class="fas fa-bell text-neutral-500 text-sm"></i><span class="absolute top-1.5 right-1.5 w-1.5 h-1.5 bg-red-500 rounded-full"></span></button>
+                    <div class="flex items-center gap-2 pl-3 border-l border-neutral-200"><div class="w-7 h-7 rounded-full bg-neutral-900 flex items-center justify-center text-xs text-white font-medium">A</div><span class="text-sm">Admin</span></div>
+                </div>
+            </header>
+
+            <div class="flex-1 overflow-auto p-5">
+                <!-- 仪表盘 -->
+                <div id="page-dashboard" class="page active">
+                    <div class="minimal-card p-6 mb-8">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h1 class="text-2xl font-semibold mb-2">早上好，Admin 👋</h1>
+                                <p class="text-neutral-500 text-sm">欢迎使用 Nexus NAS，您的私有云存储已准备就绪</p>
+                            </div>
+                            <div class="flex gap-3">
+                                <button class="btn-primary" onclick="showPage('upload')"><i class="fas fa-upload mr-2"></i>快速上传</button>
+                                <button class="btn-secondary" onclick="showPage('files')"><i class="fas fa-folder-plus mr-2"></i>新建文件夹</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-4 gap-4 mb-8">
+                        <div class="minimal-card p-4">
+                            <div class="flex items-center justify-between mb-3"><span class="text-sm text-neutral-500">CPU 使用率</span><span class="text-xs text-green-600">+2.3%</span></div>
+                            <div class="text-2xl font-semibold mb-2">42%</div>
+                            <div class="w-full bg-neutral-100 rounded-full h-1.5"><div class="bg-neutral-900 h-1.5 rounded-full" style="width: 42%"></div></div>
+                        </div>
+                        <div class="minimal-card p-4">
+                            <div class="flex items-center justify-between mb-3"><span class="text-sm text-neutral-500">内存使用</span><span class="text-xs text-green-600">-5.1%</span></div>
+                            <div class="text-2xl font-semibold mb-2">6.2 GB</div>
+                            <div class="w-full bg-neutral-100 rounded-full h-1.5"><div class="bg-neutral-900 h-1.5 rounded-full" style="width: 38%"></div></div>
+                        </div>
+                        <div class="minimal-card p-4">
+                            <div class="flex items-center justify-between mb-3"><span class="text-sm text-neutral-500">存储使用</span><span class="text-xs text-neutral-500">共 4TB</span></div>
+                            <div class="text-2xl font-semibold mb-2">2.8 TB</div>
+                            <div class="w-full bg-neutral-100 rounded-full h-1.5"><div class="bg-neutral-900 h-1.5 rounded-full" style="width: 72%"></div></div>
+                        </div>
+                        <div class="minimal-card p-4">
+                            <div class="flex items-center justify-between mb-3"><span class="text-sm text-neutral-500">网络</span><span class="text-xs text-green-600">正常</span></div>
+                            <div class="text-2xl font-semibold">↑85 ↓240</div>
+                            <div class="text-xs text-neutral-400 mt-1">MB/s</div>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-4">
+                        <div class="minimal-card p-5 col-span-2">
+                            <h3 class="font-semibold mb-4">存储分析</h3>
+                            <div class="flex items-center gap-6">
+                                <div class="w-32 h-32 rounded-full border-8 border-neutral-100 relative">
+                                    <svg viewBox="0 0 100 100" class="absolute inset-0 -rotate-90">
+                                        <circle cx="50" cy="50" r="42" fill="none" stroke="#171717" stroke-width="8" stroke-dasharray="132" stroke-dashoffset="0"/>
+                                        <circle cx="50" cy="50" r="42" fill="none" stroke="#525252" stroke-width="8" stroke-dasharray="132" stroke-dashoffset="105"/>
+                                        <circle cx="50" cy="50" r="42" fill="none" stroke="#a3a3a3" stroke-width="8" stroke-dasharray="132" stroke-dashoffset="125"/>
+                                    </svg>
+                                    <div class="absolute inset-0 flex items-center justify-center flex-col"><div class="text-xl font-semibold">2.8</div><div class="text-xs text-neutral-400">TB</div></div>
+                                </div>
+                                <div class="flex-1 space-y-2">
+                                    <div class="flex items-center justify-between p-2 rounded bg-neutral-50"><div class="flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-neutral-900"></div><span class="text-sm">文档</span></div><span class="text-xs text-neutral-500">42%</span></div>
+                                    <div class="flex items-center justify-between p-2 rounded bg-neutral-50"><div class="flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-neutral-600"></div><span class="text-sm">媒体</span></div><span class="text-xs text-neutral-500">35%</span></div>
+                                    <div class="flex items-center justify-between p-2 rounded bg-neutral-50"><div class="flex items-center gap-2"><div class="w-2 h-2 rounded-full bg-neutral-400"></div><span class="text-sm">其他</span></div><span class="text-xs text-neutral-500">23%</span></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="minimal-card p-5">
+                            <h3 class="font-semibold mb-4">最近活动</h3>
+                            <div class="space-y-3">
+                                <div class="flex items-start gap-3"><div class="w-8 h-8 rounded-lg bg-neutral-100 flex items-center justify-center flex-shrink-0"><i class="fas fa-upload text-neutral-600 text-xs"></i></div><div class="min-w-0"><div class="text-sm truncate">上传 vacation.mp4</div><div class="text-xs text-neutral-400">2 分钟前</div></div></div>
+                                <div class="flex items-start gap-3"><div class="w-8 h-8 rounded-lg bg-neutral-100 flex items-center justify-center flex-shrink-0"><i class="fas fa-share text-neutral-600 text-xs"></i></div><div class="min-w-0"><div class="text-sm truncate">分享 项目资料</div><div class="text-xs text-neutral-400">15 分钟前</div></div></div>
+                                <div class="flex items-start gap-3"><div class="w-8 h-8 rounded-lg bg-neutral-100 flex items-center justify-center flex-shrink-0"><i class="fas fa-trash text-neutral-600 text-xs"></i></div><div class="min-w-0"><div class="text-sm truncate">删除 old_backup.zip</div><div class="text-xs text-neutral-400">1 小时前</div></div></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 文件管理 -->
+                <div id="page-files" class="page">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="flex items-center gap-3"><h2 class="text-xl font-semibold">文件管理</h2><span class="text-sm text-neutral-400">Home > Documents > Projects</span></div>
+                        <div class="flex items-center gap-2">
+                            <div class="flex bg-white border border-neutral-200 rounded-lg p-0.5"><button class="px-3 py-1.5 rounded-md bg-neutral-100 text-sm"><i class="fas fa-th-large mr-1"></i>网格</button><button class="px-3 py-1.5 rounded-md text-neutral-500 text-sm hover:text-neutral-900"><i class="fas fa-list mr-1"></i>列表</button></div>
+                            <button class="btn-primary">上传</button>
+                            <button class="btn-secondary">新建</button>
+                        </div>
+                    </div>
+                    <div class="minimal-card p-3 mb-3"><div class="flex items-center gap-3 text-sm text-neutral-400"><input type="checkbox" class="rounded border-neutral-300"><span class="flex-1">名称</span><span class="w-20">大小</span><span class="w-28">修改时间</span><span class="w-16">共享</span></div></div>
+                    <div class="space-y-2">
+                        <div class="minimal-card p-3 flex items-center gap-3 group cursor-pointer hover:border-neutral-300"><input type="checkbox" class="rounded border-neutral-300"><div class="w-9 h-9 rounded-lg bg-neutral-100 flex items-center justify-center"><i class="fas fa-folder text-neutral-600"></i></div><div class="flex-1"><div class="text-sm font-medium">项目文档</div><div class="text-xs text-neutral-400">128 个项目</div></div><span class="text-sm text-neutral-400 w-20">--</span><span class="text-sm text-neutral-400 w-28">2025-01-28</span><span class="w-16"><span class="minimal-tag bg-neutral-900 text-white text-xs">已共享</span></span><div class="flex gap-1"><button class="w-7 h-7 rounded hover:bg-neutral-100 flex items-center justify-center" onclick="openShareModal('项目文档')"><i class="fas fa-share-alt text-xs text-neutral-600"></i></button><button class="w-7 h-7 rounded hover:bg-neutral-100 flex items-center justify-center"><i class="fas fa-ellipsis-h text-xs text-neutral-400"></i></button></div></div>
+                        <div class="minimal-card p-3 flex items-center gap-3 group cursor-pointer hover:border-neutral-300"><input type="checkbox" class="rounded border-neutral-300"><div class="w-9 h-9 rounded-lg bg-neutral-100 flex items-center justify-center"><i class="fas fa-images text-neutral-600"></i></div><div class="flex-1"><div class="text-sm font-medium">2024 照片</div><div class="text-xs text-neutral-400">2,456 个项目</div></div><span class="text-sm text-neutral-400 w-20">45.2 GB</span><span class="text-sm text-neutral-400 w-28">2025-01-27</span><span class="w-16"><span class="text-xs text-neutral-400">-</span></span><div class="flex gap-1"><button class="w-7 h-7 rounded hover:bg-neutral-100 flex items-center justify-center" onclick="openShareModal('2024 照片')"><i class="fas fa-share-alt text-xs text-neutral-600"></i></button><button class="w-7 h-7 rounded hover:bg-neutral-100 flex items-center justify-center"><i class="fas fa-ellipsis-h text-xs text-neutral-400"></i></button></div></div>
+                        <div class="minimal-card p-3 flex items-center gap-3 group cursor-pointer hover:border-neutral-300"><input type="checkbox" class="rounded border-neutral-300"><div class="w-9 h-9 rounded-lg bg-neutral-100 flex items-center justify-center"><i class="fas fa-file-video text-neutral-600"></i></div><div class="flex-1"><div class="text-sm font-medium">vacation.mp4</div><div class="text-xs text-neutral-400">视频文件</div></div><span class="text-sm text-neutral-400 w-20">2.3 GB</span><span class="text-sm text-neutral-400 w-28">今天 14:30</span><span class="w-16"><span class="minimal-tag bg-neutral-900 text-white text-xs">已共享</span></span><div class="flex gap-1"><button class="w-7 h-7 rounded hover:bg-neutral-100 flex items-center justify-center" onclick="openShareModal('vacation.mp4')"><i class="fas fa-share-alt text-xs text-neutral-600"></i></button><button class="w-7 h-7 rounded hover:bg-neutral-100 flex items-center justify-center"><i class="fas fa-play text-xs text-neutral-400"></i></button></div></div>
+                    </div>
+                </div>
+
+                <!-- 分享弹窗 -->
+                <div id="share-modal" class="fixed inset-0 bg-black/30 z-50 hidden items-center justify-center">
+                    <div class="minimal-card p-5 w-[400px] max-w-[90vw] bg-white">
+                        <div class="flex items-center justify-between mb-5">
+                            <h3 class="font-semibold">分享文件</h3>
+                            <button onclick="closeShareModal()" class="w-7 h-7 rounded hover:bg-neutral-100 flex items-center justify-center"><i class="fas fa-times text-neutral-400 text-sm"></i></button>
+                        </div>
+                        <div class="mb-5">
+                            <div class="flex items-center gap-3 p-3 rounded bg-neutral-50 mb-4">
+                                <div class="w-9 h-9 rounded-lg bg-neutral-100 flex items-center justify-center"><i class="fas fa-file text-neutral-600 text-sm"></i></div>
+                                <div><div id="share-filename" class="text-sm font-medium">文件名</div><div class="text-xs text-neutral-400">HTTP 链接分享</div></div>
+                            </div>
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="text-xs text-neutral-500 block mb-2">分享链接</label>
+                                    <div class="flex gap-2">
+                                        <input type="text" id="share-link" value="https://nas.local/share/abc123" readonly class="flex-1 bg-neutral-50 border border-neutral-200 rounded-lg px-3 py-2 text-sm">
+                                        <button onclick="copyShareLink()" class="px-3 py-2 rounded-lg bg-neutral-900 text-white text-sm"><i class="fas fa-copy"></i></button>
+                                    </div>
+                                </div>
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label class="text-xs text-neutral-500 block mb-2">有效期</label>
+                                        <select class="w-full bg-white border border-neutral-200 rounded-lg px-3 py-2 text-sm">
+                                            <option>7 天</option>
+                                            <option>30 天</option>
+                                            <option>永久</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="text-xs text-neutral-500 block mb-2">密码保护</label>
+                                        <div class="flex items-center gap-2 pt-2">
+                                            <div class="minimal-switch" onclick="this.classList.toggle('active'); togglePasswordInput()"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div id="password-input-container" class="hidden">
+                                    <input type="text" placeholder="设置密码" class="w-full bg-white border border-neutral-200 rounded-lg px-3 py-2 text-sm">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="generateShareLink()" class="flex-1 px-4 py-2 rounded-lg bg-neutral-900 text-white text-sm font-medium">生成链接</button>
+                            <button onclick="closeShareModal()" class="px-4 py-2 rounded-lg border border-neutral-200 text-sm">取消</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 上传中心 -->
+                <div id="page-upload" class="page">
+                    <div class="minimal-card p-5 mb-5"><h2 class="text-xl font-semibold">上传中心</h2><p class="text-neutral-400 text-sm">支持拖拽上传、文件夹上传、大文件分片上传</p></div>
+                    <div class="minimal-card p-6 mb-5">
+                        <div class="border-2 border-dashed border-neutral-300 rounded-lg p-10 text-center">
+                            <div class="w-16 h-16 rounded-lg bg-neutral-100 flex items-center justify-center mx-auto mb-3"><i class="fas fa-cloud-upload-alt text-neutral-600 text-2xl"></i></div>
+                            <h3 class="text-lg font-medium mb-2">拖拽文件到此处上传</h3><p class="text-neutral-400 text-sm mb-3">或者点击选择文件</p>
+                            <button class="btn-primary">选择文件</button>
+                        </div>
+                    </div>
+                    <div class="minimal-card p-5">
+                        <h3 class="font-semibold mb-4">上传队列</h3>
+                        <div class="space-y-3">
+                            <div class="p-3 rounded bg-neutral-50">
+                                <div class="flex items-center justify-between mb-2"><span class="text-sm">travel_vlog_2024.mp4</span><span class="text-xs text-neutral-400">65%</span></div>
+                                <div class="w-full bg-neutral-200 rounded-full h-1.5"><div class="bg-neutral-900 h-1.5 rounded-full" style="width: 65%"></div></div>
+                            </div>
+                            <div class="p-3 rounded bg-neutral-50 border border-green-200">
+                                <div class="flex items-center justify-between"><span class="text-sm">project_docs.pdf</span><span class="text-xs text-green-600">已完成</span></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 媒体中心 -->
+                <div id="page-media" class="page">
+                    <div class="flex items-center justify-between mb-4">
+                        <div><h2 class="text-xl font-semibold">媒体中心</h2><p class="text-neutral-400 text-sm">管理和浏览您的照片与视频</p></div>
+                        <div class="flex items-center gap-2">
+                            <div class="flex bg-white border border-neutral-200 rounded-lg p-0.5"><button class="px-3 py-1.5 rounded-md bg-neutral-100 text-sm">照片</button><button class="px-3 py-1.5 rounded-md text-neutral-500 text-sm hover:text-neutral-900">视频</button><button class="px-3 py-1.5 rounded-md text-neutral-500 text-sm hover:text-neutral-900">音乐</button></div>
+                            <button class="btn-primary">上传</button>
+                        </div>
+                    </div>
+                    <div class="flex gap-2 mb-4">
+                        <span class="minimal-tag bg-neutral-900 text-white border-neutral-900">全部</span>
+                        <span class="minimal-tag">最近</span>
+                        <span class="minimal-tag">收藏</span>
+                        <span class="minimal-tag">相册</span>
+                    </div>
+                    <div class="photo-grid">
+                        <div class="photo-item"><img src="https://picsum.photos/300/300?random=1" class="w-full h-full object-cover"></div>
+                        <div class="photo-item"><img src="https://picsum.photos/300/300?random=2" class="w-full h-full object-cover"></div>
+                        <div class="photo-item"><img src="https://picsum.photos/300/300?random=3" class="w-full h-full object-cover"></div>
+                        <div class="photo-item"><img src="https://picsum.photos/300/300?random=4" class="w-full h-full object-cover"></div>
+                        <div class="photo-item"><img src="https://picsum.photos/300/300?random=5" class="w-full h-full object-cover"></div>
+                        <div class="photo-item"><img src="https://picsum.photos/300/300?random=6" class="w-full h-full object-cover"></div>
+                        <div class="photo-item"><img src="https://picsum.photos/300/300?random=7" class="w-full h-full object-cover"></div>
+                        <div class="photo-item"><img src="https://picsum.photos/300/300?random=8" class="w-full h-full object-cover"></div>
+                    </div>
+                </div>
+
+                <!-- AI相册 -->
+                <div id="page-ai-album" class="page">
+                    <div class="flex items-center justify-between mb-5">
+                        <div><h2 class="text-xl font-semibold">AI 智能相册</h2><p class="text-neutral-400 text-sm">AI 自动分类、人脸识别、智能搜索</p></div>
+                        <div class="relative">
+                            <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 text-sm"></i>
+                            <input type="text" placeholder="搜索照片..." class="w-64 bg-white border border-neutral-200 rounded-lg pl-9 pr-3 py-1.5 text-sm focus:outline-none focus:border-neutral-400">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-4 gap-3 mb-6">
+                        <div class="minimal-card p-4 text-center cursor-pointer hover:border-neutral-400"><div class="w-14 h-14 rounded-xl bg-neutral-100 flex items-center justify-center mx-auto mb-2"><i class="fas fa-user-friends text-neutral-600 text-xl"></i></div><div class="font-medium text-sm">人物</div><div class="text-xs text-neutral-400 mt-1">256 张照片</div></div>
+                        <div class="minimal-card p-4 text-center cursor-pointer hover:border-neutral-400"><div class="w-14 h-14 rounded-xl bg-neutral-100 flex items-center justify-center mx-auto mb-2"><i class="fas fa-tree text-neutral-600 text-xl"></i></div><div class="font-medium text-sm">风景</div><div class="text-xs text-neutral-400 mt-1">189 张照片</div></div>
+                        <div class="minimal-card p-4 text-center cursor-pointer hover:border-neutral-400"><div class="w-14 h-14 rounded-xl bg-neutral-100 flex items-center justify-center mx-auto mb-2"><i class="fas fa-utensils text-neutral-600 text-xl"></i></div><div class="font-medium text-sm">美食</div><div class="text-xs text-neutral-400 mt-1">67 张照片</div></div>
+                        <div class="minimal-card p-4 text-center cursor-pointer hover:border-neutral-400"><div class="w-14 h-14 rounded-xl bg-neutral-100 flex items-center justify-center mx-auto mb-2"><i class="fas fa-paw text-neutral-600 text-xl"></i></div><div class="font-medium text-sm">动物</div><div class="text-xs text-neutral-400 mt-1">45 张照片</div></div>
+                    </div>
+                    <h3 class="font-semibold mb-3">识别到的人物</h3>
+                    <div class="grid grid-cols-6 gap-3 mb-6">
+                        <div class="minimal-card p-3 text-center cursor-pointer"><div class="w-16 h-16 rounded-full bg-neutral-100 mx-auto mb-2 overflow-hidden"><img src="https://picsum.photos/100/100?random=10" class="w-full h-full object-cover"></div><div class="font-medium text-sm">小明</div><div class="text-xs text-neutral-400">128 张</div></div>
+                        <div class="minimal-card p-3 text-center cursor-pointer"><div class="w-16 h-16 rounded-full bg-neutral-100 mx-auto mb-2 overflow-hidden"><img src="https://picsum.photos/100/100?random=11" class="w-full h-full object-cover"></div><div class="font-medium text-sm">小红</div><div class="text-xs text-neutral-400">96 张</div></div>
+                        <div class="minimal-card p-3 text-center cursor-pointer"><div class="w-16 h-16 rounded-full bg-neutral-100 mx-auto mb-2 overflow-hidden"><img src="https://picsum.photos/100/100?random=12" class="w-full h-full object-cover"></div><div class="font-medium text-sm">张三</div><div class="text-xs text-neutral-400">64 张</div></div>
+                        <div class="minimal-card p-3 text-center cursor-pointer border-dashed border-neutral-300"><div class="w-16 h-16 rounded-full bg-neutral-50 mx-auto mb-2 flex items-center justify-center"><i class="fas fa-plus text-neutral-300"></i></div><div class="font-medium text-sm text-neutral-400">添加人物</div></div>
+                    </div>
+                </div>
+
+                <!-- 存储管理 -->
+                <div id="page-storage" class="page">
+                    <div class="flex items-center justify-between mb-5"><h2 class="text-xl font-semibold">存储管理</h2><button class="btn-primary">一键清理</button></div>
+                    <div class="grid grid-cols-3 gap-4 mb-5">
+                        <div class="minimal-card p-5">
+                            <div class="flex items-center gap-3 mb-4"><div class="w-12 h-12 rounded-lg bg-neutral-100 flex items-center justify-center"><i class="fas fa-hdd text-neutral-600 text-xl"></i></div><div><div class="text-sm text-neutral-400">总容量</div><div class="text-xl font-semibold">4 TB</div></div></div>
+                            <div class="w-full bg-neutral-100 rounded-full h-1.5 mb-2"><div class="bg-neutral-900 h-1.5 rounded-full" style="width: 72%"></div></div>
+                            <div class="flex justify-between text-xs text-neutral-400"><span>已用 2.8 TB</span><span>可用 1.2 TB</span></div>
+                        </div>
+                        <div class="minimal-card p-5">
+                            <div class="flex items-center gap-3 mb-4"><div class="w-12 h-12 rounded-lg bg-neutral-100 flex items-center justify-center"><i class="fas fa-check-circle text-green-600 text-xl"></i></div><div><div class="text-sm text-neutral-400">健康状态</div><div class="text-xl font-semibold text-green-600">良好</div></div></div>
+                            <div class="space-y-2 text-sm"><div class="flex justify-between"><span class="text-neutral-400">温度</span><span>42°C</span></div><div class="flex justify-between"><span class="text-neutral-400">运行时间</span><span>15 天</span></div></div>
+                        </div>
+                        <div class="minimal-card p-5">
+                            <div class="flex items-center gap-3 mb-4"><div class="w-12 h-12 rounded-lg bg-neutral-100 flex items-center justify-center"><i class="fas fa-chart-line text-neutral-600 text-xl"></i></div><div><div class="text-sm text-neutral-400">读写速度</div><div class="text-xl font-semibold">240 MB/s</div></div></div>
+                            <div class="flex gap-1 h-10 items-end"><div class="flex-1 bg-neutral-200" style="height: 40%"></div><div class="flex-1 bg-neutral-300" style="height: 70%"></div><div class="flex-1 bg-neutral-900" style="height: 90%"></div><div class="flex-1 bg-neutral-400" style="height: 60%"></div></div>
+                        </div>
+                    </div>
+                    <div class="minimal-card p-5">
+                        <h3 class="font-semibold mb-4">大文件分析</h3>
+                        <div class="space-y-2">
+                            <div class="flex items-center gap-3 p-3 rounded bg-neutral-50"><div class="w-9 h-9 rounded-lg bg-neutral-100 flex items-center justify-center"><i class="fas fa-file-video text-neutral-600"></i></div><div class="flex-1"><div class="text-sm">movie_collection_2024.mkv</div></div><span class="text-sm text-neutral-400">45.2 GB</span></div>
+                            <div class="flex items-center gap-3 p-3 rounded bg-neutral-50"><div class="w-9 h-9 rounded-lg bg-neutral-100 flex items-center justify-center"><i class="fas fa-file-archive text-neutral-600"></i></div><div class="flex-1"><div class="text-sm">backup_2024_full.zip</div></div><span class="text-sm text-neutral-400">32.8 GB</span></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Docker -->
+                <div id="page-docker" class="page">
+                    <div class="flex items-center justify-between mb-5"><h2 class="text-xl font-semibold"><i class="fab fa-docker mr-2"></i>Docker 管理</h2><button class="btn-primary">新建容器</button></div>
+                    <div class="grid grid-cols-4 gap-4 mb-5">
+                        <div class="minimal-card p-5 text-center"><div class="text-2xl font-semibold text-green-600">8</div><div class="text-xs text-neutral-400">运行中</div></div>
+                        <div class="minimal-card p-5 text-center"><div class="text-2xl font-semibold text-yellow-600">2</div><div class="text-xs text-neutral-400">已暂停</div></div>
+                        <div class="minimal-card p-5 text-center"><div class="text-2xl font-semibold">24</div><div class="text-xs text-neutral-400">总容器</div></div>
+                        <div class="minimal-card p-5 text-center"><div class="text-2xl font-semibold">56</div><div class="text-xs text-neutral-400">镜像数</div></div>
+                    </div>
+                    <div class="minimal-card p-5">
+                        <h3 class="font-semibold mb-4">容器列表</h3>
+                        <div class="space-y-2">
+                            <div class="flex items-center gap-3 p-3 rounded bg-neutral-50"><div class="w-2 h-2 rounded-full bg-green-500"></div><div class="w-9 h-9 rounded-lg bg-neutral-100 flex items-center justify-center"><i class="fas fa-database text-neutral-600 text-sm"></i></div><div class="flex-1"><div class="text-sm">nexus-postgres</div><div class="text-xs text-neutral-400">postgres:15-alpine</div></div><span class="text-xs text-neutral-400">2% · 156 MB</span><button class="w-7 h-7 rounded hover:bg-white flex items-center justify-center"><i class="fas fa-ellipsis-h text-xs text-neutral-400"></i></button></div>
+                            <div class="flex items-center gap-3 p-3 rounded bg-neutral-50"><div class="w-2 h-2 rounded-full bg-green-500"></div><div class="w-9 h-9 rounded-lg bg-neutral-100 flex items-center justify-center"><i class="fas fa-server text-neutral-600 text-sm"></i></div><div class="flex-1"><div class="text-sm">nexus-nginx</div><div class="text-xs text-neutral-400">nginx:alpine</div></div><span class="text-xs text-neutral-400">1% · 12 MB</span><button class="w-7 h-7 rounded hover:bg-white flex items-center justify-center"><i class="fas fa-ellipsis-h text-xs text-neutral-400"></i></button></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 下载中心 -->
+                <div id="page-download" class="page">
+                    <div class="flex items-center justify-between mb-5"><h2 class="text-xl font-semibold">下载中心</h2><button class="btn-primary">新建下载</button></div>
+                    <div class="grid grid-cols-4 gap-4 mb-5">
+                        <div class="minimal-card p-5 text-center"><div class="text-2xl font-semibold text-blue-600">3</div><div class="text-xs text-neutral-400">下载中</div></div>
+                        <div class="minimal-card p-5 text-center"><div class="text-2xl font-semibold text-green-600">156</div><div class="text-xs text-neutral-400">已完成</div></div>
+                        <div class="minimal-card p-5 text-center"><div class="text-2xl font-semibold">2.4 TB</div><div class="text-xs text-neutral-400">总下载量</div></div>
+                        <div class="minimal-card p-5 text-center"><div class="text-2xl font-semibold text-purple-600">85 MB/s</div><div class="text-xs text-neutral-400">当前速度</div></div>
+                    </div>
+                    <div class="minimal-card p-5">
+                        <div class="space-y-3">
+                            <div class="p-3 rounded bg-neutral-50">
+                                <div class="flex items-center justify-between mb-2"><span class="text-sm">Ubuntu_24.04_LTS.iso</span><span class="text-xs text-blue-600">78.5%</span></div>
+                                <div class="w-full bg-neutral-200 rounded-full h-1.5"><div class="bg-neutral-900 h-1.5 rounded-full" style="width: 78.5%"></div></div>
+                            </div>
+                            <div class="p-3 rounded bg-neutral-50 border border-green-200">
+                                <div class="flex items-center justify-between"><span class="text-sm">Docker_Desktop_Installer.exe</span><span class="text-xs text-green-600">已完成</span></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 备份恢复 -->
+                <div id="page-backup" class="page">
+                    <div class="flex items-center justify-between mb-5"><h2 class="text-xl font-semibold">备份恢复</h2><button class="btn-primary bg-green-700 hover:bg-green-800">立即备份</button></div>
+                    <div class="grid grid-cols-3 gap-4 mb-5">
+                        <div class="minimal-card p-5"><div class="text-xs text-neutral-400 mb-1">上次备份</div><div class="text-xl font-semibold">2小时前</div><div class="text-xs text-green-600 mt-1"><i class="fas fa-check-circle mr-1"></i>备份成功</div></div>
+                        <div class="minimal-card p-5"><div class="text-xs text-neutral-400 mb-1">备份大小</div><div class="text-xl font-semibold">856 GB</div><div class="text-xs text-neutral-400 mt-1">压缩率: 65%</div></div>
+                        <div class="minimal-card p-5"><div class="text-xs text-neutral-400 mb-1">备份版本</div><div class="text-xl font-semibold">24 个</div><div class="text-xs text-neutral-400 mt-1">保留策略: 30天</div></div>
+                    </div>
+                    <div class="minimal-card p-5">
+                        <h3 class="font-semibold mb-4">备份任务</h3>
+                        <div class="space-y-2">
+                            <div class="flex items-center gap-3 p-3 rounded bg-neutral-50"><div class="w-9 h-9 rounded-lg bg-neutral-100 flex items-center justify-center"><i class="fas fa-home text-neutral-600 text-sm"></i></div><div class="flex-1"><div class="text-sm">每日全量备份</div><div class="text-xs text-neutral-400">每天 02:00 · 保留30天</div></div><span class="minimal-tag bg-neutral-900 text-white border-neutral-900">启用</span></div>
+                            <div class="flex items-center gap-3 p-3 rounded bg-neutral-50"><div class="w-9 h-9 rounded-lg bg-neutral-100 flex items-center justify-center"><i class="fas fa-images text-neutral-600 text-sm"></i></div><div class="flex-1"><div class="text-sm">照片增量备份</div><div class="text-xs text-neutral-400">每小时 · 保留90天</div></div><span class="minimal-tag bg-neutral-900 text-white border-neutral-900">启用</span></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 用户管理 -->
+                <div id="page-users" class="page">
+                    <div class="flex items-center justify-between mb-5"><h2 class="text-xl font-semibold">用户管理</h2><button class="btn-primary">添加用户</button></div>
+                    <div class="minimal-card p-4">
+                        <div class="space-y-2">
+                            <div class="flex items-center gap-3 p-3 rounded bg-neutral-50"><div class="w-10 h-10 rounded-full bg-neutral-900 flex items-center justify-center text-white font-medium">A</div><div class="flex-1"><div class="font-medium text-sm">Admin</div><div class="text-xs text-neutral-400">admin@nexus.local</div></div><span class="minimal-tag bg-neutral-900 text-white border-neutral-900">管理员</span><button class="w-7 h-7 rounded hover:bg-white flex items-center justify-center"><i class="fas fa-ellipsis-h text-xs text-neutral-400"></i></button></div>
+                            <div class="flex items-center gap-3 p-3 rounded bg-neutral-50"><div class="w-10 h-10 rounded-full bg-neutral-200 flex items-center justify-center text-neutral-600 font-medium">U</div><div class="flex-1"><div class="font-medium text-sm">User1</div><div class="text-xs text-neutral-400">user1@nexus.local</div></div><span class="minimal-tag">普通用户</span><button class="w-7 h-7 rounded hover:bg-white flex items-center justify-center"><i class="fas fa-ellipsis-h text-xs text-neutral-400"></i></button></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 审计日志 -->
+                <div id="page-audit" class="page">
+                    <div class="flex items-center justify-between mb-5"><h2 class="text-xl font-semibold">审计日志</h2><div class="flex gap-2"><input type="date" class="bg-white border border-neutral-200 rounded-lg px-3 py-1.5 text-sm"><button class="btn-secondary">导出</button></div></div>
+                    <div class="minimal-card p-4">
+                        <div class="space-y-2">
+                            <div class="flex items-center gap-3 p-3 rounded bg-neutral-50"><div class="w-8 h-8 rounded-lg bg-neutral-100 flex items-center justify-center"><i class="fas fa-sign-in-alt text-neutral-600 text-xs"></i></div><div class="flex-1"><div class="text-sm">用户登录</div><div class="text-xs text-neutral-400">Admin 从 192.168.1.100</div></div><span class="text-xs text-neutral-400">10:30:25</span></div>
+                            <div class="flex items-center gap-3 p-3 rounded bg-neutral-50"><div class="w-8 h-8 rounded-lg bg-neutral-100 flex items-center justify-center"><i class="fas fa-upload text-neutral-600 text-xs"></i></div><div class="flex-1"><div class="text-sm">文件上传</div><div class="text-xs text-neutral-400">vacation.mp4 (2.3 GB)</div></div><span class="text-xs text-neutral-400">10:15:00</span></div>
+                            <div class="flex items-center gap-3 p-3 rounded bg-neutral-50"><div class="w-8 h-8 rounded-lg bg-neutral-100 flex items-center justify-center"><i class="fas fa-trash text-neutral-600 text-xs"></i></div><div class="flex-1"><div class="text-sm">文件删除</div><div class="text-xs text-neutral-400">old_backup.zip</div></div><span class="text-xs text-neutral-400">昨天 16:45</span></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 安全中心 -->
+                <div id="page-security" class="page">
+                    <div class="flex items-center justify-between mb-5"><h2 class="text-xl font-semibold">安全中心</h2><button class="btn-primary bg-green-700 hover:bg-green-800">运行扫描</button></div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="minimal-card p-5">
+                            <div class="flex items-center gap-4 mb-4"><div class="w-14 h-14 rounded-2xl bg-neutral-100 flex items-center justify-center"><i class="fas fa-shield-check text-green-600 text-2xl"></i></div><div><div class="font-medium">系统安全</div><div class="text-sm text-green-600">良好</div></div></div>
+                            <div class="space-y-2">
+                                <div class="flex items-center justify-between p-2.5 rounded-lg bg-neutral-50"><div class="flex items-center gap-2 text-sm"><i class="fas fa-check-circle text-green-600 text-xs"></i><span>防火墙</span></div><span class="text-xs text-green-600">已启用</span></div>
+                                <div class="flex items-center justify-between p-2.5 rounded-lg bg-neutral-50"><div class="flex items-center gap-2 text-sm"><i class="fas fa-check-circle text-green-600 text-xs"></i><span>自动更新</span></div><span class="text-xs text-green-600">已启用</span></div>
+                            </div>
+                        </div>
+                        <div class="minimal-card p-5">
+                            <h3 class="font-medium mb-4">登录保护</h3>
+                            <div class="space-y-4">
+                                <div class="flex items-center justify-between"><div><div class="text-sm">双重认证 (2FA)</div><div class="text-xs text-neutral-400">使用验证码增强安全性</div></div><div class="minimal-switch active"></div></div>
+                                <div class="flex items-center justify-between"><div><div class="text-sm">登录失败锁定</div><div class="text-xs text-neutral-400">5次失败后锁定15分钟</div></div><div class="minimal-switch active"></div></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 设置 -->
+                <div id="page-settings" class="page">
+                    <div class="minimal-card p-6 mb-5">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h2 class="text-xl font-semibold mb-1">系统设置</h2>
+                                <p class="text-neutral-400 text-sm">管理系统配置、个性化偏好和安全选项</p>
+                            </div>
+                            <button class="btn-primary">保存更改</button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-4">
+                        <div class="minimal-card p-5 col-span-2">
+                            <div class="flex items-center gap-3 mb-5"><div class="w-10 h-10 rounded-xl bg-neutral-100 flex items-center justify-center"><i class="fas fa-cog text-neutral-600"></i></div><div><div class="font-medium">通用设置</div><div class="text-xs text-neutral-400">语言、时区、通知偏好</div></div></div>
+                            <div class="space-y-3">
+                                <div class="flex items-center justify-between p-3 rounded bg-neutral-50"><div class="flex items-center gap-3"><i class="fas fa-language text-neutral-400"></i><div><div class="text-sm">界面语言</div><div class="text-xs text-neutral-400">选择系统显示语言</div></div></div><select class="bg-white border border-neutral-200 rounded-lg px-3 py-2 text-sm"><option>简体中文</option><option>English</option></select></div>
+                                <div class="flex items-center justify-between p-3 rounded bg-neutral-50"><div class="flex items-center gap-3"><i class="fas fa-clock text-neutral-400"></i><div><div class="text-sm">时区设置</div><div class="text-xs text-neutral-400">当前: 北京时间</div></div></div><select class="bg-white border border-neutral-200 rounded-lg px-3 py-2 text-sm"><option>Asia/Shanghai</option><option>Asia/Tokyo</option></select></div>
+                            </div>
+                        </div>
+                        <div class="minimal-card p-5">
+                            <div class="flex items-center gap-3 mb-5"><div class="w-10 h-10 rounded-xl bg-neutral-100 flex items-center justify-center"><i class="fas fa-palette text-neutral-600"></i></div><div><div class="font-medium">外观设置</div><div class="text-xs text-neutral-400">主题和界面样式</div></div></div>
+                            <div class="space-y-2">
+                                <div class="p-3 rounded bg-neutral-50 border border-neutral-900"><div class="flex items-center justify-between"><div class="flex items-center gap-2"><i class="fas fa-rocket text-neutral-900"></i><span class="text-sm">SpaceOS</span></div><div class="w-4 h-4 rounded-full bg-neutral-900"></div></div></div>
+                                <div class="p-3 rounded bg-neutral-50"><div class="flex items-center justify-between"><div class="flex items-center gap-2"><i class="fas fa-minus text-neutral-400"></i><span class="text-sm">Minimal</span></div><div class="w-4 h-4 rounded-full border border-neutral-300"></div></div></div>
+                                <div class="p-3 rounded bg-neutral-50"><div class="flex items-center justify-between"><div class="flex items-center gap-2"><i class="fab fa-apple text-neutral-400"></i><span class="text-sm">Apple</span></div><div class="w-4 h-4 rounded-full border border-neutral-300"></div></div></div>
+                            </div>
+                        </div>
+                        <div class="minimal-card p-5 col-span-3">
+                            <div class="flex items-center gap-3 mb-5"><div class="w-10 h-10 rounded-xl bg-neutral-100 flex items-center justify-center"><i class="fas fa-network-wired text-neutral-600"></i></div><div><div class="font-medium">网络与安全</div><div class="text-xs text-neutral-400">端口、域名和访问控制</div></div></div>
+                            <div class="grid grid-cols-4 gap-3">
+                                <div class="p-3 rounded bg-neutral-50"><label class="text-xs text-neutral-400 block mb-2">服务器端口</label><input type="text" value="8080" class="w-full bg-white border border-neutral-200 rounded-lg px-3 py-2 text-sm"></div>
+                                <div class="p-3 rounded bg-neutral-50"><label class="text-xs text-neutral-400 block mb-2">主机域名</label><input type="text" value="nas.local" class="w-full bg-white border border-neutral-200 rounded-lg px-3 py-2 text-sm"></div>
+                                <div class="p-3 rounded bg-neutral-50"><label class="text-xs text-neutral-400 block mb-2">两步验证</label><div class="flex items-center gap-2"><span class="text-sm">已启用</span><div class="minimal-switch active" onclick="this.classList.toggle('active')"></div></div></div>
+                                <div class="p-3 rounded bg-neutral-50"><label class="text-xs text-neutral-400 block mb-2">API访问</label><div class="flex items-center gap-2"><span class="text-sm">已启用</span><div class="minimal-switch active" onclick="this.classList.toggle('active')"></div></div></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- 主题切换器 -->
+    <div class="fixed bottom-4 right-4 z-50">
+        <div class="bg-white border border-neutral-200 rounded-xl p-1.5 shadow-sm">
+            <div class="flex gap-1.5">
+                <button onclick="setTheme('spaceos')" class="w-9 h-9 rounded-lg bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center opacity-50 hover:opacity-100"><i class="fas fa-rocket text-white text-xs"></i></button>
+                <button onclick="setTheme('apple')" class="w-9 h-9 rounded-lg bg-gradient-to-br from-gray-600 to-gray-800 flex items-center justify-center opacity-50 hover:opacity-100"><i class="fab fa-apple text-white text-xs"></i></button>
+                <button onclick="setTheme('minimal')" class="w-9 h-9 rounded-lg bg-neutral-900 flex items-center justify-center ring-1 ring-neutral-300"><i class="fas fa-minus text-white text-xs"></i></button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function showPage(pageId) { document.querySelectorAll('.page').forEach(p => p.classList.remove('active')); document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active')); const page = document.getElementById('page-' + pageId); if (page) page.classList.add('active'); const nav = document.querySelector('.nav-item[data-page="' + pageId + '"]'); if (nav) { nav.classList.add('active'); nav.classList.remove('text-neutral-600'); } }
+        function setTheme(theme) { if (theme === 'minimal') return; if (theme === 'spaceos') window.open('Nexus-超级完整原型-SpaceOS.html', '_blank'); if (theme === 'apple') window.open('Nexus-超级完整原型-Apple.html', '_blank'); }
+        document.querySelectorAll('.minimal-switch').forEach(sw => { sw.addEventListener('click', () => sw.classList.toggle('active')); });
+        
+        // 暗色模式切换
+        let isDarkMode = false;
+        function toggleDarkMode() {
+            isDarkMode = !isDarkMode;
+            const body = document.body;
+            const btn = document.querySelector('button[onclick="toggleDarkMode()"]');
+            if (isDarkMode) {
+                body.classList.add('dark-mode');
+                if (btn) { btn.innerHTML = '<i class="fas fa-sun mr-1"></i>亮色'; btn.classList.add('bg-neutral-800', 'text-white'); btn.classList.remove('hover:bg-neutral-50'); }
+            } else {
+                body.classList.remove('dark-mode');
+                if (btn) { btn.innerHTML = '<i class="fas fa-moon mr-1"></i>暗色'; btn.classList.remove('bg-neutral-800', 'text-white'); btn.classList.add('hover:bg-neutral-50'); }
+            }
+        }
+        // 分享功能
+        function openShareModal(filename) {
+            document.getElementById('share-filename').textContent = filename;
+            document.getElementById('share-modal').classList.remove('hidden');
+            document.getElementById('share-modal').classList.add('flex');
+        }
+        function closeShareModal() {
+            document.getElementById('share-modal').classList.add('hidden');
+            document.getElementById('share-modal').classList.remove('flex');
+        }
+        function togglePasswordInput() {
+            const container = document.getElementById('password-input-container');
+            container.classList.toggle('hidden');
+        }
+        function generateShareLink() {
+            const randomId = Math.random().toString(36).substring(2, 10);
+            document.getElementById('share-link').value = 'https://nas.local/share/' + randomId;
+        }
+        function copyShareLink() {
+            const linkInput = document.getElementById('share-link');
+            linkInput.select();
+            document.execCommand('copy');
+            alert('链接已复制');
+        }
+    </script>
+</body>
+</html>
