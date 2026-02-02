@@ -1,0 +1,40 @@
+using Nexus.Core.DTOs;
+using Nexus.Core.Entities;
+
+namespace Nexus.Core.Interfaces;
+
+/// <summary>
+/// 认证服务接口
+/// </summary>
+public interface IAuthService
+{
+    /// <summary>
+    /// 用户登录
+    /// </summary>
+    Task<AuthResult> LoginAsync(LoginRequest request);
+
+    /// <summary>
+    /// 用户注册
+    /// </summary>
+    Task<AuthResult> RegisterAsync(RegisterRequest request);
+
+    /// <summary>
+    /// 刷新 Token
+    /// </summary>
+    Task<TokenResult> RefreshTokenAsync(string refreshToken);
+
+    /// <summary>
+    /// 用户登出
+    /// </summary>
+    Task LogoutAsync(string userId);
+
+    /// <summary>
+    /// 验证 Token 有效性
+    /// </summary>
+    Task<bool> ValidateTokenAsync(string token);
+
+    /// <summary>
+    /// 获取当前用户
+    /// </summary>
+    Task<User?> GetCurrentUserAsync();
+}

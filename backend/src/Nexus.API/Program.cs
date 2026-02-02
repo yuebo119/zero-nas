@@ -1,0 +1,544 @@
+using System.Text;
+using Hangfire;
+using Hangfire.Storage.SQLite;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using Nexus.API.Endpoints;
+using Nexus.API.Hubs;
+using Nexus.API.Middleware;
+using Nexus.Core.Configuration;
+using Nexus.Core.DTOs;
+using Nexus.Core.Exceptions;
+using Nexus.Core.Interfaces;
+using Nexus.Core.Services;
+using Nexus.Infrastructure.AI;
+using Nexus.Infrastructure.Data;
+using Nexus.Infrastructure.Docker;
+using Nexus.Infrastructure.Jobs;
+using Nexus.Infrastructure.Storage;
+using Scalar.AspNetCore;
+using Serilog;
+
+// ========================================
+// Serilog 早期初始化（用于捕获启动错误）
+// ========================================
+Log.Logger = new LoggerConfiguration()
+    .WriteTo.Console()
+    .CreateBootstrapLogger();
+
+try
+{
+    Log.Information("正在启动 Nexus NAS API...");
+
+    var builder = WebApplication.CreateBuilder(args);
+
+    // ========================================
+    // Serilog 配置
+    // ========================================
+    builder.Host.UseSerilog((context, services, configuration) => configuration
+        .ReadFrom.Configuration(context.Configuration)
+        .ReadFrom.Services(services)
+        .Enrich.FromLogContext()
+        .Enrich.WithMachineName()
+        .Enrich.WithThreadId());
+
+    // ========================================
+    // 服务配置
+    // ========================================
+
+    // 添加 OpenAPI 支持
+    builder.Services.AddOpenApi();
+
+    // 配置 JSON 序列化选项（确保使用 camelCase）
+    builder.Services.ConfigureHttpJsonOptions(options =>
+    {
+        options.SerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase;
+        options.SerializerOptions.DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull;
+    });
+
+    // 添加 CORS 支持
+    builder.Services.AddCors(options =>
+    {
+        options.AddDefaultPolicy(policy =>
+        {
+            policy.WithOrigins("http://localhost:3000") // Next.js 开发服务器
+                  .AllowAnyHeader()
+                  .AllowAnyMethod()
+                  .AllowCredentials();
+        });
+    });
+
+    // ========================================
+    // SQLite + EF Core 10 配置
+    // ========================================
+    var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") 
+        ?? "Data Source=nexus.db";
+    
+    builder.Services.AddDbContext<AppDbContext>(options =>
+    {
+        options.UseSqlite(connectionString);
+        
+        // 开发环境启用敏感数据日志
+        if (builder.Environment.IsDevelopment())
+        {
+            options.EnableSensitiveDataLogging();
+            options.EnableDetailedErrors();
+        }
+    });
+
+    // ========================================
+    // JWT 认证配置
+    // ========================================
+    var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>()!;
+    builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection(JwtSettings.SectionName));
+    builder.Services.Configure<AuthSettings>(builder.Configuration.GetSection(AuthSettings.SectionName));
+
+    builder.Services.AddAuthentication(options =>
+    {
+        options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+        options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+    })
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.Secret)),
+            ValidateIssuer = true,
+            ValidIssuer = jwtSettings.Issuer,
+            ValidateAudience = true,
+            ValidAudience = jwtSettings.Audience,
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.Zero // 不允许时钟偏移
+        };
+
+        // SignalR JWT 支持（从查询字符串获取 Token）
+        // 同时支持文件预览、缩略图和下载端点
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                var accessToken = context.Request.Query["access_token"];
+                var token = context.Request.Query["token"];
+                var path = context.HttpContext.Request.Path;
+                
+                // SignalR 使用 access_token 参数
+                if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/hubs"))
+                {
+                    context.Token = accessToken;
+                }
+                // 文件预览、缩略图和下载使用 token 参数
+                else if (!string.IsNullOrEmpty(token) && 
+                    (path.Value?.Contains("/preview") == true || 
+                     path.Value?.Contains("/thumbnail") == true ||
+                     path.Value?.Contains("/download") == true))
+                {
+                    context.Token = token;
+                }
+                
+                return Task.CompletedTask;
+            }
+        };
+    });
+
+    builder.Services.AddAuthorization(options =>
+    {
+        // 管理员专用策略
+        options.AddPolicy("AdminOnly", policy =>
+            policy.RequireClaim("role", "Admin"));
+    });
+
+    // ========================================
+    // HTTP 上下文访问器
+    // ========================================
+    builder.Services.AddHttpContextAccessor();
+
+    // ========================================
+    // 业务服务注册
+    // ========================================
+    builder.Services.AddScoped<IUserRepository, UserRepository>();
+    builder.Services.AddScoped<IFileRepository, FileRepository>();
+    builder.Services.AddScoped<IShareRepository, ShareRepository>();
+    builder.Services.AddScoped<IMediaRepository, MediaRepository>();
+    builder.Services.AddScoped<ISearchRepository, SearchRepository>();
+    builder.Services.AddScoped<ISettingsRepository, SettingsRepository>();
+    builder.Services.AddScoped<IStorageProvider, LocalStorageProvider>();
+
+    // 回收站服务（根据操作系统自动选择实现）
+    builder.Services.AddRecycleBin();
+    builder.Services.AddScoped<IAuthService, AuthService>();
+    builder.Services.AddScoped<IFileService, FileService>();
+    builder.Services.AddScoped<IShareService, ShareService>();
+    
+    // 媒体元数据提取器
+    builder.Services.AddScoped<MediaMetadataExtractor>();
+    builder.Services.AddScoped<IMediaService, MediaService>();
+    builder.Services.AddScoped<ISystemService>(sp =>
+    {
+        var fileRepository = sp.GetRequiredService<IFileRepository>();
+        var userRepository = sp.GetRequiredService<IUserRepository>();
+        var logger = sp.GetRequiredService<ILogger<SystemService>>();
+        var dbContext = sp.GetRequiredService<AppDbContext>();
+        var modelManager = sp.GetRequiredService<OnnxModelManager>();
+        
+        // 数据库连接检查函数
+        Func<Task<bool>> checkDatabaseConnection = async () => await dbContext.Database.CanConnectAsync();
+        
+        // AI 服务状态检查函数
+        Func<bool> checkAiServiceStatus = () => modelManager.IsInitialized;
+        
+        return new SystemService(fileRepository, userRepository, logger, checkDatabaseConnection, checkAiServiceStatus);
+    });
+    builder.Services.AddScoped<ISearchService, SearchService>();
+    builder.Services.AddScoped<IUserService, UserService>();
+    builder.Services.AddScoped<ISettingsService, SettingsService>();
+
+    // 文件同步服务
+    builder.Services.AddScoped<IFileSyncService, FileSyncService>();
+
+    // 内存缓存（用于设置服务）
+    builder.Services.AddMemoryCache();
+
+    // 通知服务
+    builder.Services.AddScoped<INotificationService, NotificationService>();
+
+    // 存储分析服务
+    builder.Services.AddScoped<IStorageAnalyzerService, StorageAnalyzerService>();
+
+    // 审计日志服务
+    builder.Services.AddScoped<IAuditRepository, AuditRepository>();
+    builder.Services.AddScoped<IAuditService, AuditService>();
+
+    // Docker 管理服务
+    builder.Services.AddSingleton<IDockerService, DockerService>();
+
+    // 下载服务
+    builder.Services.AddHttpClient("DownloadClient");
+    builder.Services.AddSingleton<IDownloadService, DownloadService>();
+
+    // 备份服务
+    builder.Services.AddScoped<IBackupRepository, BackupRepository>();
+    builder.Services.AddScoped<IBackupService, BackupService>();
+
+    // 安全服务
+    builder.Services.AddScoped<ISecurityService, SecurityService>();
+
+    // ========================================
+    // AI 服务配置
+    // ========================================
+    builder.Services.AddSingleton<OnnxModelManager>();
+    builder.Services.AddScoped<IAIService, AIService>();
+    builder.Services.AddScoped<PhotoProcessingJob>();
+    builder.Services.AddScoped<AuditCleanupJob>();
+
+    // ========================================
+    // Hangfire 后台任务配置
+    // ========================================
+    var hangfireConnectionString = builder.Configuration["Hangfire:Storage:ConnectionString"] 
+        ?? "Data Source=hangfire.db";
+    
+    builder.Services.AddHangfire(configuration => configuration
+        .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+        .UseSimpleAssemblyNameTypeSerializer()
+        .UseRecommendedSerializerSettings()
+        .UseSQLiteStorage(hangfireConnectionString));
+
+    builder.Services.AddHangfireServer(options =>
+    {
+        options.WorkerCount = Environment.ProcessorCount;
+        options.Queues = ["default", "media", "ai"];
+    });
+
+    // ========================================
+    // SignalR 实时通信配置
+    // ========================================
+    builder.Services.AddSignalR(options =>
+    {
+        options.EnableDetailedErrors = builder.Environment.IsDevelopment();
+        options.KeepAliveInterval = TimeSpan.FromSeconds(15);
+        options.ClientTimeoutInterval = TimeSpan.FromSeconds(30);
+        options.MaximumReceiveMessageSize = 32 * 1024; // 32KB
+    });
+
+    var app = builder.Build();
+
+    // ========================================
+    // 数据库初始化
+    // ========================================
+    using (var scope = app.Services.CreateScope())
+    {
+        var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        
+        // 确保数据库已创建
+        await dbContext.Database.EnsureCreatedAsync();
+        
+        // 手动迁移：添加 ShareLinks.IsBatch 列（如果不存在）
+        try
+        {
+            var connection = dbContext.Database.GetDbConnection();
+            await connection.OpenAsync();
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT COUNT(*) FROM pragma_table_info('ShareLinks') WHERE name='IsBatch'";
+            var result = await command.ExecuteScalarAsync();
+            if (Convert.ToInt32(result) == 0)
+            {
+                using var alterCommand = connection.CreateCommand();
+                alterCommand.CommandText = "ALTER TABLE ShareLinks ADD COLUMN IsBatch INTEGER NOT NULL DEFAULT 0";
+                await alterCommand.ExecuteNonQueryAsync();
+                Log.Information("数据库迁移：添加 ShareLinks.IsBatch 列");
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "检查/添加 IsBatch 列时出错（可能列已存在）");
+        }
+        
+        Log.Information("数据库初始化完成");
+
+        // 种子数据：创建默认管理员账号
+        if (!await dbContext.Users.AnyAsync())
+        {
+            var adminUser = new Nexus.Core.Entities.User
+            {
+                Id = "usr_admin_001",
+                Username = "admin",
+                Email = "admin@nexus.local",
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword("admin123"),
+                Role = Nexus.Core.Entities.UserRole.Admin,
+                StorageQuota = 1099511627776, // 1TB
+                StorageUsed = 0,
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            };
+            dbContext.Users.Add(adminUser);
+            await dbContext.SaveChangesAsync();
+            Log.Information("默认管理员账号已创建: admin / admin123");
+        }
+
+        // 初始化 AI 模型
+        var modelManager = scope.ServiceProvider.GetRequiredService<OnnxModelManager>();
+        try
+        {
+            await modelManager.InitializeAsync();
+            Log.Information("AI 模型初始化完成");
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "AI 模型初始化失败，AI 功能将不可用");
+        }
+    }
+
+    // ========================================
+    // 中间件管道配置
+    // ========================================
+
+    // 全局异常处理中间件（必须放在最前面）
+    app.UseErrorHandling();
+
+    // Serilog 请求日志
+    app.UseSerilogRequestLogging(options =>
+    {
+        options.MessageTemplate = "HTTP {RequestMethod} {RequestPath} 响应 {StatusCode} 耗时 {Elapsed:0.0000}ms";
+    });
+
+    // 开发环境启用 OpenAPI 和 Scalar
+    if (app.Environment.IsDevelopment())
+    {
+        app.MapOpenApi();
+        
+        // Scalar API 文档
+        app.MapScalarApiReference(options =>
+        {
+            options.Title = "Nexus NAS API";
+            options.Theme = ScalarTheme.BluePlanet;
+            options.DefaultHttpClient = new(ScalarTarget.CSharp, ScalarClient.HttpClient);
+            options.ShowSidebar = true;
+        });
+    }
+
+    // 启用 CORS
+    app.UseCors();
+
+    // 认证和授权中间件
+    app.UseAuthentication();
+    app.UseAuthorization();
+
+    // 审计日志中间件（在认证之后，记录已认证用户的操作）
+    app.UseAuditLogging();
+
+    // Hangfire 仪表盘
+    var hangfireDashboardEnabled = builder.Configuration.GetValue<bool>("Hangfire:Dashboard:Enabled");
+    if (hangfireDashboardEnabled)
+    {
+        var hangfirePath = builder.Configuration["Hangfire:Dashboard:Path"] ?? "/hangfire";
+        app.UseHangfireDashboard(hangfirePath, new DashboardOptions
+        {
+            DashboardTitle = "Nexus NAS 后台任务",
+            // TODO: 添加认证授权
+            // Authorization = new[] { new HangfireAuthorizationFilter() }
+        });
+    }
+
+    // 注册定时任务
+    RecurringJob.AddOrUpdate<AuditCleanupJob>(
+        "audit-cleanup",
+        job => job.ExecuteAsync(),
+        Cron.Daily(3, 0), // 每天凌晨 3 点执行
+        new RecurringJobOptions { TimeZone = TimeZoneInfo.Local }
+    );
+
+    // ========================================
+    // SignalR Hub 端点
+    // ========================================
+    app.MapHub<NotificationHub>("/hubs/notification");
+
+    // ========================================
+    // API 端点
+    // ========================================
+
+    // 认证端点
+    app.MapAuthEndpoints();
+
+    // 文件管理端点
+    app.MapFileEndpoints();
+
+    // 分享管理端点
+    app.MapShareEndpoints();
+
+    // 媒体中心端点
+    app.MapMediaEndpoints();
+
+    // 搜索端点
+    app.MapSearchEndpoints();
+
+    // 用户管理端点
+    app.MapUserEndpoints();
+
+    // 系统状态端点
+    app.MapSystemEndpoints();
+
+    // AI 智能相册端点
+    app.MapAIEndpoints();
+
+    // 存储分析端点
+    app.MapStorageEndpoints();
+
+    // 系统设置端点
+    app.MapSettingsEndpoints();
+
+    // 审计日志端点
+    app.MapAuditEndpoints();
+
+    // Docker 管理端点
+    app.MapDockerEndpoints();
+
+    // 下载中心端点
+    app.MapDownloadEndpoints();
+
+    // 备份恢复端点
+    app.MapBackupEndpoints();
+
+    // 安全中心端点
+    app.MapSecurityEndpoints();
+
+    // 健康检查端点
+    app.MapGet("/api/health", () => ApiResponse<object>.Ok(new
+    {
+        Status = "Healthy",
+        Timestamp = DateTime.UtcNow,
+        Version = "1.0.0"
+    }))
+    .WithName("HealthCheck")
+    .WithTags("System")
+    .WithDescription("系统健康检查端点");
+
+    // API 版本信息
+    app.MapGet("/api/v1", () => ApiResponse<object>.Ok(new
+    {
+        Name = "Nexus NAS API",
+        Version = "1.0.0",
+        Description = "现代化个人云存储系统 API"
+    }))
+    .WithName("ApiInfo")
+    .WithTags("System")
+    .WithDescription("API 版本信息");
+
+    // 数据库状态检查
+    app.MapGet("/api/health/db", async (AppDbContext dbContext) =>
+    {
+        try
+        {
+            var canConnect = await dbContext.Database.CanConnectAsync();
+            return ApiResponse<object>.Ok(new
+            {
+                Status = canConnect ? "Connected" : "Disconnected",
+                Provider = "SQLite",
+                Timestamp = DateTime.UtcNow
+            });
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "数据库连接检查失败");
+            return ApiResponse<object>.Fail("DB_CONNECTION_ERROR", "数据库连接失败");
+        }
+    })
+    .WithName("DatabaseHealthCheck")
+    .WithTags("System")
+    .WithDescription("数据库连接状态检查");
+
+    // TODO: 后续任务将添加以下端点组
+    // - /api/v1/media - 媒体中心端点
+    // - /api/v1/users - 用户管理端点
+    // - /api/v1/system - 系统管理端点
+
+    // ========================================
+    // 异常处理测试端点（仅开发环境）
+    // ========================================
+    if (app.Environment.IsDevelopment())
+    {
+        var testGroup = app.MapGroup("/api/test/errors")
+            .WithTags("Test")
+            .WithDescription("异常处理测试端点（仅开发环境）");
+
+        // 测试自定义异常
+        testGroup.MapGet("/unauthorized", () =>
+        {
+            throw new UnauthorizedException("测试未授权异常");
+        }).WithName("TestUnauthorized").WithDescription("测试未授权异常");
+
+        testGroup.MapGet("/file-not-found", () =>
+        {
+            throw new FileItemNotFoundException("test-file-id");
+        }).WithName("TestFileNotFound").WithDescription("测试文件未找到异常");
+
+        testGroup.MapGet("/quota-exceeded", () =>
+        {
+            throw new QuotaExceededException(10737418240, 10737418240); // 10GB
+        }).WithName("TestQuotaExceeded").WithDescription("测试配额超限异常");
+
+        testGroup.MapGet("/path-traversal", () =>
+        {
+            throw new PathTraversalException("../../../etc/passwd");
+        }).WithName("TestPathTraversal").WithDescription("测试路径遍历攻击异常");
+
+        testGroup.MapGet("/internal-error", () =>
+        {
+            throw new InvalidOperationException("测试内部错误");
+        }).WithName("TestInternalError").WithDescription("测试内部错误");
+    }
+
+    Log.Information("Nexus NAS API 启动成功");
+    
+    app.Run();
+}
+catch (Exception ex)
+{
+    Log.Fatal(ex, "应用程序启动失败");
+    throw;
+}
+finally
+{
+    Log.CloseAndFlush();
+}

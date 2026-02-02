@@ -1,0 +1,1934 @@
+using System.Security;
+using System.Security.Cryptography;
+using Microsoft.AspNetCore.StaticFiles;
+using Microsoft.Extensions.Logging;
+using Nexus.Core.DTOs;
+using Nexus.Core.Entities;
+using Nexus.Core.Exceptions;
+using Nexus.Core.Helpers;
+using Nexus.Core.Interfaces;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Processing;
+using SixLabors.ImageSharp.Formats.Jpeg;
+
+namespace Nexus.Core.Services;
+
+/// <summary>
+/// 文件服务实现
+/// 提供文件的 CRUD、上传、下载、分片上传等功能
+/// </summary>
+public class FileService : IFileService
+{
+    private readonly IFileRepository _fileRepository;
+    private readonly IUserRepository _userRepository;
+    private readonly IStorageProvider _storageProvider;
+    private readonly IAuthService _authService;
+    private readonly ISettingsService _settingsService;
+    private readonly ILogger<FileService> _logger;
+    private readonly FileExtensionContentTypeProvider _contentTypeProvider;
+
+    // 分片临时目录
+    private static readonly string ChunkTempDir = Path.Combine(Path.GetTempPath(), "nexus-chunks");
+    
+    // 默认缩略图 URL 基础路径
+    private const string ThumbnailBaseUrl = "/api/v1/files";
+
+    public FileService(
+        IFileRepository fileRepository,
+        IUserRepository userRepository,
+        IStorageProvider storageProvider,
+        IAuthService authService,
+        ISettingsService settingsService,
+        ILogger<FileService> logger)
+    {
+        _fileRepository = fileRepository;
+        _userRepository = userRepository;
+        _storageProvider = storageProvider;
+        _authService = authService;
+        _settingsService = settingsService;
+        _logger = logger;
+        _contentTypeProvider = new FileExtensionContentTypeProvider();
+        
+        // 确保分片临时目录存在
+        Directory.CreateDirectory(ChunkTempDir);
+    }
+
+    #region 文件列表查询
+
+    /// <summary>
+    /// 获取文件列表（支持分页、排序、筛选）
+    /// </summary>
+    public async Task<FileListResponse> GetFilesAsync(GetFilesRequest request)
+    {
+        var currentUser = await GetCurrentUserOrThrowAsync();
+        
+        _logger.LogDebug("获取文件列表: UserId={UserId}, FolderId={FolderId}, Search={Search}", 
+            currentUser.Id, request.FolderId, request.Search);
+
+        // 验证排序字段
+        var validSortFields = new[] { "name", "size", "createdAt", "updatedAt" };
+        var sortBy = validSortFields.Contains(request.SortBy.ToLowerInvariant()) 
+            ? request.SortBy.ToLowerInvariant() 
+            : "name";
+        var sortOrder = request.SortOrder.ToLowerInvariant() == "desc" ? "desc" : "asc";
+
+        // 查询文件列表
+        var (items, total) = await _fileRepository.GetFilesAsync(
+            currentUser.Id,
+            request.FolderId,
+            request.Search,
+            request.Type,
+            sortBy,
+            sortOrder,
+            request.Page,
+            request.PageSize);
+
+        // 获取面包屑
+        var breadcrumbs = await _fileRepository.GetBreadcrumbsAsync(request.FolderId);
+        var breadcrumbDtos = breadcrumbs.Select(b => new BreadcrumbDto(b.Id, b.Name));
+
+        // 转换为 DTO
+        var itemDtos = items.Select(item => FileItemDto.FromEntity(item, ThumbnailBaseUrl));
+        var pagination = PaginationDto.Create(request.Page, request.PageSize, total);
+
+        _logger.LogInformation("获取文件列表成功: UserId={UserId}, Total={Total}", currentUser.Id, total);
+
+        return new FileListResponse(itemDtos, breadcrumbDtos, pagination);
+    }
+
+    /// <summary>
+    /// 根据 ID 获取文件
+    /// </summary>
+    public async Task<FileItemDto?> GetFileByIdAsync(string fileId)
+    {
+        var currentUser = await GetCurrentUserOrThrowAsync();
+        
+        var file = await _fileRepository.GetByIdWithDetailsAsync(fileId);
+        if (file == null || file.OwnerId != currentUser.Id)
+        {
+            return null;
+        }
+
+        return FileItemDto.FromEntity(file, ThumbnailBaseUrl);
+    }
+
+    #endregion
+
+
+    #region 文件上传
+
+    /// <summary>
+    /// 上传文件（普通上传，适用于小文件）
+    /// </summary>
+    public async Task<FileItemDto> UploadAsync(Stream stream, string fileName, string? folderId)
+    {
+        var currentUser = await GetCurrentUserOrThrowAsync();
+        
+        _logger.LogDebug("开始上传文件: FileName={FileName}, FolderId={FolderId}, UserId={UserId}", 
+            fileName, folderId, currentUser.Id);
+
+        // 清理文件名
+        var sanitizedFileName = PathHelper.SanitizeFileName(fileName);
+        if (string.IsNullOrWhiteSpace(sanitizedFileName))
+        {
+            throw new ArgumentException("无效的文件名", nameof(fileName));
+        }
+
+        // 验证父文件夹
+        await ValidateParentFolderAsync(folderId, currentUser.Id);
+
+        // 检查存储配额
+        var fileSize = stream.Length;
+        await CheckStorageQuotaAsync(currentUser, fileSize);
+
+        // 生成唯一文件名（避免冲突）
+        var uniqueFileName = await GenerateUniqueFileNameAsync(sanitizedFileName, folderId, currentUser.Id);
+        
+        // 构建虚拟路径
+        var virtualPath = await BuildVirtualPathAsync(uniqueFileName, folderId, currentUser.Id);
+        
+        // 转换为物理路径（使用配置的根目录）
+        var physicalPath = await ToPhysicalPathAsync(virtualPath);
+
+        // 保存文件到磁盘
+        await _storageProvider.SaveAsync(physicalPath, stream);
+
+        // 获取 MIME 类型
+        var extension = Path.GetExtension(sanitizedFileName).ToLowerInvariant();
+        if (!_contentTypeProvider.TryGetContentType(sanitizedFileName, out var mimeType))
+        {
+            mimeType = "application/octet-stream";
+        }
+
+        // 创建文件记录（带重试逻辑处理并发冲突）
+        const int maxRetries = 3;
+        FileItem? fileItem = null;
+        
+        for (var retry = 0; retry < maxRetries; retry++)
+        {
+            try
+            {
+                // 如果是重试，需要重新生成文件名
+                if (retry > 0)
+                {
+                    uniqueFileName = GenerateTimestampedFileName(sanitizedFileName);
+                    virtualPath = await BuildVirtualPathAsync(uniqueFileName, folderId, currentUser.Id);
+                    var newPhysicalPath = await ToPhysicalPathAsync(virtualPath);
+                    
+                    // 重命名物理文件
+                    if (physicalPath != newPhysicalPath)
+                    {
+                        await _storageProvider.MoveAsync(physicalPath, newPhysicalPath);
+                        physicalPath = newPhysicalPath;
+                    }
+                    
+                    _logger.LogDebug("并发冲突，重试上传: Retry={Retry}, NewFileName={NewFileName}", 
+                        retry, uniqueFileName);
+                }
+
+                fileItem = new FileItem
+                {
+                    Id = Guid.NewGuid().ToString(),
+                    Name = uniqueFileName,
+                    Path = virtualPath,
+                    PhysicalPath = physicalPath,
+                    Size = fileSize,
+                    MimeType = mimeType,
+                    Extension = extension,
+                    IsDirectory = false,
+                    ParentId = folderId,
+                    OwnerId = currentUser.Id,
+                    CreatedAt = DateTime.UtcNow,
+                    UpdatedAt = DateTime.UtcNow
+                };
+
+                await _fileRepository.CreateAsync(fileItem);
+                break; // 成功，退出重试循环
+            }
+            catch (Exception ex) 
+                when (ex.InnerException?.Message.Contains("UNIQUE constraint failed") == true ||
+                      ex.Message.Contains("UNIQUE constraint failed"))
+            {
+                if (retry == maxRetries - 1)
+                {
+                    // 最后一次重试也失败，删除物理文件并抛出异常
+                    try { await _storageProvider.DeleteAsync(physicalPath); } catch { }
+                    throw new InvalidOperationException("文件上传失败：无法生成唯一文件名", ex);
+                }
+                // 继续重试
+            }
+        }
+
+        if (fileItem == null)
+        {
+            throw new InvalidOperationException("文件上传失败");
+        }
+
+        // 更新用户存储使用量
+        await UpdateStorageUsedAsync(currentUser.Id);
+
+        _logger.LogInformation("文件上传成功: FileId={FileId}, FileName={FileName}, Size={Size}", 
+            fileItem.Id, fileItem.Name, fileItem.Size);
+
+        return FileItemDto.FromEntity(fileItem, ThumbnailBaseUrl);
+    }
+
+    /// <summary>
+    /// 上传分片（适用于大文件）
+    /// </summary>
+    public async Task<ChunkUploadResult> UploadChunkAsync(ChunkUploadRequest request)
+    {
+        var currentUser = await GetCurrentUserOrThrowAsync();
+        
+        _logger.LogDebug("上传分片: FileId={FileId}, ChunkIndex={ChunkIndex}/{TotalChunks}", 
+            request.FileId, request.ChunkIndex, request.TotalChunks);
+
+        // 验证参数
+        if (request.ChunkIndex < 0 || request.ChunkIndex >= request.TotalChunks)
+        {
+            throw new ArgumentException("无效的分片索引");
+        }
+
+        // 检查存储配额（仅在第一个分片时检查）
+        if (request.ChunkIndex == 0)
+        {
+            await CheckStorageQuotaAsync(currentUser, request.TotalSize);
+        }
+
+        // 创建分片目录
+        var chunkDir = Path.Combine(ChunkTempDir, currentUser.Id, request.FileId);
+        Directory.CreateDirectory(chunkDir);
+
+        // 保存分片
+        var chunkPath = Path.Combine(chunkDir, $"{request.ChunkIndex:D6}");
+        await using (var fileStream = new FileStream(chunkPath, FileMode.Create, FileAccess.Write))
+        {
+            await request.ChunkData.CopyToAsync(fileStream);
+        }
+
+        // 保存元数据（仅在第一个分片时）
+        if (request.ChunkIndex == 0)
+        {
+            var metadataPath = Path.Combine(chunkDir, "metadata.json");
+            var metadata = System.Text.Json.JsonSerializer.Serialize(new
+            {
+                request.FileName,
+                request.TotalChunks,
+                request.TotalSize,
+                request.FolderId,
+                UserId = currentUser.Id,
+                CreatedAt = DateTime.UtcNow
+            });
+            await File.WriteAllTextAsync(metadataPath, metadata);
+        }
+
+        // 统计已上传的分片数
+        var uploadedChunks = Directory.GetFiles(chunkDir, "??????").Length;
+        var isComplete = uploadedChunks == request.TotalChunks;
+
+        _logger.LogDebug("分片上传完成: FileId={FileId}, Uploaded={Uploaded}/{Total}", 
+            request.FileId, uploadedChunks, request.TotalChunks);
+
+        return new ChunkUploadResult(
+            request.FileId,
+            request.ChunkIndex,
+            isComplete,
+            uploadedChunks,
+            request.TotalChunks);
+    }
+
+    /// <summary>
+    /// 合并分片
+    /// </summary>
+    public async Task<FileItemDto> MergeChunksAsync(MergeChunksRequest request)
+    {
+        var currentUser = await GetCurrentUserOrThrowAsync();
+        
+        _logger.LogDebug("开始合并分片: FileId={FileId}, FileName={FileName}", 
+            request.FileId, request.FileName);
+
+        var chunkDir = Path.Combine(ChunkTempDir, currentUser.Id, request.FileId);
+        if (!Directory.Exists(chunkDir))
+        {
+            throw new FileNotFoundException("分片数据不存在");
+        }
+
+        // 读取元数据
+        var metadataPath = Path.Combine(chunkDir, "metadata.json");
+        if (!File.Exists(metadataPath))
+        {
+            throw new FileNotFoundException("分片元数据不存在");
+        }
+
+        var metadataJson = await File.ReadAllTextAsync(metadataPath);
+        var metadata = System.Text.Json.JsonDocument.Parse(metadataJson);
+        var totalChunks = metadata.RootElement.GetProperty("TotalChunks").GetInt32();
+        var totalSize = metadata.RootElement.GetProperty("TotalSize").GetInt64();
+        var folderId = metadata.RootElement.TryGetProperty("FolderId", out var folderIdProp) 
+            ? folderIdProp.GetString() 
+            : request.FolderId;
+
+        // 验证所有分片都已上传
+        var chunkFiles = Directory.GetFiles(chunkDir, "??????").OrderBy(f => f).ToArray();
+        if (chunkFiles.Length != totalChunks)
+        {
+            throw new InvalidOperationException($"分片不完整: 期望 {totalChunks} 个，实际 {chunkFiles.Length} 个");
+        }
+
+        // 清理文件名
+        var sanitizedFileName = PathHelper.SanitizeFileName(request.FileName);
+        
+        // 验证父文件夹
+        await ValidateParentFolderAsync(folderId, currentUser.Id);
+
+        // 生成唯一文件名
+        var uniqueFileName = await GenerateUniqueFileNameAsync(sanitizedFileName, folderId, currentUser.Id);
+        
+        // 构建路径
+        var virtualPath = await BuildVirtualPathAsync(uniqueFileName, folderId, currentUser.Id);
+        var physicalPath = await ToPhysicalPathAsync(virtualPath);
+
+        // 确保目录存在
+        PathHelper.EnsureDirectoryExists(physicalPath);
+
+        // 合并分片
+        await using (var destStream = new FileStream(physicalPath, FileMode.Create, FileAccess.Write))
+        {
+            foreach (var chunkFile in chunkFiles)
+            {
+                await using var chunkStream = new FileStream(chunkFile, FileMode.Open, FileAccess.Read);
+                await chunkStream.CopyToAsync(destStream);
+            }
+        }
+
+        // 验证文件大小
+        var actualSize = new FileInfo(physicalPath).Length;
+        if (actualSize != totalSize)
+        {
+            // 删除不完整的文件
+            File.Delete(physicalPath);
+            throw new InvalidOperationException($"文件大小不匹配: 期望 {totalSize}，实际 {actualSize}");
+        }
+
+        // 获取 MIME 类型
+        var extension = Path.GetExtension(sanitizedFileName).ToLowerInvariant();
+        if (!_contentTypeProvider.TryGetContentType(sanitizedFileName, out var mimeType))
+        {
+            mimeType = "application/octet-stream";
+        }
+
+        // 创建文件记录
+        var fileItem = new FileItem
+        {
+            Id = Guid.NewGuid().ToString(),
+            Name = uniqueFileName,
+            Path = virtualPath,
+            PhysicalPath = physicalPath,
+            Size = totalSize,
+            MimeType = mimeType,
+            Extension = extension,
+            IsDirectory = false,
+            ParentId = folderId,
+            OwnerId = currentUser.Id,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
+
+        await _fileRepository.CreateAsync(fileItem);
+
+        // 清理分片临时文件
+        try
+        {
+            Directory.Delete(chunkDir, recursive: true);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "清理分片临时文件失败: {ChunkDir}", chunkDir);
+        }
+
+        // 更新用户存储使用量
+        await UpdateStorageUsedAsync(currentUser.Id);
+
+        _logger.LogInformation("分片合并成功: FileId={FileId}, FileName={FileName}, Size={Size}", 
+            fileItem.Id, fileItem.Name, fileItem.Size);
+
+        return FileItemDto.FromEntity(fileItem, ThumbnailBaseUrl);
+    }
+
+    #endregion
+
+
+    #region 文件下载
+
+    /// <summary>
+    /// 下载文件
+    /// </summary>
+    public async Task<FileDownloadResult> DownloadAsync(string fileId)
+    {
+        var currentUser = await GetCurrentUserOrThrowAsync();
+        
+        _logger.LogDebug("下载文件: FileId={FileId}, UserId={UserId}", fileId, currentUser.Id);
+
+        var file = await _fileRepository.GetByIdAsync(fileId);
+        if (file == null)
+        {
+            throw new FileNotFoundException("文件不存在");
+        }
+
+        // 验证权限
+        if (file.OwnerId != currentUser.Id)
+        {
+            throw new UnauthorizedAccessException("无权访问此文件");
+        }
+
+        // 不能下载文件夹
+        if (file.IsDirectory)
+        {
+            throw new InvalidOperationException("不能下载文件夹");
+        }
+
+        // 检查文件是否在回收站
+        if (file.IsDeleted)
+        {
+            throw new InvalidOperationException("文件已被删除");
+        }
+
+        // 读取文件流
+        var stream = await _storageProvider.ReadAsync(file.PhysicalPath);
+        var contentType = file.MimeType ?? "application/octet-stream";
+
+        _logger.LogInformation("文件下载开始: FileId={FileId}, FileName={FileName}", fileId, file.Name);
+
+        return new FileDownloadResult(stream, file.Name, contentType, file.Size);
+    }
+
+    #endregion
+
+    #region 文件夹操作
+
+    /// <summary>
+    /// 创建文件夹
+    /// </summary>
+    public async Task<FileItemDto> CreateFolderAsync(string name, string? parentId)
+    {
+        var currentUser = await GetCurrentUserOrThrowAsync();
+        
+        _logger.LogDebug("创建文件夹: Name={Name}, ParentId={ParentId}, UserId={UserId}", 
+            name, parentId, currentUser.Id);
+
+        // 清理文件夹名
+        var sanitizedName = PathHelper.SanitizeFileName(name);
+        if (string.IsNullOrWhiteSpace(sanitizedName))
+        {
+            throw new ArgumentException("无效的文件夹名称", nameof(name));
+        }
+
+        // 验证父文件夹
+        await ValidateParentFolderAsync(parentId, currentUser.Id);
+
+        // 检查名称是否已存在
+        if (await _fileRepository.ExistsByNameInParentAsync(sanitizedName, parentId, currentUser.Id))
+        {
+            throw new InvalidOperationException($"文件夹 '{sanitizedName}' 已存在");
+        }
+
+        // 构建路径
+        var virtualPath = await BuildVirtualPathAsync(sanitizedName, parentId, currentUser.Id);
+        var physicalPath = await ToPhysicalPathAsync(virtualPath);
+
+        _logger.LogDebug("创建物理目录: VirtualPath={VirtualPath}, PhysicalPath={PhysicalPath}", 
+            virtualPath, physicalPath);
+
+        // 创建物理目录
+        Directory.CreateDirectory(physicalPath);
+
+        // 创建文件夹记录
+        var folder = new FileItem
+        {
+            Id = Guid.NewGuid().ToString(),
+            Name = sanitizedName,
+            Path = virtualPath,
+            PhysicalPath = physicalPath,
+            Size = 0,
+            IsDirectory = true,
+            ParentId = parentId,
+            OwnerId = currentUser.Id,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
+
+        await _fileRepository.CreateAsync(folder);
+
+        _logger.LogInformation("文件夹创建成功: FolderId={FolderId}, Name={Name}, PhysicalPath={PhysicalPath}", 
+            folder.Id, folder.Name, folder.PhysicalPath);
+
+        return FileItemDto.FromEntity(folder, ThumbnailBaseUrl);
+    }
+
+    #endregion
+
+    #region 重命名
+
+    /// <summary>
+    /// 重命名文件/文件夹
+    /// </summary>
+    public async Task<FileItemDto> RenameAsync(string fileId, string newName)
+    {
+        var currentUser = await GetCurrentUserOrThrowAsync();
+        
+        _logger.LogDebug("重命名: FileId={FileId}, NewName={NewName}", fileId, newName);
+
+        // 清理新名称
+        var sanitizedName = PathHelper.SanitizeFileName(newName);
+        if (string.IsNullOrWhiteSpace(sanitizedName))
+        {
+            throw new ArgumentException("无效的名称", nameof(newName));
+        }
+
+        // 获取文件
+        var file = await _fileRepository.GetByIdAsync(fileId);
+        if (file == null)
+        {
+            throw new FileNotFoundException("文件不存在");
+        }
+
+        // 验证权限
+        if (file.OwnerId != currentUser.Id)
+        {
+            throw new UnauthorizedAccessException("无权操作此文件");
+        }
+
+        // 检查是否在回收站
+        if (file.IsDeleted)
+        {
+            throw new InvalidOperationException("不能重命名回收站中的文件");
+        }
+
+        // 如果名称相同，直接返回
+        if (file.Name == sanitizedName)
+        {
+            return FileItemDto.FromEntity(file, ThumbnailBaseUrl);
+        }
+
+        // 检查新名称是否已存在
+        if (await _fileRepository.ExistsByNameInParentAsync(sanitizedName, file.ParentId, currentUser.Id, fileId))
+        {
+            throw new InvalidOperationException($"'{sanitizedName}' 已存在");
+        }
+
+        // 构建新路径
+        var parentPath = file.ParentId != null 
+            ? (await _fileRepository.GetByIdAsync(file.ParentId))?.Path ?? ""
+            : "";
+        var newVirtualPath = string.IsNullOrEmpty(parentPath) 
+            ? sanitizedName 
+            : $"{parentPath}/{sanitizedName}";
+        var newPhysicalPath = await ToPhysicalPathAsync(newVirtualPath);
+
+        // 移动物理文件/目录
+        await _storageProvider.MoveAsync(file.PhysicalPath, newPhysicalPath);
+
+        // 更新数据库记录
+        var oldPath = file.Path;
+        file.Name = sanitizedName;
+        file.Path = newVirtualPath;
+        file.PhysicalPath = newPhysicalPath;
+        file.UpdatedAt = DateTime.UtcNow;
+
+        await _fileRepository.UpdateAsync(file);
+
+        // 如果是文件夹，需要更新所有子项的路径
+        if (file.IsDirectory)
+        {
+            await UpdateChildrenPathsAsync(file.Id, oldPath, newVirtualPath, currentUser.Id);
+        }
+
+        _logger.LogInformation("重命名成功: FileId={FileId}, OldName -> NewName", fileId);
+
+        return FileItemDto.FromEntity(file, ThumbnailBaseUrl);
+    }
+
+    #endregion
+
+
+    #region 移动和复制
+
+    /// <summary>
+    /// 移动文件/文件夹
+    /// </summary>
+    public async Task MoveAsync(string[] itemIds, string? targetFolderId)
+    {
+        var currentUser = await GetCurrentUserOrThrowAsync();
+        
+        _logger.LogDebug("移动文件: ItemIds={ItemIds}, TargetFolderId={TargetFolderId}", 
+            string.Join(",", itemIds), targetFolderId);
+
+        if (itemIds.Length == 0)
+        {
+            return;
+        }
+
+        // 验证目标文件夹
+        await ValidateParentFolderAsync(targetFolderId, currentUser.Id);
+
+        // 获取目标文件夹路径
+        var targetPath = "";
+        if (targetFolderId != null)
+        {
+            var targetFolder = await _fileRepository.GetByIdAsync(targetFolderId);
+            if (targetFolder == null || !targetFolder.IsDirectory)
+            {
+                throw new InvalidOperationException("目标文件夹不存在");
+            }
+            targetPath = targetFolder.Path;
+        }
+
+        foreach (var itemId in itemIds)
+        {
+            var item = await _fileRepository.GetByIdAsync(itemId);
+            if (item == null || item.OwnerId != currentUser.Id)
+            {
+                _logger.LogWarning("跳过无效或无权限的文件: {ItemId}", itemId);
+                continue;
+            }
+
+            // 不能移动到自身或其子目录
+            if (item.IsDirectory && targetFolderId != null)
+            {
+                var targetAncestors = await _fileRepository.GetBreadcrumbsAsync(targetFolderId);
+                if (targetAncestors.Any(a => a.Id == itemId))
+                {
+                    throw new InvalidOperationException("不能将文件夹移动到其子目录中");
+                }
+            }
+
+            // 检查目标位置是否已存在同名文件，如果存在则自动重命名
+            var newName = item.Name;
+            if (await _fileRepository.ExistsByNameInParentAsync(newName, targetFolderId, currentUser.Id))
+            {
+                newName = await GetUniqueNameAsync(item.Name, targetFolderId, currentUser.Id, item.IsDirectory);
+                _logger.LogDebug("目标位置已存在同名文件，自动重命名为: {NewName}", newName);
+            }
+
+            // 构建新路径
+            var newVirtualPath = string.IsNullOrEmpty(targetPath) 
+                ? newName 
+                : $"{targetPath}/{newName}";
+            var newPhysicalPath = await ToPhysicalPathAsync(newVirtualPath);
+
+            // 移动物理文件
+            await _storageProvider.MoveAsync(item.PhysicalPath, newPhysicalPath);
+
+            // 更新数据库
+            var oldPath = item.Path;
+            item.Name = newName; // 更新文件名（可能已重命名）
+            item.ParentId = targetFolderId;
+            item.Path = newVirtualPath;
+            item.PhysicalPath = newPhysicalPath;
+            item.UpdatedAt = DateTime.UtcNow;
+
+            await _fileRepository.UpdateAsync(item);
+
+            // 如果是文件夹，更新子项路径
+            if (item.IsDirectory)
+            {
+                await UpdateChildrenPathsAsync(item.Id, oldPath, newVirtualPath, currentUser.Id);
+            }
+        }
+
+        _logger.LogInformation("文件移动成功: Count={Count}", itemIds.Length);
+    }
+
+    /// <summary>
+    /// 复制文件/文件夹
+    /// </summary>
+    public async Task CopyAsync(string[] itemIds, string? targetFolderId, IProgress<double>? progress = null)
+    {
+        var currentUser = await GetCurrentUserOrThrowAsync();
+        
+        _logger.LogDebug("复制文件: ItemIds={ItemIds}, TargetFolderId={TargetFolderId}", 
+            string.Join(",", itemIds), targetFolderId);
+
+        if (itemIds.Length == 0)
+        {
+            return;
+        }
+
+        // 验证目标文件夹
+        await ValidateParentFolderAsync(targetFolderId, currentUser.Id);
+
+        // 计算总大小（用于进度报告）
+        long totalSize = 0;
+        long copiedSize = 0;
+        foreach (var itemId in itemIds)
+        {
+            var item = await _fileRepository.GetByIdAsync(itemId);
+            if (item != null && item.OwnerId == currentUser.Id)
+            {
+                totalSize += await CalculateItemSizeAsync(item);
+            }
+        }
+
+        // 检查存储配额
+        await CheckStorageQuotaAsync(currentUser, totalSize);
+
+        // 获取目标文件夹路径
+        var targetPath = "";
+        if (targetFolderId != null)
+        {
+            var targetFolder = await _fileRepository.GetByIdAsync(targetFolderId);
+            if (targetFolder != null)
+            {
+                targetPath = targetFolder.Path;
+            }
+        }
+
+        foreach (var itemId in itemIds)
+        {
+            var item = await _fileRepository.GetByIdAsync(itemId);
+            if (item == null || item.OwnerId != currentUser.Id)
+            {
+                continue;
+            }
+
+            // 复制单个项目
+            var itemProgress = new Progress<double>(p =>
+            {
+                if (progress != null && totalSize > 0)
+                {
+                    var overallProgress = (copiedSize + (item.Size * p / 100)) / totalSize * 100;
+                    progress.Report(overallProgress);
+                }
+            });
+
+            await CopyItemAsync(item, targetFolderId, targetPath, currentUser.Id, itemProgress);
+            copiedSize += item.Size;
+        }
+
+        // 更新存储使用量
+        await UpdateStorageUsedAsync(currentUser.Id);
+
+        _logger.LogInformation("文件复制成功: Count={Count}", itemIds.Length);
+    }
+
+    /// <summary>
+    /// 复制单个文件/文件夹
+    /// </summary>
+    private async Task CopyItemAsync(FileItem item, string? targetFolderId, string targetPath, 
+        string userId, IProgress<double>? progress = null)
+    {
+        // 生成唯一名称
+        var newName = await GenerateUniqueFileNameAsync(item.Name, targetFolderId, userId);
+        var newVirtualPath = string.IsNullOrEmpty(targetPath) 
+            ? newName 
+            : $"{targetPath}/{newName}";
+        var newPhysicalPath = await ToPhysicalPathAsync(newVirtualPath);
+
+        if (item.IsDirectory)
+        {
+            // 创建目录
+            Directory.CreateDirectory(newPhysicalPath);
+
+            // 创建数据库记录
+            var newFolder = new FileItem
+            {
+                Id = Guid.NewGuid().ToString(),
+                Name = newName,
+                Path = newVirtualPath,
+                PhysicalPath = newPhysicalPath,
+                Size = 0,
+                IsDirectory = true,
+                ParentId = targetFolderId,
+                OwnerId = userId,
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            };
+
+            await _fileRepository.CreateAsync(newFolder);
+
+            // 递归复制子项
+            var children = await _fileRepository.GetAllChildrenAsync(item.Id);
+            foreach (var child in children.Where(c => c.ParentId == item.Id))
+            {
+                await CopyItemAsync(child, newFolder.Id, newVirtualPath, userId, null);
+            }
+        }
+        else
+        {
+            // 复制文件
+            await _storageProvider.CopyAsync(item.PhysicalPath, newPhysicalPath, progress);
+
+            // 创建数据库记录
+            var newFile = new FileItem
+            {
+                Id = Guid.NewGuid().ToString(),
+                Name = newName,
+                Path = newVirtualPath,
+                PhysicalPath = newPhysicalPath,
+                Size = item.Size,
+                MimeType = item.MimeType,
+                Extension = item.Extension,
+                IsDirectory = false,
+                ParentId = targetFolderId,
+                OwnerId = userId,
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            };
+
+            await _fileRepository.CreateAsync(newFile);
+        }
+    }
+
+    #endregion
+
+    #region 删除和回收站
+
+    /// <summary>
+    /// 删除文件/文件夹
+    /// </summary>
+    public async Task DeleteAsync(string fileId, bool permanent = false)
+    {
+        await DeleteManyAsync(new[] { fileId }, permanent);
+    }
+
+    /// <summary>
+    /// 批量删除文件/文件夹
+    /// </summary>
+    public async Task DeleteManyAsync(string[] fileIds, bool permanent = false)
+    {
+        var currentUser = await GetCurrentUserOrThrowAsync();
+        
+        _logger.LogDebug("删除文件: FileIds={FileIds}, Permanent={Permanent}", 
+            string.Join(",", fileIds), permanent);
+
+        foreach (var fileId in fileIds)
+        {
+            var file = await _fileRepository.GetByIdAsync(fileId);
+            if (file == null || file.OwnerId != currentUser.Id)
+            {
+                _logger.LogWarning("跳过无效或无权限的文件: {FileId}", fileId);
+                continue;
+            }
+
+            if (permanent || file.IsDeleted)
+            {
+                // 永久删除
+                await PermanentDeleteAsync(file);
+            }
+            else
+            {
+                // 移动到回收站
+                await MoveToRecycleBinAsync(file);
+            }
+        }
+
+        // 更新存储使用量
+        await UpdateStorageUsedAsync(currentUser.Id);
+
+        _logger.LogInformation("文件删除成功: Count={Count}, Permanent={Permanent}", 
+            fileIds.Length, permanent);
+    }
+
+    /// <summary>
+    /// 移动到回收站
+    /// </summary>
+    private async Task MoveToRecycleBinAsync(FileItem file)
+    {
+        // 移动物理文件到系统回收站
+        await _storageProvider.MoveToRecycleBinAsync(file.PhysicalPath);
+
+        // 标记为已删除
+        file.IsDeleted = true;
+        file.DeletedAt = DateTime.UtcNow;
+        file.UpdatedAt = DateTime.UtcNow;
+
+        await _fileRepository.UpdateAsync(file);
+
+        // 如果是文件夹，标记所有子项
+        if (file.IsDirectory)
+        {
+            var children = await _fileRepository.GetAllChildrenAsync(file.Id);
+            foreach (var child in children)
+            {
+                child.IsDeleted = true;
+                child.DeletedAt = DateTime.UtcNow;
+                child.UpdatedAt = DateTime.UtcNow;
+            }
+            await _fileRepository.UpdateManyAsync(children);
+        }
+
+        _logger.LogInformation("文件已移动到回收站: FileId={FileId}", file.Id);
+    }
+
+    /// <summary>
+    /// 永久删除
+    /// </summary>
+    private async Task PermanentDeleteAsync(FileItem file)
+    {
+        // 如果文件还在磁盘上，删除它
+        if (File.Exists(file.PhysicalPath) || Directory.Exists(file.PhysicalPath))
+        {
+            await _storageProvider.DeleteAsync(file.PhysicalPath);
+        }
+
+        // 如果是文件夹，先删除所有子项
+        if (file.IsDirectory)
+        {
+            var children = await _fileRepository.GetAllChildrenAsync(file.Id);
+            var childIds = children.Select(c => c.Id).ToList();
+            if (childIds.Count > 0)
+            {
+                await _fileRepository.DeleteManyAsync(childIds);
+            }
+        }
+
+        // 删除数据库记录
+        await _fileRepository.DeleteAsync(file.Id);
+
+        _logger.LogInformation("文件已永久删除: FileId={FileId}", file.Id);
+    }
+
+    /// <summary>
+    /// 获取回收站文件列表
+    /// </summary>
+    public async Task<PagedResult<FileItemDto>> GetRecycledFilesAsync(int page = 1, int pageSize = 20)
+    {
+        var currentUser = await GetCurrentUserOrThrowAsync();
+        
+        var (items, total) = await _fileRepository.GetRecycledFilesAsync(currentUser.Id, page, pageSize);
+        var itemDtos = items.Select(item => FileItemDto.FromEntity(item, ThumbnailBaseUrl));
+        var pagination = PaginationDto.Create(page, pageSize, total);
+
+        return new PagedResult<FileItemDto>(itemDtos, pagination);
+    }
+
+    /// <summary>
+    /// 从回收站恢复文件
+    /// </summary>
+    public async Task<FileItemDto> RestoreFromRecycleBinAsync(string fileId)
+    {
+        var currentUser = await GetCurrentUserOrThrowAsync();
+        
+        _logger.LogDebug("从回收站恢复: FileId={FileId}", fileId);
+
+        var file = await _fileRepository.GetByIdAsync(fileId);
+        if (file == null || file.OwnerId != currentUser.Id)
+        {
+            throw new FileNotFoundException("文件不存在");
+        }
+
+        if (!file.IsDeleted)
+        {
+            throw new InvalidOperationException("文件不在回收站中");
+        }
+
+        // 从系统回收站恢复
+        await _storageProvider.RestoreFromRecycleBinAsync(file.PhysicalPath);
+
+        // 更新数据库记录
+        file.IsDeleted = false;
+        file.DeletedAt = null;
+        file.UpdatedAt = DateTime.UtcNow;
+
+        await _fileRepository.UpdateAsync(file);
+
+        // 如果是文件夹，恢复所有子项
+        if (file.IsDirectory)
+        {
+            var children = await _fileRepository.GetAllChildrenAsync(file.Id);
+            foreach (var child in children)
+            {
+                child.IsDeleted = false;
+                child.DeletedAt = null;
+                child.UpdatedAt = DateTime.UtcNow;
+            }
+            await _fileRepository.UpdateManyAsync(children);
+        }
+
+        _logger.LogInformation("文件已从回收站恢复: FileId={FileId}", fileId);
+
+        return FileItemDto.FromEntity(file, ThumbnailBaseUrl);
+    }
+
+    /// <summary>
+    /// 清空回收站
+    /// </summary>
+    public async Task EmptyRecycleBinAsync()
+    {
+        var currentUser = await GetCurrentUserOrThrowAsync();
+        
+        _logger.LogDebug("清空回收站: UserId={UserId}", currentUser.Id);
+
+        var (items, _) = await _fileRepository.GetRecycledFilesAsync(currentUser.Id, 1, int.MaxValue);
+        
+        foreach (var item in items)
+        {
+            await PermanentDeleteAsync(item);
+        }
+
+        // 更新存储使用量
+        await UpdateStorageUsedAsync(currentUser.Id);
+
+        _logger.LogInformation("回收站已清空: UserId={UserId}", currentUser.Id);
+    }
+
+    #endregion
+
+    #region 辅助方法
+
+    /// <summary>
+    /// 获取当前用户或抛出异常
+    /// </summary>
+    private async Task<User> GetCurrentUserOrThrowAsync()
+    {
+        var user = await _authService.GetCurrentUserAsync();
+        if (user == null)
+        {
+            throw new UnauthorizedAccessException("用户未登录");
+        }
+        return user;
+    }
+
+    /// <summary>
+    /// 验证父文件夹
+    /// </summary>
+    private async Task ValidateParentFolderAsync(string? parentId, string userId)
+    {
+        if (parentId == null)
+        {
+            return; // 根目录
+        }
+
+        var parent = await _fileRepository.GetByIdAsync(parentId);
+        if (parent == null)
+        {
+            throw new FileNotFoundException("父文件夹不存在");
+        }
+
+        if (parent.OwnerId != userId)
+        {
+            throw new UnauthorizedAccessException("无权访问此文件夹");
+        }
+
+        if (!parent.IsDirectory)
+        {
+            throw new InvalidOperationException("目标不是文件夹");
+        }
+
+        if (parent.IsDeleted)
+        {
+            throw new InvalidOperationException("目标文件夹已被删除");
+        }
+    }
+
+    /// <summary>
+    /// 检查存储配额
+    /// </summary>
+    private async Task CheckStorageQuotaAsync(User user, long additionalSize)
+    {
+        var currentUsed = await _fileRepository.CalculateStorageUsedAsync(user.Id);
+        if (currentUsed + additionalSize > user.StorageQuota)
+        {
+            throw new QuotaExceededException("存储空间不足");
+        }
+    }
+
+    /// <summary>
+    /// 生成唯一文件名
+    /// </summary>
+    private async Task<string> GenerateUniqueFileNameAsync(string fileName, string? parentId, string userId)
+    {
+        return await GetUniqueNameAsync(fileName, parentId, userId, false);
+    }
+
+    /// <summary>
+    /// 获取唯一名称（支持文件和文件夹）
+    /// </summary>
+    private async Task<string> GetUniqueNameAsync(string name, string? parentId, string userId, bool isDirectory)
+    {
+        string baseName, extension;
+        
+        if (isDirectory)
+        {
+            // 文件夹没有扩展名
+            baseName = name;
+            extension = "";
+        }
+        else
+        {
+            baseName = Path.GetFileNameWithoutExtension(name);
+            extension = Path.GetExtension(name);
+        }
+        
+        var newName = name;
+        var counter = 1;
+        const int maxAttempts = 100;
+
+        while (await _fileRepository.ExistsByNameInParentAsync(newName, parentId, userId))
+        {
+            if (counter >= maxAttempts)
+            {
+                // 达到最大尝试次数，使用时间戳确保唯一性
+                var timestamp = DateTime.UtcNow.ToString("yyyyMMddHHmmssfff");
+                var random = Guid.NewGuid().ToString("N")[..6];
+                newName = isDirectory 
+                    ? $"{baseName}_{timestamp}_{random}"
+                    : $"{baseName}_{timestamp}_{random}{extension}";
+                break;
+            }
+            newName = isDirectory 
+                ? $"{baseName} ({counter})"
+                : $"{baseName} ({counter}){extension}";
+            counter++;
+        }
+
+        return newName;
+    }
+
+    /// <summary>
+    /// 生成带时间戳的唯一文件名（用于并发冲突时）
+    /// </summary>
+    private static string GenerateTimestampedFileName(string fileName)
+    {
+        var baseName = Path.GetFileNameWithoutExtension(fileName);
+        var extension = Path.GetExtension(fileName);
+        var timestamp = DateTime.UtcNow.ToString("yyyyMMddHHmmssfff");
+        var random = Guid.NewGuid().ToString("N")[..6]; // 添加随机后缀确保唯一性
+        return $"{baseName}_{timestamp}_{random}{extension}";
+    }
+
+    /// <summary>
+    /// 构建虚拟路径
+    /// </summary>
+    private async Task<string> BuildVirtualPathAsync(string fileName, string? parentId, string userId)
+    {
+        if (parentId == null)
+        {
+            return fileName;
+        }
+
+        var parent = await _fileRepository.GetByIdAsync(parentId);
+        if (parent == null)
+        {
+            return fileName;
+        }
+
+        return $"{parent.Path}/{fileName}";
+    }
+
+    /// <summary>
+    /// 获取配置的根目录路径
+    /// </summary>
+    private async Task<string> GetConfiguredRootDirectoryAsync()
+    {
+        var rootDirConfig = await _settingsService.GetRootDirectoryAsync();
+        if (!rootDirConfig.IsConfigured || string.IsNullOrEmpty(rootDirConfig.Path))
+        {
+            // 如果未配置，使用默认的 StorageRoot
+            return PathHelper.StorageRoot;
+        }
+        return rootDirConfig.Path;
+    }
+
+    /// <summary>
+    /// 将虚拟路径转换为物理路径（使用配置的根目录）
+    /// </summary>
+    private async Task<string> ToPhysicalPathAsync(string virtualPath)
+    {
+        var rootDir = await GetConfiguredRootDirectoryAsync();
+        
+        // 安全检查: 防止目录遍历攻击
+        if (PathHelper.ContainsPathTraversal(virtualPath))
+        {
+            throw new System.Security.SecurityException("检测到目录遍历攻击");
+        }
+
+        var normalized = virtualPath.TrimStart('/').TrimStart('\\');
+        var fullPath = Path.GetFullPath(Path.Combine(rootDir, normalized));
+
+        // 确保路径在根目录内
+        var normalizedRoot = Path.GetFullPath(rootDir);
+        if (!fullPath.StartsWith(normalizedRoot, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new System.Security.SecurityException("路径超出根目录范围");
+        }
+
+        return fullPath;
+    }
+
+    /// <summary>
+    /// 更新子项路径
+    /// </summary>
+    private async Task UpdateChildrenPathsAsync(string folderId, string oldPath, string newPath, string userId)
+    {
+        var children = await _fileRepository.GetAllChildrenAsync(folderId);
+        var rootDir = await GetConfiguredRootDirectoryAsync();
+        
+        foreach (var child in children)
+        {
+            // 更新虚拟路径
+            child.Path = child.Path.Replace(oldPath, newPath);
+            
+            // 更新物理路径（使用配置的根目录）
+            var normalized = child.Path.TrimStart('/').TrimStart('\\');
+            child.PhysicalPath = Path.GetFullPath(Path.Combine(rootDir, normalized));
+            child.UpdatedAt = DateTime.UtcNow;
+        }
+
+        await _fileRepository.UpdateManyAsync(children);
+    }
+
+    /// <summary>
+    /// 计算项目大小（包括子项）
+    /// </summary>
+    private async Task<long> CalculateItemSizeAsync(FileItem item)
+    {
+        if (!item.IsDirectory)
+        {
+            return item.Size;
+        }
+
+        var children = await _fileRepository.GetAllChildrenAsync(item.Id);
+        return children.Sum(c => c.Size);
+    }
+
+    /// <summary>
+    /// 更新用户存储使用量
+    /// </summary>
+    private async Task UpdateStorageUsedAsync(string userId)
+    {
+        var used = await _fileRepository.CalculateStorageUsedAsync(userId);
+        var user = await _userRepository.GetByIdAsync(userId);
+        if (user != null)
+        {
+            user.StorageUsed = used;
+            user.UpdatedAt = DateTime.UtcNow;
+            await _userRepository.UpdateAsync(user);
+        }
+    }
+
+    #endregion
+
+    #region 文件预览
+
+    /// <summary>
+    /// 支持预览的 MIME 类型
+    /// </summary>
+    private static readonly HashSet<string> PreviewableMimeTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        // 图片
+        "image/jpeg", "image/png", "image/gif", "image/webp", "image/svg+xml", "image/bmp",
+        // 视频
+        "video/mp4", "video/webm", "video/ogg", "video/quicktime",
+        // 音频
+        "audio/mpeg", "audio/ogg", "audio/wav", "audio/webm",
+        // 文档
+        "application/pdf",
+        // 文本
+        "text/plain", "text/html", "text/css", "text/javascript", "text/markdown",
+        "application/json", "application/xml", "text/xml"
+    };
+
+    /// <summary>
+    /// 支持缩略图的 MIME 类型
+    /// </summary>
+    private static readonly HashSet<string> ThumbnailableMimeTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "image/jpeg", "image/png", "image/gif", "image/webp", "image/bmp"
+    };
+
+    /// <summary>
+    /// 获取文件预览流
+    /// </summary>
+    public async Task<FilePreviewResult> GetPreviewAsync(string fileId)
+    {
+        var currentUser = await GetCurrentUserOrThrowAsync();
+        
+        _logger.LogDebug("获取文件预览: FileId={FileId}, UserId={UserId}", fileId, currentUser.Id);
+
+        var file = await _fileRepository.GetByIdAsync(fileId);
+        if (file == null)
+        {
+            _logger.LogWarning("文件预览失败: 文件记录不存在, FileId={FileId}", fileId);
+            throw new FileNotFoundException("文件不存在");
+        }
+
+        _logger.LogDebug("文件预览: 找到文件记录, Name={Name}, PhysicalPath={PhysicalPath}", 
+            file.Name, file.PhysicalPath);
+
+        // 验证权限
+        if (file.OwnerId != currentUser.Id)
+        {
+            throw new UnauthorizedAccessException("无权访问此文件");
+        }
+
+        // 不能预览文件夹
+        if (file.IsDirectory)
+        {
+            throw new InvalidOperationException("不能预览文件夹");
+        }
+
+        // 检查文件是否在回收站
+        if (file.IsDeleted)
+        {
+            throw new InvalidOperationException("文件已被删除");
+        }
+
+        // 检查物理文件是否存在
+        if (!File.Exists(file.PhysicalPath))
+        {
+            _logger.LogWarning("文件预览失败: 物理文件不存在, FileId={FileId}, PhysicalPath={PhysicalPath}", 
+                fileId, file.PhysicalPath);
+            throw new FileNotFoundException($"物理文件不存在: {file.PhysicalPath}");
+        }
+
+        // 检查文件是否支持预览
+        var mimeType = file.MimeType ?? "application/octet-stream";
+        if (!IsPreviewable(mimeType))
+        {
+            throw new InvalidOperationException($"不支持预览此类型的文件: {mimeType}");
+        }
+
+        // 读取文件流
+        var stream = await _storageProvider.ReadAsync(file.PhysicalPath);
+
+        _logger.LogInformation("文件预览开始: FileId={FileId}, FileName={FileName}, MimeType={MimeType}", 
+            fileId, file.Name, mimeType);
+
+        return new FilePreviewResult(stream, file.Name, mimeType, file.Size, SupportsRangeRequests: true);
+    }
+
+    /// <summary>
+    /// 获取文件缩略图
+    /// </summary>
+    public async Task<ThumbnailResult> GetThumbnailAsync(string fileId, int width = 200, int height = 200)
+    {
+        var currentUser = await GetCurrentUserOrThrowAsync();
+        
+        _logger.LogDebug("获取文件缩略图: FileId={FileId}, Width={Width}, Height={Height}, UserId={UserId}", 
+            fileId, width, height, currentUser.Id);
+
+        var file = await _fileRepository.GetByIdAsync(fileId);
+        if (file == null)
+        {
+            _logger.LogWarning("缩略图请求失败 - 文件不存在: FileId={FileId}", fileId);
+            throw new FileNotFoundException("文件不存在");
+        }
+        
+        _logger.LogDebug("找到文件: FileId={FileId}, OwnerId={OwnerId}, PhysicalPath={PhysicalPath}", 
+            file.Id, file.OwnerId, file.PhysicalPath);
+
+        // 验证权限
+        if (file.OwnerId != currentUser.Id)
+        {
+            _logger.LogWarning("缩略图请求失败 - 权限不足: FileId={FileId}, FileOwnerId={FileOwnerId}, CurrentUserId={CurrentUserId}", 
+                fileId, file.OwnerId, currentUser.Id);
+            throw new UnauthorizedAccessException("无权访问此文件");
+        }
+
+        // 不能获取文件夹的缩略图
+        if (file.IsDirectory)
+        {
+            throw new InvalidOperationException("文件夹没有缩略图");
+        }
+
+        // 检查文件是否在回收站
+        if (file.IsDeleted)
+        {
+            throw new InvalidOperationException("文件已被删除");
+        }
+
+        // 检查文件是否支持缩略图
+        var mimeType = file.MimeType ?? "application/octet-stream";
+        if (!IsThumbnailable(mimeType))
+        {
+            throw new InvalidOperationException($"不支持生成此类型文件的缩略图: {mimeType}");
+        }
+
+        // 限制缩略图尺寸
+        width = Math.Clamp(width, 50, 800);
+        height = Math.Clamp(height, 50, 800);
+
+        // 检查是否已有缓存的缩略图
+        var thumbnailPath = GetThumbnailCachePath(file.Id, width, height);
+        if (File.Exists(thumbnailPath))
+        {
+            var cachedStream = new FileStream(thumbnailPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            var cachedSize = new FileInfo(thumbnailPath).Length;
+            return new ThumbnailResult(cachedStream, "image/jpeg", cachedSize);
+        }
+
+        // 生成缩略图
+        var thumbnailStream = await GenerateThumbnailAsync(file.PhysicalPath, width, height);
+        
+        // 缓存缩略图
+        await CacheThumbnailAsync(thumbnailPath, thumbnailStream);
+        thumbnailStream.Position = 0;
+
+        _logger.LogInformation("缩略图生成成功: FileId={FileId}, Size={Width}x{Height}", 
+            fileId, width, height);
+
+        return new ThumbnailResult(thumbnailStream, "image/jpeg", thumbnailStream.Length);
+    }
+
+    /// <summary>
+    /// 检查文件是否支持预览
+    /// </summary>
+    private static bool IsPreviewable(string mimeType)
+    {
+        return PreviewableMimeTypes.Contains(mimeType);
+    }
+
+    /// <summary>
+    /// 检查文件是否支持缩略图
+    /// </summary>
+    private static bool IsThumbnailable(string mimeType)
+    {
+        return ThumbnailableMimeTypes.Contains(mimeType);
+    }
+
+    /// <summary>
+    /// 获取缩略图缓存路径
+    /// </summary>
+    private static string GetThumbnailCachePath(string fileId, int width, int height)
+    {
+        var cacheDir = Path.Combine(Path.GetTempPath(), "nexus-thumbnails");
+        Directory.CreateDirectory(cacheDir);
+        return Path.Combine(cacheDir, $"{fileId}_{width}x{height}.jpg");
+    }
+
+    /// <summary>
+    /// 生成缩略图（使用 ImageSharp）
+    /// </summary>
+    private async Task<MemoryStream> GenerateThumbnailAsync(string sourcePath, int width, int height)
+    {
+        var outputStream = new MemoryStream();
+
+        try
+        {
+            // 使用 ImageSharp 生成缩略图
+            using var image = await SixLabors.ImageSharp.Image.LoadAsync(sourcePath);
+            
+            // 计算缩放比例，保持宽高比
+            var ratioX = (double)width / image.Width;
+            var ratioY = (double)height / image.Height;
+            var ratio = Math.Min(ratioX, ratioY);
+
+            var newWidth = (int)(image.Width * ratio);
+            var newHeight = (int)(image.Height * ratio);
+
+            // 调整图片大小
+            image.Mutate(x => x.Resize(newWidth, newHeight));
+
+            // 保存为 JPEG 格式
+            var encoder = new JpegEncoder
+            {
+                Quality = 85
+            };
+            await image.SaveAsync(outputStream, encoder);
+            outputStream.Position = 0;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "使用 ImageSharp 生成缩略图失败，返回原始图片");
+            
+            // 后备方案：直接返回原始图片流
+            outputStream.Dispose();
+            outputStream = new MemoryStream();
+            
+            await using var fallbackStream = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            await fallbackStream.CopyToAsync(outputStream);
+            outputStream.Position = 0;
+        }
+
+        return outputStream;
+    }
+
+    /// <summary>
+    /// 缓存缩略图
+    /// </summary>
+    private static async Task CacheThumbnailAsync(string cachePath, Stream thumbnailStream)
+    {
+        try
+        {
+            var directory = Path.GetDirectoryName(cachePath);
+            if (!string.IsNullOrEmpty(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            await using var fileStream = new FileStream(cachePath, FileMode.Create, FileAccess.Write, FileShare.None);
+            thumbnailStream.Position = 0;
+            await thumbnailStream.CopyToAsync(fileStream);
+        }
+        catch (Exception)
+        {
+            // 缓存失败不影响主流程
+        }
+    }
+
+    #endregion
+
+    #region 批量操作
+
+    /// <summary>
+    /// 批量下载文件（打包为 ZIP）
+    /// </summary>
+    public async Task<BatchDownloadResult> BatchDownloadAsync(List<string> fileIds)
+    {
+        var currentUser = await GetCurrentUserOrThrowAsync();
+        
+        _logger.LogDebug("批量下载文件: FileIds={FileIds}, UserId={UserId}", 
+            string.Join(",", fileIds), currentUser.Id);
+
+        if (fileIds == null || fileIds.Count == 0)
+        {
+            throw new ArgumentException("请选择要下载的文件");
+        }
+
+        // 创建内存流用于 ZIP 文件
+        var zipStream = new MemoryStream();
+        
+        using (var archive = new System.IO.Compression.ZipArchive(zipStream, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+        {
+            var processedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            
+            foreach (var fileId in fileIds)
+            {
+                try
+                {
+                    var file = await _fileRepository.GetByIdAsync(fileId);
+                    if (file == null || file.OwnerId != currentUser.Id)
+                    {
+                        _logger.LogWarning("跳过无效或无权限的文件: {FileId}", fileId);
+                        continue;
+                    }
+
+                    if (file.IsDeleted)
+                    {
+                        _logger.LogWarning("跳过已删除的文件: {FileId}", fileId);
+                        continue;
+                    }
+
+                    if (file.IsDirectory)
+                    {
+                        // 递归添加文件夹内容
+                        await AddFolderToZipAsync(archive, file, file.Name, processedPaths, currentUser.Id);
+                    }
+                    else
+                    {
+                        // 添加单个文件
+                        await AddFileToZipAsync(archive, file, file.Name, processedPaths);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "添加文件到 ZIP 失败: {FileId}", fileId);
+                }
+            }
+        }
+
+        zipStream.Position = 0;
+        
+        // 生成 ZIP 文件名
+        var zipFileName = $"nexus-download-{DateTime.UtcNow:yyyyMMdd-HHmmss}.zip";
+
+        _logger.LogInformation("批量下载 ZIP 创建成功: FileName={FileName}, Size={Size}", 
+            zipFileName, zipStream.Length);
+
+        return new BatchDownloadResult(zipStream, zipFileName, "application/zip", zipStream.Length);
+    }
+
+    /// <summary>
+    /// 将文件夹递归添加到 ZIP
+    /// </summary>
+    private async Task AddFolderToZipAsync(
+        System.IO.Compression.ZipArchive archive, 
+        FileItem folder, 
+        string basePath,
+        HashSet<string> processedPaths,
+        string userId)
+    {
+        // 获取文件夹下的所有子项
+        var children = await _fileRepository.GetChildrenAsync(folder.Id, userId);
+        
+        foreach (var child in children)
+        {
+            if (child.IsDeleted) continue;
+            
+            var entryPath = $"{basePath}/{child.Name}";
+            
+            if (child.IsDirectory)
+            {
+                // 递归处理子文件夹
+                await AddFolderToZipAsync(archive, child, entryPath, processedPaths, userId);
+            }
+            else
+            {
+                // 添加文件
+                await AddFileToZipAsync(archive, child, entryPath, processedPaths);
+            }
+        }
+    }
+
+    /// <summary>
+    /// 将单个文件添加到 ZIP
+    /// </summary>
+    private async Task AddFileToZipAsync(
+        System.IO.Compression.ZipArchive archive, 
+        FileItem file, 
+        string entryPath,
+        HashSet<string> processedPaths)
+    {
+        // 避免重复添加
+        if (processedPaths.Contains(entryPath))
+        {
+            return;
+        }
+        processedPaths.Add(entryPath);
+
+        // 检查物理文件是否存在
+        if (!File.Exists(file.PhysicalPath))
+        {
+            _logger.LogWarning("物理文件不存在: {PhysicalPath}", file.PhysicalPath);
+            return;
+        }
+
+        // 创建 ZIP 条目
+        var entry = archive.CreateEntry(entryPath, System.IO.Compression.CompressionLevel.Optimal);
+        
+        await using var entryStream = entry.Open();
+        await using var fileStream = new FileStream(file.PhysicalPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        await fileStream.CopyToAsync(entryStream);
+    }
+
+    /// <summary>
+    /// 批量删除文件/文件夹
+    /// </summary>
+    public async Task<BatchOperationResult> BatchDeleteAsync(List<string> fileIds, bool permanent = false)
+    {
+        var currentUser = await GetCurrentUserOrThrowAsync();
+        
+        _logger.LogDebug("批量删除文件: FileIds={FileIds}, Permanent={Permanent}, UserId={UserId}", 
+            string.Join(",", fileIds), permanent, currentUser.Id);
+
+        if (fileIds == null || fileIds.Count == 0)
+        {
+            throw new ArgumentException("请选择要删除的文件");
+        }
+
+        var successCount = 0;
+        var errors = new List<BatchOperationError>();
+
+        foreach (var fileId in fileIds)
+        {
+            try
+            {
+                var file = await _fileRepository.GetByIdAsync(fileId);
+                if (file == null)
+                {
+                    errors.Add(new BatchOperationError(fileId, null, "FILE_NOT_FOUND", "文件不存在"));
+                    continue;
+                }
+
+                if (file.OwnerId != currentUser.Id)
+                {
+                    errors.Add(new BatchOperationError(fileId, file.Name, "ACCESS_DENIED", "无权操作此文件"));
+                    continue;
+                }
+
+                if (permanent || file.IsDeleted)
+                {
+                    // 永久删除
+                    await PermanentDeleteAsync(file);
+                }
+                else
+                {
+                    // 移动到回收站
+                    await MoveToRecycleBinAsync(file);
+                }
+
+                successCount++;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "删除文件失败: {FileId}", fileId);
+                var file = await _fileRepository.GetByIdAsync(fileId);
+                errors.Add(new BatchOperationError(fileId, file?.Name, "DELETE_FAILED", ex.Message));
+            }
+        }
+
+        // 更新存储使用量
+        await UpdateStorageUsedAsync(currentUser.Id);
+
+        var message = permanent ? "批量永久删除完成" : "批量删除完成（已移动到回收站）";
+        _logger.LogInformation("{Message}: Success={Success}, Failed={Failed}", 
+            message, successCount, errors.Count);
+
+        return new BatchOperationResult(successCount, errors.Count, errors);
+    }
+
+    /// <summary>
+    /// 批量移动文件/文件夹
+    /// </summary>
+    public async Task<BatchOperationResult> BatchMoveAsync(List<string> fileIds, string? targetFolderId)
+    {
+        var currentUser = await GetCurrentUserOrThrowAsync();
+        
+        _logger.LogDebug("批量移动文件: FileIds={FileIds}, TargetFolderId={TargetFolderId}, UserId={UserId}", 
+            string.Join(",", fileIds), targetFolderId, currentUser.Id);
+
+        if (fileIds == null || fileIds.Count == 0)
+        {
+            throw new ArgumentException("请选择要移动的文件");
+        }
+
+        // 验证目标文件夹
+        await ValidateParentFolderAsync(targetFolderId, currentUser.Id);
+
+        // 获取目标文件夹路径
+        var targetPath = "";
+        if (targetFolderId != null)
+        {
+            var targetFolder = await _fileRepository.GetByIdAsync(targetFolderId);
+            if (targetFolder == null || !targetFolder.IsDirectory)
+            {
+                throw new InvalidOperationException("目标文件夹不存在");
+            }
+            targetPath = targetFolder.Path;
+        }
+
+        var successCount = 0;
+        var errors = new List<BatchOperationError>();
+
+        foreach (var fileId in fileIds)
+        {
+            try
+            {
+                var item = await _fileRepository.GetByIdAsync(fileId);
+                if (item == null)
+                {
+                    errors.Add(new BatchOperationError(fileId, null, "FILE_NOT_FOUND", "文件不存在"));
+                    continue;
+                }
+
+                if (item.OwnerId != currentUser.Id)
+                {
+                    errors.Add(new BatchOperationError(fileId, item.Name, "ACCESS_DENIED", "无权操作此文件"));
+                    continue;
+                }
+
+                if (item.IsDeleted)
+                {
+                    errors.Add(new BatchOperationError(fileId, item.Name, "FILE_DELETED", "文件已被删除"));
+                    continue;
+                }
+
+                // 不能移动到自身或其子目录
+                if (item.IsDirectory && targetFolderId != null)
+                {
+                    var targetAncestors = await _fileRepository.GetBreadcrumbsAsync(targetFolderId);
+                    if (targetAncestors.Any(a => a.Id == fileId))
+                    {
+                        errors.Add(new BatchOperationError(fileId, item.Name, "INVALID_TARGET", "不能将文件夹移动到其子目录中"));
+                        continue;
+                    }
+                }
+
+                // 检查目标位置是否已存在同名文件
+                if (await _fileRepository.ExistsByNameInParentAsync(item.Name, targetFolderId, currentUser.Id))
+                {
+                    errors.Add(new BatchOperationError(fileId, item.Name, "NAME_EXISTS", $"目标位置已存在 '{item.Name}'"));
+                    continue;
+                }
+
+                // 构建新路径
+                var newVirtualPath = string.IsNullOrEmpty(targetPath) 
+                    ? item.Name 
+                    : $"{targetPath}/{item.Name}";
+                var newPhysicalPath = PathHelper.ToPhysicalPath(newVirtualPath, currentUser.Id);
+
+                // 移动物理文件
+                await _storageProvider.MoveAsync(item.PhysicalPath, newPhysicalPath);
+
+                // 更新数据库
+                var oldPath = item.Path;
+                item.ParentId = targetFolderId;
+                item.Path = newVirtualPath;
+                item.PhysicalPath = newPhysicalPath;
+                item.UpdatedAt = DateTime.UtcNow;
+
+                await _fileRepository.UpdateAsync(item);
+
+                // 如果是文件夹，更新子项路径
+                if (item.IsDirectory)
+                {
+                    await UpdateChildrenPathsAsync(item.Id, oldPath, newVirtualPath, currentUser.Id);
+                }
+
+                successCount++;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "移动文件失败: {FileId}", fileId);
+                var file = await _fileRepository.GetByIdAsync(fileId);
+                errors.Add(new BatchOperationError(fileId, file?.Name, "MOVE_FAILED", ex.Message));
+            }
+        }
+
+        _logger.LogInformation("批量移动完成: Success={Success}, Failed={Failed}", 
+            successCount, errors.Count);
+
+        return new BatchOperationResult(successCount, errors.Count, errors);
+    }
+
+    /// <summary>
+    /// 批量复制文件/文件夹
+    /// </summary>
+    public async Task<BatchOperationResult> BatchCopyAsync(List<string> fileIds, string? targetFolderId)
+    {
+        var currentUser = await GetCurrentUserOrThrowAsync();
+        
+        _logger.LogDebug("批量复制文件: FileIds={FileIds}, TargetFolderId={TargetFolderId}, UserId={UserId}", 
+            string.Join(",", fileIds), targetFolderId, currentUser.Id);
+
+        if (fileIds == null || fileIds.Count == 0)
+        {
+            throw new ArgumentException("请选择要复制的文件");
+        }
+
+        // 验证目标文件夹
+        await ValidateParentFolderAsync(targetFolderId, currentUser.Id);
+
+        // 计算总大小并检查配额
+        long totalSize = 0;
+        foreach (var fileId in fileIds)
+        {
+            var item = await _fileRepository.GetByIdAsync(fileId);
+            if (item != null && item.OwnerId == currentUser.Id && !item.IsDeleted)
+            {
+                totalSize += await CalculateItemSizeAsync(item);
+            }
+        }
+        await CheckStorageQuotaAsync(currentUser, totalSize);
+
+        // 获取目标文件夹路径
+        var targetPath = "";
+        if (targetFolderId != null)
+        {
+            var targetFolder = await _fileRepository.GetByIdAsync(targetFolderId);
+            if (targetFolder != null)
+            {
+                targetPath = targetFolder.Path;
+            }
+        }
+
+        var successCount = 0;
+        var errors = new List<BatchOperationError>();
+
+        foreach (var fileId in fileIds)
+        {
+            try
+            {
+                var item = await _fileRepository.GetByIdAsync(fileId);
+                if (item == null)
+                {
+                    errors.Add(new BatchOperationError(fileId, null, "FILE_NOT_FOUND", "文件不存在"));
+                    continue;
+                }
+
+                if (item.OwnerId != currentUser.Id)
+                {
+                    errors.Add(new BatchOperationError(fileId, item.Name, "ACCESS_DENIED", "无权操作此文件"));
+                    continue;
+                }
+
+                if (item.IsDeleted)
+                {
+                    errors.Add(new BatchOperationError(fileId, item.Name, "FILE_DELETED", "文件已被删除"));
+                    continue;
+                }
+
+                // 复制单个项目
+                await CopyItemAsync(item, targetFolderId, targetPath, currentUser.Id, null);
+                successCount++;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "复制文件失败: {FileId}", fileId);
+                var file = await _fileRepository.GetByIdAsync(fileId);
+                errors.Add(new BatchOperationError(fileId, file?.Name, "COPY_FAILED", ex.Message));
+            }
+        }
+
+        // 更新存储使用量
+        await UpdateStorageUsedAsync(currentUser.Id);
+
+        _logger.LogInformation("批量复制完成: Success={Success}, Failed={Failed}", 
+            successCount, errors.Count);
+
+        return new BatchOperationResult(successCount, errors.Count, errors);
+    }
+
+    #endregion
+}

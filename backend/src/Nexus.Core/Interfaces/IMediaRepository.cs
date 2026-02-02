@@ -1,0 +1,108 @@
+using Nexus.Core.Entities;
+
+namespace Nexus.Core.Interfaces;
+
+/// <summary>
+/// 媒体仓储接口
+/// </summary>
+public partial interface IMediaRepository
+{
+    /// <summary>
+    /// 根据文件 ID 获取媒体元数据
+    /// </summary>
+    Task<MediaMetadata?> GetByFileIdAsync(string fileId);
+
+    /// <summary>
+    /// 获取照片列表（分页）
+    /// </summary>
+    Task<(IEnumerable<MediaMetadata> Items, int Total)> GetPhotosAsync(
+        string ownerId,
+        string? albumId,
+        DateTime? startDate,
+        DateTime? endDate,
+        string? personId,
+        int page,
+        int pageSize);
+
+    /// <summary>
+    /// 获取视频列表（分页）
+    /// </summary>
+    Task<(IEnumerable<MediaMetadata> Items, int Total)> GetVideosAsync(
+        string ownerId,
+        int page,
+        int pageSize);
+
+    /// <summary>
+    /// 获取按日期分组的照片
+    /// </summary>
+    Task<IEnumerable<(DateTime Date, IEnumerable<MediaMetadata> Photos)>> GetPhotosByDateAsync(
+        string ownerId,
+        DateTime? startDate,
+        DateTime? endDate);
+
+    /// <summary>
+    /// 创建媒体元数据
+    /// </summary>
+    Task<MediaMetadata> CreateAsync(MediaMetadata metadata);
+
+    /// <summary>
+    /// 更新媒体元数据
+    /// </summary>
+    Task UpdateAsync(MediaMetadata metadata);
+
+    /// <summary>
+    /// 删除媒体元数据
+    /// </summary>
+    Task DeleteAsync(string id);
+
+    /// <summary>
+    /// 根据文件 ID 删除媒体元数据
+    /// </summary>
+    Task DeleteByFileIdAsync(string fileId);
+
+    /// <summary>
+    /// 获取未处理的媒体文件
+    /// </summary>
+    Task<IEnumerable<MediaMetadata>> GetUnprocessedAsync(int limit = 100);
+
+    /// <summary>
+    /// 标记为已处理
+    /// </summary>
+    Task MarkAsProcessedAsync(string id);
+}
+
+
+#region 媒体目录管理
+
+/// <summary>
+/// 媒体目录仓储接口扩展
+/// </summary>
+public partial interface IMediaRepository
+{
+    /// <summary>
+    /// 获取用户的媒体目录列表
+    /// </summary>
+    Task<List<MediaDirectory>> GetMediaDirectoriesAsync(string userId);
+
+    /// <summary>
+    /// 根据 ID 获取媒体目录
+    /// </summary>
+    Task<MediaDirectory?> GetMediaDirectoryByIdAsync(string id);
+
+    /// <summary>
+    /// 添加媒体目录
+    /// </summary>
+    Task AddMediaDirectoryAsync(MediaDirectory directory);
+
+    /// <summary>
+    /// 更新媒体目录
+    /// </summary>
+    Task UpdateMediaDirectoryAsync(MediaDirectory directory);
+
+    /// <summary>
+    /// 删除媒体目录
+    /// </summary>
+    Task DeleteMediaDirectoryAsync(string id);
+}
+
+#endregion

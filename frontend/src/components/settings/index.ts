@@ -1,0 +1,8 @@
+/**
+ * 设置组件导出
+ */
+
+export { SystemConfigPanel } from "./SystemConfigPanel";
+export { SecuritySettingsPanel } from "./SecuritySettingsPanel";
+export { NotificationSettingsPanel } from "./NotificationSettingsPanel";
+export { UserPreferencesPanel } from "./UserPreferencesPanel";

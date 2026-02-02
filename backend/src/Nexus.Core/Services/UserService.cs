@@ -1,0 +1,791 @@
+using System.Security.Claims;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
+using Nexus.Core.DTOs;
+using Nexus.Core.Entities;
+using Nexus.Core.Exceptions;
+using Nexus.Core.Interfaces;
+
+namespace Nexus.Core.Services;
+
+/// <summary>
+/// 用户管理服务实现
+/// 提供用户 CRUD、角色权限检查、存储配额管理等功能
+/// </summary>
+public class UserService : IUserService
+{
+    private readonly IUserRepository _userRepository;
+    private readonly IFileRepository _fileRepository;
+    private readonly IHttpContextAccessor _httpContextAccessor;
+    private readonly ILogger<UserService> _logger;
+
+    // 密码强度正则：至少8字符，包含大小写字母和数字
+    private static readonly Regex PasswordRegex = new(
+        @"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$",
+        RegexOptions.Compiled);
+
+    // 默认存储配额：10GB
+    private const long DefaultStorageQuota = 10L * 1024 * 1024 * 1024;
+
+    public UserService(
+        IUserRepository userRepository,
+        IFileRepository fileRepository,
+        IHttpContextAccessor httpContextAccessor,
+        ILogger<UserService> logger)
+    {
+        _userRepository = userRepository;
+        _fileRepository = fileRepository;
+        _httpContextAccessor = httpContextAccessor;
+        _logger = logger;
+    }
+
+    #region 用户 CRUD 操作
+
+    /// <summary>
+    /// 获取用户列表（分页）
+    /// </summary>
+    public async Task<UserListResponse> GetUsersAsync(GetUsersRequest request)
+    {
+        _logger.LogInformation("获取用户列表: Page={Page}, PageSize={PageSize}, Search={Search}",
+            request.Page, request.PageSize, request.Search);
+
+        // 验证当前用户是否为管理员
+        await EnsureAdminAsync();
+
+        var (users, total) = await _userRepository.GetAllAsync(
+            request.Page,
+            request.PageSize,
+            request.Search);
+
+        // 根据角色和状态过滤
+        var filteredUsers = users.AsEnumerable();
+
+        if (!string.IsNullOrEmpty(request.Role))
+        {
+            if (Enum.TryParse<UserRole>(request.Role, ignoreCase: true, out var role))
+            {
+                filteredUsers = filteredUsers.Where(u => u.Role == role);
+            }
+        }
+
+        if (request.IsActive.HasValue)
+        {
+            filteredUsers = filteredUsers.Where(u => u.IsActive == request.IsActive.Value);
+        }
+
+        var items = filteredUsers.Select(UserListItemDto.FromEntity).ToList();
+        var totalPages = (int)Math.Ceiling((double)total / request.PageSize);
+
+        return new UserListResponse(items, total, request.Page, request.PageSize, totalPages);
+    }
+
+    /// <summary>
+    /// 根据 ID 获取用户详情
+    /// </summary>
+    public async Task<UserDetailDto> GetUserByIdAsync(string userId)
+    {
+        _logger.LogInformation("获取用户详情: UserId={UserId}", userId);
+
+        var user = await _userRepository.GetByIdAsync(userId);
+        if (user == null)
+        {
+            throw new UserNotFoundException();
+        }
+
+        // 检查权限：管理员可以查看任何用户，普通用户只能查看自己
+        var currentUserId = GetCurrentUserId();
+        var isAdmin = await IsCurrentUserAdminAsync();
+
+        if (!isAdmin && currentUserId != userId)
+        {
+            throw new PermissionDeniedException("无权查看其他用户信息");
+        }
+
+        return UserDetailDto.FromEntity(user);
+    }
+
+    /// <summary>
+    /// 获取当前登录用户信息
+    /// </summary>
+    public async Task<UserDetailDto> GetCurrentUserAsync()
+    {
+        var userId = GetCurrentUserId();
+        if (string.IsNullOrEmpty(userId))
+        {
+            throw new UnauthorizedException("用户未登录");
+        }
+
+        var user = await _userRepository.GetByIdAsync(userId);
+        if (user == null)
+        {
+            throw new UserNotFoundException();
+        }
+
+        return UserDetailDto.FromEntity(user);
+    }
+
+    /// <summary>
+    /// 创建新用户（管理员操作）
+    /// </summary>
+    public async Task<UserDetailDto> CreateUserAsync(CreateUserRequest request)
+    {
+        _logger.LogInformation("创建用户: Username={Username}, Email={Email}, Role={Role}",
+            request.Username, request.Email, request.Role);
+
+        // 验证当前用户是否为管理员
+        await EnsureAdminAsync();
+
+        // 验证密码强度
+        ValidatePasswordStrength(request.Password);
+
+        // 验证角色
+        if (!Enum.TryParse<UserRole>(request.Role, ignoreCase: true, out var role))
+        {
+            throw new InvalidRoleException(request.Role);
+        }
+
+        // 检查用户名是否已存在
+        if (await _userRepository.ExistsByUsernameAsync(request.Username))
+        {
+            throw new UsernameExistsException();
+        }
+
+        // 检查邮箱是否已存在
+        if (await _userRepository.ExistsByEmailAsync(request.Email))
+        {
+            throw new EmailExistsException();
+        }
+
+        // 创建用户
+        var user = new User
+        {
+            Id = Guid.NewGuid().ToString(),
+            Username = request.Username,
+            Email = request.Email.ToLowerInvariant(),
+            PasswordHash = HashPassword(request.Password),
+            Role = role,
+            StorageQuota = request.StorageQuota ?? DefaultStorageQuota,
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
+
+        await _userRepository.CreateAsync(user);
+
+        _logger.LogInformation("用户创建成功: UserId={UserId}, Username={Username}",
+            user.Id, user.Username);
+
+        return UserDetailDto.FromEntity(user);
+    }
+
+    /// <summary>
+    /// 更新用户信息
+    /// </summary>
+    public async Task<UserDetailDto> UpdateUserAsync(string userId, UpdateUserRequest request)
+    {
+        _logger.LogInformation("更新用户信息: UserId={UserId}", userId);
+
+        // 验证当前用户是否为管理员
+        await EnsureAdminAsync();
+
+        var user = await _userRepository.GetByIdAsync(userId);
+        if (user == null)
+        {
+            throw new UserNotFoundException();
+        }
+
+        // 更新用户名
+        if (!string.IsNullOrEmpty(request.Username) && request.Username != user.Username)
+        {
+            if (await _userRepository.ExistsByUsernameAsync(request.Username))
+            {
+                throw new UsernameExistsException();
+            }
+            user.Username = request.Username;
+        }
+
+        // 更新邮箱
+        if (!string.IsNullOrEmpty(request.Email) && request.Email.ToLowerInvariant() != user.Email)
+        {
+            if (await _userRepository.ExistsByEmailAsync(request.Email))
+            {
+                throw new EmailExistsException();
+            }
+            user.Email = request.Email.ToLowerInvariant();
+        }
+
+        // 更新头像
+        if (request.Avatar != null)
+        {
+            user.Avatar = request.Avatar;
+        }
+
+        user.UpdatedAt = DateTime.UtcNow;
+        await _userRepository.UpdateAsync(user);
+
+        _logger.LogInformation("用户信息更新成功: UserId={UserId}", userId);
+
+        return UserDetailDto.FromEntity(user);
+    }
+
+    /// <summary>
+    /// 更新当前用户信息
+    /// </summary>
+    public async Task<UserDetailDto> UpdateCurrentUserAsync(UpdateUserRequest request)
+    {
+        var userId = GetCurrentUserId();
+        if (string.IsNullOrEmpty(userId))
+        {
+            throw new UnauthorizedException("用户未登录");
+        }
+
+        _logger.LogInformation("更新当前用户信息: UserId={UserId}", userId);
+
+        var user = await _userRepository.GetByIdAsync(userId);
+        if (user == null)
+        {
+            throw new UserNotFoundException();
+        }
+
+        // 更新用户名
+        if (!string.IsNullOrEmpty(request.Username) && request.Username != user.Username)
+        {
+            if (await _userRepository.ExistsByUsernameAsync(request.Username))
+            {
+                throw new UsernameExistsException();
+            }
+            user.Username = request.Username;
+        }
+
+        // 更新邮箱
+        if (!string.IsNullOrEmpty(request.Email) && request.Email.ToLowerInvariant() != user.Email)
+        {
+            if (await _userRepository.ExistsByEmailAsync(request.Email))
+            {
+                throw new EmailExistsException();
+            }
+            user.Email = request.Email.ToLowerInvariant();
+        }
+
+        // 更新头像
+        if (request.Avatar != null)
+        {
+            user.Avatar = request.Avatar;
+        }
+
+        user.UpdatedAt = DateTime.UtcNow;
+        await _userRepository.UpdateAsync(user);
+
+        _logger.LogInformation("当前用户信息更新成功: UserId={UserId}", userId);
+
+        return UserDetailDto.FromEntity(user);
+    }
+
+    /// <summary>
+    /// 删除用户（管理员操作）
+    /// </summary>
+    public async Task DeleteUserAsync(string userId)
+    {
+        _logger.LogInformation("删除用户: UserId={UserId}", userId);
+
+        // 验证当前用户是否为管理员
+        await EnsureAdminAsync();
+
+        // 不能删除自己
+        var currentUserId = GetCurrentUserId();
+        if (currentUserId == userId)
+        {
+            throw new CannotDeleteSelfException();
+        }
+
+        var user = await _userRepository.GetByIdAsync(userId);
+        if (user == null)
+        {
+            throw new UserNotFoundException();
+        }
+
+        await _userRepository.DeleteAsync(userId);
+
+        _logger.LogInformation("用户删除成功: UserId={UserId}, Username={Username}",
+            userId, user.Username);
+    }
+
+    #endregion
+
+    #region 角色权限管理
+
+    /// <summary>
+    /// 更新用户角色（管理员操作）
+    /// </summary>
+    public async Task<UserDetailDto> UpdateUserRoleAsync(string userId, UpdateUserRoleRequest request)
+    {
+        _logger.LogInformation("更新用户角色: UserId={UserId}, NewRole={Role}", userId, request.Role);
+
+        // 验证当前用户是否为管理员
+        await EnsureAdminAsync();
+
+        // 不能修改自己的角色
+        var currentUserId = GetCurrentUserId();
+        if (currentUserId == userId)
+        {
+            throw new CannotChangeOwnRoleException();
+        }
+
+        // 验证角色
+        if (!Enum.TryParse<UserRole>(request.Role, ignoreCase: true, out var role))
+        {
+            throw new InvalidRoleException(request.Role);
+        }
+
+        var user = await _userRepository.GetByIdAsync(userId);
+        if (user == null)
+        {
+            throw new UserNotFoundException();
+        }
+
+        user.Role = role;
+        user.UpdatedAt = DateTime.UtcNow;
+        await _userRepository.UpdateAsync(user);
+
+        _logger.LogInformation("用户角色更新成功: UserId={UserId}, NewRole={Role}",
+            userId, role);
+
+        return UserDetailDto.FromEntity(user);
+    }
+
+    /// <summary>
+    /// 更新用户状态（启用/禁用）
+    /// </summary>
+    public async Task<UserDetailDto> UpdateUserStatusAsync(string userId, UpdateUserStatusRequest request)
+    {
+        _logger.LogInformation("更新用户状态: UserId={UserId}, IsActive={IsActive}",
+            userId, request.IsActive);
+
+        // 验证当前用户是否为管理员
+        await EnsureAdminAsync();
+
+        // 不能禁用自己
+        var currentUserId = GetCurrentUserId();
+        if (currentUserId == userId && !request.IsActive)
+        {
+            throw new PermissionDeniedException("无法禁用自己的账号");
+        }
+
+        var user = await _userRepository.GetByIdAsync(userId);
+        if (user == null)
+        {
+            throw new UserNotFoundException();
+        }
+
+        user.IsActive = request.IsActive;
+        user.UpdatedAt = DateTime.UtcNow;
+        await _userRepository.UpdateAsync(user);
+
+        _logger.LogInformation("用户状态更新成功: UserId={UserId}, IsActive={IsActive}",
+            userId, request.IsActive);
+
+        return UserDetailDto.FromEntity(user);
+    }
+
+    /// <summary>
+    /// 检查当前用户是否为管理员
+    /// </summary>
+    public Task<bool> IsCurrentUserAdminAsync()
+    {
+        var role = _httpContextAccessor.HttpContext?.User?.FindFirst(ClaimTypes.Role)?.Value;
+        return Task.FromResult(string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// 检查用户是否有权限访问指定资源
+    /// </summary>
+    public async Task<bool> HasAccessToResourceAsync(string userId, string resourceOwnerId)
+    {
+        // 资源所有者可以访问
+        if (userId == resourceOwnerId)
+        {
+            return true;
+        }
+
+        // 管理员可以访问所有资源
+        var user = await _userRepository.GetByIdAsync(userId);
+        return user?.Role == UserRole.Admin;
+    }
+
+    /// <summary>
+    /// 解锁用户账号（管理员操作）
+    /// </summary>
+    public async Task<UserDetailDto> UnlockUserAsync(string userId)
+    {
+        _logger.LogInformation("解锁用户账号: UserId={UserId}", userId);
+
+        // 验证当前用户是否为管理员
+        await EnsureAdminAsync();
+
+        var user = await _userRepository.GetByIdAsync(userId);
+        if (user == null)
+        {
+            throw new UserNotFoundException();
+        }
+
+        user.FailedLoginAttempts = 0;
+        user.LockoutEnd = null;
+        user.UpdatedAt = DateTime.UtcNow;
+        await _userRepository.UpdateAsync(user);
+
+        _logger.LogInformation("用户账号解锁成功: UserId={UserId}", userId);
+
+        return UserDetailDto.FromEntity(user);
+    }
+
+    #endregion
+
+    #region 存储配额管理
+
+    /// <summary>
+    /// 更新用户存储配额（管理员操作）
+    /// </summary>
+    public async Task<UserDetailDto> UpdateUserQuotaAsync(string userId, UpdateQuotaRequest request)
+    {
+        _logger.LogInformation("更新用户存储配额: UserId={UserId}, NewQuota={Quota}",
+            userId, request.StorageQuota);
+
+        // 验证当前用户是否为管理员
+        await EnsureAdminAsync();
+
+        // 验证配额值
+        if (request.StorageQuota <= 0)
+        {
+            throw new InvalidQuotaException();
+        }
+
+        var user = await _userRepository.GetByIdAsync(userId);
+        if (user == null)
+        {
+            throw new UserNotFoundException();
+        }
+
+        user.StorageQuota = request.StorageQuota;
+        user.UpdatedAt = DateTime.UtcNow;
+        await _userRepository.UpdateAsync(user);
+
+        _logger.LogInformation("用户存储配额更新成功: UserId={UserId}, NewQuota={Quota}",
+            userId, request.StorageQuota);
+
+        return UserDetailDto.FromEntity(user);
+    }
+
+    /// <summary>
+    /// 检查用户存储配额
+    /// </summary>
+    public async Task<StorageQuotaCheckResult> CheckStorageQuotaAsync(string userId)
+    {
+        var user = await _userRepository.GetByIdAsync(userId);
+        if (user == null)
+        {
+            throw new UserNotFoundException();
+        }
+
+        var availableSpace = user.StorageQuota - user.StorageUsed;
+        var usagePercent = user.StorageQuota > 0
+            ? (double)user.StorageUsed / user.StorageQuota * 100
+            : 0;
+
+        return new StorageQuotaCheckResult(
+            HasQuota: availableSpace > 0,
+            StorageQuota: user.StorageQuota,
+            StorageUsed: user.StorageUsed,
+            AvailableSpace: Math.Max(0, availableSpace),
+            UsagePercent: usagePercent
+        );
+    }
+
+    /// <summary>
+    /// 检查用户是否有足够的存储空间
+    /// </summary>
+    public async Task<bool> HasSufficientStorageAsync(string userId, long requiredBytes)
+    {
+        var quotaCheck = await CheckStorageQuotaAsync(userId);
+        return quotaCheck.AvailableSpace >= requiredBytes;
+    }
+
+    /// <summary>
+    /// 验证并消费存储空间（上传文件时调用）
+    /// Requirements: 11.4 - WHEN 用户存储使用量超过配额 THEN File_Service SHALL 拒绝新的上传请求
+    /// </summary>
+    public async Task ConsumeStorageAsync(string userId, long bytes)
+    {
+        _logger.LogDebug("消费存储空间: UserId={UserId}, Bytes={Bytes}", userId, bytes);
+
+        var user = await _userRepository.GetByIdAsync(userId);
+        if (user == null)
+        {
+            throw new UserNotFoundException();
+        }
+
+        var availableSpace = user.StorageQuota - user.StorageUsed;
+        if (availableSpace < bytes)
+        {
+            _logger.LogWarning("存储空间不足: UserId={UserId}, Required={Required}, Available={Available}",
+                userId, bytes, availableSpace);
+            throw new StorageQuotaExceededException(bytes, availableSpace);
+        }
+
+        user.StorageUsed += bytes;
+        user.UpdatedAt = DateTime.UtcNow;
+        await _userRepository.UpdateAsync(user);
+
+        _logger.LogDebug("存储空间消费成功: UserId={UserId}, NewUsed={Used}",
+            userId, user.StorageUsed);
+    }
+
+    /// <summary>
+    /// 释放存储空间（删除文件时调用）
+    /// </summary>
+    public async Task ReleaseStorageAsync(string userId, long bytes)
+    {
+        _logger.LogDebug("释放存储空间: UserId={UserId}, Bytes={Bytes}", userId, bytes);
+
+        var user = await _userRepository.GetByIdAsync(userId);
+        if (user == null)
+        {
+            throw new UserNotFoundException();
+        }
+
+        user.StorageUsed = Math.Max(0, user.StorageUsed - bytes);
+        user.UpdatedAt = DateTime.UtcNow;
+        await _userRepository.UpdateAsync(user);
+
+        _logger.LogDebug("存储空间释放成功: UserId={UserId}, NewUsed={Used}",
+            userId, user.StorageUsed);
+    }
+
+    /// <summary>
+    /// 重新计算用户存储使用量
+    /// </summary>
+    public async Task<long> RecalculateStorageUsedAsync(string userId)
+    {
+        _logger.LogInformation("重新计算用户存储使用量: UserId={UserId}", userId);
+
+        var user = await _userRepository.GetByIdAsync(userId);
+        if (user == null)
+        {
+            throw new UserNotFoundException();
+        }
+
+        // 从文件仓储计算实际使用量
+        var actualUsed = await _fileRepository.CalculateStorageUsedAsync(userId);
+
+        user.StorageUsed = actualUsed;
+        user.UpdatedAt = DateTime.UtcNow;
+        await _userRepository.UpdateAsync(user);
+
+        _logger.LogInformation("用户存储使用量重新计算完成: UserId={UserId}, StorageUsed={Used}",
+            userId, actualUsed);
+
+        return actualUsed;
+    }
+
+    #endregion
+
+    #region 密码管理
+
+    /// <summary>
+    /// 修改当前用户密码
+    /// </summary>
+    public async Task ChangePasswordAsync(ChangePasswordRequest request)
+    {
+        var userId = GetCurrentUserId();
+        if (string.IsNullOrEmpty(userId))
+        {
+            throw new UnauthorizedException("用户未登录");
+        }
+
+        _logger.LogInformation("修改用户密码: UserId={UserId}", userId);
+
+        var user = await _userRepository.GetByIdAsync(userId);
+        if (user == null)
+        {
+            throw new UserNotFoundException();
+        }
+
+        // 验证当前密码
+        if (!VerifyPassword(request.CurrentPassword, user.PasswordHash))
+        {
+            throw new InvalidCredentialsException("当前密码错误");
+        }
+
+        // 验证新密码强度
+        ValidatePasswordStrength(request.NewPassword);
+
+        // 更新密码
+        user.PasswordHash = HashPassword(request.NewPassword);
+        user.UpdatedAt = DateTime.UtcNow;
+        await _userRepository.UpdateAsync(user);
+
+        _logger.LogInformation("用户密码修改成功: UserId={UserId}", userId);
+    }
+
+    /// <summary>
+    /// 重置用户密码（管理员操作）
+    /// </summary>
+    public async Task ResetPasswordAsync(string userId, ResetPasswordRequest request)
+    {
+        _logger.LogInformation("重置用户密码: UserId={UserId}", userId);
+
+        // 验证当前用户是否为管理员
+        await EnsureAdminAsync();
+
+        var user = await _userRepository.GetByIdAsync(userId);
+        if (user == null)
+        {
+            throw new UserNotFoundException();
+        }
+
+        // 验证新密码强度
+        ValidatePasswordStrength(request.NewPassword);
+
+        // 更新密码
+        user.PasswordHash = HashPassword(request.NewPassword);
+        user.UpdatedAt = DateTime.UtcNow;
+        await _userRepository.UpdateAsync(user);
+
+        _logger.LogInformation("用户密码重置成功: UserId={UserId}", userId);
+    }
+
+    #endregion
+
+    #region 批量操作
+
+    /// <summary>
+    /// 批量用户操作
+    /// </summary>
+    public async Task<UserBatchOperationResponse> BatchOperationAsync(BatchUserOperationRequest request, string currentUserId)
+    {
+        _logger.LogInformation("批量用户操作: Operation={Operation}, UserCount={Count}",
+            request.Operation, request.UserIds.Count);
+
+        // 验证当前用户是否为管理员
+        await EnsureAdminAsync();
+
+        var successCount = 0;
+        var errors = new List<UserBatchOperationError>();
+
+        // 排除当前用户
+        var userIds = request.UserIds.Where(id => id != currentUserId).ToList();
+
+        foreach (var userId in userIds)
+        {
+            try
+            {
+                var user = await _userRepository.GetByIdAsync(userId);
+                if (user == null)
+                {
+                    errors.Add(new UserBatchOperationError(userId, "未知", "用户不存在"));
+                    continue;
+                }
+
+                switch (request.Operation.ToLowerInvariant())
+                {
+                    case "enable":
+                        user.IsActive = true;
+                        user.UpdatedAt = DateTime.UtcNow;
+                        await _userRepository.UpdateAsync(user);
+                        break;
+
+                    case "disable":
+                        user.IsActive = false;
+                        user.UpdatedAt = DateTime.UtcNow;
+                        await _userRepository.UpdateAsync(user);
+                        break;
+
+                    case "delete":
+                        await _userRepository.DeleteAsync(userId);
+                        break;
+
+                    case "change-role":
+                        if (string.IsNullOrEmpty(request.NewRole) ||
+                            !Enum.TryParse<UserRole>(request.NewRole, ignoreCase: true, out var role))
+                        {
+                            errors.Add(new UserBatchOperationError(userId, user.Username, "无效的角色"));
+                            continue;
+                        }
+                        user.Role = role;
+                        user.UpdatedAt = DateTime.UtcNow;
+                        await _userRepository.UpdateAsync(user);
+                        break;
+
+                    default:
+                        errors.Add(new UserBatchOperationError(userId, user.Username, "不支持的操作"));
+                        continue;
+                }
+
+                successCount++;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "批量操作失败: UserId={UserId}", userId);
+                errors.Add(new UserBatchOperationError(userId, "未知", ex.Message));
+            }
+        }
+
+        _logger.LogInformation("批量操作完成: Success={Success}, Failure={Failure}",
+            successCount, errors.Count);
+
+        return new UserBatchOperationResponse(successCount, errors.Count, errors);
+    }
+
+    #endregion
+
+    #region 私有方法
+
+    /// <summary>
+    /// 获取当前用户 ID
+    /// </summary>
+    private string? GetCurrentUserId()
+    {
+        return _httpContextAccessor.HttpContext?.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+    }
+
+    /// <summary>
+    /// 确保当前用户是管理员
+    /// </summary>
+    private async Task EnsureAdminAsync()
+    {
+        if (!await IsCurrentUserAdminAsync())
+        {
+            throw new PermissionDeniedException("需要管理员权限");
+        }
+    }
+
+    /// <summary>
+    /// 验证密码强度
+    /// 要求：至少8字符，包含大小写字母和数字
+    /// </summary>
+    private static void ValidatePasswordStrength(string password)
+    {
+        if (string.IsNullOrWhiteSpace(password) || !PasswordRegex.IsMatch(password))
+        {
+            throw new WeakPasswordException();
+        }
+    }
+
+    /// <summary>
+    /// 使用 BCrypt 哈希密码
+    /// </summary>
+    private static string HashPassword(string password)
+    {
+        return BCrypt.Net.BCrypt.HashPassword(password, BCrypt.Net.BCrypt.GenerateSalt(12));
+    }
+
+    /// <summary>
+    /// 验证密码
+    /// </summary>
+    private static bool VerifyPassword(string password, string passwordHash)
+    {
+        return BCrypt.Net.BCrypt.Verify(password, passwordHash);
+    }
+
+    #endregion
+}

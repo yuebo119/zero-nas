@@ -1,0 +1,49 @@
+using Nexus.Core.DTOs;
+
+namespace Nexus.Core.Interfaces;
+
+/// <summary>
+/// 分享服务接口
+/// </summary>
+public interface IShareService
+{
+    /// <summary>
+    /// 创建分享链接
+    /// </summary>
+    Task<ShareLinkDto> CreateShareLinkAsync(CreateShareRequest request);
+
+    /// <summary>
+    /// 创建批量分享链接（多文件打包为 ZIP）
+    /// </summary>
+    Task<ShareLinkDto> CreateBatchShareLinkAsync(CreateBatchShareRequest request);
+
+    /// <summary>
+    /// 通过 Token 获取分享信息
+    /// </summary>
+    Task<ShareInfoDto> GetShareByTokenAsync(string token);
+
+    /// <summary>
+    /// 验证分享密码
+    /// </summary>
+    Task<bool> ValidateSharePasswordAsync(string token, string password);
+
+    /// <summary>
+    /// 通过分享链接下载文件
+    /// </summary>
+    Task<FileDownloadResult> DownloadByShareAsync(string token, string? password = null);
+
+    /// <summary>
+    /// 获取用户的分享列表
+    /// </summary>
+    Task<PagedResult<ShareLinkDto>> GetUserSharesAsync(int page = 1, int pageSize = 20);
+
+    /// <summary>
+    /// 删除分享链接
+    /// </summary>
+    Task DeleteShareAsync(string shareId);
+
+    /// <summary>
+    /// 更新分享链接设置
+    /// </summary>
+    Task<ShareLinkDto> UpdateShareAsync(string shareId, UpdateShareRequest request);
+}

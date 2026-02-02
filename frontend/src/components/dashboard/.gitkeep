@@ -1,0 +1,8 @@
+# 仪表盘组件目录
+# 
+# 计划包含的组件:
+# - StatsCard.tsx     - 统计卡片组件
+# - StorageChart.tsx  - 存储环形图组件
+# - ActivityFeed.tsx  - 活动流组件
+# - QuickActions.tsx  - 快捷操作组件
+# - SystemHealth.tsx  - 系统健康指示器

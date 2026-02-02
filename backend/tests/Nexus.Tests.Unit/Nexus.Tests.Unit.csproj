@@ -1,0 +1,53 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 测试框架 -->
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.0.0">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="coverlet.collector" Version="6.0.2">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    
+    <!-- 断言库 -->
+    <PackageReference Include="FluentAssertions" Version="7.0.0" />
+    
+    <!-- Mock 框架 -->
+    <PackageReference Include="NSubstitute" Version="5.3.0" />
+    
+    <!-- 假数据生成 -->
+    <PackageReference Include="Bogus" Version="35.6.1" />
+    
+    <!-- 属性测试 -->
+    <PackageReference Include="FsCheck" Version="3.0.0" />
+    <PackageReference Include="FsCheck.Xunit" Version="3.0.0" />
+    
+    <!-- EF Core 内存数据库（用于测试） -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.2" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.2" />
+    
+    <!-- Serilog 测试支持 -->
+    <PackageReference Include="Serilog.Sinks.InMemory" Version="0.11.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 项目引用 -->
+    <ProjectReference Include="..\..\src\Nexus.API\Nexus.API.csproj" />
+    <ProjectReference Include="..\..\src\Nexus.Core\Nexus.Core.csproj" />
+    <ProjectReference Include="..\..\src\Nexus.Infrastructure\Nexus.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Nexus.Shared\Nexus.Shared.csproj" />
+  </ItemGroup>
+
+</Project>

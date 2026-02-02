@@ -1,0 +1,238 @@
+'use client';
+
+import { useState, useEffect, useCallback } from 'react';
+import { X, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, RotateCw, Download, Info } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
+import type { Photo } from './PhotoGrid';
+
+/**
+ * 照片查看器属性
+ */
+interface PhotoViewerProps {
+  photos: Photo[];
+  initialIndex: number;
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+/**
+ * 照片查看器组件
+ * 支持缩放、旋转、切换等功能
+ */
+export function PhotoViewer({ photos, initialIndex, isOpen, onClose }: PhotoViewerProps) {
+  const [currentIndex, setCurrentIndex] = useState(initialIndex);
+  const [scale, setScale] = useState(1);
+  const [rotation, setRotation] = useState(0);
+  const [showInfo, setShowInfo] = useState(false);
+
+  const currentPhoto = photos[currentIndex];
+
+  // 重置状态
+  useEffect(() => {
+    if (isOpen) {
+      setCurrentIndex(initialIndex);
+      setScale(1);
+      setRotation(0);
+    }
+  }, [isOpen, initialIndex]);
+
+  // 键盘导航
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      switch (e.key) {
+        case 'Escape':
+          onClose();
+          break;
+        case 'ArrowLeft':
+          goToPrevious();
+          break;
+        case 'ArrowRight':
+          goToNext();
+          break;
+        case '+':
+        case '=':
+          zoomIn();
+          break;
+        case '-':
+          zoomOut();
+          break;
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, currentIndex]);
+
+  const goToPrevious = useCallback(() => {
+    setCurrentIndex((prev) => (prev > 0 ? prev - 1 : photos.length - 1));
+    setScale(1);
+    setRotation(0);
+  }, [photos.length]);
+
+  const goToNext = useCallback(() => {
+    setCurrentIndex((prev) => (prev < photos.length - 1 ? prev + 1 : 0));
+    setScale(1);
+    setRotation(0);
+  }, [photos.length]);
+
+  const zoomIn = () => setScale((prev) => Math.min(prev + 0.25, 3));
+  const zoomOut = () => setScale((prev) => Math.max(prev - 0.25, 0.5));
+  const rotate = () => setRotation((prev) => (prev + 90) % 360);
+
+  const handleDownload = () => {
+    if (!currentPhoto.fullUrl) return;
+    const link = document.createElement('a');
+    link.href = currentPhoto.fullUrl;
+    link.download = currentPhoto.name;
+    link.click();
+  };
+
+  if (!isOpen || !currentPhoto) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/95 flex flex-col">
+      {/* 顶部工具栏 */}
+      <div className="flex items-center justify-between p-4 text-white">
+        <div className="flex items-center gap-4">
+          <span className="text-sm opacity-75">
+            {currentIndex + 1} / {photos.length}
+          </span>
+          <span className="font-medium truncate max-w-md">{currentPhoto.name}</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" size="icon" onClick={zoomOut} className="text-white hover:bg-white/20">
+            <ZoomOut className="h-5 w-5" />
+          </Button>
+          <span className="text-sm w-16 text-center">{Math.round(scale * 100)}%</span>
+          <Button variant="ghost" size="icon" onClick={zoomIn} className="text-white hover:bg-white/20">
+            <ZoomIn className="h-5 w-5" />
+          </Button>
+          <Button variant="ghost" size="icon" onClick={rotate} className="text-white hover:bg-white/20">
+            <RotateCw className="h-5 w-5" />
+          </Button>
+          <Button variant="ghost" size="icon" onClick={handleDownload} className="text-white hover:bg-white/20">
+            <Download className="h-5 w-5" />
+          </Button>
+          <Button variant="ghost" size="icon" onClick={() => setShowInfo(!showInfo)} className="text-white hover:bg-white/20">
+            <Info className="h-5 w-5" />
+          </Button>
+          <Button variant="ghost" size="icon" onClick={onClose} className="text-white hover:bg-white/20">
+            <X className="h-5 w-5" />
+          </Button>
+        </div>
+      </div>
+
+      {/* 图片区域 */}
+      <div className="flex-1 relative flex items-center justify-center overflow-hidden">
+        {/* 上一张按钮 */}
+        {photos.length > 1 && (
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={goToPrevious}
+            className="absolute left-4 z-10 h-12 w-12 rounded-full bg-black/50 text-white hover:bg-black/70"
+          >
+            <ChevronLeft className="h-8 w-8" />
+          </Button>
+        )}
+
+        {/* 图片 */}
+        <img
+          src={currentPhoto.fullUrl || currentPhoto.thumbnailUrl}
+          alt={currentPhoto.name}
+          className="max-h-full max-w-full object-contain transition-transform duration-200"
+          style={{
+            transform: `scale(${scale}) rotate(${rotation}deg)`,
+          }}
+          draggable={false}
+        />
+
+        {/* 下一张按钮 */}
+        {photos.length > 1 && (
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={goToNext}
+            className="absolute right-4 z-10 h-12 w-12 rounded-full bg-black/50 text-white hover:bg-black/70"
+          >
+            <ChevronRight className="h-8 w-8" />
+          </Button>
+        )}
+
+        {/* 信息面板 */}
+        {showInfo && (
+          <div className="absolute right-0 top-0 bottom-0 w-80 bg-black/80 p-4 text-white overflow-y-auto">
+            <h3 className="font-semibold mb-4">照片信息</h3>
+            <dl className="space-y-3 text-sm">
+              <div>
+                <dt className="text-white/60">文件名</dt>
+                <dd className="mt-1">{currentPhoto.name}</dd>
+              </div>
+              <div>
+                <dt className="text-white/60">尺寸</dt>
+                <dd className="mt-1">{currentPhoto.width} × {currentPhoto.height}</dd>
+              </div>
+              {currentPhoto.takenAt && (
+                <div>
+                  <dt className="text-white/60">拍摄时间</dt>
+                  <dd className="mt-1">{new Date(currentPhoto.takenAt).toLocaleString()}</dd>
+                </div>
+              )}
+              {currentPhoto.location && (
+                <div>
+                  <dt className="text-white/60">位置</dt>
+                  <dd className="mt-1">{currentPhoto.location}</dd>
+                </div>
+              )}
+              {currentPhoto.tags && currentPhoto.tags.length > 0 && (
+                <div>
+                  <dt className="text-white/60">标签</dt>
+                  <dd className="mt-1 flex flex-wrap gap-1">
+                    {currentPhoto.tags.map((tag) => (
+                      <span key={tag} className="px-2 py-0.5 bg-white/20 rounded text-xs">
+                        {tag}
+                      </span>
+                    ))}
+                  </dd>
+                </div>
+              )}
+            </dl>
+          </div>
+        )}
+      </div>
+
+      {/* 底部缩略图导航 */}
+      {photos.length > 1 && (
+        <div className="p-4 overflow-x-auto">
+          <div className="flex gap-2 justify-center">
+            {photos.map((photo, index) => (
+              <button
+                key={photo.id}
+                onClick={() => {
+                  setCurrentIndex(index);
+                  setScale(1);
+                  setRotation(0);
+                }}
+                className={cn(
+                  'h-16 w-16 rounded overflow-hidden flex-shrink-0 transition-all',
+                  index === currentIndex
+                    ? 'ring-2 ring-white'
+                    : 'opacity-50 hover:opacity-100'
+                )}
+              >
+                <img
+                  src={photo.thumbnailUrl}
+                  alt={photo.name}
+                  className="h-full w-full object-cover"
+                />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

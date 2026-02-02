@@ -150,7 +150,35 @@ git clone https://github.com/yourusername/nexus-nas.git
 cd nexus-nas
 ```
 
-### 2. 启动后端
+### 2. 一键启动（推荐）
+
+**Windows 用户：**
+```bash
+# 双击运行或在命令行执行
+start.bat
+```
+
+**PowerShell 用户：**
+```powershell
+.\start.ps1
+```
+
+**开发模式（支持热重载）：**
+```bash
+dev.bat
+```
+
+脚本会自动：
+- ✅ 检查 .NET SDK 和 Node.js 环境
+- ✅ 安装前端依赖（首次运行）
+- ✅ 构建后端项目
+- ✅ 启动后端 API (http://localhost:5000)
+- ✅ 启动前端应用 (http://localhost:3000)
+- ✅ 自动打开浏览器
+
+### 3. 手动启动
+
+**启动后端：**
 ```bash
 cd backend/src/Nexus.API
 dotnet restore
@@ -158,7 +186,7 @@ dotnet run
 ```
 后端服务将在 `http://localhost:5000` 启动
 
-### 3. 启动前端
+**启动前端：**
 ```bash
 cd frontend
 npm install
@@ -166,10 +194,26 @@ npm run dev
 ```
 前端开发服务器将在 `http://localhost:3000` 启动
 
-### 4. Docker 一键启动
+### 4. 停止服务
+```bash
+# Windows
+stop.bat
+
+# 或手动关闭启动的终端窗口
+```
+
+### 5. Docker 一键启动
 ```bash
 docker-compose up -d
 ```
+
+### 服务地址
+
+| 服务 | 地址 | 说明 |
+|------|------|------|
+| 前端应用 | http://localhost:3000 | Next.js 应用 |
+| 后端 API | http://localhost:5000 | .NET API |
+| API 文档 | http://localhost:5000/scalar | Scalar 交互式文档 |
 
 ---
 

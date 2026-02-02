@@ -1,0 +1,167 @@
+'use client';
+
+// 防火墙规则列表组件
+
+import { useState } from 'react';
+import { Plus, Trash2, Edit, Shield } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Switch } from '@/components/ui/switch';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import type { FirewallRule } from '@/types/security';
+
+interface FirewallRuleListProps {
+  rules: FirewallRule[];
+  isLoading: boolean;
+  onToggle: (id: string, enabled: boolean) => void;
+  onEdit: (rule: FirewallRule) => void;
+  onDelete: (id: string) => void;
+  onAdd: () => void;
+}
+
+export function FirewallRuleList({
+  rules,
+  isLoading,
+  onToggle,
+  onEdit,
+  onDelete,
+  onAdd,
+}: FirewallRuleListProps) {
+  const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; id: string; name: string }>({
+    open: false,
+    id: '',
+    name: '',
+  });
+
+  if (isLoading) {
+    return (
+      <div className="space-y-4">
+        {[1, 2, 3].map((i) => (
+          <div key={i} className="h-12 bg-muted animate-pulse rounded-lg" />
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <div className="flex justify-between items-center mb-4">
+        <h3 className="text-lg font-medium">防火墙规则</h3>
+        <Button size="sm" onClick={onAdd}>
+          <Plus className="h-4 w-4 mr-2" />
+          添加规则
+        </Button>
+      </div>
+
+      {rules.length === 0 ? (
+        <div className="text-center py-8 text-muted-foreground">
+          <Shield className="h-12 w-12 mx-auto mb-4 opacity-50" />
+          <p>暂无防火墙规则</p>
+        </div>
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>名称</TableHead>
+              <TableHead>类型</TableHead>
+              <TableHead>IP 地址</TableHead>
+              <TableHead>命中次数</TableHead>
+              <TableHead>启用</TableHead>
+              <TableHead className="text-right">操作</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rules.map((rule) => (
+              <TableRow key={rule.id}>
+                <TableCell>
+                  <div>
+                    <div className="font-medium">{rule.name}</div>
+                    {rule.description && (
+                      <div className="text-xs text-muted-foreground">{rule.description}</div>
+                    )}
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <Badge variant={rule.type === 'Allow' ? 'default' : 'destructive'}>
+                    {rule.type === 'Allow' ? '允许' : '阻止'}
+                  </Badge>
+                </TableCell>
+                <TableCell>
+                  <code className="text-sm">{rule.ipAddress}</code>
+                  {rule.ipRange && (
+                    <span className="text-xs text-muted-foreground ml-2">({rule.ipRange})</span>
+                  )}
+                </TableCell>
+                <TableCell>{rule.hitCount}</TableCell>
+                <TableCell>
+                  <Switch
+                    checked={rule.isEnabled}
+                    onCheckedChange={(checked) => onToggle(rule.id, checked)}
+                  />
+                </TableCell>
+                <TableCell className="text-right">
+                  <div className="flex items-center justify-end gap-1">
+                    <Button variant="ghost" size="icon" onClick={() => onEdit(rule)}>
+                      <Edit className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setDeleteDialog({ open: true, id: rule.id, name: rule.name })}
+                      className="text-destructive hover:text-destructive"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+
+      <AlertDialog
+        open={deleteDialog.open}
+        onOpenChange={(open) => setDeleteDialog({ ...deleteDialog, open })}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>删除防火墙规则</AlertDialogTitle>
+            <AlertDialogDescription>
+              确定要删除规则 &ldquo;{deleteDialog.name}&rdquo; 吗？
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                onDelete(deleteDialog.id);
+                setDeleteDialog({ open: false, id: '', name: '' });
+              }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              删除
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}

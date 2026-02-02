@@ -1,0 +1,74 @@
+using Nexus.Core.Entities;
+
+namespace Nexus.Core.Interfaces;
+
+/// <summary>
+/// 用户仓储接口
+/// </summary>
+public interface IUserRepository
+{
+    /// <summary>
+    /// 根据 ID 获取用户
+    /// </summary>
+    Task<User?> GetByIdAsync(string id);
+
+    /// <summary>
+    /// 根据用户名获取用户
+    /// </summary>
+    Task<User?> GetByUsernameAsync(string username);
+
+    /// <summary>
+    /// 根据邮箱获取用户
+    /// </summary>
+    Task<User?> GetByEmailAsync(string email);
+
+    /// <summary>
+    /// 根据 Refresh Token 获取用户
+    /// </summary>
+    Task<User?> GetByRefreshTokenAsync(string refreshToken);
+
+    /// <summary>
+    /// 检查用户名是否存在
+    /// </summary>
+    Task<bool> ExistsByUsernameAsync(string username);
+
+    /// <summary>
+    /// 检查邮箱是否存在
+    /// </summary>
+    Task<bool> ExistsByEmailAsync(string email);
+
+    /// <summary>
+    /// 创建用户
+    /// </summary>
+    Task<User> CreateAsync(User user);
+
+    /// <summary>
+    /// 更新用户
+    /// </summary>
+    Task UpdateAsync(User user);
+
+    /// <summary>
+    /// 删除用户
+    /// </summary>
+    Task DeleteAsync(string id);
+
+    /// <summary>
+    /// 获取所有用户（分页）
+    /// </summary>
+    Task<(IEnumerable<User> Users, int Total)> GetAllAsync(int page, int pageSize, string? search = null);
+
+    /// <summary>
+    /// 获取用户总数
+    /// </summary>
+    Task<int> CountAsync();
+
+    /// <summary>
+    /// 获取活跃用户数
+    /// </summary>
+    Task<int> CountActiveAsync(TimeSpan period);
+
+    /// <summary>
+    /// 按角色获取用户数
+    /// </summary>
+    Task<int> CountByRoleAsync(string role);
+}

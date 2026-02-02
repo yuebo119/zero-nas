@@ -1,0 +1,43 @@
+// Nexus.Core/Entities/DownloadTask.cs
+// 下载任务实体
+
+using Nexus.Core.DTOs;
+
+namespace Nexus.Core.Entities;
+
+/// <summary>
+/// 下载任务实体
+/// </summary>
+public class DownloadTask
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString();
+    public string Name { get; set; } = string.Empty;
+    public string Url { get; set; } = string.Empty;
+    public DownloadType Type { get; set; }
+    public DownloadStatus Status { get; set; } = DownloadStatus.Pending;
+    public long TotalSize { get; set; }
+    public long DownloadedSize { get; set; }
+    public string SavePath { get; set; } = string.Empty;
+    public string? ErrorMessage { get; set; }
+    
+    // BT 特有属性
+    public int? Seeds { get; set; }
+    public int? Peers { get; set; }
+    public double? Ratio { get; set; }
+    
+    // 所有者
+    public string OwnerId { get; set; } = string.Empty;
+    
+    // 时间戳
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? CompletedAt { get; set; }
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    
+    // 导航属性
+    public User Owner { get; set; } = null!;
+    
+    /// <summary>
+    /// 计算下载进度百分比
+    /// </summary>
+    public double Progress => TotalSize > 0 ? (double)DownloadedSize / TotalSize * 100 : 0;
+}

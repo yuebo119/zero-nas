@@ -8,7 +8,7 @@
   },
   "then": {
     "type": "askAgent",
-    "prompt": "请将本次对话的完整内容整理成 markdown 格式，包括：\n1. 用户的问题/请求\n2. 你的回答和执行的操作\n3. 最终结果\n\n根据对话的主要内容生成一个简洁的文件名（使用中文，用连字符分隔单词），格式为：YYYY-MM-DD-主题.md\n\n将文件保存到 docs/sessions/ 目录下。如果目录不存在，请先创建。"
+    "prompt": "请将本次对话的完整内容整理成 markdown 格式，包括：\n1. 用户的问题/请求\n2. 你的回答和执行的操作\n3. 最终结果\n\n根据对话的主要内容生成一个简洁的文件名（使用中文，用连字符分隔单词），格式为：YYYY-MM-DD-HH-mm-主题.md\n\n将文件保存到 docs/sessions/ 目录下。如果目录不存在，请先创建。"
   },
   "workspaceFolderName": "zero-nas",
   "shortName": "save-session-log"
