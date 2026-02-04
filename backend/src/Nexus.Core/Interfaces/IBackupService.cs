@@ -24,8 +24,12 @@ public interface IBackupService
     Task<BackupHistoryDto?> GetHistoryByIdAsync(string id, CancellationToken cancellationToken = default);
     Task DeleteHistoryAsync(string id, bool deleteFiles = false, CancellationToken cancellationToken = default);
     
-    // 备份版本
+    // 备份版本（需求: 5.1, 5.3, 5.4, 5.5）
     Task<List<BackupVersionDto>> GetVersionsAsync(string planId, CancellationToken cancellationToken = default);
+    Task<BackupVersionDto?> GetVersionByIdAsync(string versionId, CancellationToken cancellationToken = default);
+    Task<BackupFileTreeDto> GetVersionFilesAsync(string versionId, CancellationToken cancellationToken = default);
+    Task DeleteVersionAsync(string versionId, CancellationToken cancellationToken = default);
+    Task<VersionComparisonDto> CompareVersionsAsync(string versionId1, string versionId2, CancellationToken cancellationToken = default);
     
     // 恢复
     Task<RestoreProgressDto> RestoreAsync(RestoreRequest request, CancellationToken cancellationToken = default);

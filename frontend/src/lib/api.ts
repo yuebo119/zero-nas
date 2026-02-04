@@ -111,7 +111,7 @@ export function clearTokens(): void {
  */
 const api: AxiosInstance = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 30000,
+  timeout: 15000, // 降低超时时间，提升用户体验
   // 注意：不要在这里设置 Content-Type
   // 当发送 FormData 时，axios 会自动设置正确的 Content-Type: multipart/form-data
   // 如果在这里设置了 application/json，会覆盖 FormData 的自动检测

@@ -14,6 +14,9 @@
     <!-- ASP.NET Core 框架引用（用于 IHttpContextAccessor） -->
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     
+    <!-- Entity Framework Core（用于下载服务持久化） -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.2" />
+    
     <!-- 密码哈希 -->
     <PackageReference Include="BCrypt.Net-Next" Version="4.0.3" />
     

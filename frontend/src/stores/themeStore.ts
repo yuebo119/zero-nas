@@ -349,22 +349,27 @@ export const useThemeStore = create<ThemeStore>()(
       applyTheme: () => {
         if (typeof window === "undefined") return;
 
-        const { theme, resolvedColorMode } = get();
-        const variables = themes[theme].variables[resolvedColorMode];
+        const state = get();
+        const { theme, resolvedColorMode } = state;
         const root = document.documentElement;
 
-        // 设置颜色模式类
+        // 移除所有主题类
+        root.classList.remove("theme-spaceos", "theme-apple", "theme-minimal");
         root.classList.remove("light", "dark");
+
+        // 添加当前主题和颜色模式类
+        root.classList.add(`theme-${theme}`);
         root.classList.add(resolvedColorMode);
 
-        // 设置主题数据属性
+        // 设置数据属性
         root.setAttribute("data-theme", theme);
-
-        // 应用 CSS 变量
-        Object.entries(variables).forEach(([key, value]) => {
-          const cssVarName = `--${key.replace(/([A-Z])/g, "-$1").toLowerCase()}`;
-          root.style.setProperty(cssVarName, value);
-        });
+        root.setAttribute("data-color-mode", resolvedColorMode);
+        
+        // 强制触发重绘以确保样式更新
+        root.style.display = 'none';
+        // eslint-disable-next-line @typescript-eslint/no-unused-expressions
+        root.offsetHeight; // 触发重排
+        root.style.display = '';
       },
     }),
     {

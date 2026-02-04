@@ -8,21 +8,26 @@ namespace Nexus.Infrastructure.Jobs;
 
 /// <summary>
 /// 照片处理后台任务 - 处理新上传的照片，提取人脸和语义特征
+/// 支持 SignalR 实时通知处理进度
+/// Requirements: 8.1, 8.2, 8.3, 8.4, 8.5
 /// </summary>
 public class PhotoProcessingJob
 {
     private readonly ILogger<PhotoProcessingJob> _logger;
     private readonly IAIService _aiService;
     private readonly AppDbContext _dbContext;
+    private readonly IAIProcessingNotifier? _notifier;
 
     public PhotoProcessingJob(
         ILogger<PhotoProcessingJob> logger,
         IAIService aiService,
-        AppDbContext dbContext)
+        AppDbContext dbContext,
+        IAIProcessingNotifier? notifier = null)
     {
         _logger = logger;
         _aiService = aiService;
         _dbContext = dbContext;
+        _notifier = notifier;
     }
 
     /// <summary>
@@ -46,6 +51,8 @@ public class PhotoProcessingJob
 
     /// <summary>
     /// 批量处理未处理的照片
+    /// 支持 SignalR 实时通知处理进度
+    /// Requirements: 8.1, 8.2, 8.3, 8.4, 8.5
     /// </summary>
     public async Task ProcessPendingPhotosAsync(int batchSize = 10)
     {
@@ -61,25 +68,139 @@ public class PhotoProcessingJob
                            f.MediaMetadata.Type == MediaType.Photo &&
                            !f.MediaMetadata.IsProcessed)
                 .Take(batchSize)
-                .Select(f => f.Id)
                 .ToListAsync();
             
             _logger.LogInformation("找到 {Count} 张待处理照片", pendingPhotos.Count);
             
-            foreach (var photoId in pendingPhotos)
+            if (pendingPhotos.Count == 0)
+            {
+                return;
+            }
+            
+            // 获取用户 ID（假设同一批次的照片属于同一用户）
+            var userId = pendingPhotos.First().OwnerId;
+            var totalCount = pendingPhotos.Count;
+            var processedCount = 0;
+            var totalFaces = 0;
+            var newPersonIds = new List<string>();
+            
+            // 通知处理开始
+            if (_notifier != null)
+            {
+                await _notifier.NotifyProcessingStartedAsync(userId, totalCount);
+            }
+            
+            foreach (var photo in pendingPhotos)
             {
                 try
                 {
-                    await _aiService.ProcessNewPhotoAsync(photoId);
+                    // 处理照片前获取当前人物数量
+                    var personCountBefore = await _dbContext.Persons
+                        .Where(p => p.OwnerId == userId)
+                        .CountAsync();
+                    
+                    await _aiService.ProcessNewPhotoAsync(photo.Id);
+                    processedCount++;
+                    
+                    // 获取处理后的人脸数量
+                    var facesInPhoto = await _dbContext.Faces
+                        .Where(f => f.PhotoId == photo.Id)
+                        .CountAsync();
+                    totalFaces += facesInPhoto;
+                    
+                    // 检查是否有新人物被创建
+                    var personCountAfter = await _dbContext.Persons
+                        .Where(p => p.OwnerId == userId)
+                        .CountAsync();
+                    
+                    var newPersonsInPhoto = new List<string>();
+                    if (personCountAfter > personCountBefore)
+                    {
+                        // 获取新创建的人物 ID
+                        var newPersons = await _dbContext.Faces
+                            .Where(f => f.PhotoId == photo.Id && f.PersonId != null)
+                            .Select(f => f.PersonId!)
+                            .Distinct()
+                            .ToListAsync();
+                        
+                        newPersonsInPhoto.AddRange(newPersons);
+                        newPersonIds.AddRange(newPersons);
+                    }
+                    
+                    // 发送处理进度通知
+                    if (_notifier != null)
+                    {
+                        var progress = new AIProcessingProgressInfo(
+                            PhotoId: photo.Id,
+                            PhotoName: photo.Name,
+                            ProcessedCount: processedCount,
+                            TotalCount: totalCount,
+                            DetectedFaces: facesInPhoto,
+                            NewPersonIds: newPersonsInPhoto.ToArray(),
+                            Status: "processing",
+                            Error: null
+                        );
+                        
+                        await _notifier.NotifyProcessingProgressAsync(userId, progress);
+                        
+                        // 如果有新人物，发送新人物通知
+                        foreach (var personId in newPersonsInPhoto)
+                        {
+                            var person = await _dbContext.Persons.FindAsync(personId);
+                            if (person != null)
+                            {
+                                var faceCount = await _dbContext.Faces
+                                    .Where(f => f.PersonId == personId)
+                                    .CountAsync();
+                                
+                                await _notifier.NotifyNewPersonDetectedAsync(
+                                    userId,
+                                    personId,
+                                    person.Name,
+                                    $"/api/ai/persons/{personId}/cover",
+                                    faceCount
+                                );
+                            }
+                        }
+                    }
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogError(ex, "处理照片失败: {PhotoId}", photoId);
+                    _logger.LogError(ex, "处理照片失败: {PhotoId}", photo.Id);
+                    
+                    // 发送错误通知
+                    if (_notifier != null)
+                    {
+                        await _notifier.NotifyProcessingErrorAsync(
+                            userId,
+                            photo.Id,
+                            photo.Name,
+                            ex.Message
+                        );
+                    }
+                    
                     // 继续处理下一张
                 }
             }
             
-            _logger.LogInformation("批量处理完成");
+            // 通知处理完成
+            if (_notifier != null)
+            {
+                var totalPersons = await _dbContext.Persons
+                    .Where(p => p.OwnerId == userId)
+                    .CountAsync();
+                
+                await _notifier.NotifyProcessingCompletedAsync(
+                    userId,
+                    processedCount,
+                    totalFaces,
+                    totalPersons,
+                    newPersonIds.Distinct().Count()
+                );
+            }
+            
+            _logger.LogInformation("批量处理完成，处理 {ProcessedCount} 张照片，检测 {TotalFaces} 个人脸，新增 {NewPersons} 个人物",
+                processedCount, totalFaces, newPersonIds.Distinct().Count());
         }
         catch (Exception ex)
         {

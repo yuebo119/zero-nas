@@ -21,18 +21,17 @@ interface AuthGuardProps {
 }
 
 /**
- * 默认加载组件
+ * 默认加载组件 - 轻量级骨架屏
  */
 function DefaultLoading() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-background">
-      <div className="flex flex-col items-center gap-4">
-        {/* 加载动画 */}
+      <div className="flex flex-col items-center gap-3">
         <div className="relative">
-          <div className="w-12 h-12 border-4 border-primary/20 rounded-full" />
-          <div className="absolute top-0 left-0 w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+          <div className="w-10 h-10 border-3 border-primary/20 rounded-full" />
+          <div className="absolute top-0 left-0 w-10 h-10 border-3 border-primary border-t-transparent rounded-full animate-spin" />
         </div>
-        <p className="text-sm text-muted-foreground">正在验证身份...</p>
+        <p className="text-sm text-muted-foreground">加载中...</p>
       </div>
     </div>
   );
@@ -136,11 +135,17 @@ export function AuthGuard({
         return;
       }
       
-      // 执行认证检查
+      // 执行认证检查（带超时）
+      const timeoutId = setTimeout(() => {
+        // 超时后直接重定向到登录页
+        const redirectUrl = encodeURIComponent(pathname);
+        router.replace(`${ROUTES.LOGIN}?redirect=${redirectUrl}`);
+      }, 3000);
+      
       const isValid = await checkAuth();
+      clearTimeout(timeoutId);
       
       if (!isValid) {
-        // 未认证，重定向到登录页，并保存当前路径
         const redirectUrl = encodeURIComponent(pathname);
         router.replace(`${ROUTES.LOGIN}?redirect=${redirectUrl}`);
       }

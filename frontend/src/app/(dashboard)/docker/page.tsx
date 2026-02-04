@@ -2,11 +2,11 @@
 
 /**
  * Docker 管理页面
- * 提供容器和镜像的管理功能
+ * 提供容器、镜像、网络和卷的管理功能
  */
 
 import { useState } from 'react';
-import { Box, Image, Download, Trash2, AlertCircle } from 'lucide-react';
+import { Box, Image, Download, Trash2, AlertCircle, Network, HardDrive, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -16,6 +16,9 @@ import {
   ImageList,
   ContainerLogsDialog,
   PullImageDialog,
+  CreateContainerDialog,
+  NetworkList,
+  VolumeList,
 } from '@/components/docker';
 import {
   useDockerStatus,
@@ -39,6 +42,7 @@ export default function DockerPage() {
     name: '',
   });
   const [pullDialog, setPullDialog] = useState(false);
+  const [createContainerDialog, setCreateContainerDialog] = useState(false);
 
   // 查询
   const { data: status } = useDockerStatus();
@@ -81,6 +85,10 @@ export default function DockerPage() {
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">Docker 管理</h1>
         <div className="flex items-center gap-2">
+          <Button onClick={() => setCreateContainerDialog(true)}>
+            <Plus className="h-4 w-4 mr-2" />
+            创建容器
+          </Button>
           <Button variant="outline" onClick={() => setPullDialog(true)}>
             <Download className="h-4 w-4 mr-2" />
             拉取镜像
@@ -97,9 +105,20 @@ export default function DockerPage() {
       </div>
 
       {/* 统计卡片 */}
-      <DockerStatsCards stats={stats} isLoading={statsLoading} />
+      <DockerStatsCards 
+        stats={stats} 
+        isLoading={statsLoading} 
+        onCardClick={(filter) => {
+          if (filter === 'images') {
+            setActiveTab('images');
+          } else {
+            setActiveTab('containers');
+            // 可以通过 URL 参数或状态传递筛选条件
+          }
+        }}
+      />
 
-      {/* 容器和镜像标签页 */}
+      {/* 容器、镜像、网络和卷标签页 */}
       <Card>
         <CardHeader className="pb-0">
           <Tabs value={activeTab} onValueChange={setActiveTab}>
@@ -111,6 +130,14 @@ export default function DockerPage() {
               <TabsTrigger value="images" className="flex items-center gap-2">
                 <Image className="h-4 w-4" />
                 镜像
+              </TabsTrigger>
+              <TabsTrigger value="networks" className="flex items-center gap-2">
+                <Network className="h-4 w-4" />
+                网络
+              </TabsTrigger>
+              <TabsTrigger value="volumes" className="flex items-center gap-2">
+                <HardDrive className="h-4 w-4" />
+                卷
               </TabsTrigger>
             </TabsList>
           </Tabs>
@@ -141,6 +168,8 @@ export default function DockerPage() {
               onRemove={(id, force) => removeImage.mutate({ id, force })}
             />
           )}
+          {activeTab === 'networks' && <NetworkList />}
+          {activeTab === 'volumes' && <VolumeList />}
         </CardContent>
       </Card>
 
@@ -160,6 +189,12 @@ export default function DockerPage() {
           await pullImage.mutateAsync({ imageName, tag });
         }}
         isPulling={pullImage.isPending}
+      />
+
+      {/* 创建容器对话框 */}
+      <CreateContainerDialog
+        open={createContainerDialog}
+        onOpenChange={setCreateContainerDialog}
       />
     </div>
   );

@@ -162,7 +162,7 @@ export function RootDirectorySetup({
         setValidationStatus('invalid');
         setValidationError(result.errorMessage || '路径无效或不可访问');
       }
-    } catch (_error) {
+    } catch {
       setValidationStatus('invalid');
       setValidationError('验证失败，请检查路径是否正确');
     }
@@ -180,7 +180,7 @@ export function RootDirectorySetup({
       const result = await setRootDirectory.mutateAsync({ path: path.trim() });
       onSave?.(result.path || path.trim());
       onClose();
-    } catch (_error) {
+    } catch {
       setValidationError('保存失败，请重试');
     }
   }, [validationStatus, path, setRootDirectory, onSave, onClose, handleValidate]);

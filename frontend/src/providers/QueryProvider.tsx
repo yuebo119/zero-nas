@@ -51,27 +51,10 @@ function makeQueryClient(): QueryClient {
         // 窗口聚焦时不自动重新获取
         refetchOnWindowFocus: false,
         // 重新连接时不自动重新获取
-        refetchOnReconnect: true,
+        refetchOnReconnect: false,
         // 组件挂载时不自动重新获取（如果有缓存数据）
-        refetchOnMount: true,
+        refetchOnMount: false,
         // 重试次数
-        retry: (failureCount, error) => {
-          // 认证错误不重试
-          if (isAuthError(error)) {
-            return false;
-          }
-          // 最多重试 2 次
-          return failureCount < 2;
-        },
-        // 重试延迟
-        retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 30000),
-        // 数据过期时间（5 分钟）
-        staleTime: 5 * 60 * 1000,
-        // 缓存时间（30 分钟）
-        gcTime: 30 * 60 * 1000,
-      },
-      mutations: {
-        // 变更重试次数
         retry: (failureCount, error) => {
           // 认证错误不重试
           if (isAuthError(error)) {
@@ -80,6 +63,20 @@ function makeQueryClient(): QueryClient {
           // 最多重试 1 次
           return failureCount < 1;
         },
+        // 重试延迟
+        retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 10000),
+        // 数据过期时间（10 分钟）- 增加缓存时间减少请求
+        staleTime: 10 * 60 * 1000,
+        // 缓存时间（60 分钟）
+        gcTime: 60 * 60 * 1000,
+        // 网络模式 - 优先使用缓存
+        networkMode: 'offlineFirst',
+      },
+      mutations: {
+        // 变更重试次数
+        retry: false,
+        // 网络模式
+        networkMode: 'online',
       },
     },
   });

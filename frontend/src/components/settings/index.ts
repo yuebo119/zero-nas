@@ -6,3 +6,4 @@ export { SystemConfigPanel } from "./SystemConfigPanel";
 export { SecuritySettingsPanel } from "./SecuritySettingsPanel";
 export { NotificationSettingsPanel } from "./NotificationSettingsPanel";
 export { UserPreferencesPanel } from "./UserPreferencesPanel";
+export { DirectoryConfigPanel } from "./DirectoryConfigPanel";

@@ -23,6 +23,14 @@ public interface IAIService
     Task<string[]> ClusterFacesAsync(List<FaceEmbedding> faces);
 
     /// <summary>
+    /// 增量聚类 - 将新检测的人脸与现有人物进行匹配
+    /// </summary>
+    /// <param name="newFaces">新检测到的人脸列表</param>
+    /// <param name="userId">用户 ID</param>
+    /// <returns>每个人脸对应的 Person ID</returns>
+    Task<string[]> IncrementalClusterAsync(List<FaceEmbedding> newFaces, string userId);
+
+    /// <summary>
     /// 图像分类
     /// </summary>
     Task<string[]> ClassifyImageAsync(byte[] imageData);

@@ -2,17 +2,25 @@
 
 /**
  * 安全中心页面
- * 提供安全评分、防火墙规则、两步验证和安全事件管理
+ * 
+ * 提供安全评分、防火墙规则、两步验证、安全事件和会话管理功能。
+ * 
+ * @see 需求 5.1 - 显示安全评分和对应的安全等级
+ * @see 需求 5.2 - 安全评分根据各项安全设置动态计算
+ * @see 需求 13.1 - 用户可以查看当前所有活跃会话
  */
 
-import { useState } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { AlertCircle, Shield, ShieldCheck, Lock, Activity, Users } from 'lucide-react';
 import {
   SecurityScoreCard,
   FirewallRuleList,
   TwoFactorSetup,
   SecurityEventList,
+  SessionManager,
 } from '@/components/security';
 import {
   useSecurityStatus,
@@ -23,56 +31,150 @@ import {
   useUpdateFirewallRule,
   useDeleteFirewallRule,
 } from '@/hooks/useSecurity';
+import { getSecurityLevel } from '@/lib/security-utils';
 import type { FirewallRule, CreateFirewallRuleRequest } from '@/types/security';
 import { NewFirewallRuleDialog } from '@/components/security/NewFirewallRuleDialog';
 
+/**
+ * 标签页配置
+ * 包含完整标签和移动端短标签
+ * @see 需求 15.2 - 移动端标签页简化显示
+ */
+const TABS = [
+  { value: 'overview', label: '概览', shortLabel: '概览', icon: Shield },
+  { value: 'firewall', label: '防火墙', shortLabel: '防火墙', icon: ShieldCheck },
+  { value: '2fa', label: '两步验证', shortLabel: '2FA', icon: Lock },
+  { value: 'sessions', label: '会话管理', shortLabel: '会话', icon: Users },
+  { value: 'events', label: '安全事件', shortLabel: '事件', icon: Activity },
+] as const;
+
+type TabValue = typeof TABS[number]['value'];
+
+/**
+ * 安全中心页面组件
+ */
 export default function SecurityPage() {
-  const [activeTab, setActiveTab] = useState('overview');
+  // 状态管理
+  const [activeTab, setActiveTab] = useState<TabValue>('overview');
   const [newRuleOpen, setNewRuleOpen] = useState(false);
   const [editRule, setEditRule] = useState<FirewallRule | null>(null);
 
-  // 查询
-  const { data: status, isLoading: statusLoading } = useSecurityStatus();
+  // 数据查询
+  const { data: status, isLoading: statusLoading, error: statusError } = useSecurityStatus();
   const { data: firewallRules = [], isLoading: rulesLoading } = useFirewallRules();
   const { data: twoFactorSettings, isLoading: twoFactorLoading } = useTwoFactorSettings();
   const { data: events = [], isLoading: eventsLoading } = useSecurityEvents();
 
-  // 操作
+  // 数据操作
   const createRule = useCreateFirewallRule();
   const updateRule = useUpdateFirewallRule();
   const deleteRule = useDeleteFirewallRule();
 
-  const handleSubmitRule = async (request: CreateFirewallRuleRequest) => {
+  // 计算安全等级信息
+  const securityLevelInfo = useMemo(() => {
+    return getSecurityLevel(status?.securityScore ?? 0);
+  }, [status?.securityScore]);
+
+  /**
+   * 处理规则提交（创建或更新）
+   */
+  const handleSubmitRule = useCallback(async (request: CreateFirewallRuleRequest) => {
     if (editRule) {
       await updateRule.mutateAsync({ id: editRule.id, request });
     } else {
       await createRule.mutateAsync(request);
     }
     setEditRule(null);
-  };
+  }, [editRule, updateRule, createRule]);
 
-  const handleToggleRule = (id: string, enabled: boolean) => {
+  /**
+   * 处理规则启用/禁用切换
+   */
+  const handleToggleRule = useCallback((id: string, enabled: boolean) => {
     updateRule.mutate({ id, request: { isEnabled: enabled } });
-  };
+  }, [updateRule]);
+
+  /**
+   * 处理编辑规则
+   */
+  const handleEditRule = useCallback((rule: FirewallRule) => {
+    setEditRule(rule);
+    setNewRuleOpen(true);
+  }, []);
+
+  /**
+   * 处理删除规则
+   */
+  const handleDeleteRule = useCallback((id: string) => {
+    deleteRule.mutate(id);
+  }, [deleteRule]);
+
+  /**
+   * 处理添加规则
+   */
+  const handleAddRule = useCallback(() => {
+    setEditRule(null);
+    setNewRuleOpen(true);
+  }, []);
+
+  /**
+   * 处理对话框关闭
+   */
+  const handleDialogClose = useCallback((open: boolean) => {
+    setNewRuleOpen(open);
+    if (!open) setEditRule(null);
+  }, []);
 
   return (
     <div className="flex flex-col gap-6">
       {/* 页面标题 */}
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">安全中心</h1>
+        <div className="flex items-center gap-3">
+          <div className={`p-2 rounded-lg ${securityLevelInfo.bgColor}`}>
+            <Shield className={`h-6 w-6 ${securityLevelInfo.color}`} />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold">安全中心</h1>
+            <p className="text-sm text-muted-foreground">
+              当前安全等级：
+              <span className={`font-medium ${securityLevelInfo.color}`}>
+                {securityLevelInfo.label}
+              </span>
+            </p>
+          </div>
+        </div>
       </div>
 
-      {/* 标签页 */}
-      <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList>
-          <TabsTrigger value="overview">概览</TabsTrigger>
-          <TabsTrigger value="firewall">防火墙</TabsTrigger>
-          <TabsTrigger value="2fa">两步验证</TabsTrigger>
-          <TabsTrigger value="events">安全事件</TabsTrigger>
+      {/* 错误提示 */}
+      {statusError && (
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>
+            加载安全状态失败，请刷新页面重试
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {/* 标签页 - 需求 15.2: 移动端响应式优化 */}
+      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as TabValue)}>
+        <TabsList className="grid w-full grid-cols-5 lg:w-auto lg:inline-flex">
+          {TABS.map(({ value, label, shortLabel, icon: Icon }) => (
+            <TabsTrigger 
+              key={value} 
+              value={value}
+              className="flex items-center gap-1 sm:gap-2 px-2 sm:px-3"
+            >
+              <Icon className="h-4 w-4" />
+              {/* 移动端显示短标签，桌面端显示完整标签 */}
+              <span className="hidden sm:inline">{label}</span>
+              <span className="sm:hidden text-xs">{shortLabel}</span>
+            </TabsTrigger>
+          ))}
         </TabsList>
 
+        {/* 概览标签页 - 响应式网格布局 */}
         <TabsContent value="overview" className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
             <SecurityScoreCard status={status} isLoading={statusLoading} />
             
             <Card>
@@ -87,9 +189,10 @@ export default function SecurityPage() {
                     ))}
                   </div>
                 ) : status?.recommendations.length === 0 ? (
-                  <p className="text-muted-foreground text-center py-4">
-                    太棒了！没有安全建议
-                  </p>
+                  <div className="text-center py-8">
+                    <ShieldCheck className="h-12 w-12 mx-auto mb-4 text-green-500" />
+                    <p className="text-muted-foreground">太棒了！没有安全建议</p>
+                  </div>
                 ) : (
                   <div className="space-y-3">
                     {status?.recommendations.map((rec) => (
@@ -121,6 +224,7 @@ export default function SecurityPage() {
           </Card>
         </TabsContent>
 
+        {/* 防火墙标签页 */}
         <TabsContent value="firewall">
           <Card>
             <CardContent className="pt-6">
@@ -128,24 +232,25 @@ export default function SecurityPage() {
                 rules={firewallRules}
                 isLoading={rulesLoading}
                 onToggle={handleToggleRule}
-                onEdit={(rule) => {
-                  setEditRule(rule);
-                  setNewRuleOpen(true);
-                }}
-                onDelete={(id) => deleteRule.mutate(id)}
-                onAdd={() => {
-                  setEditRule(null);
-                  setNewRuleOpen(true);
-                }}
+                onEdit={handleEditRule}
+                onDelete={handleDeleteRule}
+                onAdd={handleAddRule}
               />
             </CardContent>
           </Card>
         </TabsContent>
 
+        {/* 两步验证标签页 */}
         <TabsContent value="2fa">
           <TwoFactorSetup settings={twoFactorSettings} isLoading={twoFactorLoading} />
         </TabsContent>
 
+        {/* 会话管理标签页 - 需求 13.1 */}
+        <TabsContent value="sessions">
+          <SessionManager />
+        </TabsContent>
+
+        {/* 安全事件标签页 */}
         <TabsContent value="events">
           <Card>
             <CardHeader>
@@ -161,10 +266,7 @@ export default function SecurityPage() {
       {/* 新建/编辑防火墙规则对话框 */}
       <NewFirewallRuleDialog
         open={newRuleOpen}
-        onOpenChange={(open) => {
-          setNewRuleOpen(open);
-          if (!open) setEditRule(null);
-        }}
+        onOpenChange={handleDialogClose}
         onSubmit={handleSubmitRule}
         isSubmitting={createRule.isPending || updateRule.isPending}
         editRule={editRule}

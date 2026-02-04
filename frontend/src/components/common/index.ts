@@ -4,6 +4,6 @@
 
 export { GlobalSearch } from './GlobalSearch';
 export { Loading, FullPageLoading, Skeleton, CardSkeleton, ListSkeleton } from './Loading';
-export { VirtualList } from './VirtualList';
-export { LazyImage } from './LazyImage';
 export { DirectoryPicker } from './DirectoryPicker';
+export { LazyImage } from './LazyImage';
+export type { LazyImageProps, ImageLoadState, PlaceholderType } from './LazyImage';

@@ -1,9 +1,17 @@
 'use client';
 
-// 新建/编辑防火墙规则对话框
+/**
+ * 新建/编辑防火墙规则对话框
+ * 
+ * 支持创建和编辑防火墙规则，包含实时验证反馈。
+ * 
+ * @see 需求 6.2 - 用户填写规则名称、类型、IP 地址等信息
+ * @see 需求 6.3 - 验证输入并创建规则
+ * @see 需求 6.7 - 用户可以编辑现有规则
+ */
 
-import { useState, useEffect } from 'react';
-import { Loader2 } from 'lucide-react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import { Loader2, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -22,6 +30,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { 
+  validateFirewallRule, 
+  isValidIPAddress, 
+  isValidCIDR,
+} from '@/lib/security-utils';
 import type { FirewallRule, CreateFirewallRuleRequest, FirewallRuleType } from '@/types/security';
 
 interface NewFirewallRuleDialogProps {
@@ -30,6 +43,13 @@ interface NewFirewallRuleDialogProps {
   onSubmit: (request: CreateFirewallRuleRequest) => Promise<void>;
   isSubmitting: boolean;
   editRule?: FirewallRule | null;
+}
+
+interface FormErrors {
+  name?: string;
+  type?: string;
+  ipAddress?: string;
+  ipRange?: string;
 }
 
 export function NewFirewallRuleDialog({
@@ -44,6 +64,8 @@ export function NewFirewallRuleDialog({
   const [ipAddress, setIpAddress] = useState('');
   const [ipRange, setIpRange] = useState('');
   const [description, setDescription] = useState('');
+  const [errors, setErrors] = useState<FormErrors>({});
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     if (editRule) {
@@ -55,94 +77,147 @@ export function NewFirewallRuleDialog({
     } else {
       resetForm();
     }
+    setErrors({});
+    setTouched({});
   }, [editRule, open]);
 
-  const resetForm = () => {
+  const resetForm = useCallback(() => {
     setName('');
     setType('Block');
     setIpAddress('');
     setIpRange('');
     setDescription('');
-  };
+    setErrors({});
+    setTouched({});
+  }, []);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    await onSubmit({
-      name,
-      type,
-      ipAddress,
+  const validateField = useCallback((field: string, value: string) => {
+    const newErrors: FormErrors = { ...errors };
+    switch (field) {
+      case 'name':
+        if (!value.trim()) newErrors.name = '规则名称不能为空';
+        else delete newErrors.name;
+        break;
+      case 'ipAddress':
+        if (!isValidIPAddress(value)) newErrors.ipAddress = 'IP 地址格式无效';
+        else delete newErrors.ipAddress;
+        break;
+      case 'ipRange':
+        if (value && !isValidCIDR(value)) newErrors.ipRange = 'CIDR 格式无效';
+        else delete newErrors.ipRange;
+        break;
+    }
+    setErrors(newErrors);
+  }, [errors]);
+
+  const handleBlur = useCallback((field: string) => {
+    setTouched(prev => ({ ...prev, [field]: true }));
+    switch (field) {
+      case 'name': validateField('name', name); break;
+      case 'ipAddress': validateField('ipAddress', ipAddress); break;
+      case 'ipRange': validateField('ipRange', ipRange); break;
+    }
+  }, [name, ipAddress, ipRange, validateField]);
+
+  const isFormValid = useMemo(() => {
+    const request: CreateFirewallRuleRequest = {
+      name, type, ipAddress,
       ipRange: ipRange || undefined,
       description: description || undefined,
-    });
-    
+    };
+    return validateFirewallRule(request).valid;
+  }, [name, type, ipAddress, ipRange, description]);
+
+  const handleSubmit = useCallback(async (e: React.FormEvent) => {
+    e.preventDefault();
+    const request: CreateFirewallRuleRequest = {
+      name, type, ipAddress,
+      ipRange: ipRange || undefined,
+      description: description || undefined,
+    };
+    const result = validateFirewallRule(request);
+    if (!result.valid) {
+      setErrors(result.errors);
+      setTouched({ name: true, ipAddress: true, ipRange: true });
+      return;
+    }
+    await onSubmit(request);
     resetForm();
     onOpenChange(false);
-  };
+  }, [name, type, ipAddress, ipRange, description, onSubmit, onOpenChange, resetForm]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{editRule ? '编辑防火墙规则' : '新建防火墙规则'}</DialogTitle>
-          <DialogDescription>
-            配置 IP 地址的访问权限
-          </DialogDescription>
+          <DialogDescription>配置 IP 地址的访问权限</DialogDescription>
         </DialogHeader>
-
         <form onSubmit={handleSubmit}>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label htmlFor="name">规则名称</Label>
+              <Label htmlFor="name">规则名称 <span className="text-destructive">*</span></Label>
               <Input
                 id="name"
                 placeholder="例如：阻止恶意 IP"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => { setName(e.target.value); if (touched.name) validateField('name', e.target.value); }}
+                onBlur={() => handleBlur('name')}
                 disabled={isSubmitting}
-                required
+                className={touched.name && errors.name ? 'border-destructive' : ''}
               />
+              {touched.name && errors.name && (
+                <p className="text-sm text-destructive flex items-center gap-1">
+                  <AlertCircle className="h-3 w-3" />{errors.name}
+                </p>
+              )}
             </div>
-
             <div className="space-y-2">
-              <Label>规则类型</Label>
-              <Select value={type} onValueChange={(v) => setType(v as FirewallRuleType)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
+              <Label>规则类型 <span className="text-destructive">*</span></Label>
+              <Select value={type} onValueChange={(v) => setType(v as FirewallRuleType)} disabled={isSubmitting}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="Block">阻止</SelectItem>
                   <SelectItem value="Allow">允许</SelectItem>
                 </SelectContent>
               </Select>
             </div>
-
             <div className="space-y-2">
-              <Label htmlFor="ipAddress">IP 地址</Label>
+              <Label htmlFor="ipAddress">IP 地址 <span className="text-destructive">*</span></Label>
               <Input
                 id="ipAddress"
                 placeholder="例如：192.168.1.100 或 *"
                 value={ipAddress}
-                onChange={(e) => setIpAddress(e.target.value)}
+                onChange={(e) => { setIpAddress(e.target.value); if (touched.ipAddress) validateField('ipAddress', e.target.value); }}
+                onBlur={() => handleBlur('ipAddress')}
                 disabled={isSubmitting}
-                required
+                className={touched.ipAddress && errors.ipAddress ? 'border-destructive' : ''}
               />
-              <p className="text-xs text-muted-foreground">
-                使用 * 匹配所有 IP 地址
-              </p>
+              {touched.ipAddress && errors.ipAddress ? (
+                <p className="text-sm text-destructive flex items-center gap-1">
+                  <AlertCircle className="h-3 w-3" />{errors.ipAddress}
+                </p>
+              ) : (
+                <p className="text-xs text-muted-foreground">使用 * 匹配所有 IP 地址</p>
+              )}
             </div>
-
             <div className="space-y-2">
               <Label htmlFor="ipRange">IP 范围（可选）</Label>
               <Input
                 id="ipRange"
                 placeholder="例如：192.168.1.0/24"
                 value={ipRange}
-                onChange={(e) => setIpRange(e.target.value)}
+                onChange={(e) => { setIpRange(e.target.value); if (touched.ipRange) validateField('ipRange', e.target.value); }}
+                onBlur={() => handleBlur('ipRange')}
                 disabled={isSubmitting}
+                className={touched.ipRange && errors.ipRange ? 'border-destructive' : ''}
               />
+              {touched.ipRange && errors.ipRange && (
+                <p className="text-sm text-destructive flex items-center gap-1">
+                  <AlertCircle className="h-3 w-3" />{errors.ipRange}
+                </p>
+              )}
             </div>
-
             <div className="space-y-2">
               <Label htmlFor="description">描述（可选）</Label>
               <Input
@@ -154,25 +229,10 @@ export function NewFirewallRuleDialog({
               />
             </div>
           </div>
-
           <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-              disabled={isSubmitting}
-            >
-              取消
-            </Button>
-            <Button type="submit" disabled={!name || !ipAddress || isSubmitting}>
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  保存中...
-                </>
-              ) : (
-                editRule ? '保存' : '创建'
-              )}
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>取消</Button>
+            <Button type="submit" disabled={!isFormValid || isSubmitting}>
+              {isSubmitting ? (<><Loader2 className="h-4 w-4 mr-2 animate-spin" />保存中...</>) : (editRule ? '保存' : '创建')}
             </Button>
           </DialogFooter>
         </form>

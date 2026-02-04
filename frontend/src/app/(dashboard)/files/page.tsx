@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useCallback, useEffect } from 'react';
+import dynamic from 'next/dynamic';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useFiles, GetFilesParams } from '@/hooks/useFiles';
 import { useUploadManager } from '@/hooks/useUploadManager';
@@ -10,30 +11,74 @@ import {
   Breadcrumbs,
   FileList,
   FileToolbar,
-  FileContextMenu,
-  ContextMenuPosition,
-  NewFolderDialog,
-  RenameDialog,
-  DeleteConfirmDialog,
-  UploadDialog,
-  UploadPanel,
-  FilePreview,
   isPreviewable,
-  RootDirectorySetup,
-  SyncProgressDialog,
-  ShareDialog,
 } from '@/components/files';
 import type { FileItem } from '@/types/file';
 
+// 动态导入对话框组件 - 只在需要时加载
+const FileContextMenu = dynamic(
+  () => import('@/components/files').then(mod => ({ default: mod.FileContextMenu })),
+  { ssr: false }
+);
+
+const NewFolderDialog = dynamic(
+  () => import('@/components/files').then(mod => ({ default: mod.NewFolderDialog })),
+  { ssr: false }
+);
+
+const RenameDialog = dynamic(
+  () => import('@/components/files').then(mod => ({ default: mod.RenameDialog })),
+  { ssr: false }
+);
+
+const DeleteConfirmDialog = dynamic(
+  () => import('@/components/files').then(mod => ({ default: mod.DeleteConfirmDialog })),
+  { ssr: false }
+);
+
+const UploadDialog = dynamic(
+  () => import('@/components/files').then(mod => ({ default: mod.UploadDialog })),
+  { ssr: false }
+);
+
+const UploadPanel = dynamic(
+  () => import('@/components/files').then(mod => ({ default: mod.UploadPanel })),
+  { ssr: false }
+);
+
+const FilePreview = dynamic(
+  () => import('@/components/files').then(mod => ({ default: mod.FilePreview })),
+  { ssr: false }
+);
+
+const RootDirectorySetup = dynamic(
+  () => import('@/components/files').then(mod => ({ default: mod.RootDirectorySetup })),
+  { ssr: false }
+);
+
+const SyncProgressDialog = dynamic(
+  () => import('@/components/files').then(mod => ({ default: mod.SyncProgressDialog })),
+  { ssr: false }
+);
+
+const ShareDialog = dynamic(
+  () => import('@/components/files').then(mod => ({ default: mod.ShareDialog })),
+  { ssr: false }
+);
+
+// 类型定义
+interface ContextMenuPosition {
+  x: number;
+  y: number;
+}
+
 /**
  * 文件管理页面
- * 提供文件浏览、上传、下载、管理等功能
+ * 优化：对话框组件使用动态导入，减少首屏加载
  */
 export default function FilesPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-
-  // 从 URL 获取当前文件夹 ID
   const folderId = searchParams.get('folderId') || null;
 
   // 获取根目录配置
@@ -41,10 +86,9 @@ export default function FilesPage() {
 
   // 根目录配置对话框状态
   const [isRootDirSetupOpen, setIsRootDirSetupOpen] = useState(false);
-  // 是否为首次配置向导
   const [isWizardMode, setIsWizardMode] = useState(false);
 
-  // 首次访问检测：未配置根目录时显示配置向导
+  // 首次访问检测
   useEffect(() => {
     if (!isLoadingRootDir && rootDirectory && !rootDirectory.isConfigured) {
       setIsWizardMode(true);
@@ -82,7 +126,6 @@ export default function FilesPage() {
     files,
     breadcrumbs,
     isLoading,
-    // isFetching 已移除，未使用
     createFolder,
     rename,
     move,
@@ -117,13 +160,13 @@ export default function FilesPage() {
   const [syncTaskId, setSyncTaskId] = useState<string | null>(null);
   const [isSyncDialogOpen, setIsSyncDialogOpen] = useState(false);
 
-  // 分享状态（支持多文件）
+  // 分享状态
   const [shareFiles, setShareFiles] = useState<FileItem[]>([]);
 
-  // 上传管理器（upload 已移除，未使用）
+  // 上传管理器
   useUploadManager();
 
-  // 获取选中的文件（使用 useFiles 返回的 files）
+  // 获取选中的文件
   const getSelectedFiles = useCallback(() => {
     return files.filter((f) => selectedIds.has(f.id));
   }, [files, selectedIds]);
@@ -147,10 +190,8 @@ export default function FilesPage() {
       if (file.type === 'folder') {
         navigateToFolder(file.id);
       } else if (isPreviewable(file)) {
-        // 打开文件预览
         setPreviewFile(file);
       } else {
-        // 不支持预览的文件，直接下载
         downloadFile(file.id, file.name);
       }
     },
@@ -217,7 +258,6 @@ export default function FilesPage() {
   // 同步完成回调
   const handleSyncComplete = useCallback(() => {
     setIsSyncing(false);
-    // 刷新文件列表
     refetch();
   }, [refetch]);
 
@@ -231,7 +271,6 @@ export default function FilesPage() {
   // 根目录配置保存成功
   const handleRootDirSaved = useCallback((_path: string) => {
     setIsWizardMode(false);
-    // 刷新文件列表
     refetch();
   }, [refetch]);
 
@@ -274,17 +313,15 @@ export default function FilesPage() {
     }
   }, [deleteFile, batchDelete, deleteFiles]);
 
-  // 处理下载（多文件或文件夹时打包为 ZIP）
+  // 处理下载
   const handleDownload = useCallback(async () => {
     const selectedFiles = getSelectedFiles();
     if (selectedFiles.length === 0) return;
 
     try {
       if (selectedFiles.length === 1 && selectedFiles[0].type === 'file') {
-        // 单个文件直接下载
         await downloadFile(selectedFiles[0].id, selectedFiles[0].name);
       } else {
-        // 多文件或包含文件夹时打包为 ZIP 下载
         const fileIds = selectedFiles.map(f => f.id);
         await batchDownload(fileIds, `files-${Date.now()}.zip`);
       }
@@ -325,19 +362,16 @@ export default function FilesPage() {
     closeContextMenu();
   }, [clipboard, copy, move, folderId, clearClipboard, closeContextMenu]);
 
-  // 处理分享（支持文件和文件夹）
+  // 处理分享
   const handleShare = useCallback(() => {
     const selectedFiles = getSelectedFiles();
     if (selectedFiles.length === 0) return;
-
-    // 设置要分享的文件（支持文件和文件夹）
     setShareFiles(selectedFiles);
     closeContextMenu();
   }, [getSelectedFiles, closeContextMenu]);
 
   // 处理查看详情
   const handleViewDetails = useCallback(() => {
-    // TODO: 打开详情面板
     console.log('打开详情面板');
     closeContextMenu();
   }, [closeContextMenu]);
@@ -345,7 +379,6 @@ export default function FilesPage() {
   // 键盘快捷键
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // 如果正在输入，不处理快捷键
       if (
         e.target instanceof HTMLInputElement ||
         e.target instanceof HTMLTextAreaElement
@@ -355,49 +388,41 @@ export default function FilesPage() {
 
       const selectedFiles = getSelectedFiles();
 
-      // Delete - 删除
       if (e.key === 'Delete' && selectedFiles.length > 0) {
         e.preventDefault();
         setDeleteFiles(selectedFiles);
       }
 
-      // F2 - 重命名
       if (e.key === 'F2' && selectedFiles.length === 1) {
         e.preventDefault();
         setRenameFile(selectedFiles[0]);
       }
 
-      // Ctrl/Cmd + C - 复制
       if ((e.ctrlKey || e.metaKey) && e.key === 'c' && selectedFiles.length > 0) {
         e.preventDefault();
         copyToClipboard(selectedFiles);
       }
 
-      // Ctrl/Cmd + X - 剪切
       if ((e.ctrlKey || e.metaKey) && e.key === 'x' && selectedFiles.length > 0) {
         e.preventDefault();
         cutToClipboard(selectedFiles);
       }
 
-      // Ctrl/Cmd + V - 粘贴
       if ((e.ctrlKey || e.metaKey) && e.key === 'v' && clipboard.items.length > 0) {
         e.preventDefault();
         handlePaste();
       }
 
-      // Ctrl/Cmd + A - 全选
       if ((e.ctrlKey || e.metaKey) && e.key === 'a') {
         e.preventDefault();
         files.forEach((file) => selectFile(file.id, true));
       }
 
-      // Escape - 取消选择
       if (e.key === 'Escape') {
         clearSelection();
         closeContextMenu();
       }
 
-      // Enter - 打开
       if (e.key === 'Enter' && selectedFiles.length === 1) {
         e.preventDefault();
         handleOpen(selectedFiles[0]);
@@ -425,7 +450,6 @@ export default function FilesPage() {
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-bold">文件管理</h1>
-          {/* 显示当前根目录路径 */}
           {rootDirectory?.isConfigured && rootDirectory.path && (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <span>根目录:</span>
@@ -440,7 +464,6 @@ export default function FilesPage() {
             breadcrumbs={breadcrumbs}
             onNavigate={navigateToFolder}
           />
-          {/* 显示当前目录的物理路径 */}
           {rootDirectory?.isConfigured && rootDirectory.path && (
             <div className="flex items-center gap-1 text-xs text-muted-foreground shrink-0">
               <span>当前路径:</span>
@@ -506,7 +529,7 @@ export default function FilesPage() {
         />
       </div>
 
-      {/* 右键菜单 */}
+      {/* 动态加载的对话框组件 */}
       {contextMenu && (
         <FileContextMenu
           position={contextMenu.position}
@@ -538,82 +561,88 @@ export default function FilesPage() {
         />
       )}
 
-      {/* 新建文件夹对话框 */}
-      <NewFolderDialog
-        isOpen={isNewFolderOpen}
-        isCreating={isCreatingFolder}
-        onClose={() => setIsNewFolderOpen(false)}
-        onCreate={handleCreateFolder}
-      />
+      {isNewFolderOpen && (
+        <NewFolderDialog
+          isOpen={isNewFolderOpen}
+          isCreating={isCreatingFolder}
+          onClose={() => setIsNewFolderOpen(false)}
+          onCreate={handleCreateFolder}
+        />
+      )}
 
-      {/* 重命名对话框 */}
-      <RenameDialog
-        isOpen={!!renameFile}
-        file={renameFile}
-        isRenaming={isRenaming}
-        onClose={() => setRenameFile(null)}
-        onRename={handleRename}
-      />
+      {renameFile && (
+        <RenameDialog
+          isOpen={!!renameFile}
+          file={renameFile}
+          isRenaming={isRenaming}
+          onClose={() => setRenameFile(null)}
+          onRename={handleRename}
+        />
+      )}
 
-      {/* 删除确认对话框 */}
-      <DeleteConfirmDialog
-        isOpen={deleteFiles.length > 0}
-        files={deleteFiles}
-        isDeleting={isDeleting}
-        onClose={() => setDeleteFiles([])}
-        onConfirm={handleDelete}
-      />
+      {deleteFiles.length > 0 && (
+        <DeleteConfirmDialog
+          isOpen={deleteFiles.length > 0}
+          files={deleteFiles}
+          isDeleting={isDeleting}
+          onClose={() => setDeleteFiles([])}
+          onConfirm={handleDelete}
+        />
+      )}
 
-      {/* 上传对话框 */}
-      <UploadDialog
-        isOpen={isUploadOpen}
-        targetFolderId={folderId}
-        onClose={() => setIsUploadOpen(false)}
-      />
+      {isUploadOpen && (
+        <UploadDialog
+          isOpen={isUploadOpen}
+          targetFolderId={folderId}
+          onClose={() => setIsUploadOpen(false)}
+        />
+      )}
 
-      {/* 文件预览 */}
-      <FilePreview
-        isOpen={!!previewFile}
-        file={previewFile}
-        files={files}
-        onClose={() => setPreviewFile(null)}
-        onDownload={(file) => downloadFile(file.id, file.name)}
-        onNavigate={(file) => setPreviewFile(file)}
-      />
+      {previewFile && (
+        <FilePreview
+          isOpen={!!previewFile}
+          file={previewFile}
+          files={files}
+          onClose={() => setPreviewFile(null)}
+          onDownload={(file) => downloadFile(file.id, file.name)}
+          onNavigate={(file) => setPreviewFile(file)}
+        />
+      )}
 
-      {/* 上传面板 */}
       <UploadPanel />
 
-      {/* 根目录配置对话框 */}
-      <RootDirectorySetup
-        isOpen={isRootDirSetupOpen}
-        currentPath={rootDirectory?.path}
-        isWizard={isWizardMode}
-        onSave={handleRootDirSaved}
-        onClose={() => {
-          // 如果是向导模式且未配置，不允许关闭
-          if (isWizardMode && !rootDirectory?.isConfigured) {
-            return;
-          }
-          setIsRootDirSetupOpen(false);
-        }}
-      />
+      {isRootDirSetupOpen && (
+        <RootDirectorySetup
+          isOpen={isRootDirSetupOpen}
+          currentPath={rootDirectory?.path}
+          isWizard={isWizardMode}
+          onSave={handleRootDirSaved}
+          onClose={() => {
+            if (isWizardMode && !rootDirectory?.isConfigured) {
+              return;
+            }
+            setIsRootDirSetupOpen(false);
+          }}
+        />
+      )}
 
-      {/* 同步进度对话框 */}
-      <SyncProgressDialog
-        isOpen={isSyncDialogOpen}
-        taskId={syncTaskId}
-        onClose={handleCloseSyncDialog}
-        onComplete={handleSyncComplete}
-        getSyncStatus={getSyncStatus}
-      />
+      {isSyncDialogOpen && (
+        <SyncProgressDialog
+          isOpen={isSyncDialogOpen}
+          taskId={syncTaskId}
+          onClose={handleCloseSyncDialog}
+          onComplete={handleSyncComplete}
+          getSyncStatus={getSyncStatus}
+        />
+      )}
 
-      {/* 分享对话框（支持多文件） */}
-      <ShareDialog
-        open={shareFiles.length > 0}
-        files={shareFiles}
-        onClose={() => setShareFiles([])}
-      />
+      {shareFiles.length > 0 && (
+        <ShareDialog
+          open={shareFiles.length > 0}
+          files={shareFiles}
+          onClose={() => setShareFiles([])}
+        />
+      )}
     </div>
   );
 }

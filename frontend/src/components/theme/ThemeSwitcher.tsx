@@ -159,25 +159,3 @@ function ThemePreview({ theme }: { theme: ThemeType }) {
     </div>
   );
 }
-
-/**
- * 快速颜色模式切换按钮
- */
-export function ColorModeToggle() {
-  const { resolvedColorMode, toggleColorMode } = useThemeStore();
-
-  return (
-    <Button
-      variant="ghost"
-      size="icon"
-      onClick={toggleColorMode}
-      title={resolvedColorMode === 'dark' ? '切换到浅色模式' : '切换到深色模式'}
-    >
-      {resolvedColorMode === 'dark' ? (
-        <Sun className="h-5 w-5" />
-      ) : (
-        <Moon className="h-5 w-5" />
-      )}
-    </Button>
-  );
-}

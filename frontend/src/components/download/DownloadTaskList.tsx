@@ -1,20 +1,32 @@
 'use client';
 
-// 下载任务列表组件
+/**
+ * 下载任务列表组件
+ * 现代化设计，实时显示下载进度
+ */
 
 import { useState } from 'react';
-import { Play, Pause, X, RotateCcw, Trash2, Clock, Zap, HardDrive, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
+import { 
+  Play, 
+  Pause, 
+  X, 
+  RotateCcw, 
+  Trash2, 
+  Clock, 
+  Zap, 
+  HardDrive, 
+  AlertCircle, 
+  CheckCircle2, 
+  Loader2,
+  Download,
+  FolderOpen,
+  MoreHorizontal,
+  Link,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
+import { Card, CardContent } from '@/components/ui/card';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,16 +38,27 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { Checkbox } from '@/components/ui/checkbox';
+import { cn } from '@/lib/utils';
 import type { DownloadTask, DownloadStatus } from '@/types/download';
 
 interface DownloadTaskListProps {
   tasks: DownloadTask[];
   isLoading: boolean;
+  selectedIds?: Set<string>;
+  onSelectTask?: (id: string, checked: boolean) => void;
   onPause: (id: string) => void;
   onResume: (id: string) => void;
   onCancel: (id: string) => void;
@@ -60,321 +83,389 @@ function formatSpeed(bytesPerSecond: number): string {
 }
 
 // 格式化剩余时间
-function formatRemainingTime(remainingTime: string | null | undefined, totalSize: number, downloadedSize: number, speed: number): string {
-  // 如果有后端返回的剩余时间，尝试解析
-  if (remainingTime) {
-    // 解析 .NET TimeSpan 格式 (如 "00:05:30" 或 "1.02:30:00")
-    const match = remainingTime.match(/(?:(\d+)\.)?(\d+):(\d+):(\d+)/);
-    if (match) {
-      const [, days, hours, minutes, seconds] = match;
-      const d = parseInt(days || '0');
-      const h = parseInt(hours);
-      const m = parseInt(minutes);
-      const s = parseInt(seconds);
-      
-      if (d > 0) return `${d}天${h}小时`;
-      if (h > 0) return `${h}小时${m}分钟`;
-      if (m > 0) return `${m}分${s}秒`;
-      return `${s}秒`;
-    }
-  }
+function formatRemainingTime(totalSize: number, downloadedSize: number, speed: number): string {
+  if (speed <= 0 || totalSize <= downloadedSize) return '-';
   
-  // 如果没有后端数据，根据速度计算
-  if (speed > 0 && totalSize > downloadedSize) {
-    const remaining = totalSize - downloadedSize;
-    const seconds = Math.ceil(remaining / speed);
-    
-    if (seconds < 60) return `${seconds}秒`;
-    if (seconds < 3600) return `${Math.ceil(seconds / 60)}分钟`;
-    if (seconds < 86400) return `${Math.floor(seconds / 3600)}小时${Math.ceil((seconds % 3600) / 60)}分`;
-    return `${Math.floor(seconds / 86400)}天`;
-  }
+  const remaining = totalSize - downloadedSize;
+  const seconds = Math.ceil(remaining / speed);
   
-  return '-';
+  if (seconds < 60) return `${seconds}秒`;
+  if (seconds < 3600) return `${Math.ceil(seconds / 60)}分钟`;
+  if (seconds < 86400) {
+    const hours = Math.floor(seconds / 3600);
+    const mins = Math.ceil((seconds % 3600) / 60);
+    return `${hours}小时${mins}分`;
+  }
+  return `${Math.floor(seconds / 86400)}天`;
 }
 
-// 获取状态徽章
-function getStatusBadge(status: DownloadStatus) {
+// 获取状态配置
+function getStatusConfig(status: DownloadStatus) {
   switch (status) {
     case 'Downloading':
-      return (
-        <Badge className="bg-blue-500 gap-1">
-          <Loader2 className="h-3 w-3 animate-spin" />
-          下载中
-        </Badge>
-      );
+      return {
+        label: '下载中',
+        icon: Loader2,
+        color: 'text-blue-500',
+        bgColor: 'bg-blue-500/10',
+        borderColor: 'border-blue-500/30',
+        animate: true,
+      };
     case 'Paused':
-      return (
-        <Badge className="bg-yellow-500 gap-1">
-          <Pause className="h-3 w-3" />
-          已暂停
-        </Badge>
-      );
+      return {
+        label: '已暂停',
+        icon: Pause,
+        color: 'text-yellow-500',
+        bgColor: 'bg-yellow-500/10',
+        borderColor: 'border-yellow-500/30',
+        animate: false,
+      };
     case 'Completed':
-      return (
-        <Badge className="bg-green-500 gap-1">
-          <CheckCircle2 className="h-3 w-3" />
-          已完成
-        </Badge>
-      );
+      return {
+        label: '已完成',
+        icon: CheckCircle2,
+        color: 'text-green-500',
+        bgColor: 'bg-green-500/10',
+        borderColor: 'border-green-500/30',
+        animate: false,
+      };
     case 'Failed':
-      return (
-        <Badge variant="destructive" className="gap-1">
-          <AlertCircle className="h-3 w-3" />
-          失败
-        </Badge>
-      );
+      return {
+        label: '失败',
+        icon: AlertCircle,
+        color: 'text-red-500',
+        bgColor: 'bg-red-500/10',
+        borderColor: 'border-red-500/30',
+        animate: false,
+      };
     case 'Cancelled':
-      return (
-        <Badge variant="secondary" className="gap-1">
-          <X className="h-3 w-3" />
-          已取消
-        </Badge>
-      );
+      return {
+        label: '已取消',
+        icon: X,
+        color: 'text-gray-500',
+        bgColor: 'bg-gray-500/10',
+        borderColor: 'border-gray-500/30',
+        animate: false,
+      };
     case 'Pending':
-      return (
-        <Badge variant="outline" className="gap-1">
-          <Clock className="h-3 w-3" />
-          等待中
-        </Badge>
-      );
+      return {
+        label: '等待中',
+        icon: Clock,
+        color: 'text-orange-500',
+        bgColor: 'bg-orange-500/10',
+        borderColor: 'border-orange-500/30',
+        animate: false,
+      };
     default:
-      return <Badge variant="outline">{status}</Badge>;
+      return {
+        label: status,
+        icon: Download,
+        color: 'text-gray-500',
+        bgColor: 'bg-gray-500/10',
+        borderColor: 'border-gray-500/30',
+        animate: false,
+      };
   }
 }
 
-export function DownloadTaskList({
-  tasks,
-  isLoading,
+// 单个下载任务卡片
+function DownloadTaskCard({
+  task,
+  isSelected,
+  onSelect,
   onPause,
   onResume,
   onCancel,
   onRetry,
   onDelete,
-}: DownloadTaskListProps) {
-  const [deleteDialog, setDeleteDialog] = useState<{
-    open: boolean;
-    id: string;
-    name: string;
-  }>({
-    open: false,
-    id: '',
-    name: '',
-  });
+}: {
+  task: DownloadTask;
+  isSelected?: boolean;
+  onSelect?: (checked: boolean) => void;
+  onPause: () => void;
+  onResume: () => void;
+  onCancel: () => void;
+  onRetry: () => void;
+  onDelete: (deleteFile: boolean) => void;
+}) {
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const statusConfig = getStatusConfig(task.status);
+  const StatusIcon = statusConfig.icon;
 
-  if (isLoading) {
-    return (
-      <div className="space-y-4">
-        {[1, 2, 3].map((i) => (
-          <div key={i} className="h-20 bg-muted animate-pulse rounded-lg" />
-        ))}
-      </div>
-    );
-  }
-
-  if (tasks.length === 0) {
-    return (
-      <div className="text-center py-12 text-muted-foreground">
-        暂无下载任务
-      </div>
-    );
-  }
+  // 复制下载链接
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(task.url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch (err) {
+      console.error('复制失败:', err);
+    }
+  };
 
   return (
-    <TooltipProvider>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>文件名</TableHead>
-            <TableHead>状态</TableHead>
-            <TableHead>进度</TableHead>
-            <TableHead>
-              <div className="flex items-center gap-1">
-                <Zap className="h-4 w-4" />
-                速度
+    <>
+      <Card className={cn(
+        'transition-all duration-200 hover:shadow-md',
+        statusConfig.borderColor,
+        task.status === 'Downloading' && 'border-l-4',
+        isSelected && 'ring-2 ring-primary'
+      )}>
+        <CardContent className="p-4">
+          <div className="flex items-start gap-4">
+            {/* 选择框 */}
+            {onSelect && (
+              <div className="flex items-center pt-3">
+                <Checkbox
+                  checked={isSelected}
+                  onCheckedChange={onSelect}
+                />
               </div>
-            </TableHead>
-            <TableHead>
-              <div className="flex items-center gap-1">
-                <Clock className="h-4 w-4" />
-                剩余时间
-              </div>
-            </TableHead>
-            <TableHead className="text-right">操作</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {tasks.map((task) => (
-            <TableRow key={task.id}>
-              <TableCell>
-                <div>
+            )}
+            
+            {/* 状态图标 */}
+            <div className={cn(
+              'w-12 h-12 rounded-xl flex items-center justify-center shrink-0',
+              statusConfig.bgColor
+            )}>
+              <StatusIcon className={cn(
+                'h-6 w-6',
+                statusConfig.color,
+                statusConfig.animate && 'animate-spin'
+              )} />
+            </div>
+
+            {/* 任务信息 */}
+            <div className="flex-1 min-w-0 space-y-3">
+              {/* 文件名和状态 */}
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <div className="font-medium truncate max-w-[200px] cursor-default">
+                      <h3 className="font-semibold truncate cursor-default">
                         {task.name}
-                      </div>
+                      </h3>
                     </TooltipTrigger>
-                    <TooltipContent side="top" className="max-w-[400px]">
+                    <TooltipContent side="top" className="max-w-md">
                       <p className="break-all">{task.name}</p>
-                      <p className="text-xs text-muted-foreground mt-1">{task.url}</p>
                     </TooltipContent>
                   </Tooltip>
-                  <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
-                    <HardDrive className="h-3 w-3" />
-                    {formatBytes(task.downloadedSize)} / {formatBytes(task.totalSize)}
+                  <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
+                    <FolderOpen className="h-3 w-3" />
+                    <span className="truncate max-w-[200px]">{task.savePath}</span>
                   </div>
                 </div>
-              </TableCell>
-              <TableCell>{getStatusBadge(task.status)}</TableCell>
-              <TableCell>
-                <div className="min-w-[120px]">
+                <Badge className={cn('shrink-0', statusConfig.bgColor, statusConfig.color, 'border-0')}>
+                  {statusConfig.label}
+                </Badge>
+              </div>
+
+              {/* 进度条 */}
+              <div className="space-y-1.5">
+                <div className="relative">
                   <Progress 
                     value={task.progress} 
-                    className="h-2"
+                    className={cn(
+                      'h-2',
+                      task.status === 'Downloading' && 'animate-pulse'
+                    )}
                   />
-                  <div className="text-xs text-muted-foreground mt-1 font-medium">
-                    {task.progress.toFixed(1)}%
+                  {/* 进度百分比浮动显示 */}
+                  {task.status === 'Downloading' && task.progress > 0 && task.progress < 100 && (
+                    <div 
+                      className="absolute -top-6 transform -translate-x-1/2 px-1.5 py-0.5 bg-primary text-primary-foreground text-xs rounded"
+                      style={{ left: `${task.progress}%` }}
+                    >
+                      {task.progress.toFixed(1)}%
+                    </div>
+                  )}
+                </div>
+                
+                {/* 下载详情 */}
+                <div className="flex items-center justify-between text-xs">
+                  <div className="flex items-center gap-4">
+                    {/* 已下载/总大小 */}
+                    <span className="flex items-center gap-1 text-muted-foreground">
+                      <HardDrive className="h-3 w-3" />
+                      {formatBytes(task.downloadedSize)} / {formatBytes(task.totalSize)}
+                    </span>
+                    
+                    {/* 下载速度 */}
+                    {task.status === 'Downloading' && (
+                      <span className="flex items-center gap-1 text-blue-500 font-medium">
+                        <Zap className="h-3 w-3" />
+                        {formatSpeed(task.speed)}
+                      </span>
+                    )}
+                    
+                    {/* 剩余时间 */}
+                    {task.status === 'Downloading' && task.speed > 0 && (
+                      <span className="flex items-center gap-1 text-orange-500 font-medium">
+                        <Clock className="h-3 w-3" />
+                        {formatRemainingTime(task.totalSize, task.downloadedSize, task.speed)}
+                      </span>
+                    )}
                   </div>
+
+                  {/* 进度百分比 */}
+                  <span className={cn(
+                    'font-mono font-semibold',
+                    task.status === 'Completed' ? 'text-green-500' : 'text-foreground'
+                  )}>
+                    {task.progress.toFixed(1)}%
+                  </span>
                 </div>
-              </TableCell>
-              <TableCell>
-                <div className="font-mono text-sm">
-                  {task.status === 'Downloading' ? (
-                    <span className="text-blue-500 font-medium">
-                      {formatSpeed(task.speed)}
-                    </span>
-                  ) : (
-                    <span className="text-muted-foreground">-</span>
-                  )}
+              </div>
+
+              {/* 错误信息 */}
+              {task.status === 'Failed' && task.errorMessage && (
+                <div className="flex items-start gap-2 p-2 bg-red-500/10 rounded-lg text-xs text-red-500">
+                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                  <span>{task.errorMessage}</span>
                 </div>
-              </TableCell>
-              <TableCell>
-                <div className="font-mono text-sm">
-                  {task.status === 'Downloading' ? (
-                    <span className="text-orange-500 font-medium">
-                      {formatRemainingTime(task.remainingTime, task.totalSize, task.downloadedSize, task.speed)}
-                    </span>
-                  ) : task.status === 'Completed' ? (
-                    <span className="text-green-500">已完成</span>
-                  ) : task.status === 'Failed' && task.errorMessage ? (
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <span className="text-destructive cursor-help">查看错误</span>
-                      </TooltipTrigger>
-                      <TooltipContent side="top" className="max-w-[300px]">
-                        <p className="text-destructive">{task.errorMessage}</p>
-                      </TooltipContent>
-                    </Tooltip>
-                  ) : (
-                    <span className="text-muted-foreground">-</span>
-                  )}
-                </div>
-              </TableCell>
-              <TableCell className="text-right">
-                <div className="flex items-center justify-end gap-1">
+              )}
+            </div>
+
+            {/* 操作按钮 */}
+            <div className="flex items-center gap-1 shrink-0">
+              {/* 暂停按钮 - 下载中时显示 */}
+              {task.status === 'Downloading' && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button 
+                      variant="outline" 
+                      size="icon" 
+                      onClick={onPause}
+                      className="h-9 w-9 border-yellow-500/50 hover:bg-yellow-500/10"
+                    >
+                      <Pause className="h-4 w-4 text-yellow-500" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>暂停下载</TooltipContent>
+                </Tooltip>
+              )}
+              
+              {/* 继续按钮 - 已暂停时显示 */}
+              {task.status === 'Paused' && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button 
+                      variant="outline" 
+                      size="icon" 
+                      onClick={onResume}
+                      className="h-9 w-9 border-green-500/50 hover:bg-green-500/10"
+                    >
+                      <Play className="h-4 w-4 text-green-500" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>继续下载</TooltipContent>
+                </Tooltip>
+              )}
+              
+              {/* 重试按钮 - 失败时显示 */}
+              {task.status === 'Failed' && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button 
+                      variant="outline" 
+                      size="icon" 
+                      onClick={onRetry}
+                      className="h-9 w-9 border-blue-500/50 hover:bg-blue-500/10"
+                    >
+                      <RotateCcw className="h-4 w-4 text-blue-500" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>重试下载</TooltipContent>
+                </Tooltip>
+              )}
+
+              {/* 更多操作 */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon">
+                    <MoreHorizontal className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {/* 复制下载链接 */}
+                  <DropdownMenuItem onClick={handleCopyLink}>
+                    {copied ? (
+                      <>
+                        <CheckCircle2 className="h-4 w-4 mr-2 text-green-500" />
+                        已复制
+                      </>
+                    ) : (
+                      <>
+                        <Link className="h-4 w-4 mr-2" />
+                        复制下载链接
+                      </>
+                    )}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  {/* 暂停/继续选项 */}
                   {task.status === 'Downloading' && (
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => onPause(task.id)}
-                        >
-                          <Pause className="h-4 w-4" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>暂停</TooltipContent>
-                    </Tooltip>
+                    <DropdownMenuItem onClick={onPause}>
+                      <Pause className="h-4 w-4 mr-2" />
+                      暂停下载
+                    </DropdownMenuItem>
                   )}
                   {task.status === 'Paused' && (
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => onResume(task.id)}
-                        >
-                          <Play className="h-4 w-4" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>继续</TooltipContent>
-                    </Tooltip>
+                    <DropdownMenuItem onClick={onResume}>
+                      <Play className="h-4 w-4 mr-2" />
+                      继续下载
+                    </DropdownMenuItem>
                   )}
                   {task.status === 'Failed' && (
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => onRetry(task.id)}
-                        >
-                          <RotateCcw className="h-4 w-4" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>重试</TooltipContent>
-                    </Tooltip>
+                    <DropdownMenuItem onClick={onRetry}>
+                      <RotateCcw className="h-4 w-4 mr-2" />
+                      重试下载
+                    </DropdownMenuItem>
                   )}
                   {(task.status === 'Downloading' || task.status === 'Pending') && (
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => onCancel(task.id)}
-                        >
-                          <X className="h-4 w-4" />
-                        </Button>
-                      </TooltipTrigger>
-                      <TooltipContent>取消</TooltipContent>
-                    </Tooltip>
+                    <DropdownMenuItem onClick={onCancel}>
+                      <X className="h-4 w-4 mr-2" />
+                      取消下载
+                    </DropdownMenuItem>
                   )}
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() =>
-                          setDeleteDialog({ open: true, id: task.id, name: task.name })
-                        }
-                        className="text-destructive hover:text-destructive"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>删除</TooltipContent>
-                  </Tooltip>
-                </div>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem 
+                    onClick={() => setDeleteDialogOpen(true)}
+                    className="text-destructive focus:text-destructive"
+                  >
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    删除任务
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
-      <AlertDialog
-        open={deleteDialog.open}
-        onOpenChange={(open) => setDeleteDialog({ ...deleteDialog, open })}
-      >
+      {/* 删除确认对话框 */}
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>删除下载任务</AlertDialogTitle>
             <AlertDialogDescription>
-              确定要删除 &ldquo;{deleteDialog.name}&rdquo; 吗？
+              确定要删除 &ldquo;{task.name}&rdquo; 吗？
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>取消</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
-                onDelete(deleteDialog.id, false);
-                setDeleteDialog({ open: false, id: '', name: '' });
+                onDelete(false);
+                setDeleteDialogOpen(false);
               }}
             >
               仅删除任务
             </AlertDialogAction>
             <AlertDialogAction
               onClick={() => {
-                onDelete(deleteDialog.id, true);
-                setDeleteDialog({ open: false, id: '', name: '' });
+                onDelete(true);
+                setDeleteDialogOpen(false);
               }}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
@@ -383,6 +474,69 @@ export function DownloadTaskList({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+    </>
+  );
+}
+
+export function DownloadTaskList({
+  tasks,
+  isLoading,
+  selectedIds,
+  onSelectTask,
+  onPause,
+  onResume,
+  onCancel,
+  onRetry,
+  onDelete,
+}: DownloadTaskListProps) {
+  if (isLoading) {
+    return (
+      <div className="space-y-4">
+        {[1, 2, 3].map((i) => (
+          <Card key={i}>
+            <CardContent className="p-4">
+              <div className="flex items-start gap-4">
+                <div className="w-12 h-12 bg-muted animate-pulse rounded-xl" />
+                <div className="flex-1 space-y-3">
+                  <div className="h-5 w-48 bg-muted animate-pulse rounded" />
+                  <div className="h-2 w-full bg-muted animate-pulse rounded" />
+                  <div className="h-4 w-32 bg-muted animate-pulse rounded" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    );
+  }
+
+  if (tasks.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
+        <Download className="h-16 w-16 mb-4 opacity-30" />
+        <p className="text-lg font-medium">暂无下载任务</p>
+        <p className="text-sm mt-1">点击&quot;新建下载&quot;开始添加任务</p>
+      </div>
+    );
+  }
+
+  return (
+    <TooltipProvider>
+      <div className="space-y-3">
+        {tasks.map((task) => (
+          <DownloadTaskCard
+            key={task.id}
+            task={task}
+            isSelected={selectedIds?.has(task.id)}
+            onSelect={onSelectTask ? (checked) => onSelectTask(task.id, checked as boolean) : undefined}
+            onPause={() => onPause(task.id)}
+            onResume={() => onResume(task.id)}
+            onCancel={() => onCancel(task.id)}
+            onRetry={() => onRetry(task.id)}
+            onDelete={(deleteFile) => onDelete(task.id, deleteFile)}
+          />
+        ))}
+      </div>
     </TooltipProvider>
   );
 }

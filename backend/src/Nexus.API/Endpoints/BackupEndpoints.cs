@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text;
 using Microsoft.AspNetCore.Mvc;
 using Nexus.Core.DTOs;
 using Nexus.Core.Interfaces;
@@ -20,6 +21,32 @@ public static class BackupEndpoints
         group.MapGet("/plans", GetPlans)
             .WithName("GetBackupPlans")
             .WithSummary("获取备份计划列表");
+        
+        // 备份任务进度相关端点（需求: 3.1, 8.1, 8.3）
+        group.MapGet("/tasks/{taskId}/progress", GetTaskProgress)
+            .WithName("GetBackupTaskProgress")
+            .WithSummary("获取备份任务进度");
+        
+        group.MapPost("/tasks/{taskId}/cancel", CancelTask)
+            .WithName("CancelBackupTask")
+            .WithSummary("取消备份任务");
+        
+        group.MapGet("/tasks/running", GetRunningTasks)
+            .WithName("GetRunningBackupTasks")
+            .WithSummary("获取正在运行的备份任务");
+        
+        // 执行日志相关端点（需求: 4.1, 4.5）
+        group.MapGet("/tasks/{taskId}/logs", GetTaskLogs)
+            .WithName("GetBackupTaskLogs")
+            .WithSummary("获取备份任务执行日志");
+        
+        group.MapGet("/tasks/{taskId}/logs/export", ExportTaskLogs)
+            .WithName("ExportBackupTaskLogs")
+            .WithSummary("导出备份任务执行日志");
+        
+        group.MapGet("/tasks/{taskId}/logs/stats", GetTaskLogStats)
+            .WithName("GetBackupTaskLogStats")
+            .WithSummary("获取备份任务日志统计");
 
         group.MapGet("/plans/{id}", GetPlanById)
             .WithName("GetBackupPlanById")
@@ -58,10 +85,22 @@ public static class BackupEndpoints
             .WithName("DeleteBackupHistory")
             .WithSummary("删除备份历史");
 
-        // 备份版本
+        // 备份版本（需求: 5.1, 5.3, 5.4, 5.5）
         group.MapGet("/plans/{planId}/versions", GetVersions)
             .WithName("GetBackupVersions")
             .WithSummary("获取备份版本列表");
+
+        group.MapGet("/versions/{versionId}/files", GetVersionFiles)
+            .WithName("GetBackupVersionFiles")
+            .WithSummary("获取版本文件树");
+
+        group.MapDelete("/versions/{versionId}", DeleteVersion)
+            .WithName("DeleteBackupVersion")
+            .WithSummary("删除备份版本");
+
+        group.MapGet("/versions/compare", CompareVersions)
+            .WithName("CompareBackupVersions")
+            .WithSummary("比较两个版本的差异");
 
         // 恢复
         group.MapPost("/restore", Restore)
@@ -80,6 +119,15 @@ public static class BackupEndpoints
         group.MapGet("/stats", GetStats)
             .WithName("GetBackupStats")
             .WithSummary("获取备份统计");
+
+        // 健康检查（需求: 7.1, 7.6）
+        group.MapGet("/health", GetHealthStatus)
+            .WithName("GetBackupHealthStatus")
+            .WithSummary("获取备份系统健康状态");
+
+        group.MapPost("/health/check", RunHealthCheck)
+            .WithName("RunBackupHealthCheck")
+            .WithSummary("执行备份系统健康检查");
     }
 
     private static async Task<IResult> GetPlans(
@@ -214,6 +262,84 @@ public static class BackupEndpoints
         return Results.Ok(new ApiResponse<List<BackupVersionDto>> { Data = versions });
     }
 
+    /// <summary>
+    /// 获取版本文件树
+    /// 需求: 5.1
+    /// </summary>
+    private static async Task<IResult> GetVersionFiles(
+        string versionId,
+        IBackupService backupService,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var fileTree = await backupService.GetVersionFilesAsync(versionId, cancellationToken);
+            return Results.Ok(new ApiResponse<BackupFileTreeDto> { Data = fileTree });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.NotFound(new ApiResponse<object> { Success = false, Message = ex.Message });
+        }
+        catch (DirectoryNotFoundException ex)
+        {
+            return Results.NotFound(new ApiResponse<object> { Success = false, Message = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// 删除备份版本
+    /// 需求: 5.4
+    /// </summary>
+    private static async Task<IResult> DeleteVersion(
+        string versionId,
+        IBackupService backupService,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await backupService.DeleteVersionAsync(versionId, cancellationToken);
+            return Results.Ok(new ApiResponse<object> { Message = "备份版本已删除" });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.NotFound(new ApiResponse<object> { Success = false, Message = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// 比较两个版本的差异
+    /// 需求: 5.5
+    /// </summary>
+    private static async Task<IResult> CompareVersions(
+        [FromQuery] string v1,
+        [FromQuery] string v2,
+        IBackupService backupService,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrEmpty(v1) || string.IsNullOrEmpty(v2))
+        {
+            return Results.BadRequest(new ApiResponse<object> 
+            { 
+                Success = false, 
+                Message = "请提供两个版本 ID（v1 和 v2 参数）" 
+            });
+        }
+
+        try
+        {
+            var comparison = await backupService.CompareVersionsAsync(v1, v2, cancellationToken);
+            return Results.Ok(new ApiResponse<VersionComparisonDto> { Data = comparison });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.NotFound(new ApiResponse<object> { Success = false, Message = ex.Message });
+        }
+        catch (DirectoryNotFoundException ex)
+        {
+            return Results.NotFound(new ApiResponse<object> { Success = false, Message = ex.Message });
+        }
+    }
+
     private static async Task<IResult> Restore(
         [FromBody] RestoreRequest request,
         IBackupService backupService,
@@ -257,5 +383,171 @@ public static class BackupEndpoints
     {
         var stats = await backupService.GetStatsAsync(cancellationToken);
         return Results.Ok(new ApiResponse<BackupStatsDto> { Data = stats });
+    }
+
+    /// <summary>
+    /// 获取备份任务进度
+    /// 需求: 3.1
+    /// </summary>
+    private static Task<IResult> GetTaskProgress(
+        string taskId,
+        IBackupProgressService progressService)
+    {
+        var progress = progressService.GetProgress(taskId);
+        if (progress == null)
+        {
+            return Task.FromResult(Results.NotFound(
+                new ApiResponse<object> { Success = false, Message = "备份任务不存在或已完成" }));
+        }
+        
+        return Task.FromResult(Results.Ok(new ApiResponse<BackupProgressDto> { Data = progress }));
+    }
+
+    /// <summary>
+    /// 取消备份任务
+    /// 需求: 8.1
+    /// </summary>
+    private static async Task<IResult> CancelTask(
+        string taskId,
+        IBackupProgressService progressService,
+        IBackupService backupService,
+        CancellationToken cancellationToken)
+    {
+        // 检查任务是否存在
+        if (!progressService.IsTaskRunning(taskId))
+        {
+            return Results.NotFound(
+                new ApiResponse<object> { Success = false, Message = "备份任务不存在或已完成" });
+        }
+        
+        // 标记任务为已取消
+        progressService.MarkAsCancelled(taskId);
+        
+        // 调用备份服务取消任务
+        await backupService.CancelBackupAsync(taskId, cancellationToken);
+        
+        return Results.Ok(new ApiResponse<object> { Message = "备份任务已取消" });
+    }
+
+    /// <summary>
+    /// 获取正在运行的备份任务
+    /// 需求: 8.3
+    /// </summary>
+    private static Task<IResult> GetRunningTasks(
+        IBackupProgressService progressService)
+    {
+        var runningTasks = progressService.GetRunningTasks();
+        return Task.FromResult(Results.Ok(new ApiResponse<List<RunningTaskDto>> { Data = runningTasks }));
+    }
+
+    /// <summary>
+    /// 获取备份任务执行日志
+    /// 需求: 4.1
+    /// </summary>
+    /// <param name="taskId">任务 ID</param>
+    /// <param name="level">日志级别筛选（可选：info/warning/error）</param>
+    /// <param name="executionLogService">执行日志服务</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    private static async Task<IResult> GetTaskLogs(
+        string taskId,
+        [FromQuery] string? level,
+        IExecutionLogService executionLogService,
+        CancellationToken cancellationToken)
+    {
+        // 验证任务 ID
+        if (string.IsNullOrEmpty(taskId))
+        {
+            return Results.BadRequest(
+                new ApiResponse<object> { Success = false, Message = "任务 ID 不能为空" });
+        }
+        
+        // 验证日志级别（如果提供）
+        if (!string.IsNullOrEmpty(level) && 
+            !new[] { "info", "warning", "error" }.Contains(level.ToLowerInvariant()))
+        {
+            return Results.BadRequest(
+                new ApiResponse<object> { Success = false, Message = "无效的日志级别，有效值为：info, warning, error" });
+        }
+        
+        var logs = await executionLogService.GetLogsAsync(taskId, level, cancellationToken);
+        return Results.Ok(new ApiResponse<List<ExecutionLogEntryDto>> { Data = logs });
+    }
+
+    /// <summary>
+    /// 导出备份任务执行日志
+    /// 需求: 4.5
+    /// </summary>
+    /// <param name="taskId">任务 ID</param>
+    /// <param name="executionLogService">执行日志服务</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    private static async Task<IResult> ExportTaskLogs(
+        string taskId,
+        IExecutionLogService executionLogService,
+        CancellationToken cancellationToken)
+    {
+        // 验证任务 ID
+        if (string.IsNullOrEmpty(taskId))
+        {
+            return Results.BadRequest(
+                new ApiResponse<object> { Success = false, Message = "任务 ID 不能为空" });
+        }
+        
+        var logContent = await executionLogService.ExportLogsAsync(taskId, cancellationToken);
+        
+        // 返回文本文件
+        var bytes = Encoding.UTF8.GetBytes(logContent);
+        var fileName = $"execution-log-{taskId}-{DateTime.UtcNow:yyyyMMdd-HHmmss}.txt";
+        
+        return Results.File(
+            bytes, 
+            "text/plain; charset=utf-8", 
+            fileName);
+    }
+
+    /// <summary>
+    /// 获取备份任务日志统计
+    /// 需求: 4.1
+    /// </summary>
+    /// <param name="taskId">任务 ID</param>
+    /// <param name="executionLogService">执行日志服务</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    private static async Task<IResult> GetTaskLogStats(
+        string taskId,
+        IExecutionLogService executionLogService,
+        CancellationToken cancellationToken)
+    {
+        // 验证任务 ID
+        if (string.IsNullOrEmpty(taskId))
+        {
+            return Results.BadRequest(
+                new ApiResponse<object> { Success = false, Message = "任务 ID 不能为空" });
+        }
+        
+        var stats = await executionLogService.GetLogStatsAsync(taskId, cancellationToken);
+        return Results.Ok(new ApiResponse<ExecutionLogStatsDto> { Data = stats });
+    }
+
+    /// <summary>
+    /// 获取备份系统健康状态
+    /// 需求: 7.1
+    /// </summary>
+    private static async Task<IResult> GetHealthStatus(
+        IBackupHealthService healthService,
+        CancellationToken cancellationToken)
+    {
+        var healthStatus = await healthService.GetHealthStatusAsync(cancellationToken);
+        return Results.Ok(new ApiResponse<HealthStatusDto> { Data = healthStatus });
+    }
+
+    /// <summary>
+    /// 执行备份系统健康检查
+    /// 需求: 7.6
+    /// </summary>
+    private static async Task<IResult> RunHealthCheck(
+        IBackupHealthService healthService,
+        CancellationToken cancellationToken)
+    {
+        var healthStatus = await healthService.RunHealthCheckAsync(cancellationToken);
+        return Results.Ok(new ApiResponse<HealthStatusDto> { Data = healthStatus });
     }
 }

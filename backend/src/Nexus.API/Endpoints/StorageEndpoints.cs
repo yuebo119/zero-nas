@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Microsoft.AspNetCore.OutputCaching;
 using Nexus.Core.DTOs;
 using Nexus.Core.Interfaces;
 
@@ -20,35 +21,39 @@ public static class StorageEndpoints
             .WithDescription("存储分析和清理相关接口")
             .RequireAuthorization();
 
-        // GET /api/v1/storage/status - 获取存储状态
+        // GET /api/v1/storage/status - 获取存储状态（缓存 10 秒）
         group.MapGet("/status", GetStorageStatusAsync)
             .WithName("GetStorageStatus")
             .WithSummary("获取存储状态")
             .WithDescription("获取磁盘健康状态、容量、温度、读写速度等信息")
-            .Produces<ApiResponse<StorageStatusResponse>>(StatusCodes.Status200OK);
+            .Produces<ApiResponse<StorageStatusResponse>>(StatusCodes.Status200OK)
+            .CacheOutput(policy => policy.Expire(TimeSpan.FromSeconds(10)));
 
-        // GET /api/v1/storage/large-files - 获取大文件列表
+        // GET /api/v1/storage/large-files - 获取大文件列表（缓存 60 秒）
         group.MapGet("/large-files", GetLargeFilesAsync)
             .WithName("GetLargeFiles")
             .WithSummary("获取大文件列表")
             .WithDescription("扫描并列出大文件，按大小排序")
-            .Produces<ApiResponse<LargeFilesResponse>>(StatusCodes.Status200OK);
+            .Produces<ApiResponse<LargeFilesResponse>>(StatusCodes.Status200OK)
+            .CacheOutput(policy => policy.Expire(TimeSpan.FromSeconds(60)).SetVaryByQuery("minSize", "limit"));
 
-        // GET /api/v1/storage/duplicates - 获取重复文件
+        // GET /api/v1/storage/duplicates - 获取重复文件（缓存 120 秒，计算密集型）
         group.MapGet("/duplicates", GetDuplicateFilesAsync)
             .WithName("GetDuplicateFiles")
             .WithSummary("获取重复文件")
             .WithDescription("检测重复文件并计算可节省空间")
-            .Produces<ApiResponse<DuplicatesResponse>>(StatusCodes.Status200OK);
+            .Produces<ApiResponse<DuplicatesResponse>>(StatusCodes.Status200OK)
+            .CacheOutput(policy => policy.Expire(TimeSpan.FromSeconds(120)));
 
-        // GET /api/v1/storage/temp-files - 获取临时文件
+        // GET /api/v1/storage/temp-files - 获取临时文件（缓存 60 秒）
         group.MapGet("/temp-files", GetTempFilesAsync)
             .WithName("GetTempFiles")
             .WithSummary("获取临时文件")
             .WithDescription("识别临时文件和缓存文件")
-            .Produces<ApiResponse<TempFilesResponse>>(StatusCodes.Status200OK);
+            .Produces<ApiResponse<TempFilesResponse>>(StatusCodes.Status200OK)
+            .CacheOutput(policy => policy.Expire(TimeSpan.FromSeconds(60)));
 
-        // POST /api/v1/storage/cleanup - 执行清理
+        // POST /api/v1/storage/cleanup - 执行清理（不缓存）
         group.MapPost("/cleanup", CleanupAsync)
             .WithName("CleanupStorage")
             .WithSummary("执行清理")

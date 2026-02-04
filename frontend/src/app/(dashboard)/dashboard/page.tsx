@@ -1,14 +1,9 @@
 'use client';
 
+import dynamic from 'next/dynamic';
+import { Suspense, memo } from 'react';
 import { Cpu, MemoryStick, HardDrive, Wifi } from 'lucide-react';
-import {
-  StatsCard,
-  StorageChart,
-  ActivityFeed,
-  SystemHealth,
-  QuickActions,
-  ResourceAlerts,
-} from '@/components/dashboard';
+import { StatsCard } from '@/components/dashboard';
 import {
   useSystemStatus,
   useRecentActivities,
@@ -18,15 +13,98 @@ import {
   getStatusTrend,
 } from '@/hooks/useSystem';
 
+// 动态导入重型组件 - 减少首屏加载时间
+const StorageChart = dynamic(
+  () => import('@/components/dashboard').then(mod => ({ default: mod.StorageChart })),
+  { 
+    loading: () => <ChartSkeleton />,
+    ssr: false 
+  }
+);
+
+const ActivityFeed = dynamic(
+  () => import('@/components/dashboard').then(mod => ({ default: mod.ActivityFeed })),
+  { 
+    loading: () => <FeedSkeleton />,
+    ssr: false 
+  }
+);
+
+const SystemHealth = dynamic(
+  () => import('@/components/dashboard').then(mod => ({ default: mod.SystemHealth })),
+  { 
+    loading: () => <HealthSkeleton />,
+    ssr: false 
+  }
+);
+
+const QuickActions = dynamic(
+  () => import('@/components/dashboard').then(mod => ({ default: mod.QuickActions })),
+  { 
+    loading: () => <ActionsSkeleton />,
+    ssr: false 
+  }
+);
+
+const ResourceAlerts = dynamic(
+  () => import('@/components/dashboard').then(mod => ({ default: mod.ResourceAlerts })),
+  { ssr: false }
+);
+
+// 骨架屏组件
+const ChartSkeleton = memo(() => (
+  <div className="rounded-lg border bg-card p-6 h-[300px] animate-pulse">
+    <div className="h-5 w-32 bg-muted rounded mb-4" />
+    <div className="h-[200px] bg-muted rounded" />
+  </div>
+));
+ChartSkeleton.displayName = 'ChartSkeleton';
+
+const FeedSkeleton = memo(() => (
+  <div className="rounded-lg border bg-card p-6 h-[300px] animate-pulse">
+    <div className="h-5 w-24 bg-muted rounded mb-4" />
+    <div className="space-y-3">
+      {[0, 1, 2, 3].map(i => (
+        <div key={i} className="flex gap-3">
+          <div className="h-8 w-8 bg-muted rounded-full" />
+          <div className="flex-1 space-y-2">
+            <div className="h-4 w-3/4 bg-muted rounded" />
+            <div className="h-3 w-1/2 bg-muted rounded" />
+          </div>
+        </div>
+      ))}
+    </div>
+  </div>
+));
+FeedSkeleton.displayName = 'FeedSkeleton';
+
+const HealthSkeleton = memo(() => (
+  <div className="rounded-lg border bg-card p-6 h-[200px] animate-pulse">
+    <div className="h-5 w-28 bg-muted rounded mb-4" />
+    <div className="grid grid-cols-2 gap-4">
+      {[0, 1, 2, 3].map(i => (
+        <div key={i} className="h-12 bg-muted rounded" />
+      ))}
+    </div>
+  </div>
+));
+HealthSkeleton.displayName = 'HealthSkeleton';
+
+const ActionsSkeleton = memo(() => (
+  <div className="rounded-lg border bg-card p-6 h-[200px] animate-pulse">
+    <div className="h-5 w-24 bg-muted rounded mb-4" />
+    <div className="grid grid-cols-4 gap-3">
+      {[0, 1, 2, 3, 4, 5, 6, 7].map(i => (
+        <div key={i} className="h-16 bg-muted rounded" />
+      ))}
+    </div>
+  </div>
+));
+ActionsSkeleton.displayName = 'ActionsSkeleton';
+
 /**
  * 仪表盘首页
- * 
- * 显示系统状态概览，包括：
- * - 系统资源使用情况（CPU、内存、磁盘、网络）
- * - 存储空间使用情况
- * - 最近活动
- * - 快捷操作
- * - 资源告警（当资源使用超过阈值时显示）
+ * 优化：使用动态导入减少首屏加载时间
  */
 export default function DashboardPage() {
   // 获取系统状态
@@ -41,7 +119,7 @@ export default function DashboardPage() {
   // 获取最近活动
   const { data: activities = [], isLoading: isActivitiesLoading } = useRecentActivities(5);
   
-  // 获取存储分布（从 API 获取真实数据）
+  // 获取存储分布
   const {
     data: storageDistribution = [],
     isLoading: isDistributionLoading,
@@ -50,21 +128,22 @@ export default function DashboardPage() {
     retry: retryDistribution,
   } = useStorageDistribution();
 
-  // 资源数据
   const resources = systemStatus?.resources;
 
   return (
     <div className="space-y-6">
-      {/* 资源告警 - 当资源使用超过阈值时显示 */}
-      <ResourceAlerts
-        status={systemStatus}
-        cpuWarningThreshold={75}
-        cpuDangerThreshold={90}
-        memoryWarningThreshold={75}
-        memoryDangerThreshold={90}
-        diskWarningThreshold={80}
-        diskDangerThreshold={95}
-      />
+      {/* 资源告警 */}
+      <Suspense fallback={null}>
+        <ResourceAlerts
+          status={systemStatus}
+          cpuWarningThreshold={75}
+          cpuDangerThreshold={90}
+          memoryWarningThreshold={75}
+          memoryDangerThreshold={90}
+          diskWarningThreshold={80}
+          diskDangerThreshold={95}
+        />
+      </Suspense>
 
       {/* 页面标题 */}
       <div>
@@ -74,7 +153,7 @@ export default function DashboardPage() {
         </p>
       </div>
 
-      {/* 统计卡片 */}
+      {/* 统计卡片 - 优先加载 */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <StatsCard
           title="CPU 使用率"
@@ -110,39 +189,43 @@ export default function DashboardPage() {
         />
       </div>
 
-      {/* 存储和活动 */}
+      {/* 存储和活动 - 懒加载 */}
       <div className="grid gap-6 md:grid-cols-2">
-        {/* 存储使用情况 - 从 API 获取真实数据 */}
-        <StorageChart
-          totalUsed={resources?.disk.used || 0}
-          totalCapacity={resources?.disk.total || 0}
-          distribution={storageDistribution}
-          isLoading={isStatusLoading || isDistributionLoading}
-          isError={isDistributionError}
-          error={distributionError}
-          onRetry={retryDistribution}
-        />
+        <Suspense fallback={<ChartSkeleton />}>
+          <StorageChart
+            totalUsed={resources?.disk.used || 0}
+            totalCapacity={resources?.disk.total || 0}
+            distribution={storageDistribution}
+            isLoading={isStatusLoading || isDistributionLoading}
+            isError={isDistributionError}
+            error={distributionError}
+            onRetry={retryDistribution}
+          />
+        </Suspense>
 
-        {/* 最近活动 */}
-        <ActivityFeed
-          activities={activities}
-          isLoading={isActivitiesLoading}
-        />
+        <Suspense fallback={<FeedSkeleton />}>
+          <ActivityFeed
+            activities={activities}
+            isLoading={isActivitiesLoading}
+          />
+        </Suspense>
       </div>
 
-      {/* 系统健康和快捷操作 */}
+      {/* 系统健康和快捷操作 - 懒加载 */}
       <div className="grid gap-6 md:grid-cols-2">
-        {/* 系统健康 - 添加错误状态和重试功能 */}
-        <SystemHealth
-          status={systemStatus}
-          isLoading={isStatusLoading}
-          isError={isStatusError}
-          error={statusError}
-          onRetry={retryStatus}
-        />
+        <Suspense fallback={<HealthSkeleton />}>
+          <SystemHealth
+            status={systemStatus}
+            isLoading={isStatusLoading}
+            isError={isStatusError}
+            error={statusError}
+            onRetry={retryStatus}
+          />
+        </Suspense>
 
-        {/* 快捷操作 */}
-        <QuickActions limit={8} />
+        <Suspense fallback={<ActionsSkeleton />}>
+          <QuickActions limit={8} />
+        </Suspense>
       </div>
     </div>
   );

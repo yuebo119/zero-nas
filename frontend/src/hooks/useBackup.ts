@@ -13,6 +13,9 @@ import type {
   CreateBackupPlanRequest,
   UpdateBackupPlanRequest,
   RestoreRequest,
+  ExecutionLogEntry,
+  BackupFileTree,
+  VersionComparison,
 } from '@/types/backup';
 
 // 查询键
@@ -23,6 +26,7 @@ const BACKUP_KEYS = {
   versions: (planId: string) => ['backup', 'versions', planId] as const,
   stats: ['backup', 'stats'] as const,
   restoreProgress: (taskId: string) => ['backup', 'restore', taskId] as const,
+  executionLogs: (taskId: string, level?: string) => ['backup', 'logs', taskId, level] as const,
 };
 
 // 获取备份计划列表
@@ -173,6 +177,71 @@ export function useBackupVersions(planId: string) {
   });
 }
 
+// ============================================
+// 版本管理相关 Hooks
+// 需求: 5.1, 5.3, 5.4, 5.5
+// ============================================
+
+/**
+ * 获取版本文件树
+ * 
+ * @param versionId - 版本 ID
+ * @returns 文件树数据
+ * 
+ * 需求: 5.1
+ */
+export function useVersionFiles(versionId: string) {
+  return useQuery({
+    queryKey: [...BACKUP_KEYS.versions(''), 'files', versionId],
+    queryFn: async () => {
+      const response = await api.get<{ data: BackupFileTree }>(`/backup/versions/${versionId}/files`);
+      return response.data.data;
+    },
+    enabled: !!versionId,
+  });
+}
+
+/**
+ * 删除备份版本
+ * 
+ * @returns mutation 对象
+ * 
+ * 需求: 5.4
+ */
+export function useDeleteVersion() {
+  const queryClient = useQueryClient();
+  
+  return useMutation({
+    mutationFn: async (versionId: string) => {
+      await api.delete(`/backup/versions/${versionId}`);
+    },
+    onSuccess: () => {
+      // 使所有版本相关的查询失效
+      queryClient.invalidateQueries({ queryKey: ['backup', 'versions'] });
+      queryClient.invalidateQueries({ queryKey: BACKUP_KEYS.history() });
+      queryClient.invalidateQueries({ queryKey: BACKUP_KEYS.stats });
+    },
+  });
+}
+
+/**
+ * 比较两个版本
+ * 
+ * @returns mutation 对象
+ * 
+ * 需求: 5.5
+ */
+export function useCompareVersions() {
+  return useMutation({
+    mutationFn: async ({ versionId1, versionId2 }: { versionId1: string; versionId2: string }) => {
+      const response = await api.get<{ data: VersionComparison }>(
+        `/backup/versions/compare?v1=${versionId1}&v2=${versionId2}`
+      );
+      return response.data.data;
+    },
+  });
+}
+
 // 恢复备份
 export function useRestoreBackup() {
   return useMutation({
@@ -220,6 +289,251 @@ export function useBackupStats() {
     queryFn: async () => {
       const response = await api.get<{ data: BackupStats }>('/backup/stats');
       return response.data.data;
+    },
+  });
+}
+
+// ============================================
+// 执行日志相关 Hooks
+// 需求: 4.1, 4.5
+// ============================================
+
+/**
+ * 执行日志统计 DTO
+ */
+interface ExecutionLogStats {
+  infoCount: number;
+  warningCount: number;
+  errorCount: number;
+  totalCount: number;
+}
+
+/**
+ * 获取执行日志
+ * 
+ * @param taskId - 任务 ID
+ * @param level - 日志级别筛选（可选：info/warning/error）
+ * @param options - 查询选项
+ * @returns 执行日志列表
+ * 
+ * 需求: 4.1
+ */
+export function useExecutionLogs(
+  taskId: string,
+  level?: string,
+  options?: {
+    enabled?: boolean;
+    refetchInterval?: number | false;
+  }
+) {
+  return useQuery({
+    queryKey: BACKUP_KEYS.executionLogs(taskId, level),
+    queryFn: async () => {
+      const params = new URLSearchParams();
+      if (level) params.append('level', level);
+      
+      const url = `/backup/tasks/${taskId}/logs${params.toString() ? `?${params}` : ''}`;
+      const response = await api.get<{ data: ExecutionLogEntry[] }>(url);
+      return response.data.data;
+    },
+    enabled: options?.enabled !== false && !!taskId,
+    refetchInterval: options?.refetchInterval,
+  });
+}
+
+/**
+ * 获取执行日志统计
+ * 
+ * @param taskId - 任务 ID
+ * @returns 日志统计信息
+ * 
+ * 需求: 4.1
+ */
+export function useExecutionLogStats(taskId: string) {
+  return useQuery({
+    queryKey: [...BACKUP_KEYS.executionLogs(taskId), 'stats'],
+    queryFn: async () => {
+      const response = await api.get<{ data: ExecutionLogStats }>(
+        `/backup/tasks/${taskId}/logs/stats`
+      );
+      return response.data.data;
+    },
+    enabled: !!taskId,
+  });
+}
+
+/**
+ * 导出执行日志
+ * 
+ * 将执行日志导出为 UTF-8 编码的文本文件。
+ * 
+ * @returns mutation 对象
+ * 
+ * 需求: 4.5
+ */
+export function useExportExecutionLogs() {
+  return useMutation({
+    mutationFn: async (taskId: string) => {
+      const response = await api.get(`/backup/tasks/${taskId}/logs/export`, {
+        responseType: 'blob',
+      });
+      
+      // 从响应头获取文件名，或使用默认文件名
+      const contentDisposition = response.headers['content-disposition'];
+      let fileName = `execution-log-${taskId}.txt`;
+      
+      if (contentDisposition) {
+        const fileNameMatch = contentDisposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/);
+        if (fileNameMatch && fileNameMatch[1]) {
+          fileName = fileNameMatch[1].replace(/['"]/g, '');
+        }
+      }
+      
+      // 创建下载链接
+      const blob = new Blob([response.data], { type: 'text/plain; charset=utf-8' });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+      
+      return { success: true, fileName };
+    },
+  });
+}
+
+
+// ============================================
+// 健康检查相关 Hooks
+// 需求: 7.1, 7.6
+// ============================================
+
+import type { HealthStatus, RunningTask, BackupProgress } from '@/types/backup';
+
+/**
+ * 健康检查查询键
+ */
+const HEALTH_KEYS = {
+  status: ['backup', 'health'] as const,
+  runningTasks: ['backup', 'tasks', 'running'] as const,
+  taskProgress: (taskId: string) => ['backup', 'tasks', taskId, 'progress'] as const,
+};
+
+/**
+ * 获取备份系统健康状态
+ * 
+ * @returns 健康状态数据
+ * 
+ * 需求: 7.1
+ */
+export function useHealthStatus() {
+  return useQuery({
+    queryKey: HEALTH_KEYS.status,
+    queryFn: async () => {
+      const response = await api.get<{ data: HealthStatus }>('/backup/health');
+      return response.data.data;
+    },
+    // 每 5 分钟自动刷新
+    refetchInterval: 5 * 60 * 1000,
+    // 窗口聚焦时刷新
+    refetchOnWindowFocus: true,
+  });
+}
+
+/**
+ * 执行健康检查
+ * 
+ * @returns mutation 对象
+ * 
+ * 需求: 7.6
+ */
+export function useRunHealthCheck() {
+  const queryClient = useQueryClient();
+  
+  return useMutation({
+    mutationFn: async () => {
+      const response = await api.post<{ data: HealthStatus }>('/backup/health/check');
+      return response.data.data;
+    },
+    onSuccess: (data) => {
+      // 更新缓存的健康状态
+      queryClient.setQueryData(HEALTH_KEYS.status, data);
+    },
+  });
+}
+
+// ============================================
+// 运行中任务相关 Hooks
+// 需求: 8.3, 8.4
+// ============================================
+
+/**
+ * 获取运行中的备份任务
+ * 
+ * @returns 运行中任务列表
+ * 
+ * 需求: 8.3
+ */
+export function useRunningTasks() {
+  return useQuery({
+    queryKey: HEALTH_KEYS.runningTasks,
+    queryFn: async () => {
+      const response = await api.get<{ data: RunningTask[] }>('/backup/tasks/running');
+      return response.data.data;
+    },
+    // 每 5 秒自动刷新
+    refetchInterval: 5000,
+  });
+}
+
+/**
+ * 获取备份任务进度
+ * 
+ * @param taskId - 任务 ID
+ * @param enabled - 是否启用查询
+ * @returns 任务进度数据
+ * 
+ * 需求: 3.1
+ */
+export function useBackupTaskProgress(taskId: string, enabled = true) {
+  return useQuery({
+    queryKey: HEALTH_KEYS.taskProgress(taskId),
+    queryFn: async () => {
+      const response = await api.get<{ data: BackupProgress }>(`/backup/tasks/${taskId}/progress`);
+      return response.data.data;
+    },
+    enabled: enabled && !!taskId,
+    // 运行中时每秒刷新
+    refetchInterval: (query) => {
+      if (query.state.data?.status === 'Running') return 1000;
+      return false;
+    },
+  });
+}
+
+/**
+ * 取消备份任务
+ * 
+ * @returns mutation 对象
+ * 
+ * 需求: 8.1
+ */
+export function useCancelBackupTask() {
+  const queryClient = useQueryClient();
+  
+  return useMutation({
+    mutationFn: async (taskId: string) => {
+      await api.post(`/backup/tasks/${taskId}/cancel`);
+    },
+    onSuccess: (_, taskId) => {
+      // 使相关查询失效
+      queryClient.invalidateQueries({ queryKey: HEALTH_KEYS.runningTasks });
+      queryClient.invalidateQueries({ queryKey: HEALTH_KEYS.taskProgress(taskId) });
+      queryClient.invalidateQueries({ queryKey: BACKUP_KEYS.history() });
+      queryClient.invalidateQueries({ queryKey: BACKUP_KEYS.stats });
     },
   });
 }

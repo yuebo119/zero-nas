@@ -26,7 +26,7 @@ export function useDownloadStats() {
       // 后端直接返回数据，不是 ApiResponse 包装
       return response.data;
     },
-    refetchInterval: 2 * 1000, // 每 2 秒刷新
+    refetchInterval: 1000, // 每秒刷新，实时显示下载速度
   });
 }
 
@@ -41,7 +41,8 @@ export function useDownloadTasks(status?: DownloadStatus) {
       // 后端直接返回数据，不是 ApiResponse 包装
       return response.data;
     },
-    refetchInterval: 2 * 1000, // 每 2 秒刷新
+    // 下载中的任务每秒刷新，其他状态每 3 秒刷新
+    refetchInterval: status === 'Downloading' || !status ? 1000 : 3000,
   });
 }
 

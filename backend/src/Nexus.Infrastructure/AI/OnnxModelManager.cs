@@ -44,11 +44,35 @@ public class OnnxModelManager : IDisposable
     /// </summary>
     public async Task InitializeAsync()
     {
-        if (_isInitialized) return;
+        await InitializeAsync(forceReload: false);
+    }
+
+    /// <summary>
+    /// 初始化模型（支持强制重新加载）
+    /// </summary>
+    /// <param name="forceReload">是否强制重新加载</param>
+    public async Task InitializeAsync(bool forceReload)
+    {
+        if (_isInitialized && !forceReload) return;
 
         lock (_initLock)
         {
-            if (_isInitialized) return;
+            if (_isInitialized && !forceReload) return;
+            
+            // 如果是强制重新加载，先释放现有资源
+            if (forceReload)
+            {
+                _logger.LogInformation("强制重新加载 AI 模型...");
+                _faceDetectionSession?.Dispose();
+                _faceRecognitionSession?.Dispose();
+                _clipImageSession?.Dispose();
+                _clipTextSession?.Dispose();
+                _faceDetectionSession = null;
+                _faceRecognitionSession = null;
+                _clipImageSession = null;
+                _clipTextSession = null;
+                _isInitialized = false;
+            }
 
             try
             {

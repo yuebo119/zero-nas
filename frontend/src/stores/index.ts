@@ -50,3 +50,20 @@ export {
   useNotificationStore,
   type NotificationItem,
 } from "./notificationStore";
+
+// 用户管理状态
+export {
+  useUserManagementStore,
+  selectViewMode,
+  selectSelectedUserIds,
+  selectUserSelectedCount,
+  selectHasSelection,
+  selectDetailPanelUserId,
+  selectIsDetailPanelOpen,
+  selectCreateModalOpen,
+  selectEditModalUserId,
+  selectIsEditModalOpen,
+  selectResetPasswordModalUserId,
+  selectIsResetPasswordModalOpen,
+  selectHasOpenModal,
+} from "./userManagementStore";

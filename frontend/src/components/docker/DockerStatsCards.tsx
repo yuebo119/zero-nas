@@ -9,6 +9,7 @@ import type { DockerStats } from '@/types/docker';
 interface DockerStatsCardsProps {
   stats: DockerStats | undefined;
   isLoading: boolean;
+  onCardClick?: (filter: string) => void;
 }
 
 // 格式化字节大小
@@ -20,7 +21,7 @@ function formatBytes(bytes: number): string {
   return `${parseFloat((bytes / Math.pow(k, i)).toFixed(2))} ${sizes[i]}`;
 }
 
-export function DockerStatsCards({ stats, isLoading }: DockerStatsCardsProps) {
+export function DockerStatsCards({ stats, isLoading, onCardClick }: DockerStatsCardsProps) {
   const cards = [
     {
       title: '运行中',
@@ -28,6 +29,7 @@ export function DockerStatsCards({ stats, isLoading }: DockerStatsCardsProps) {
       icon: Play,
       color: 'text-green-500',
       bgColor: 'bg-green-500/10',
+      filter: 'running',
     },
     {
       title: '已暂停',
@@ -35,6 +37,7 @@ export function DockerStatsCards({ stats, isLoading }: DockerStatsCardsProps) {
       icon: Pause,
       color: 'text-yellow-500',
       bgColor: 'bg-yellow-500/10',
+      filter: 'paused',
     },
     {
       title: '已停止',
@@ -42,6 +45,7 @@ export function DockerStatsCards({ stats, isLoading }: DockerStatsCardsProps) {
       icon: Square,
       color: 'text-gray-500',
       bgColor: 'bg-gray-500/10',
+      filter: 'exited',
     },
     {
       title: '总容器',
@@ -49,6 +53,7 @@ export function DockerStatsCards({ stats, isLoading }: DockerStatsCardsProps) {
       icon: Box,
       color: 'text-blue-500',
       bgColor: 'bg-blue-500/10',
+      filter: 'all',
     },
     {
       title: '镜像数',
@@ -56,6 +61,7 @@ export function DockerStatsCards({ stats, isLoading }: DockerStatsCardsProps) {
       icon: Image,
       color: 'text-purple-500',
       bgColor: 'bg-purple-500/10',
+      filter: 'images',
     },
     {
       title: '镜像大小',
@@ -64,13 +70,18 @@ export function DockerStatsCards({ stats, isLoading }: DockerStatsCardsProps) {
       color: 'text-indigo-500',
       bgColor: 'bg-indigo-500/10',
       isText: true,
+      filter: 'images',
     },
   ];
 
   return (
     <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
       {cards.map((card) => (
-        <Card key={card.title}>
+        <Card 
+          key={card.title}
+          className={onCardClick ? 'cursor-pointer hover:bg-muted/50 transition-colors' : ''}
+          onClick={() => onCardClick?.(card.filter)}
+        >
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
               {card.title}

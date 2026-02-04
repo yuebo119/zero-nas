@@ -298,12 +298,31 @@ public class AIService : IAIService
 
     /// <summary>
     /// 处理新上传的照片
+    /// 
+    /// 处理流程：
+    /// 1. 检测人脸并提取特征向量
+    /// 2. 保存人脸信息到数据库
+    /// 3. 自动执行增量聚类，将人脸关联到现有人物或创建新人物
+    /// 4. 获取图像嵌入向量（用于语义搜索）
+    /// 5. 图像分类（自动标签）
+    /// 6. 更新媒体元数据
+    /// 
+    /// 注意：只有在人脸检测模型可用时才会将照片标记为已处理
     /// </summary>
     public async Task ProcessNewPhotoAsync(string fileId)
     {
         try
         {
-            _logger.LogInformation("开始处理照片: {FileId}", fileId);
+            _logger.LogInformation("========== 开始处理照片: {FileId} ==========", fileId);
+            
+            // 检查人脸检测模型是否可用
+            if (!_modelManager.IsFaceDetectionAvailable)
+            {
+                _logger.LogWarning("人脸检测模型不可用，跳过照片处理: {FileId}", fileId);
+                return;
+            }
+            
+            _logger.LogDebug("人脸检测模型可用，继续处理");
             
             var file = await _dbContext.FileItems
                 .Include(f => f.MediaMetadata)
@@ -315,6 +334,8 @@ public class AIService : IAIService
                 return;
             }
             
+            _logger.LogDebug("找到文件: {FileName}, 路径: {Path}", file.Name, file.PhysicalPath);
+            
             // 读取图像数据
             if (!File.Exists(file.PhysicalPath))
             {
@@ -323,11 +344,17 @@ public class AIService : IAIService
             }
             
             var imageData = await File.ReadAllBytesAsync(file.PhysicalPath);
+            _logger.LogDebug("读取图像数据成功，大小: {Size} 字节", imageData.Length);
             
             // 1. 检测人脸
+            _logger.LogInformation("开始检测人脸: {FileName}", file.Name);
             var faces = await DetectFacesAsync(imageData);
+            _logger.LogInformation("人脸检测完成: {FileName}, 检测到 {Count} 个人脸", file.Name, faces.Length);
             
-            // 2. 保存人脸信息
+            // 2. 保存人脸信息并收集用于增量聚类的数据
+            var faceEntities = new List<Face>();
+            var faceEmbeddingsForClustering = new List<FaceEmbedding>();
+            
             foreach (var face in faces)
             {
                 var faceEntity = new Face
@@ -342,9 +369,56 @@ public class AIService : IAIService
                 };
                 
                 _dbContext.Faces.Add(faceEntity);
+                faceEntities.Add(faceEntity);
+                
+                // 只有当嵌入向量有效时才添加到聚类列表
+                if (face.Embedding != null && face.Embedding.Length > 0)
+                {
+                    faceEmbeddingsForClustering.Add(new FaceEmbedding(fileId, face.Embedding));
+                }
             }
             
-            // 3. 获取图像嵌入向量
+            // 先保存人脸记录，以便后续更新 PersonId
+            await _dbContext.SaveChangesAsync();
+            
+            // 3. 自动执行增量聚类（核心修复：确保每次处理照片后都能正确创建或更新 Person 记录）
+            if (faceEmbeddingsForClustering.Count > 0)
+            {
+                try
+                {
+                    _logger.LogDebug("开始增量聚类，照片: {FileId}, 人脸数: {FaceCount}", 
+                        fileId, faceEmbeddingsForClustering.Count);
+                    
+                    // 调用增量聚类，将人脸与现有人物匹配或创建新人物
+                    var personIds = await IncrementalClusterAsync(faceEmbeddingsForClustering, file.OwnerId);
+                    
+                    // 更新 Face 记录的 PersonId 字段
+                    for (int i = 0; i < faceEntities.Count && i < personIds.Length; i++)
+                    {
+                        if (!string.IsNullOrEmpty(personIds[i]))
+                        {
+                            faceEntities[i].PersonId = personIds[i];
+                            _logger.LogDebug("人脸 {FaceId} 关联到人物 {PersonId}", 
+                                faceEntities[i].Id, personIds[i]);
+                        }
+                    }
+                    
+                    // 保存 PersonId 更新
+                    await _dbContext.SaveChangesAsync();
+                    
+                    var associatedCount = personIds.Count(id => !string.IsNullOrEmpty(id));
+                    _logger.LogInformation("增量聚类完成，照片: {FileId}, 关联人物数: {AssociatedCount}/{TotalFaces}", 
+                        fileId, associatedCount, faceEntities.Count);
+                }
+                catch (Exception clusterEx)
+                {
+                    // 聚类失败不应影响照片处理的其他流程
+                    // 人脸记录已保存，只是没有关联到人物
+                    _logger.LogWarning(clusterEx, "增量聚类失败，照片: {FileId}，人脸记录已保存但未关联人物", fileId);
+                }
+            }
+            
+            // 4. 获取图像嵌入向量
             var imageEmbedding = await GetImageEmbeddingAsync(imageData);
             if (imageEmbedding.Length > 0)
             {
@@ -368,10 +442,10 @@ public class AIService : IAIService
                 }
             }
             
-            // 4. 图像分类
+            // 5. 图像分类
             var tags = await ClassifyImageAsync(imageData);
             
-            // 5. 更新媒体元数据
+            // 6. 更新媒体元数据
             if (file.MediaMetadata != null)
             {
                 file.MediaMetadata.Faces = JsonSerializer.Serialize(faces.Select(f => new
@@ -394,6 +468,172 @@ public class AIService : IAIService
         {
             _logger.LogError(ex, "处理照片失败: {FileId}", fileId);
         }
+    }
+
+    /// <summary>
+    /// 增量聚类 - 将新检测的人脸与现有人物进行匹配
+    /// 
+    /// 算法逻辑：
+    /// 1. 获取用户所有现有人物的代表性嵌入向量
+    /// 2. 对每个新人脸，计算与所有现有人物的余弦距离
+    /// 3. 如果最小距离小于阈值（0.6），关联到该人物
+    /// 4. 否则创建新人物
+    /// </summary>
+    /// <param name="newFaces">新检测到的人脸列表</param>
+    /// <param name="userId">用户 ID</param>
+    /// <returns>每个人脸对应的 Person ID</returns>
+    public async Task<string[]> IncrementalClusterAsync(List<FaceEmbedding> newFaces, string userId)
+    {
+        if (newFaces.Count == 0)
+        {
+            return Array.Empty<string>();
+        }
+
+        try
+        {
+            _logger.LogInformation("开始增量聚类，用户: {UserId}, 新人脸数: {Count}", userId, newFaces.Count);
+
+            // 获取用户所有现有人物及其代表性嵌入向量
+            var existingPersons = await _dbContext.Persons
+                .Where(p => p.OwnerId == userId && p.RepresentativeEmbedding != null)
+                .ToListAsync();
+
+            _logger.LogDebug("找到 {Count} 个现有人物", existingPersons.Count);
+
+            // 解析现有人物的嵌入向量
+            var personEmbeddings = new List<(Person Person, float[] Embedding)>();
+            foreach (var person in existingPersons)
+            {
+                try
+                {
+                    var embedding = JsonSerializer.Deserialize<float[]>(person.RepresentativeEmbedding!);
+                    if (embedding != null && embedding.Length > 0)
+                    {
+                        personEmbeddings.Add((person, embedding));
+                    }
+                }
+                catch (JsonException ex)
+                {
+                    _logger.LogWarning(ex, "解析人物 {PersonId} 的嵌入向量失败", person.Id);
+                }
+            }
+
+            var personIds = new string[newFaces.Count];
+
+            // 对每个新人脸进行匹配
+            for (int i = 0; i < newFaces.Count; i++)
+            {
+                var newFace = newFaces[i];
+                
+                // 验证嵌入向量有效性
+                if (newFace.Embedding == null || newFace.Embedding.Length == 0)
+                {
+                    _logger.LogWarning("人脸 {Index} 的嵌入向量无效，跳过", i);
+                    personIds[i] = string.Empty;
+                    continue;
+                }
+
+                // 查找最匹配的现有人物
+                var matchResult = FindBestMatchingPerson(newFace.Embedding, personEmbeddings);
+
+                if (matchResult.HasMatch)
+                {
+                    // 关联到现有人物
+                    personIds[i] = matchResult.PersonId!;
+                    _logger.LogDebug("人脸 {Index} 匹配到现有人物 {PersonId}，距离: {Distance:F4}", 
+                        i, matchResult.PersonId, matchResult.Distance);
+                }
+                else
+                {
+                    // 创建新人物
+                    var newPerson = await CreateNewPersonAsync(newFace, userId);
+                    personIds[i] = newPerson.Id;
+                    
+                    // 将新人物添加到匹配列表，以便后续人脸可以匹配到它
+                    personEmbeddings.Add((newPerson, newFace.Embedding));
+                    
+                    _logger.LogDebug("人脸 {Index} 创建新人物 {PersonId}", i, newPerson.Id);
+                }
+            }
+
+            await _dbContext.SaveChangesAsync();
+
+            var matchedCount = personIds.Count(id => !string.IsNullOrEmpty(id));
+            var newPersonCount = personIds.Distinct().Count(id => !string.IsNullOrEmpty(id) && 
+                !existingPersons.Any(p => p.Id == id));
+            
+            _logger.LogInformation("增量聚类完成，匹配 {MatchedCount} 个人脸，创建 {NewCount} 个新人物", 
+                matchedCount, newPersonCount);
+
+            return personIds;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "增量聚类失败，用户: {UserId}", userId);
+            return new string[newFaces.Count];
+        }
+    }
+
+    /// <summary>
+    /// 查找最匹配的现有人物
+    /// </summary>
+    /// <param name="faceEmbedding">人脸嵌入向量</param>
+    /// <param name="personEmbeddings">现有人物及其嵌入向量列表</param>
+    /// <returns>匹配结果，包含是否匹配、人物 ID 和距离</returns>
+    private (bool HasMatch, string? PersonId, float Distance) FindBestMatchingPerson(
+        float[] faceEmbedding, 
+        List<(Person Person, float[] Embedding)> personEmbeddings)
+    {
+        if (personEmbeddings.Count == 0)
+        {
+            return (false, null, float.MaxValue);
+        }
+
+        var bestMatch = (PersonId: (string?)null, Distance: float.MaxValue);
+
+        foreach (var (person, embedding) in personEmbeddings)
+        {
+            var distance = CalculateCosineDistance(faceEmbedding, embedding);
+            
+            if (distance < bestMatch.Distance)
+            {
+                bestMatch = (person.Id, distance);
+            }
+        }
+
+        // 检查是否满足阈值条件
+        // 余弦距离 < 0.6 表示足够相似，应关联到该人物
+        if (bestMatch.Distance < ClusteringEpsilon)
+        {
+            return (true, bestMatch.PersonId, bestMatch.Distance);
+        }
+
+        return (false, null, bestMatch.Distance);
+    }
+
+    /// <summary>
+    /// 创建新人物
+    /// </summary>
+    /// <param name="face">人脸信息</param>
+    /// <param name="userId">用户 ID</param>
+    /// <returns>新创建的人物实体</returns>
+    private async Task<Person> CreateNewPersonAsync(FaceEmbedding face, string userId)
+    {
+        var newPerson = new Person
+        {
+            OwnerId = userId,
+            CoverPhotoId = face.PhotoId,
+            RepresentativeEmbedding = JsonSerializer.Serialize(face.Embedding),
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
+
+        _dbContext.Persons.Add(newPerson);
+        
+        // 立即保存以获取 ID（如果使用数据库生成的 ID）
+        // 由于我们使用 GUID，这里不需要立即保存
+        
+        return newPerson;
     }
 
     #region 私有方法
@@ -465,43 +705,127 @@ public class AIService : IAIService
     {
         var faces = new List<(System.Drawing.Rectangle, float)>();
         
-        // 简化的 YOLO 输出解析
-        // 实际实现需要根据具体模型调整
         var scaleX = (float)originalWidth / FaceDetectionInputSize;
         var scaleY = (float)originalHeight / FaceDetectionInputSize;
         
-        // 假设输出格式为 [batch, num_detections, 6] (x, y, w, h, confidence, class)
         var dimensions = output.Dimensions.ToArray();
-        if (dimensions.Length >= 2)
+        _logger.LogDebug("YOLOv8-face 输出维度: [{Dims}]", string.Join(", ", dimensions));
+        
+        if (dimensions.Length < 2)
         {
-            var numDetections = dimensions[1];
-            
-            for (int i = 0; i < numDetections; i++)
+            _logger.LogWarning("YOLOv8-face 输出维度不正确: {Length}", dimensions.Length);
+            return faces;
+        }
+        
+        // YOLOv8-face (lindevs) 输出格式: [1, 8400, 5] 或 [1, 5, 8400]
+        // 每个检测: [x_center, y_center, width, height, confidence]
+        int numDetections;
+        int numAttributes;
+        bool needsTranspose;
+        
+        if (dimensions.Length == 3)
+        {
+            // 判断是 [1, 8400, 5] 还是 [1, 5, 8400]
+            if (dimensions[1] > dimensions[2])
             {
-                var confidence = output[0, i, 4];
-                if (confidence < FaceDetectionConfidenceThreshold)
-                    continue;
-                
-                var x = (int)(output[0, i, 0] * scaleX);
-                var y = (int)(output[0, i, 1] * scaleY);
-                var w = (int)(output[0, i, 2] * scaleX);
-                var h = (int)(output[0, i, 3] * scaleY);
-                
-                // 转换为左上角坐标
-                x = Math.Max(0, x - w / 2);
-                y = Math.Max(0, y - h / 2);
-                w = Math.Min(w, originalWidth - x);
-                h = Math.Min(h, originalHeight - y);
-                
-                if (w > 0 && h > 0)
+                // [1, 8400, 5] 格式
+                numDetections = dimensions[1];
+                numAttributes = dimensions[2];
+                needsTranspose = false;
+            }
+            else
+            {
+                // [1, 5, 8400] 格式，需要转置
+                numDetections = dimensions[2];
+                numAttributes = dimensions[1];
+                needsTranspose = true;
+            }
+        }
+        else if (dimensions.Length == 2)
+        {
+            // [8400, 5] 格式
+            numDetections = dimensions[0];
+            numAttributes = dimensions[1];
+            needsTranspose = false;
+        }
+        else
+        {
+            _logger.LogWarning("不支持的 YOLOv8-face 输出格式: [{Dims}]", string.Join(", ", dimensions));
+            return faces;
+        }
+        
+        _logger.LogDebug("解析参数: numDetections={NumDetections}, numAttributes={NumAttributes}, needsTranspose={NeedsTranspose}", 
+            numDetections, numAttributes, needsTranspose);
+        
+        // 确保属性数量至少为 5 (x, y, w, h, confidence)
+        if (numAttributes < 5)
+        {
+            _logger.LogWarning("YOLOv8-face 输出属性数量不足: {NumAttributes}", numAttributes);
+            return faces;
+        }
+        
+        for (int i = 0; i < numDetections; i++)
+        {
+            float xCenter, yCenter, width, height, confidence;
+            
+            if (dimensions.Length == 3)
+            {
+                if (needsTranspose)
                 {
-                    faces.Add((new System.Drawing.Rectangle(x, y, w, h), confidence));
+                    // [1, 5, 8400] 格式
+                    xCenter = output[0, 0, i];
+                    yCenter = output[0, 1, i];
+                    width = output[0, 2, i];
+                    height = output[0, 3, i];
+                    confidence = output[0, 4, i];
                 }
+                else
+                {
+                    // [1, 8400, 5] 格式
+                    xCenter = output[0, i, 0];
+                    yCenter = output[0, i, 1];
+                    width = output[0, i, 2];
+                    height = output[0, i, 3];
+                    confidence = output[0, i, 4];
+                }
+            }
+            else
+            {
+                // [8400, 5] 格式
+                xCenter = output[i, 0];
+                yCenter = output[i, 1];
+                width = output[i, 2];
+                height = output[i, 3];
+                confidence = output[i, 4];
+            }
+            
+            if (confidence < FaceDetectionConfidenceThreshold)
+                continue;
+            
+            // 将中心坐标转换为左上角坐标，并缩放到原始图像尺寸
+            var x = (int)((xCenter - width / 2) * scaleX);
+            var y = (int)((yCenter - height / 2) * scaleY);
+            var w = (int)(width * scaleX);
+            var h = (int)(height * scaleY);
+            
+            // 确保边界框在图像范围内
+            x = Math.Max(0, x);
+            y = Math.Max(0, y);
+            w = Math.Min(w, originalWidth - x);
+            h = Math.Min(h, originalHeight - y);
+            
+            if (w > 0 && h > 0)
+            {
+                faces.Add((new System.Drawing.Rectangle(x, y, w, h), confidence));
             }
         }
         
+        _logger.LogDebug("检测到 {Count} 个候选人脸（NMS 前）", faces.Count);
+        
         // NMS 去重
         faces = NonMaxSuppression(faces, FaceDetectionNmsThreshold);
+        
+        _logger.LogDebug("检测到 {Count} 个人脸（NMS 后）", faces.Count);
         
         return faces;
     }

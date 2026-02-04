@@ -214,8 +214,69 @@ public class BackupService : IBackupService
     {
         if (_runningTasks.TryGetValue(historyId, out var cts))
         {
+            // 触发取消
             cts.Cancel();
             _logger.LogInformation("取消备份任务: {HistoryId}", historyId);
+            
+            // 更新历史记录状态
+            var history = await _repository.GetHistoryByIdAsync(historyId, cancellationToken);
+            if (history != null)
+            {
+                history.Status = "Cancelled";
+                history.EndTime = DateTime.UtcNow;
+                history.ErrorMessage = "用户取消了备份任务";
+                await _repository.UpdateHistoryAsync(history, cancellationToken);
+                
+                // 清理临时文件（如果存在）
+                await CleanupTempFilesAsync(history.BackupPath, cancellationToken);
+                
+                _logger.LogInformation("备份任务已取消并清理: {HistoryId}", historyId);
+            }
+            
+            // 从运行中任务列表移除
+            _runningTasks.TryRemove(historyId, out _);
+        }
+    }
+    
+    /// <summary>
+    /// 清理临时文件
+    /// 需求: 8.2 - 安全的任务取消，清理临时文件
+    /// </summary>
+    private async Task CleanupTempFilesAsync(string backupPath, CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(backupPath))
+            {
+                return;
+            }
+            
+            // 检查是否存在临时目录
+            var tempPath = Path.Combine(backupPath, ".temp");
+            if (Directory.Exists(tempPath))
+            {
+                await Task.Run(() => Directory.Delete(tempPath, true), cancellationToken);
+                _logger.LogInformation("已清理临时目录: {TempPath}", tempPath);
+            }
+            
+            // 检查是否存在不完整的备份文件
+            var incompleteFiles = Directory.GetFiles(backupPath, "*.incomplete", SearchOption.AllDirectories);
+            foreach (var file in incompleteFiles)
+            {
+                try
+                {
+                    File.Delete(file);
+                    _logger.LogDebug("已删除不完整文件: {File}", file);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "删除不完整文件失败: {File}", file);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "清理临时文件时发生错误: {BackupPath}", backupPath);
         }
     }
 
@@ -264,9 +325,218 @@ public class BackupService : IBackupService
                 Size = h.TotalSize,
                 FileCount = h.FileCount,
                 Path = h.BackupPath,
-                IsIncremental = h.Type == "Incremental"
+                IsIncremental = h.Type == "Incremental",
+                ParentVersionId = null, // 暂时不支持增量备份的父版本关联
+                ChangesSummary = new VersionChangesSummary
+                {
+                    AddedFiles = h.FileCount, // 完整备份时，所有文件都是新增
+                    ModifiedFiles = 0,
+                    DeletedFiles = 0
+                }
             })
             .ToList();
+    }
+
+    /// <summary>
+    /// 根据 ID 获取备份版本
+    /// 需求: 5.1
+    /// </summary>
+    public async Task<BackupVersionDto?> GetVersionByIdAsync(string versionId, CancellationToken cancellationToken = default)
+    {
+        var history = await _repository.GetHistoryByIdAsync(versionId, cancellationToken);
+        if (history == null || history.Status != "Completed")
+            return null;
+
+        return new BackupVersionDto
+        {
+            Id = history.Id,
+            PlanId = history.PlanId,
+            VersionNumber = history.VersionNumber,
+            CreatedAt = history.StartTime,
+            Size = history.TotalSize,
+            FileCount = history.FileCount,
+            Path = history.BackupPath,
+            IsIncremental = history.Type == "Incremental",
+            ParentVersionId = null,
+            ChangesSummary = new VersionChangesSummary
+            {
+                AddedFiles = history.FileCount,
+                ModifiedFiles = 0,
+                DeletedFiles = 0
+            }
+        };
+    }
+
+    /// <summary>
+    /// 获取版本文件树
+    /// 需求: 5.1
+    /// </summary>
+    public async Task<BackupFileTreeDto> GetVersionFilesAsync(string versionId, CancellationToken cancellationToken = default)
+    {
+        var history = await _repository.GetHistoryByIdAsync(versionId, cancellationToken)
+            ?? throw new InvalidOperationException($"备份版本不存在: {versionId}");
+
+        if (!Directory.Exists(history.BackupPath))
+        {
+            throw new DirectoryNotFoundException($"备份目录不存在: {history.BackupPath}");
+        }
+
+        return BuildFileTree(history.BackupPath, Path.GetFileName(history.BackupPath));
+    }
+
+    /// <summary>
+    /// 递归构建文件树
+    /// </summary>
+    private BackupFileTreeDto BuildFileTree(string path, string name)
+    {
+        var isDirectory = Directory.Exists(path);
+        
+        if (!isDirectory)
+        {
+            var fileInfo = new FileInfo(path);
+            return new BackupFileTreeDto
+            {
+                Name = name,
+                Path = path,
+                Type = "file",
+                Size = fileInfo.Exists ? fileInfo.Length : 0,
+                Children = null
+            };
+        }
+
+        var children = new List<BackupFileTreeDto>();
+        long totalSize = 0;
+
+        // 添加子目录
+        foreach (var dir in Directory.GetDirectories(path))
+        {
+            var childTree = BuildFileTree(dir, Path.GetFileName(dir));
+            children.Add(childTree);
+            totalSize += childTree.Size;
+        }
+
+        // 添加文件
+        foreach (var file in Directory.GetFiles(path))
+        {
+            var fileInfo = new FileInfo(file);
+            children.Add(new BackupFileTreeDto
+            {
+                Name = fileInfo.Name,
+                Path = file,
+                Type = "file",
+                Size = fileInfo.Length,
+                Children = null
+            });
+            totalSize += fileInfo.Length;
+        }
+
+        return new BackupFileTreeDto
+        {
+            Name = name,
+            Path = path,
+            Type = "directory",
+            Size = totalSize,
+            Children = children.OrderBy(c => c.Type == "file" ? 1 : 0).ThenBy(c => c.Name).ToList()
+        };
+    }
+
+    /// <summary>
+    /// 删除备份版本
+    /// 需求: 5.4
+    /// </summary>
+    public async Task DeleteVersionAsync(string versionId, CancellationToken cancellationToken = default)
+    {
+        var history = await _repository.GetHistoryByIdAsync(versionId, cancellationToken)
+            ?? throw new InvalidOperationException($"备份版本不存在: {versionId}");
+
+        // 删除备份文件
+        if (Directory.Exists(history.BackupPath))
+        {
+            try
+            {
+                Directory.Delete(history.BackupPath, true);
+                _logger.LogInformation("删除备份目录: {Path}", history.BackupPath);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "删除备份目录失败: {Path}", history.BackupPath);
+                throw new InvalidOperationException($"删除备份目录失败: {ex.Message}");
+            }
+        }
+
+        // 删除数据库记录
+        await _repository.DeleteHistoryAsync(versionId, cancellationToken);
+        _logger.LogInformation("删除备份版本: {VersionId}", versionId);
+    }
+
+    /// <summary>
+    /// 比较两个版本之间的差异
+    /// 需求: 5.5
+    /// </summary>
+    public async Task<VersionComparisonDto> CompareVersionsAsync(string versionId1, string versionId2, CancellationToken cancellationToken = default)
+    {
+        var history1 = await _repository.GetHistoryByIdAsync(versionId1, cancellationToken)
+            ?? throw new InvalidOperationException($"备份版本不存在: {versionId1}");
+        var history2 = await _repository.GetHistoryByIdAsync(versionId2, cancellationToken)
+            ?? throw new InvalidOperationException($"备份版本不存在: {versionId2}");
+
+        if (!Directory.Exists(history1.BackupPath))
+            throw new DirectoryNotFoundException($"备份目录不存在: {history1.BackupPath}");
+        if (!Directory.Exists(history2.BackupPath))
+            throw new DirectoryNotFoundException($"备份目录不存在: {history2.BackupPath}");
+
+        // 获取两个版本的文件列表（相对路径）
+        var files1 = GetRelativeFiles(history1.BackupPath);
+        var files2 = GetRelativeFiles(history2.BackupPath);
+
+        // 计算差异
+        var addedFiles = files2.Keys.Except(files1.Keys).ToList();
+        var removedFiles = files1.Keys.Except(files2.Keys).ToList();
+        var commonFiles = files1.Keys.Intersect(files2.Keys);
+        
+        // 检查修改的文件（通过大小和最后修改时间判断）
+        var modifiedFiles = new List<string>();
+        foreach (var file in commonFiles)
+        {
+            var info1 = files1[file];
+            var info2 = files2[file];
+            
+            // 如果大小不同，认为是修改过的
+            if (info1.Size != info2.Size)
+            {
+                modifiedFiles.Add(file);
+            }
+        }
+
+        // 计算大小变化
+        long addedSize = addedFiles.Sum(f => files2[f].Size);
+        long removedSize = removedFiles.Sum(f => files1[f].Size);
+
+        return new VersionComparisonDto
+        {
+            AddedFiles = addedFiles,
+            RemovedFiles = removedFiles,
+            ModifiedFiles = modifiedFiles,
+            AddedSize = addedSize,
+            RemovedSize = removedSize
+        };
+    }
+
+    /// <summary>
+    /// 获取目录下所有文件的相对路径和信息
+    /// </summary>
+    private Dictionary<string, (long Size, DateTime LastModified)> GetRelativeFiles(string basePath)
+    {
+        var result = new Dictionary<string, (long Size, DateTime LastModified)>();
+        
+        foreach (var file in Directory.GetFiles(basePath, "*", SearchOption.AllDirectories))
+        {
+            var relativePath = Path.GetRelativePath(basePath, file);
+            var fileInfo = new FileInfo(file);
+            result[relativePath] = (fileInfo.Length, fileInfo.LastWriteTimeUtc);
+        }
+        
+        return result;
     }
 
     public async Task<RestoreProgressDto> RestoreAsync(RestoreRequest request, CancellationToken cancellationToken = default)

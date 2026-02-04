@@ -135,7 +135,7 @@ export function AuditLogFilters({
       </div>
 
       {/* 筛选器 */}
-      <div className="flex flex-wrap gap-4">
+      <div className="flex flex-wrap items-end gap-4">
         {/* 操作类型 */}
         <div className="space-y-1.5">
           <Label className="text-xs text-muted-foreground">操作类型</Label>

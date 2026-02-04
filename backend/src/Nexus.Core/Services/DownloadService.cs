@@ -1,7 +1,9 @@
 // Nexus.Core/Services/DownloadService.cs
-// 下载服务实现
+// 下载服务实现 - 支持数据库持久化
 
 using System.Collections.Concurrent;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.DTOs;
 using Nexus.Core.Entities;
@@ -17,67 +19,86 @@ public class DownloadService : IDownloadService
 {
     private readonly ILogger<DownloadService> _logger;
     private readonly HttpClient _httpClient;
+    private readonly IServiceScopeFactory _scopeFactory;
     
-    // 内存中存储下载任务（生产环境应使用数据库）
-    private static readonly ConcurrentDictionary<string, DownloadTaskState> _tasks = new();
+    // 内存中存储活跃下载任务的运行时状态（速度、取消令牌等）
+    private static readonly ConcurrentDictionary<string, DownloadTaskRuntime> _runtimes = new();
     
-    // 下载任务状态
-    private class DownloadTaskState
+    // 下载任务运行时状态（不持久化）
+    private class DownloadTaskRuntime
     {
-        public DownloadTask Task { get; set; } = null!;
         public CancellationTokenSource? CancellationTokenSource { get; set; }
         public long CurrentSpeed { get; set; }
         public DateTime LastSpeedUpdate { get; set; } = DateTime.UtcNow;
         public long LastDownloadedSize { get; set; }
     }
 
-    public DownloadService(ILogger<DownloadService> logger, IHttpClientFactory httpClientFactory)
+    public DownloadService(
+        ILogger<DownloadService> logger, 
+        IHttpClientFactory httpClientFactory,
+        IServiceScopeFactory scopeFactory)
     {
         _logger = logger;
         _httpClient = httpClientFactory.CreateClient("DownloadClient");
         _httpClient.Timeout = TimeSpan.FromHours(24); // 长时间下载
+        _scopeFactory = scopeFactory;
     }
 
     /// <inheritdoc />
-    public Task<DownloadStatsDto> GetStatsAsync(string userId)
+    public async Task<DownloadStatsDto> GetStatsAsync(string userId)
     {
-        var userTasks = _tasks.Values
-            .Where(t => t.Task.OwnerId == userId)
-            .ToList();
+        using var scope = _scopeFactory.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<DbContext>();
+        
+        var tasks = await dbContext.Set<DownloadTask>()
+            .Where(t => t.OwnerId == userId)
+            .ToListAsync();
         
         var stats = new DownloadStatsDto(
-            ActiveDownloads: userTasks.Count(t => t.Task.Status == DownloadStatus.Downloading),
-            CompletedDownloads: userTasks.Count(t => t.Task.Status == DownloadStatus.Completed),
-            PausedDownloads: userTasks.Count(t => t.Task.Status == DownloadStatus.Paused),
-            TotalDownloads: userTasks.Count,
-            TotalDownloadedBytes: userTasks.Sum(t => t.Task.DownloadedSize),
-            CurrentSpeed: userTasks.Where(t => t.Task.Status == DownloadStatus.Downloading).Sum(t => t.CurrentSpeed)
+            ActiveDownloads: tasks.Count(t => t.Status == DownloadStatus.Downloading),
+            CompletedDownloads: tasks.Count(t => t.Status == DownloadStatus.Completed),
+            PausedDownloads: tasks.Count(t => t.Status == DownloadStatus.Paused),
+            TotalDownloads: tasks.Count,
+            TotalDownloadedBytes: tasks.Sum(t => t.DownloadedSize),
+            CurrentSpeed: tasks
+                .Where(t => t.Status == DownloadStatus.Downloading)
+                .Sum(t => _runtimes.TryGetValue(t.Id, out var rt) ? rt.CurrentSpeed : 0)
         );
         
-        return Task.FromResult(stats);
+        return stats;
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<DownloadTaskDto>> GetTasksAsync(string userId, DownloadStatus? status = null)
+    public async Task<IReadOnlyList<DownloadTaskDto>> GetTasksAsync(string userId, DownloadStatus? status = null)
     {
-        var tasks = _tasks.Values
-            .Where(t => t.Task.OwnerId == userId)
-            .Where(t => status == null || t.Task.Status == status)
-            .OrderByDescending(t => t.Task.CreatedAt)
-            .Select(MapToDto)
-            .ToList();
+        using var scope = _scopeFactory.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<DbContext>();
         
-        return Task.FromResult<IReadOnlyList<DownloadTaskDto>>(tasks);
+        var query = dbContext.Set<DownloadTask>()
+            .Where(t => t.OwnerId == userId);
+        
+        if (status.HasValue)
+        {
+            query = query.Where(t => t.Status == status.Value);
+        }
+        
+        var tasks = await query
+            .OrderByDescending(t => t.CreatedAt)
+            .ToListAsync();
+        
+        return tasks.Select(MapToDto).ToList();
     }
 
     /// <inheritdoc />
-    public Task<DownloadTaskDto?> GetTaskAsync(string taskId, string userId)
+    public async Task<DownloadTaskDto?> GetTaskAsync(string taskId, string userId)
     {
-        if (_tasks.TryGetValue(taskId, out var state) && state.Task.OwnerId == userId)
-        {
-            return Task.FromResult<DownloadTaskDto?>(MapToDto(state));
-        }
-        return Task.FromResult<DownloadTaskDto?>(null);
+        using var scope = _scopeFactory.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<DbContext>();
+        
+        var task = await dbContext.Set<DownloadTask>()
+            .FirstOrDefaultAsync(t => t.Id == taskId && t.OwnerId == userId);
+        
+        return task != null ? MapToDto(task) : null;
     }
 
     /// <inheritdoc />
@@ -92,8 +113,11 @@ public class DownloadService : IDownloadService
             var fileName = request.FileName ?? GetFileNameFromUrl(request.Url);
             
             // 确定保存路径
-            var savePath = request.SavePath ?? Path.Combine(
-                PathHelper.StorageRoot, "users", userId, "Downloads", fileName);
+            var basePath = string.IsNullOrWhiteSpace(request.SavePath) || request.SavePath == "/" || request.SavePath == "\\"
+                ? Path.Combine(PathHelper.StorageRoot, "users", userId, "Downloads")
+                : Path.Combine(PathHelper.StorageRoot, request.SavePath.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
+            
+            var savePath = Path.Combine(basePath, fileName);
             
             // 确保目录存在
             var directory = Path.GetDirectoryName(savePath);
@@ -113,13 +137,18 @@ public class DownloadService : IDownloadService
                 OwnerId = userId
             };
             
-            var state = new DownloadTaskState { Task = task };
-            _tasks[task.Id] = state;
+            // 保存到数据库
+            using (var scope = _scopeFactory.CreateScope())
+            {
+                var dbContext = scope.ServiceProvider.GetRequiredService<DbContext>();
+                dbContext.Set<DownloadTask>().Add(task);
+                await dbContext.SaveChangesAsync();
+            }
             
             // 启动下载
-            _ = StartDownloadAsync(state);
+            _ = StartDownloadAsync(task.Id);
             
-            _logger.LogInformation("创建下载任务: {TaskId}, URL: {Url}", task.Id, request.Url);
+            _logger.LogInformation("创建下载任务: {TaskId}, URL: {Url}, 保存路径: {SavePath}", task.Id, request.Url, savePath);
             
             return new DownloadOperationResult(true, "下载任务已创建", task.Id);
         }
@@ -131,168 +160,284 @@ public class DownloadService : IDownloadService
     }
 
     /// <inheritdoc />
-    public Task<DownloadOperationResult> PauseTaskAsync(string taskId, string userId)
+    public async Task<DownloadOperationResult> PauseTaskAsync(string taskId, string userId)
     {
-        if (!_tasks.TryGetValue(taskId, out var state) || state.Task.OwnerId != userId)
+        using var scope = _scopeFactory.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<DbContext>();
+        
+        var task = await dbContext.Set<DownloadTask>()
+            .FirstOrDefaultAsync(t => t.Id == taskId && t.OwnerId == userId);
+        
+        if (task == null)
         {
-            return Task.FromResult(new DownloadOperationResult(false, "任务不存在"));
+            return new DownloadOperationResult(false, "任务不存在");
         }
         
-        if (state.Task.Status != DownloadStatus.Downloading)
+        if (task.Status != DownloadStatus.Downloading)
         {
-            return Task.FromResult(new DownloadOperationResult(false, "任务未在下载中"));
+            return new DownloadOperationResult(false, "任务未在下载中");
         }
         
-        state.CancellationTokenSource?.Cancel();
-        state.Task.Status = DownloadStatus.Paused;
-        state.Task.UpdatedAt = DateTime.UtcNow;
+        // 取消下载
+        if (_runtimes.TryGetValue(taskId, out var runtime))
+        {
+            runtime.CancellationTokenSource?.Cancel();
+        }
+        
+        task.Status = DownloadStatus.Paused;
+        task.UpdatedAt = DateTime.UtcNow;
+        await dbContext.SaveChangesAsync();
         
         _logger.LogInformation("暂停下载任务: {TaskId}", taskId);
         
-        return Task.FromResult(new DownloadOperationResult(true, "下载已暂停", taskId));
+        return new DownloadOperationResult(true, "下载已暂停", taskId);
     }
 
     /// <inheritdoc />
-    public Task<DownloadOperationResult> ResumeTaskAsync(string taskId, string userId)
+    public async Task<DownloadOperationResult> ResumeTaskAsync(string taskId, string userId)
     {
-        if (!_tasks.TryGetValue(taskId, out var state) || state.Task.OwnerId != userId)
+        using var scope = _scopeFactory.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<DbContext>();
+        
+        var task = await dbContext.Set<DownloadTask>()
+            .FirstOrDefaultAsync(t => t.Id == taskId && t.OwnerId == userId);
+        
+        if (task == null)
         {
-            return Task.FromResult(new DownloadOperationResult(false, "任务不存在"));
+            return new DownloadOperationResult(false, "任务不存在");
         }
         
-        if (state.Task.Status != DownloadStatus.Paused)
+        if (task.Status != DownloadStatus.Paused)
         {
-            return Task.FromResult(new DownloadOperationResult(false, "任务未暂停"));
+            return new DownloadOperationResult(false, "任务未暂停");
         }
         
         // 重新启动下载
-        _ = StartDownloadAsync(state);
+        _ = StartDownloadAsync(taskId);
         
         _logger.LogInformation("恢复下载任务: {TaskId}", taskId);
         
-        return Task.FromResult(new DownloadOperationResult(true, "下载已恢复", taskId));
+        return new DownloadOperationResult(true, "下载已恢复", taskId);
     }
 
     /// <inheritdoc />
-    public Task<DownloadOperationResult> CancelTaskAsync(string taskId, string userId)
+    public async Task<DownloadOperationResult> CancelTaskAsync(string taskId, string userId)
     {
-        if (!_tasks.TryGetValue(taskId, out var state) || state.Task.OwnerId != userId)
+        using var scope = _scopeFactory.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<DbContext>();
+        
+        var task = await dbContext.Set<DownloadTask>()
+            .FirstOrDefaultAsync(t => t.Id == taskId && t.OwnerId == userId);
+        
+        if (task == null)
         {
-            return Task.FromResult(new DownloadOperationResult(false, "任务不存在"));
+            return new DownloadOperationResult(false, "任务不存在");
         }
         
-        state.CancellationTokenSource?.Cancel();
-        state.Task.Status = DownloadStatus.Cancelled;
-        state.Task.UpdatedAt = DateTime.UtcNow;
+        // 取消下载
+        if (_runtimes.TryGetValue(taskId, out var runtime))
+        {
+            runtime.CancellationTokenSource?.Cancel();
+        }
+        
+        task.Status = DownloadStatus.Cancelled;
+        task.UpdatedAt = DateTime.UtcNow;
+        await dbContext.SaveChangesAsync();
         
         _logger.LogInformation("取消下载任务: {TaskId}", taskId);
         
-        return Task.FromResult(new DownloadOperationResult(true, "下载已取消", taskId));
+        return new DownloadOperationResult(true, "下载已取消", taskId);
     }
 
     /// <inheritdoc />
-    public Task<DownloadOperationResult> DeleteTaskAsync(string taskId, string userId, bool deleteFile = false)
+    public async Task<DownloadOperationResult> DeleteTaskAsync(string taskId, string userId, bool deleteFile = false)
     {
-        if (!_tasks.TryRemove(taskId, out var state) || state.Task.OwnerId != userId)
+        using var scope = _scopeFactory.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<DbContext>();
+        
+        var task = await dbContext.Set<DownloadTask>()
+            .FirstOrDefaultAsync(t => t.Id == taskId && t.OwnerId == userId);
+        
+        if (task == null)
         {
-            return Task.FromResult(new DownloadOperationResult(false, "任务不存在"));
+            return new DownloadOperationResult(false, "任务不存在");
         }
         
-        state.CancellationTokenSource?.Cancel();
+        // 取消下载
+        if (_runtimes.TryRemove(taskId, out var runtime))
+        {
+            runtime.CancellationTokenSource?.Cancel();
+        }
         
-        if (deleteFile && File.Exists(state.Task.SavePath))
+        // 删除文件
+        if (deleteFile && File.Exists(task.SavePath))
         {
             try
             {
-                File.Delete(state.Task.SavePath);
+                File.Delete(task.SavePath);
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "删除下载文件失败: {Path}", state.Task.SavePath);
+                _logger.LogWarning(ex, "删除下载文件失败: {Path}", task.SavePath);
             }
         }
         
+        // 从数据库删除
+        dbContext.Set<DownloadTask>().Remove(task);
+        await dbContext.SaveChangesAsync();
+        
         _logger.LogInformation("删除下载任务: {TaskId}", taskId);
         
-        return Task.FromResult(new DownloadOperationResult(true, "任务已删除", taskId));
+        return new DownloadOperationResult(true, "任务已删除", taskId);
     }
 
     /// <inheritdoc />
-    public Task<DownloadOperationResult> RetryTaskAsync(string taskId, string userId)
+    public async Task<DownloadOperationResult> RetryTaskAsync(string taskId, string userId)
     {
-        if (!_tasks.TryGetValue(taskId, out var state) || state.Task.OwnerId != userId)
+        using var scope = _scopeFactory.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<DbContext>();
+        
+        var task = await dbContext.Set<DownloadTask>()
+            .FirstOrDefaultAsync(t => t.Id == taskId && t.OwnerId == userId);
+        
+        if (task == null)
         {
-            return Task.FromResult(new DownloadOperationResult(false, "任务不存在"));
+            return new DownloadOperationResult(false, "任务不存在");
         }
         
-        if (state.Task.Status != DownloadStatus.Failed)
+        if (task.Status != DownloadStatus.Failed)
         {
-            return Task.FromResult(new DownloadOperationResult(false, "只能重试失败的任务"));
+            return new DownloadOperationResult(false, "只能重试失败的任务");
         }
         
-        state.Task.ErrorMessage = null;
-        _ = StartDownloadAsync(state);
+        task.ErrorMessage = null;
+        await dbContext.SaveChangesAsync();
+        
+        // 重新启动下载
+        _ = StartDownloadAsync(taskId);
         
         _logger.LogInformation("重试下载任务: {TaskId}", taskId);
         
-        return Task.FromResult(new DownloadOperationResult(true, "正在重试下载", taskId));
+        return new DownloadOperationResult(true, "正在重试下载", taskId);
     }
 
 
     /// <summary>
     /// 启动下载任务
     /// </summary>
-    private async Task StartDownloadAsync(DownloadTaskState state)
+    private async Task StartDownloadAsync(string taskId)
     {
-        var task = state.Task;
-        state.CancellationTokenSource = new CancellationTokenSource();
-        var cancellationToken = state.CancellationTokenSource.Token;
+        var runtime = new DownloadTaskRuntime
+        {
+            CancellationTokenSource = new CancellationTokenSource()
+        };
+        _runtimes[taskId] = runtime;
+        var cancellationToken = runtime.CancellationTokenSource.Token;
         
         try
         {
-            task.Status = DownloadStatus.Downloading;
-            task.UpdatedAt = DateTime.UtcNow;
+            // 获取任务信息
+            DownloadTask task;
+            using (var scope = _scopeFactory.CreateScope())
+            {
+                var dbContext = scope.ServiceProvider.GetRequiredService<DbContext>();
+                task = await dbContext.Set<DownloadTask>()
+                    .FirstOrDefaultAsync(t => t.Id == taskId, cancellationToken);
+                
+                if (task == null)
+                {
+                    _logger.LogWarning("下载任务不存在: {TaskId}", taskId);
+                    return;
+                }
+                
+                task.Status = DownloadStatus.Downloading;
+                task.UpdatedAt = DateTime.UtcNow;
+                await dbContext.SaveChangesAsync(cancellationToken);
+            }
             
             // 只支持 HTTP/HTTPS 下载
             if (task.Type == DownloadType.Http || task.Type == DownloadType.Https)
             {
-                await DownloadHttpAsync(state, cancellationToken);
+                await DownloadHttpAsync(taskId, runtime, cancellationToken);
             }
             else
             {
                 // BT/磁力链接需要额外的库支持
-                task.Status = DownloadStatus.Failed;
-                task.ErrorMessage = "暂不支持 BT/磁力链接下载";
+                using var scope = _scopeFactory.CreateScope();
+                var dbContext = scope.ServiceProvider.GetRequiredService<DbContext>();
+                task = await dbContext.Set<DownloadTask>().FindAsync([taskId], cancellationToken);
+                if (task != null)
+                {
+                    task.Status = DownloadStatus.Failed;
+                    task.ErrorMessage = "暂不支持 BT/磁力链接下载";
+                    await dbContext.SaveChangesAsync(cancellationToken);
+                }
             }
         }
         catch (OperationCanceledException)
         {
             // 用户取消，状态已在 Pause/Cancel 方法中设置
-            _logger.LogInformation("下载任务被取消: {TaskId}", task.Id);
+            _logger.LogInformation("下载任务被取消: {TaskId}", taskId);
         }
         catch (Exception ex)
         {
-            task.Status = DownloadStatus.Failed;
-            task.ErrorMessage = ex.Message;
-            task.UpdatedAt = DateTime.UtcNow;
-            _logger.LogError(ex, "下载任务失败: {TaskId}", task.Id);
+            using var scope = _scopeFactory.CreateScope();
+            var dbContext = scope.ServiceProvider.GetRequiredService<DbContext>();
+            var task = await dbContext.Set<DownloadTask>().FindAsync([taskId]);
+            if (task != null)
+            {
+                task.Status = DownloadStatus.Failed;
+                task.ErrorMessage = ex.Message;
+                task.UpdatedAt = DateTime.UtcNow;
+                await dbContext.SaveChangesAsync();
+            }
+            _logger.LogError(ex, "下载任务失败: {TaskId}", taskId);
+        }
+        finally
+        {
+            _runtimes.TryRemove(taskId, out _);
         }
     }
 
     /// <summary>
     /// HTTP/HTTPS 下载
     /// </summary>
-    private async Task DownloadHttpAsync(DownloadTaskState state, CancellationToken cancellationToken)
+    private async Task DownloadHttpAsync(string taskId, DownloadTaskRuntime runtime, CancellationToken cancellationToken)
     {
-        var task = state.Task;
-        
-        // 发送 HEAD 请求获取文件大小
-        using var headRequest = new HttpRequestMessage(HttpMethod.Head, task.Url);
-        using var headResponse = await _httpClient.SendAsync(headRequest, cancellationToken);
-        
-        if (headResponse.Content.Headers.ContentLength.HasValue)
+        // 获取任务信息
+        DownloadTask task;
+        using (var scope = _scopeFactory.CreateScope())
         {
-            task.TotalSize = headResponse.Content.Headers.ContentLength.Value;
+            var dbContext = scope.ServiceProvider.GetRequiredService<DbContext>();
+            task = await dbContext.Set<DownloadTask>().FindAsync([taskId], cancellationToken) 
+                ?? throw new InvalidOperationException("任务不存在");
+        }
+        
+        // 尝试发送 HEAD 请求获取文件大小
+        try
+        {
+            using var headRequest = new HttpRequestMessage(HttpMethod.Head, task.Url);
+            using var headResponse = await _httpClient.SendAsync(headRequest, cancellationToken);
+            
+            if (headResponse.IsSuccessStatusCode && headResponse.Content.Headers.ContentLength.HasValue)
+            {
+                task.TotalSize = headResponse.Content.Headers.ContentLength.Value;
+                _logger.LogInformation("HEAD 请求获取文件大小: {Size} bytes", task.TotalSize);
+                
+                // 更新数据库
+                using var scope = _scopeFactory.CreateScope();
+                var dbContext = scope.ServiceProvider.GetRequiredService<DbContext>();
+                var dbTask = await dbContext.Set<DownloadTask>().FindAsync([taskId], cancellationToken);
+                if (dbTask != null)
+                {
+                    dbTask.TotalSize = task.TotalSize;
+                    await dbContext.SaveChangesAsync(cancellationToken);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "HEAD 请求失败，将在 GET 请求中获取文件大小");
         }
         
         // 支持断点续传
@@ -315,6 +460,7 @@ public class DownloadService : IDownloadService
         if (task.TotalSize == 0 && response.Content.Headers.ContentLength.HasValue)
         {
             task.TotalSize = response.Content.Headers.ContentLength.Value + task.DownloadedSize;
+            _logger.LogInformation("GET 请求获取文件大小: {Size} bytes", task.TotalSize);
         }
         
         // 下载文件
@@ -326,30 +472,76 @@ public class DownloadService : IDownloadService
         int bytesRead;
         var lastUpdate = DateTime.UtcNow;
         var lastBytes = task.DownloadedSize;
+        var lastDbUpdate = DateTime.UtcNow;
         
         while ((bytesRead = await contentStream.ReadAsync(buffer, cancellationToken)) > 0)
         {
             await fileStream.WriteAsync(buffer.AsMemory(0, bytesRead), cancellationToken);
             task.DownloadedSize += bytesRead;
             
-            // 每秒更新一次速度
+            // 每 500ms 更新一次速度
             var now = DateTime.UtcNow;
-            if ((now - lastUpdate).TotalSeconds >= 1)
+            var elapsed = (now - lastUpdate).TotalMilliseconds;
+            if (elapsed >= 500)
             {
-                state.CurrentSpeed = (long)((task.DownloadedSize - lastBytes) / (now - lastUpdate).TotalSeconds);
+                runtime.CurrentSpeed = (long)((task.DownloadedSize - lastBytes) / (elapsed / 1000.0));
                 lastUpdate = now;
                 lastBytes = task.DownloadedSize;
-                task.UpdatedAt = now;
+            }
+            
+            // 每 2 秒更新一次数据库（减少数据库压力）
+            if ((now - lastDbUpdate).TotalSeconds >= 2)
+            {
+                using var scope = _scopeFactory.CreateScope();
+                var dbContext = scope.ServiceProvider.GetRequiredService<DbContext>();
+                var dbTask = await dbContext.Set<DownloadTask>().FindAsync([taskId], cancellationToken);
+                if (dbTask != null)
+                {
+                    dbTask.DownloadedSize = task.DownloadedSize;
+                    dbTask.TotalSize = task.TotalSize;
+                    dbTask.UpdatedAt = now;
+                    await dbContext.SaveChangesAsync(cancellationToken);
+                }
+                lastDbUpdate = now;
             }
         }
         
         // 下载完成
-        task.Status = DownloadStatus.Completed;
-        task.CompletedAt = DateTime.UtcNow;
-        task.UpdatedAt = DateTime.UtcNow;
-        state.CurrentSpeed = 0;
+        using (var scope = _scopeFactory.CreateScope())
+        {
+            var dbContext = scope.ServiceProvider.GetRequiredService<DbContext>();
+            var dbTask = await dbContext.Set<DownloadTask>().FindAsync([taskId], cancellationToken);
+            if (dbTask != null)
+            {
+                dbTask.Status = DownloadStatus.Completed;
+                dbTask.DownloadedSize = task.DownloadedSize;
+                dbTask.TotalSize = task.TotalSize > 0 ? task.TotalSize : task.DownloadedSize;
+                dbTask.CompletedAt = DateTime.UtcNow;
+                dbTask.UpdatedAt = DateTime.UtcNow;
+                await dbContext.SaveChangesAsync(cancellationToken);
+            }
+        }
         
-        _logger.LogInformation("下载完成: {TaskId}, 文件: {Path}", task.Id, task.SavePath);
+        runtime.CurrentSpeed = 0;
+        
+        _logger.LogInformation("下载完成: {TaskId}, 文件: {Path}, 大小: {Size}", 
+            taskId, task.SavePath, FormatBytes(task.DownloadedSize));
+    }
+    
+    /// <summary>
+    /// 格式化字节大小
+    /// </summary>
+    private static string FormatBytes(long bytes)
+    {
+        string[] sizes = ["B", "KB", "MB", "GB", "TB"];
+        double len = bytes;
+        int order = 0;
+        while (len >= 1024 && order < sizes.Length - 1)
+        {
+            order++;
+            len /= 1024;
+        }
+        return $"{len:0.##} {sizes[order]}";
     }
 
     /// <summary>
@@ -395,15 +587,16 @@ public class DownloadService : IDownloadService
     /// <summary>
     /// 映射到 DTO
     /// </summary>
-    private static DownloadTaskDto MapToDto(DownloadTaskState state)
+    private DownloadTaskDto MapToDto(DownloadTask task)
     {
-        var task = state.Task;
+        _runtimes.TryGetValue(task.Id, out var runtime);
+        var currentSpeed = runtime?.CurrentSpeed ?? 0;
         
         TimeSpan? remainingTime = null;
-        if (state.CurrentSpeed > 0 && task.TotalSize > task.DownloadedSize)
+        if (currentSpeed > 0 && task.TotalSize > task.DownloadedSize)
         {
             var remainingBytes = task.TotalSize - task.DownloadedSize;
-            remainingTime = TimeSpan.FromSeconds(remainingBytes / state.CurrentSpeed);
+            remainingTime = TimeSpan.FromSeconds(remainingBytes / currentSpeed);
         }
         
         return new DownloadTaskDto(
@@ -415,7 +608,7 @@ public class DownloadService : IDownloadService
             TotalSize: task.TotalSize,
             DownloadedSize: task.DownloadedSize,
             Progress: task.Progress,
-            Speed: state.CurrentSpeed,
+            Speed: currentSpeed,
             RemainingTime: remainingTime,
             SavePath: task.SavePath,
             CreatedAt: task.CreatedAt,

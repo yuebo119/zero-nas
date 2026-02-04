@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.OutputCaching;
 using Nexus.Core.DTOs;
 using Nexus.Core.Interfaces;
 
@@ -20,33 +21,37 @@ public static class SystemEndpoints
             .WithDescription("系统状态和统计信息相关接口")
             .RequireAuthorization();
 
-        // GET /api/v1/system/status - 获取系统状态
+        // GET /api/v1/system/status - 获取系统状态（缓存 5 秒）
         group.MapGet("/status", GetSystemStatusAsync)
             .WithName("GetSystemStatus")
             .WithSummary("获取系统状态")
             .WithDescription("获取系统版本、运行时间、健康状态、组件状态（数据库、存储、AI服务）以及资源使用情况（CPU、内存、磁盘、网络）")
-            .Produces<ApiResponse<SystemStatusResponse>>(StatusCodes.Status200OK);
+            .Produces<ApiResponse<SystemStatusResponse>>(StatusCodes.Status200OK)
+            .CacheOutput(policy => policy.Expire(TimeSpan.FromSeconds(5)));
 
-        // GET /api/v1/system/stats - 获取系统统计
+        // GET /api/v1/system/stats - 获取系统统计（缓存 30 秒）
         group.MapGet("/stats", GetSystemStatsAsync)
             .WithName("GetSystemStats")
             .WithSummary("获取系统统计")
             .WithDescription("获取用户数、文件数、存储统计等信息")
-            .Produces<ApiResponse<SystemStatsResponse>>(StatusCodes.Status200OK);
+            .Produces<ApiResponse<SystemStatsResponse>>(StatusCodes.Status200OK)
+            .CacheOutput(policy => policy.Expire(TimeSpan.FromSeconds(30)));
 
-        // GET /api/v1/system/storage-distribution - 获取存储分布
+        // GET /api/v1/system/storage-distribution - 获取存储分布（缓存 60 秒）
         group.MapGet("/storage-distribution", GetStorageDistributionAsync)
             .WithName("GetStorageDistribution")
             .WithSummary("获取存储分布")
             .WithDescription("获取各类型文件（图片、视频、文档、其他）的存储占用和百分比")
-            .Produces<ApiResponse<StorageDistributionResponse>>(StatusCodes.Status200OK);
+            .Produces<ApiResponse<StorageDistributionResponse>>(StatusCodes.Status200OK)
+            .CacheOutput(policy => policy.Expire(TimeSpan.FromSeconds(60)));
 
-        // GET /api/v1/system/activities - 获取最近活动
+        // GET /api/v1/system/activities - 获取最近活动（缓存 10 秒）
         group.MapGet("/activities", GetRecentActivitiesAsync)
             .WithName("GetRecentActivities")
             .WithSummary("获取最近活动")
             .WithDescription("获取最近的系统活动列表，包括文件上传、文件夹创建等操作")
-            .Produces<ApiResponse<RecentActivity[]>>(StatusCodes.Status200OK);
+            .Produces<ApiResponse<RecentActivity[]>>(StatusCodes.Status200OK)
+            .CacheOutput(policy => policy.Expire(TimeSpan.FromSeconds(10)));
 
         return app;
     }

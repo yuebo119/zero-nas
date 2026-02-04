@@ -37,6 +37,17 @@ export {
   useRecalculateStorage,
 } from './useUsers';
 export { useSignalR } from './useSignalR';
+export { useAIProcessingSignalR } from './useAIProcessingSignalR';
+export type {
+  AIProcessingProgress,
+  ProcessingStartedNotification,
+  NewPersonDetectedNotification,
+  ProcessingCompletedNotification,
+  ProcessingErrorNotification,
+  ModelStatusChangedNotification,
+  ConnectionState,
+  UseAIProcessingSignalROptions,
+} from './useAIProcessingSignalR';
 export {
   usePersons,
   usePerson,
@@ -178,6 +189,15 @@ export {
 } from './useMediaQuery';
 export type { Breakpoint } from './useMediaQuery';
 
-// 触摸手势相关 Hooks
-export { useSwipe } from './useSwipe';
-export { useLongPress } from './useLongPress';
+// 图片懒加载相关 Hooks
+export {
+  useLazyImage,
+  useLazyImages,
+} from './useLazyImage';
+export type {
+  ImageLoadState,
+  UseLazyImageOptions,
+  UseLazyImageResult,
+  UseLazyImagesOptions,
+  LazyImageState,
+} from './useLazyImage';

@@ -768,20 +768,21 @@ public class MediaService : IMediaService
         
         if (existingMediaMetadata != null)
         {
-            // 更新现有记录
+            // 更新现有记录（保留 AI 处理状态）
             existingMediaMetadata.Type = metadataResult.MediaType;
             existingMediaMetadata.Width = metadataResult.Width;
             existingMediaMetadata.Height = metadataResult.Height;
             existingMediaMetadata.Duration = metadataResult.Duration;
             existingMediaMetadata.TakenAt = metadataResult.TakenAt ?? fileItem.CreatedAt;
             existingMediaMetadata.Location = metadataResult.Location;
-            existingMediaMetadata.IsProcessed = true;
+            // 注意：不修改 IsProcessed，保留 AI 处理状态
 
             await mediaRepository.UpdateAsync(existingMediaMetadata);
         }
         else
         {
             // 创建新记录
+            // IsProcessed = false 表示 AI 尚未处理
             var mediaMetadata = new MediaMetadata
             {
                 Id = Guid.NewGuid().ToString(),
@@ -792,7 +793,7 @@ public class MediaService : IMediaService
                 Duration = metadataResult.Duration,
                 TakenAt = metadataResult.TakenAt ?? fileItem.CreatedAt,
                 Location = metadataResult.Location,
-                IsProcessed = true,
+                IsProcessed = false,  // AI 尚未处理
                 CreatedAt = DateTime.UtcNow
             };
 

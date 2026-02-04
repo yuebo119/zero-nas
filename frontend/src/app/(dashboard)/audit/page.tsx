@@ -110,7 +110,7 @@ export default function AuditPage() {
       toast.success('导出成功', {
         description: '审计日志已导出为 CSV 文件',
       });
-    } catch (_error) {
+    } catch {
       toast.error('导出失败', {
         description: '请稍后重试',
       });
@@ -122,7 +122,7 @@ export default function AuditPage() {
     try {
       await updateSettings.mutateAsync({ enabled });
       toast.success('设置已更新');
-    } catch (_error) {
+    } catch {
       toast.error('更新设置失败');
     }
   };
@@ -136,7 +136,7 @@ export default function AuditPage() {
     try {
       await updateSettings.mutateAsync({ retentionDays });
       toast.success('保留天数已更新');
-    } catch (_error) {
+    } catch {
       toast.error('更新设置失败');
     }
   };
@@ -149,7 +149,7 @@ export default function AuditPage() {
         description: `已删除 ${result.deletedCount} 条日志`,
       });
       refetchLogs();
-    } catch (_error) {
+    } catch {
       toast.error('清理失败', {
         description: '请稍后重试',
       });

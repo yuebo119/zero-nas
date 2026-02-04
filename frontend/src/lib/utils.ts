@@ -184,3 +184,118 @@ export async function copyToClipboard(text: string): Promise<boolean> {
     return false;
   }
 }
+
+
+// ============================================================================
+// 存储大小格式化工具函数
+// Requirements: 3.5 - 存储配额设置时，提供滑块和数字输入两种方式，并实时显示换算后的大小
+// ============================================================================
+
+/**
+ * 存储单位定义
+ * 使用二进制单位（1 KB = 1024 B）
+ */
+const STORAGE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB'] as const;
+type StorageUnit = typeof STORAGE_UNITS[number];
+
+/**
+ * 单位对应的字节数
+ */
+const UNIT_BYTES: Record<StorageUnit, number> = {
+  B: 1,
+  KB: 1024,
+  MB: 1024 ** 2,
+  GB: 1024 ** 3,
+  TB: 1024 ** 4,
+};
+
+/**
+ * 格式化存储大小
+ * 将字节数转换为人类可读格式（B/KB/MB/GB/TB）
+ * 
+ * @param bytes - 字节数（非负整数）
+ * @param decimals - 小数位数，默认 2
+ * @returns 格式化后的存储大小字符串
+ * 
+ * @example
+ * formatStorageSize(0) // => "0 B"
+ * formatStorageSize(1024) // => "1 KB"
+ * formatStorageSize(1536) // => "1.5 KB"
+ * formatStorageSize(1073741824) // => "1 GB"
+ * formatStorageSize(1099511627776) // => "1 TB"
+ */
+export function formatStorageSize(bytes: number, decimals: number = 2): string {
+  // 处理负数：取绝对值
+  const absBytes = Math.abs(bytes);
+  
+  // 处理 0 的特殊情况
+  if (absBytes === 0) {
+    return '0 B';
+  }
+  
+  // 确保小数位数非负
+  const dm = Math.max(0, decimals);
+  
+  // 计算合适的单位索引
+  // 使用 log1024(bytes) 来确定单位
+  const unitIndex = Math.min(
+    Math.floor(Math.log(absBytes) / Math.log(1024)),
+    STORAGE_UNITS.length - 1
+  );
+  
+  // 计算该单位下的数值
+  const value = absBytes / Math.pow(1024, unitIndex);
+  
+  // 格式化数值，移除不必要的尾随零
+  const formattedValue = parseFloat(value.toFixed(dm));
+  
+  // 返回格式化字符串
+  return `${formattedValue} ${STORAGE_UNITS[unitIndex]}`;
+}
+
+/**
+ * 解析存储大小字符串
+ * 将格式化的存储大小字符串解析回字节数
+ * 
+ * @param formatted - 格式化的存储大小字符串（如 "1 KB", "1.5 GB"）
+ * @returns 字节数（非负整数）
+ * @throws Error 如果格式无效
+ * 
+ * @example
+ * parseStorageSize("1 KB") // => 1024
+ * parseStorageSize("1.5 GB") // => 1610612736
+ * parseStorageSize("0 B") // => 0
+ * parseStorageSize("1TB") // => 1099511627776（支持无空格格式）
+ * parseStorageSize("1 kb") // => 1024（大小写不敏感）
+ */
+export function parseStorageSize(formatted: string): number {
+  // 去除首尾空格
+  const trimmed = formatted.trim();
+  
+  // 处理空字符串
+  if (trimmed === '') {
+    throw new Error('存储大小字符串不能为空');
+  }
+  
+  // 正则匹配：数字（可带小数）+ 可选空格 + 单位
+  // 支持格式：1KB, 1 KB, 1.5 GB, 1.5GB
+  const regex = /^(\d+(?:\.\d+)?)\s*(B|KB|MB|GB|TB)$/i;
+  const match = trimmed.match(regex);
+  
+  if (!match) {
+    throw new Error(`无效的存储大小格式: "${formatted}"。期望格式如 "1 KB", "1.5 GB"`);
+  }
+  
+  const value = parseFloat(match[1]);
+  const unit = match[2].toUpperCase() as StorageUnit;
+  
+  // 验证单位是否有效
+  if (!(unit in UNIT_BYTES)) {
+    throw new Error(`无效的存储单位: "${match[2]}"。支持的单位: B, KB, MB, GB, TB`);
+  }
+  
+  // 计算字节数并四舍五入为整数
+  const bytes = Math.round(value * UNIT_BYTES[unit]);
+  
+  return bytes;
+}

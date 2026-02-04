@@ -185,7 +185,7 @@ type FilterStatus = 'all' | 'active' | 'expired' | 'exhausted' | 'password';
 
 export default function SharesPage() {
   const router = useRouter();
-  const [page, setPage] = useState(1);
+  const [page, _setPage] = useState(1);
   const [deleteShareId, setDeleteShareId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');

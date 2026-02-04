@@ -292,7 +292,7 @@ export default function SharePage() {
   // 加载中
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900">
+      <div className="min-h-screen flex items-center justify-center bg-background text-foreground">
         <div className="text-center">
           <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto" />
           <p className="mt-4 text-muted-foreground">正在加载分享信息...</p>
@@ -304,7 +304,7 @@ export default function SharePage() {
   // 错误或不存在
   if (error || !shareInfo) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 p-4">
+      <div className="min-h-screen flex items-center justify-center bg-background text-foreground p-4">
         <Card className="w-full max-w-md shadow-xl">
           <CardHeader className="text-center pb-2">
             <div className="mx-auto mb-4 h-20 w-20 rounded-full bg-destructive/10 flex items-center justify-center">
@@ -328,13 +328,13 @@ export default function SharePage() {
   // 已过期
   if (shareInfo.isExpired) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 p-4">
+      <div className="min-h-screen flex items-center justify-center bg-background text-foreground p-4">
         <Card className="w-full max-w-md shadow-xl">
           <CardHeader className="text-center pb-2">
             <div className="mx-auto mb-4 h-20 w-20 rounded-full bg-orange-500/10 flex items-center justify-center">
               <Clock className="h-10 w-10 text-orange-500" />
             </div>
-            <CardTitle className="text-xl text-orange-600">分享链接已过期</CardTitle>
+            <CardTitle className="text-xl text-orange-600 dark:text-orange-400">分享链接已过期</CardTitle>
             <CardDescription className="text-base">
               该分享链接已于 {shareInfo.expiresAt && new Date(shareInfo.expiresAt).toLocaleString('zh-CN')} 过期
             </CardDescription>
@@ -352,13 +352,13 @@ export default function SharePage() {
   // 已达最大下载次数
   if (shareInfo.isMaxDownloadsReached) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 p-4">
+      <div className="min-h-screen flex items-center justify-center bg-background text-foreground p-4">
         <Card className="w-full max-w-md shadow-xl">
           <CardHeader className="text-center pb-2">
             <div className="mx-auto mb-4 h-20 w-20 rounded-full bg-yellow-500/10 flex items-center justify-center">
               <Download className="h-10 w-10 text-yellow-500" />
             </div>
-            <CardTitle className="text-xl text-yellow-600">下载次数已用完</CardTitle>
+            <CardTitle className="text-xl text-yellow-600 dark:text-yellow-400">下载次数已用完</CardTitle>
             <CardDescription className="text-base">
               该分享链接已达到最大下载次数限制
             </CardDescription>
@@ -376,7 +376,7 @@ export default function SharePage() {
   // 需要密码验证
   if (shareInfo.requiresPassword && !isPasswordVerified) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 p-4">
+      <div className="min-h-screen flex items-center justify-center bg-background text-foreground p-4">
         <Card className="w-full max-w-md shadow-xl">
           <CardHeader className="text-center pb-4">
             <div className="mx-auto mb-4 h-20 w-20 rounded-full bg-primary/10 flex items-center justify-center">
@@ -454,19 +454,19 @@ export default function SharePage() {
 
   // 显示文件信息和下载按钮
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950 p-4 md:p-8">
-      {/* 背景装饰 */}
+    <div className="min-h-screen bg-background text-foreground p-4 md:p-8">
+      {/* 背景装饰 - 使用主题 CSS 变量 */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute -top-40 -right-40 w-80 h-80 bg-gradient-to-br from-blue-400/20 to-purple-400/20 rounded-full blur-3xl" />
-        <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-gradient-to-br from-indigo-400/20 to-pink-400/20 rounded-full blur-3xl" />
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-gradient-to-br from-cyan-400/10 to-blue-400/10 rounded-full blur-3xl" />
+        <div className="absolute -top-40 -right-40 w-80 h-80 rounded-full blur-3xl" style={{ backgroundColor: 'hsl(var(--primary) / 0.05)' }} />
+        <div className="absolute -bottom-40 -left-40 w-80 h-80 rounded-full blur-3xl" style={{ backgroundColor: 'hsl(var(--accent) / 0.05)' }} />
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 rounded-full blur-3xl" style={{ backgroundColor: 'hsl(var(--secondary) / 0.05)' }} />
       </div>
 
       <div className="relative max-w-3xl mx-auto space-y-6">
         {/* 头部卡片 */}
         <Card className="shadow-xl overflow-hidden">
-          {/* 顶部装饰条 */}
-          <div className="h-2 bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500" />
+          {/* 顶部装饰条 - 使用主题色 */}
+          <div className="h-2 bg-gradient-to-r from-primary via-accent to-primary" />
           
           <CardHeader className="pb-4">
             <div className="flex items-start gap-6">

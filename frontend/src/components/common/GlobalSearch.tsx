@@ -35,6 +35,8 @@ import {
 
 interface GlobalSearchProps {
   className?: string;
+  isOpen?: boolean;
+  onClose?: () => void;
 }
 
 // 类型图标映射
@@ -87,12 +89,22 @@ function HighlightText({ html }: { html?: string }) {
   );
 }
 
-export function GlobalSearch({ className }: GlobalSearchProps) {
+export function GlobalSearch({ className, isOpen: externalIsOpen, onClose: externalOnClose }: GlobalSearchProps) {
   const router = useRouter();
-  const [isOpen, setIsOpen] = useState(false);
+  const [internalIsOpen, setInternalIsOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
+
+  // 使用外部控制或内部状态
+  const isOpen = externalIsOpen !== undefined ? externalIsOpen : internalIsOpen;
+  const setIsOpen = (value: boolean) => {
+    if (externalOnClose && !value) {
+      externalOnClose();
+    } else {
+      setInternalIsOpen(value);
+    }
+  };
 
   // 搜索查询
   const { data: searchResult, isLoading: isSearching } = useSearch(debouncedQuery, {
@@ -125,7 +137,11 @@ export function GlobalSearch({ className }: GlobalSearchProps) {
       // Cmd+K 或 Ctrl+K 打开搜索
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
         e.preventDefault();
-        setIsOpen(true);
+        if (externalOnClose) {
+          // 外部控制模式，不处理打开
+        } else {
+          setInternalIsOpen(true);
+        }
       }
       // Escape 关闭搜索
       if (e.key === 'Escape' && isOpen) {
@@ -135,7 +151,7 @@ export function GlobalSearch({ className }: GlobalSearchProps) {
 
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen]);
+  }, [isOpen, externalOnClose]);
 
   // 重置选中索引
   useEffect(() => {

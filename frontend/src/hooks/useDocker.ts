@@ -5,11 +5,23 @@ import { api } from '@/lib/api';
 import type {
   DockerStats,
   Container,
+  ContainerDetail,
   DockerImage,
   ContainerLogs,
   DockerOperationResult,
   PullImageRequest,
   CreateContainerRequest,
+  DockerNetwork,
+  NetworkDetail,
+  CreateNetworkRequest,
+  CreateNetworkResult,
+  DockerVolume,
+  VolumeDetail,
+  CreateVolumeRequest,
+  CreateVolumeResult,
+  ImageSearchResult,
+  BatchContainerOperationRequest,
+  BatchContainerOperationResult,
 } from '@/types/docker';
 
 // 查询键
@@ -18,9 +30,15 @@ const DOCKER_KEYS = {
   stats: ['docker', 'stats'] as const,
   containers: ['docker', 'containers'] as const,
   container: (id: string) => ['docker', 'container', id] as const,
+  containerDetail: (id: string) => ['docker', 'container', id, 'detail'] as const,
   containerStats: (id: string) => ['docker', 'container', id, 'stats'] as const,
   containerLogs: (id: string) => ['docker', 'container', id, 'logs'] as const,
   images: ['docker', 'images'] as const,
+  imageSearch: (term: string) => ['docker', 'images', 'search', term] as const,
+  networks: ['docker', 'networks'] as const,
+  network: (id: string) => ['docker', 'network', id] as const,
+  volumes: ['docker', 'volumes'] as const,
+  volume: (name: string) => ['docker', 'volume', name] as const,
 };
 
 // 检查 Docker 状态
@@ -67,6 +85,18 @@ export function useContainer(id: string) {
     queryKey: DOCKER_KEYS.container(id),
     queryFn: async () => {
       const { data } = await api.get<Container>(`/docker/containers/${id}`);
+      return data;
+    },
+    enabled: !!id,
+  });
+}
+
+// 获取容器完整详情（包含配置、网络、挂载等信息）
+export function useContainerDetail(id: string) {
+  return useQuery({
+    queryKey: DOCKER_KEYS.containerDetail(id),
+    queryFn: async () => {
+      const { data } = await api.get<ContainerDetail>(`/docker/containers/${id}/detail`);
       return data;
     },
     enabled: !!id,
@@ -224,6 +254,162 @@ export function usePruneImages() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: DOCKER_KEYS.images });
+      queryClient.invalidateQueries({ queryKey: DOCKER_KEYS.stats });
+    },
+  });
+}
+
+
+// ============================================
+// 网络管理 Hooks
+// ============================================
+
+// 获取网络列表
+export function useNetworks() {
+  return useQuery({
+    queryKey: DOCKER_KEYS.networks,
+    queryFn: async () => {
+      const { data } = await api.get<DockerNetwork[]>('/docker/networks');
+      return data;
+    },
+  });
+}
+
+// 获取网络详情
+export function useNetworkDetail(id: string) {
+  return useQuery({
+    queryKey: DOCKER_KEYS.network(id),
+    queryFn: async () => {
+      const { data } = await api.get<NetworkDetail>(`/docker/networks/${id}`);
+      return data;
+    },
+    enabled: !!id,
+  });
+}
+
+// 创建网络
+export function useCreateNetwork() {
+  const queryClient = useQueryClient();
+  
+  return useMutation({
+    mutationFn: async (request: CreateNetworkRequest) => {
+      const { data } = await api.post<CreateNetworkResult>('/docker/networks', request);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: DOCKER_KEYS.networks });
+    },
+  });
+}
+
+// 删除网络
+export function useRemoveNetwork() {
+  const queryClient = useQueryClient();
+  
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { data } = await api.delete<DockerOperationResult>(`/docker/networks/${id}`);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: DOCKER_KEYS.networks });
+    },
+  });
+}
+
+// ============================================
+// 卷管理 Hooks
+// ============================================
+
+// 获取卷列表
+export function useVolumes() {
+  return useQuery({
+    queryKey: DOCKER_KEYS.volumes,
+    queryFn: async () => {
+      const { data } = await api.get<DockerVolume[]>('/docker/volumes');
+      return data;
+    },
+  });
+}
+
+// 获取卷详情
+export function useVolumeDetail(name: string) {
+  return useQuery({
+    queryKey: DOCKER_KEYS.volume(name),
+    queryFn: async () => {
+      const { data } = await api.get<VolumeDetail>(`/docker/volumes/${name}`);
+      return data;
+    },
+    enabled: !!name,
+  });
+}
+
+// 创建卷
+export function useCreateVolume() {
+  const queryClient = useQueryClient();
+  
+  return useMutation({
+    mutationFn: async (request: CreateVolumeRequest) => {
+      const { data } = await api.post<CreateVolumeResult>('/docker/volumes', request);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: DOCKER_KEYS.volumes });
+    },
+  });
+}
+
+// 删除卷
+export function useRemoveVolume() {
+  const queryClient = useQueryClient();
+  
+  return useMutation({
+    mutationFn: async ({ name, force = false }: { name: string; force?: boolean }) => {
+      const { data } = await api.delete<DockerOperationResult>(`/docker/volumes/${name}`, {
+        params: { force },
+      });
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: DOCKER_KEYS.volumes });
+    },
+  });
+}
+
+// ============================================
+// 镜像搜索 Hook
+// ============================================
+
+// 搜索镜像
+export function useSearchImages(term: string, limit: number = 25) {
+  return useQuery({
+    queryKey: [...DOCKER_KEYS.imageSearch(term), { limit }],
+    queryFn: async () => {
+      const { data } = await api.get<ImageSearchResult[]>('/docker/images/search', {
+        params: { term, limit },
+      });
+      return data;
+    },
+    enabled: term.length >= 2, // 至少输入 2 个字符才搜索
+    staleTime: 60 * 1000, // 搜索结果缓存 1 分钟
+  });
+}
+
+// ============================================
+// 批量操作 Hook
+// ============================================
+
+// 批量操作容器
+export function useBatchContainerOperation() {
+  const queryClient = useQueryClient();
+  
+  return useMutation({
+    mutationFn: async (request: BatchContainerOperationRequest) => {
+      const { data } = await api.post<BatchContainerOperationResult>('/docker/containers/batch', request);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: DOCKER_KEYS.containers });
       queryClient.invalidateQueries({ queryKey: DOCKER_KEYS.stats });
     },
   });

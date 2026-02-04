@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Toaster } from "sonner";
-import { QueryProvider } from "@/providers";
+import { QueryProvider, ThemeProvider } from "@/providers";
 import "./globals.css";
 
 // 元数据配置
@@ -13,13 +13,11 @@ export const metadata: Metadata = {
   keywords: ["NAS", "云存储", "文件管理", "AI相册", "个人云"],
   authors: [{ name: "Nexus NAS Team" }],
   creator: "Nexus NAS",
-  // Favicon 配置
   icons: {
     icon: "/favicon.svg",
     shortcut: "/favicon.svg",
     apple: "/favicon.svg",
   },
-  // PWA 相关配置
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
@@ -45,8 +43,8 @@ export const viewport: Viewport = {
   ],
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
+  maximumScale: 5,
+  userScalable: true,
 };
 
 // 根布局组件
@@ -57,20 +55,31 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="zh-CN" suppressHydrationWarning>
+      <head>
+        {/* 预连接到 API 服务器 */}
+        <link rel="preconnect" href="http://localhost:5000" />
+        {/* DNS 预解析 */}
+        <link rel="dns-prefetch" href="http://localhost:5000" />
+      </head>
       <body
         className="font-sans antialiased"
         suppressHydrationWarning
       >
         <QueryProvider>
-          {children}
-          {/* 全局 Toast 通知 */}
+          <ThemeProvider>
+            {children}
+          </ThemeProvider>
+          {/* 全局 Toast 通知 - 优化配置 */}
           <Toaster 
             position="top-center" 
             richColors 
             closeButton
             toastOptions={{
-              duration: 4000,
+              duration: 3000,
+              className: 'text-sm',
             }}
+            visibleToasts={3}
+            gap={8}
           />
         </QueryProvider>
       </body>

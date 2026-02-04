@@ -1,9 +1,18 @@
 'use client';
 
-// 防火墙规则列表组件
+/**
+ * 防火墙规则列表组件
+ * 
+ * 显示防火墙规则列表，支持添加、编辑、删除和启用/禁用操作。
+ * 
+ * @see 需求 6.1 - 显示防火墙规则列表
+ * @see 需求 6.4 - 用户可以启用/禁用规则
+ * @see 需求 6.5 - 用户可以删除规则
+ * @see 需求 15.2 - 移动端表格响应式显示
+ */
 
-import { useState } from 'react';
-import { Plus, Trash2, Edit, Shield } from 'lucide-react';
+import { useState, useMemo } from 'react';
+import { Plus, Trash2, Edit, Shield, MoreVertical } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
@@ -25,6 +34,12 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import type { FirewallRule } from '@/types/security';
 
 interface FirewallRuleListProps {
@@ -34,6 +49,72 @@ interface FirewallRuleListProps {
   onEdit: (rule: FirewallRule) => void;
   onDelete: (id: string) => void;
   onAdd: () => void;
+}
+
+/**
+ * 移动端规则卡片组件
+ * 在小屏幕上以卡片形式显示规则
+ */
+function MobileRuleCard({
+  rule,
+  onToggle,
+  onEdit,
+  onDelete,
+}: {
+  rule: FirewallRule;
+  onToggle: (id: string, enabled: boolean) => void;
+  onEdit: (rule: FirewallRule) => void;
+  onDelete: (id: string) => void;
+}) {
+  return (
+    <div className="p-4 border rounded-lg space-y-3">
+      <div className="flex items-start justify-between">
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="font-medium truncate">{rule.name}</span>
+            <Badge variant={rule.type === 'Allow' ? 'default' : 'destructive'} className="text-xs">
+              {rule.type === 'Allow' ? '允许' : '阻止'}
+            </Badge>
+          </div>
+          {rule.description && (
+            <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{rule.description}</p>
+          )}
+        </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0">
+              <MoreVertical className="h-4 w-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onClick={() => onEdit(rule)}>
+              <Edit className="h-4 w-4 mr-2" />
+              编辑
+            </DropdownMenuItem>
+            <DropdownMenuItem 
+              onClick={() => onDelete(rule.id)}
+              className="text-destructive focus:text-destructive"
+            >
+              <Trash2 className="h-4 w-4 mr-2" />
+              删除
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+      <div className="flex items-center justify-between text-sm">
+        <code className="text-xs bg-muted px-2 py-1 rounded truncate max-w-[60%]">
+          {rule.ipAddress}
+        </code>
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-muted-foreground">命中: {rule.hitCount}</span>
+          <Switch
+            checked={rule.isEnabled}
+            onCheckedChange={(checked) => onToggle(rule.id, checked)}
+          />
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function FirewallRuleList({
@@ -49,6 +130,14 @@ export function FirewallRuleList({
     id: '',
     name: '',
   });
+
+  // 确认删除处理
+  const handleConfirmDelete = useMemo(() => {
+    return () => {
+      onDelete(deleteDialog.id);
+      setDeleteDialog({ open: false, id: '', name: '' });
+    };
+  }, [deleteDialog.id, onDelete]);
 
   if (isLoading) {
     return (
@@ -66,7 +155,8 @@ export function FirewallRuleList({
         <h3 className="text-lg font-medium">防火墙规则</h3>
         <Button size="sm" onClick={onAdd}>
           <Plus className="h-4 w-4 mr-2" />
-          添加规则
+          <span className="hidden sm:inline">添加规则</span>
+          <span className="sm:hidden">添加</span>
         </Button>
       </div>
 
@@ -76,65 +166,83 @@ export function FirewallRuleList({
           <p>暂无防火墙规则</p>
         </div>
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>名称</TableHead>
-              <TableHead>类型</TableHead>
-              <TableHead>IP 地址</TableHead>
-              <TableHead>命中次数</TableHead>
-              <TableHead>启用</TableHead>
-              <TableHead className="text-right">操作</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
+        <>
+          {/* 移动端卡片视图 */}
+          <div className="md:hidden space-y-3">
             {rules.map((rule) => (
-              <TableRow key={rule.id}>
-                <TableCell>
-                  <div>
-                    <div className="font-medium">{rule.name}</div>
-                    {rule.description && (
-                      <div className="text-xs text-muted-foreground">{rule.description}</div>
-                    )}
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <Badge variant={rule.type === 'Allow' ? 'default' : 'destructive'}>
-                    {rule.type === 'Allow' ? '允许' : '阻止'}
-                  </Badge>
-                </TableCell>
-                <TableCell>
-                  <code className="text-sm">{rule.ipAddress}</code>
-                  {rule.ipRange && (
-                    <span className="text-xs text-muted-foreground ml-2">({rule.ipRange})</span>
-                  )}
-                </TableCell>
-                <TableCell>{rule.hitCount}</TableCell>
-                <TableCell>
-                  <Switch
-                    checked={rule.isEnabled}
-                    onCheckedChange={(checked) => onToggle(rule.id, checked)}
-                  />
-                </TableCell>
-                <TableCell className="text-right">
-                  <div className="flex items-center justify-end gap-1">
-                    <Button variant="ghost" size="icon" onClick={() => onEdit(rule)}>
-                      <Edit className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => setDeleteDialog({ open: true, id: rule.id, name: rule.name })}
-                      className="text-destructive hover:text-destructive"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </TableCell>
-              </TableRow>
+              <MobileRuleCard
+                key={rule.id}
+                rule={rule}
+                onToggle={onToggle}
+                onEdit={onEdit}
+                onDelete={(id) => setDeleteDialog({ open: true, id, name: rule.name })}
+              />
             ))}
-          </TableBody>
-        </Table>
+          </div>
+
+          {/* 桌面端表格视图 */}
+          <div className="hidden md:block">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>名称</TableHead>
+                  <TableHead>类型</TableHead>
+                  <TableHead>IP 地址</TableHead>
+                  <TableHead>命中次数</TableHead>
+                  <TableHead>启用</TableHead>
+                  <TableHead className="text-right">操作</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rules.map((rule) => (
+                  <TableRow key={rule.id}>
+                    <TableCell>
+                      <div>
+                        <div className="font-medium">{rule.name}</div>
+                        {rule.description && (
+                          <div className="text-xs text-muted-foreground">{rule.description}</div>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={rule.type === 'Allow' ? 'default' : 'destructive'}>
+                        {rule.type === 'Allow' ? '允许' : '阻止'}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <code className="text-sm">{rule.ipAddress}</code>
+                      {rule.ipRange && (
+                        <span className="text-xs text-muted-foreground ml-2">({rule.ipRange})</span>
+                      )}
+                    </TableCell>
+                    <TableCell>{rule.hitCount}</TableCell>
+                    <TableCell>
+                      <Switch
+                        checked={rule.isEnabled}
+                        onCheckedChange={(checked) => onToggle(rule.id, checked)}
+                      />
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex items-center justify-end gap-1">
+                        <Button variant="ghost" size="icon" onClick={() => onEdit(rule)}>
+                          <Edit className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => setDeleteDialog({ open: true, id: rule.id, name: rule.name })}
+                          className="text-destructive hover:text-destructive"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </>
       )}
 
       <AlertDialog
@@ -151,10 +259,7 @@ export function FirewallRuleList({
           <AlertDialogFooter>
             <AlertDialogCancel>取消</AlertDialogCancel>
             <AlertDialogAction
-              onClick={() => {
-                onDelete(deleteDialog.id);
-                setDeleteDialog({ open: false, id: '', name: '' });
-              }}
+              onClick={handleConfirmDelete}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               删除

@@ -7,6 +7,7 @@ using Microsoft.IdentityModel.Tokens;
 using Nexus.API.Endpoints;
 using Nexus.API.Hubs;
 using Nexus.API.Middleware;
+using Nexus.API.Services;
 using Nexus.Core.Configuration;
 using Nexus.Core.DTOs;
 using Nexus.Core.Exceptions;
@@ -34,14 +35,17 @@ try
     var builder = WebApplication.CreateBuilder(args);
 
     // ========================================
-    // Serilog 配置
+    // Serilog 配置（测试环境跳过）
     // ========================================
-    builder.Host.UseSerilog((context, services, configuration) => configuration
-        .ReadFrom.Configuration(context.Configuration)
-        .ReadFrom.Services(services)
-        .Enrich.FromLogContext()
-        .Enrich.WithMachineName()
-        .Enrich.WithThreadId());
+    if (!builder.Environment.IsEnvironment("Testing"))
+    {
+        builder.Host.UseSerilog((context, services, configuration) => configuration
+            .ReadFrom.Configuration(context.Configuration)
+            .ReadFrom.Services(services)
+            .Enrich.FromLogContext()
+            .Enrich.WithMachineName()
+            .Enrich.WithThreadId());
+    }
 
     // ========================================
     // 服务配置
@@ -50,12 +54,40 @@ try
     // 添加 OpenAPI 支持
     builder.Services.AddOpenApi();
 
-    // 配置 JSON 序列化选项（确保使用 camelCase）
+    // 配置 JSON 序列化选项（确保使用 camelCase，枚举序列化为字符串）
     builder.Services.ConfigureHttpJsonOptions(options =>
     {
         options.SerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase;
         options.SerializerOptions.DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull;
+        // 枚举序列化为字符串（如 "Downloading" 而不是 1）
+        options.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
     });
+
+    // 添加响应压缩
+    builder.Services.AddResponseCompression(options =>
+    {
+        options.EnableForHttps = true;
+        options.Providers.Add<Microsoft.AspNetCore.ResponseCompression.BrotliCompressionProvider>();
+        options.Providers.Add<Microsoft.AspNetCore.ResponseCompression.GzipCompressionProvider>();
+        options.MimeTypes = Microsoft.AspNetCore.ResponseCompression.ResponseCompressionDefaults.MimeTypes.Concat(
+            new[] { "application/json", "text/json", "application/javascript", "text/css" });
+    });
+
+    builder.Services.Configure<Microsoft.AspNetCore.ResponseCompression.BrotliCompressionProviderOptions>(options =>
+    {
+        options.Level = System.IO.Compression.CompressionLevel.Fastest;
+    });
+
+    builder.Services.Configure<Microsoft.AspNetCore.ResponseCompression.GzipCompressionProviderOptions>(options =>
+    {
+        options.Level = System.IO.Compression.CompressionLevel.Fastest;
+    });
+
+    // 添加响应缓存
+    builder.Services.AddResponseCaching();
+
+    // 添加输出缓存（用于端点级别缓存）
+    builder.Services.AddOutputCache();
 
     // 添加 CORS 支持
     builder.Services.AddCors(options =>
@@ -77,7 +109,11 @@ try
     
     builder.Services.AddDbContext<AppDbContext>(options =>
     {
-        options.UseSqlite(connectionString);
+        options.UseSqlite(connectionString, sqliteOptions =>
+        {
+            // SQLite 性能优化：降低命令超时，快速失败
+            sqliteOptions.CommandTimeout(10);
+        });
         
         // 开发环境启用敏感数据日志
         if (builder.Environment.IsDevelopment())
@@ -85,7 +121,13 @@ try
             options.EnableSensitiveDataLogging();
             options.EnableDetailedErrors();
         }
+        
+        // 性能优化：禁用跟踪（只读查询更快）
+        options.UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking);
     });
+    
+    // 注册 DbContext 基类，供 DownloadService 等服务使用
+    builder.Services.AddScoped<DbContext>(sp => sp.GetRequiredService<AppDbContext>());
 
     // ========================================
     // JWT 认证配置
@@ -145,8 +187,9 @@ try
     builder.Services.AddAuthorization(options =>
     {
         // 管理员专用策略
+        // 使用完整的 claim 类型 URI，因为 JWT 中使用的是标准 claim 类型
         options.AddPolicy("AdminOnly", policy =>
-            policy.RequireClaim("role", "Admin"));
+            policy.RequireClaim(System.Security.Claims.ClaimTypes.Role, "Admin"));
     });
 
     // ========================================
@@ -203,6 +246,12 @@ try
     // 通知服务
     builder.Services.AddScoped<INotificationService, NotificationService>();
 
+    // AI 处理通知服务
+    builder.Services.AddScoped<IAIProcessingNotificationService, AIProcessingNotificationService>();
+
+    // AI 处理通知器（桥接 Core 层接口到 SignalR）
+    builder.Services.AddScoped<IAIProcessingNotifier, AIProcessingNotifier>();
+
     // 存储分析服务
     builder.Services.AddScoped<IStorageAnalyzerService, StorageAnalyzerService>();
 
@@ -220,6 +269,20 @@ try
     // 备份服务
     builder.Services.AddScoped<IBackupRepository, BackupRepository>();
     builder.Services.AddScoped<IBackupService, BackupService>();
+    
+    // 备份进度服务（单例，用于跨请求跟踪进度）
+    builder.Services.AddSingleton<IBackupProgressService, BackupProgressService>();
+    
+    // 备份通知服务（用于 SignalR 推送）
+    builder.Services.AddScoped<IBackupNotificationService, BackupNotificationService>();
+    
+    // 执行日志服务（用于记录备份/恢复操作的详细日志）
+    // 需求: 4.1
+    builder.Services.AddScoped<IExecutionLogService, ExecutionLogService>();
+    
+    // 备份健康检查服务（用于监控备份系统健康状态）
+    // 需求: 7.1, 7.2, 7.3, 7.4, 7.6
+    builder.Services.AddScoped<IBackupHealthService, BackupHealthService>();
 
     // 安全服务
     builder.Services.AddScoped<ISecurityService, SecurityService>();
@@ -273,11 +336,36 @@ try
         // 确保数据库已创建
         await dbContext.Database.EnsureCreatedAsync();
         
-        // 手动迁移：添加 ShareLinks.IsBatch 列（如果不存在）
+        // SQLite 性能优化 PRAGMA 设置（合并为单条命令，减少往返）
         try
         {
             var connection = dbContext.Database.GetDbConnection();
             await connection.OpenAsync();
+            
+            using var pragmaCmd = connection.CreateCommand();
+            pragmaCmd.CommandText = @"
+                PRAGMA journal_mode=WAL;
+                PRAGMA synchronous=NORMAL;
+                PRAGMA cache_size=-8000;
+                PRAGMA mmap_size=268435456;
+                PRAGMA temp_store=MEMORY;
+                PRAGMA busy_timeout=5000;
+            ";
+            await pragmaCmd.ExecuteNonQueryAsync();
+            
+            Log.Information("SQLite 性能优化 PRAGMA 设置完成");
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "设置 SQLite PRAGMA 时出错");
+        }
+        
+        // 手动迁移：添加 ShareLinks.IsBatch 列（如果不存在）
+        try
+        {
+            var connection = dbContext.Database.GetDbConnection();
+            if (connection.State != System.Data.ConnectionState.Open)
+                await connection.OpenAsync();
             using var command = connection.CreateCommand();
             command.CommandText = "SELECT COUNT(*) FROM pragma_table_info('ShareLinks') WHERE name='IsBatch'";
             var result = await command.ExecuteScalarAsync();
@@ -292,6 +380,53 @@ try
         catch (Exception ex)
         {
             Log.Warning(ex, "检查/添加 IsBatch 列时出错（可能列已存在）");
+        }
+        
+        // 手动迁移：创建 DownloadTasks 表（如果不存在）
+        try
+        {
+            var connection = dbContext.Database.GetDbConnection();
+            if (connection.State != System.Data.ConnectionState.Open)
+                await connection.OpenAsync();
+            
+            using var checkCommand = connection.CreateCommand();
+            checkCommand.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='DownloadTasks'";
+            var tableExists = Convert.ToInt32(await checkCommand.ExecuteScalarAsync()) > 0;
+            
+            if (!tableExists)
+            {
+                using var createCommand = connection.CreateCommand();
+                createCommand.CommandText = @"
+                    CREATE TABLE DownloadTasks (
+                        Id TEXT PRIMARY KEY NOT NULL,
+                        Name TEXT NOT NULL,
+                        Url TEXT NOT NULL,
+                        Type INTEGER NOT NULL DEFAULT 0,
+                        Status INTEGER NOT NULL DEFAULT 0,
+                        TotalSize INTEGER NOT NULL DEFAULT 0,
+                        DownloadedSize INTEGER NOT NULL DEFAULT 0,
+                        SavePath TEXT NOT NULL,
+                        ErrorMessage TEXT,
+                        Seeds INTEGER,
+                        Peers INTEGER,
+                        Ratio REAL,
+                        OwnerId TEXT NOT NULL,
+                        CreatedAt TEXT NOT NULL,
+                        CompletedAt TEXT,
+                        UpdatedAt TEXT NOT NULL,
+                        FOREIGN KEY (OwnerId) REFERENCES Users(Id) ON DELETE CASCADE
+                    );
+                    CREATE INDEX IX_DownloadTasks_OwnerId ON DownloadTasks(OwnerId);
+                    CREATE INDEX IX_DownloadTasks_Status ON DownloadTasks(Status);
+                    CREATE INDEX IX_DownloadTasks_CreatedAt ON DownloadTasks(CreatedAt);
+                ";
+                await createCommand.ExecuteNonQueryAsync();
+                Log.Information("数据库迁移：创建 DownloadTasks 表");
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "检查/创建 DownloadTasks 表时出错");
         }
         
         Log.Information("数据库初始化完成");
@@ -317,17 +452,21 @@ try
             Log.Information("默认管理员账号已创建: admin / admin123");
         }
 
-        // 初始化 AI 模型
+        // AI 模型初始化改为后台异步执行，不阻塞启动
+        // 这样可以让应用快速启动，AI 功能在后台准备就绪后自动可用
         var modelManager = scope.ServiceProvider.GetRequiredService<OnnxModelManager>();
-        try
+        _ = Task.Run(async () =>
         {
-            await modelManager.InitializeAsync();
-            Log.Information("AI 模型初始化完成");
-        }
-        catch (Exception ex)
-        {
-            Log.Warning(ex, "AI 模型初始化失败，AI 功能将不可用");
-        }
+            try
+            {
+                await modelManager.InitializeAsync();
+                Log.Information("AI 模型初始化完成（后台）");
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "AI 模型初始化失败，AI 功能将不可用");
+            }
+        });
     }
 
     // ========================================
@@ -337,11 +476,23 @@ try
     // 全局异常处理中间件（必须放在最前面）
     app.UseErrorHandling();
 
-    // Serilog 请求日志
-    app.UseSerilogRequestLogging(options =>
+    // 启用响应压缩（放在其他中间件之前）
+    app.UseResponseCompression();
+
+    // 启用响应缓存
+    app.UseResponseCaching();
+
+    // 启用输出缓存
+    app.UseOutputCache();
+
+    // Serilog 请求日志（测试环境跳过）
+    if (!app.Environment.IsEnvironment("Testing"))
     {
-        options.MessageTemplate = "HTTP {RequestMethod} {RequestPath} 响应 {StatusCode} 耗时 {Elapsed:0.0000}ms";
-    });
+        app.UseSerilogRequestLogging(options =>
+        {
+            options.MessageTemplate = "HTTP {RequestMethod} {RequestPath} 响应 {StatusCode} 耗时 {Elapsed:0.0000}ms";
+        });
+    }
 
     // 开发环境启用 OpenAPI 和 Scalar
     if (app.Environment.IsDevelopment())
@@ -389,10 +540,20 @@ try
         new RecurringJobOptions { TimeZone = TimeZoneInfo.Local }
     );
 
+    // AI 照片处理任务 - 每分钟检查并处理未处理的照片
+    RecurringJob.AddOrUpdate<PhotoProcessingJob>(
+        "ai-photo-processing",
+        job => job.ProcessPendingPhotosAsync(10),
+        "*/1 * * * *", // 每分钟执行一次
+        new RecurringJobOptions { TimeZone = TimeZoneInfo.Local }
+    );
+
     // ========================================
     // SignalR Hub 端点
     // ========================================
     app.MapHub<NotificationHub>("/hubs/notification");
+    app.MapHub<BackupHub>("/hubs/backup");
+    app.MapHub<AIProcessingHub>("/hubs/ai-processing");
 
     // ========================================
     // API 端点
@@ -443,7 +604,7 @@ try
     // 安全中心端点
     app.MapSecurityEndpoints();
 
-    // 健康检查端点
+    // 健康检查端点（带缓存）
     app.MapGet("/api/health", () => ApiResponse<object>.Ok(new
     {
         Status = "Healthy",
@@ -452,9 +613,10 @@ try
     }))
     .WithName("HealthCheck")
     .WithTags("System")
-    .WithDescription("系统健康检查端点");
+    .WithDescription("系统健康检查端点")
+    .CacheOutput(policy => policy.Expire(TimeSpan.FromSeconds(10)));
 
-    // API 版本信息
+    // API 版本信息（带缓存）
     app.MapGet("/api/v1", () => ApiResponse<object>.Ok(new
     {
         Name = "Nexus NAS API",
@@ -463,7 +625,8 @@ try
     }))
     .WithName("ApiInfo")
     .WithTags("System")
-    .WithDescription("API 版本信息");
+    .WithDescription("API 版本信息")
+    .CacheOutput(policy => policy.Expire(TimeSpan.FromMinutes(5)));
 
     // 数据库状态检查
     app.MapGet("/api/health/db", async (AppDbContext dbContext) =>

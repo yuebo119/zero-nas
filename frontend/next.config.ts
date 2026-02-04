@@ -1,24 +1,16 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* 配置选项 */
-  
   // 启用 React 严格模式
   reactStrictMode: true,
   
-  // ESLint 配置 - 构建时忽略警告
-  eslint: {
-    ignoreDuringBuilds: true,
-  },
-  
-  // TypeScript 配置 - 构建时忽略类型错误（开发阶段）
+  // TypeScript 配置
   typescript: {
     ignoreBuildErrors: false,
   },
   
   // 图片优化配置
   images: {
-    // 允许的远程图片域名
     remotePatterns: [
       {
         protocol: 'http',
@@ -29,11 +21,41 @@ const nextConfig: NextConfig = {
     ],
   },
   
+  // 编译优化
+  compiler: {
+    // 移除 console.log（生产环境）
+    removeConsole: process.env.NODE_ENV === 'production' ? {
+      exclude: ['error', 'warn'],
+    } : false,
+  },
+  
   // 实验性功能
   experimental: {
-    // 启用 Turbopack（可选，用于更快的开发体验）
-    // turbo: {},
+    // 优化包导入 - 只导入使用的部分
+    optimizePackageImports: [
+      'lucide-react',
+      '@radix-ui/react-dialog',
+      '@radix-ui/react-dropdown-menu',
+      '@radix-ui/react-popover',
+      '@radix-ui/react-select',
+      '@radix-ui/react-tabs',
+      '@radix-ui/react-tooltip',
+      'date-fns',
+      'framer-motion',
+    ],
   },
+  
+  // 输出配置
+  output: 'standalone',
+  
+  // 压缩配置
+  compress: true,
+  
+  // 生产环境源码映射（可选，调试用）
+  productionBrowserSourceMaps: false,
+  
+  // 页面扩展名
+  pageExtensions: ['tsx', 'ts'],
 };
 
 export default nextConfig;

@@ -1,21 +1,29 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
-import { Shield, Lock, Clock } from "lucide-react";
+import { Shield, Lock, Clock, AlertCircle } from "lucide-react";
 import {
   useSystemSettings,
   useUpdateSystemSettings,
 } from "@/hooks/useSettings";
 import type { UpdateSystemSettingsRequest } from "@/types/settings";
+import {
+  validateRange,
+  VALIDATION_RULES,
+  getSecuritySettingLabel,
+  type ValidationResult,
+} from "@/lib/settings-validation";
 
 /**
  * 安全设置面板（管理员）
  * 提供登录保护、会话管理等安全相关设置
+ * 
+ * @see 需求 10.1, 10.2, 10.3, 10.4
  */
 export function SecuritySettingsPanel() {
   const { data: settings, isLoading, error } = useSystemSettings();
@@ -26,6 +34,9 @@ export function SecuritySettingsPanel() {
   const [lockoutDuration, setLockoutDuration] = useState("15");
   const [sessionTimeout, setSessionTimeout] = useState("60");
 
+  // 验证状态
+  const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
+
   // 初始化表单数据
   useEffect(() => {
     if (settings) {
@@ -35,32 +46,63 @@ export function SecuritySettingsPanel() {
     }
   }, [settings]);
 
+  // 验证单个字段
+  const validateField = useCallback((
+    field: 'maxLoginAttempts' | 'lockoutDuration' | 'sessionTimeout',
+    value: string
+  ): ValidationResult => {
+    const rule = VALIDATION_RULES[field];
+    return validateRange(value, rule);
+  }, []);
+
+  // 处理字段变更并验证
+  const handleFieldChange = useCallback((
+    field: 'maxLoginAttempts' | 'lockoutDuration' | 'sessionTimeout',
+    value: string,
+    setter: (value: string) => void
+  ) => {
+    setter(value);
+    const result = validateField(field, value);
+    setValidationErrors(prev => ({
+      ...prev,
+      [field]: result.valid ? '' : result.error || '',
+    }));
+  }, [validateField]);
+
+  // 计算表单是否有效
+  const isFormValid = useMemo(() => {
+    const maxLoginResult = validateField('maxLoginAttempts', maxLoginAttempts);
+    const lockoutResult = validateField('lockoutDuration', lockoutDuration);
+    const sessionResult = validateField('sessionTimeout', sessionTimeout);
+    return maxLoginResult.valid && lockoutResult.valid && sessionResult.valid;
+  }, [maxLoginAttempts, lockoutDuration, sessionTimeout, validateField]);
+
   // 保存安全设置
-  const handleSaveSecuritySettings = async () => {
-    const maxAttempts = parseInt(maxLoginAttempts);
-    const lockout = parseInt(lockoutDuration);
-    const timeout = parseInt(sessionTimeout);
-
-    if (isNaN(maxAttempts) || maxAttempts < 1) {
-      toast.error("最大登录尝试次数至少为 1");
+  const handleSaveSecuritySettings = useCallback(async () => {
+    // 使用验证工具函数进行验证
+    const maxLoginResult = validateField('maxLoginAttempts', maxLoginAttempts);
+    if (!maxLoginResult.valid) {
+      toast.error(`${getSecuritySettingLabel('maxLoginAttempts')}: ${maxLoginResult.error}`);
       return;
     }
 
-    if (isNaN(lockout) || lockout < 1) {
-      toast.error("锁定时长至少为 1 分钟");
+    const lockoutResult = validateField('lockoutDuration', lockoutDuration);
+    if (!lockoutResult.valid) {
+      toast.error(`${getSecuritySettingLabel('lockoutDuration')}: ${lockoutResult.error}`);
       return;
     }
 
-    if (isNaN(timeout) || timeout < 5) {
-      toast.error("会话超时时间至少为 5 分钟");
+    const sessionResult = validateField('sessionTimeout', sessionTimeout);
+    if (!sessionResult.valid) {
+      toast.error(`${getSecuritySettingLabel('sessionTimeout')}: ${sessionResult.error}`);
       return;
     }
 
     const request: UpdateSystemSettingsRequest = {
       security: {
-        maxLoginAttempts: maxAttempts,
-        lockoutDurationMinutes: lockout,
-        sessionTimeoutMinutes: timeout,
+        maxLoginAttempts: parseInt(maxLoginAttempts),
+        lockoutDurationMinutes: parseInt(lockoutDuration),
+        sessionTimeoutMinutes: parseInt(sessionTimeout),
       },
     };
 
@@ -70,7 +112,7 @@ export function SecuritySettingsPanel() {
     } catch {
       toast.error("保存失败，请重试");
     }
-  };
+  }, [maxLoginAttempts, lockoutDuration, sessionTimeout, validateField, updateSettings]);
 
   if (isLoading) {
     return (
@@ -102,15 +144,23 @@ export function SecuritySettingsPanel() {
             <Input
               id="maxLoginAttempts"
               type="number"
-              min="1"
-              max="20"
+              min={VALIDATION_RULES.maxLoginAttempts.min}
+              max={VALIDATION_RULES.maxLoginAttempts.max}
               value={maxLoginAttempts}
-              onChange={(e) => setMaxLoginAttempts(e.target.value)}
+              onChange={(e) => handleFieldChange('maxLoginAttempts', e.target.value, setMaxLoginAttempts)}
               placeholder="5"
+              className={validationErrors.maxLoginAttempts ? "border-destructive" : ""}
             />
-            <p className="text-sm text-muted-foreground">
-              连续登录失败超过此次数后，账号将被临时锁定
-            </p>
+            {validationErrors.maxLoginAttempts ? (
+              <p className="text-sm text-destructive flex items-center gap-1">
+                <AlertCircle className="h-3 w-3" />
+                {validationErrors.maxLoginAttempts}
+              </p>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                连续登录失败超过此次数后，账号将被临时锁定（{VALIDATION_RULES.maxLoginAttempts.min}-{VALIDATION_RULES.maxLoginAttempts.max}）
+              </p>
+            )}
           </div>
           <div className="space-y-2">
             <div className="flex items-center gap-2">
@@ -120,15 +170,23 @@ export function SecuritySettingsPanel() {
             <Input
               id="lockoutDuration"
               type="number"
-              min="1"
-              max="1440"
+              min={VALIDATION_RULES.lockoutDuration.min}
+              max={VALIDATION_RULES.lockoutDuration.max}
               value={lockoutDuration}
-              onChange={(e) => setLockoutDuration(e.target.value)}
+              onChange={(e) => handleFieldChange('lockoutDuration', e.target.value, setLockoutDuration)}
               placeholder="15"
+              className={validationErrors.lockoutDuration ? "border-destructive" : ""}
             />
-            <p className="text-sm text-muted-foreground">
-              账号被锁定后需要等待的时间，最长 24 小时（1440 分钟）
-            </p>
+            {validationErrors.lockoutDuration ? (
+              <p className="text-sm text-destructive flex items-center gap-1">
+                <AlertCircle className="h-3 w-3" />
+                {validationErrors.lockoutDuration}
+              </p>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                账号被锁定后需要等待的时间（{VALIDATION_RULES.lockoutDuration.min}-{VALIDATION_RULES.lockoutDuration.max} 分钟，最长 24 小时）
+              </p>
+            )}
           </div>
         </div>
       </Card>
@@ -145,15 +203,23 @@ export function SecuritySettingsPanel() {
             <Input
               id="sessionTimeout"
               type="number"
-              min="5"
-              max="10080"
+              min={VALIDATION_RULES.sessionTimeout.min}
+              max={VALIDATION_RULES.sessionTimeout.max}
               value={sessionTimeout}
-              onChange={(e) => setSessionTimeout(e.target.value)}
+              onChange={(e) => handleFieldChange('sessionTimeout', e.target.value, setSessionTimeout)}
               placeholder="60"
+              className={validationErrors.sessionTimeout ? "border-destructive" : ""}
             />
-            <p className="text-sm text-muted-foreground">
-              用户无操作超过此时间后需要重新登录，最长 7 天（10080 分钟）
-            </p>
+            {validationErrors.sessionTimeout ? (
+              <p className="text-sm text-destructive flex items-center gap-1">
+                <AlertCircle className="h-3 w-3" />
+                {validationErrors.sessionTimeout}
+              </p>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                用户无操作超过此时间后需要重新登录（{VALIDATION_RULES.sessionTimeout.min}-{VALIDATION_RULES.sessionTimeout.max} 分钟，最长 7 天）
+              </p>
+            )}
           </div>
         </div>
       </Card>
@@ -162,7 +228,7 @@ export function SecuritySettingsPanel() {
       <div className="flex justify-end">
         <Button
           onClick={handleSaveSecuritySettings}
-          disabled={updateSettings.isPending}
+          disabled={updateSettings.isPending || !isFormValid}
         >
           {updateSettings.isPending ? "保存中..." : "保存安全设置"}
         </Button>

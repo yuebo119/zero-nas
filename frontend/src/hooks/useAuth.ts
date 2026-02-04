@@ -18,8 +18,8 @@ import type { User, LoginRequest, RegisterRequest, AuthResult, TokenInfo } from 
  * - 认证状态检查
  */
 
-// Token 刷新间隔（提前 5 分钟刷新）
-const TOKEN_REFRESH_INTERVAL = 25 * 60 * 1000; // 25 分钟
+// Token 刷新间隔（提前 5 分钟刷新，JWT 有效期 480 分钟）
+const TOKEN_REFRESH_INTERVAL = 55 * 60 * 1000; // 55 分钟
 
 export function useAuth() {
   const router = useRouter();
@@ -195,6 +195,7 @@ export function useAuth() {
   /**
    * 检查认证状态
    * 用于页面加载时验证 Token 是否有效
+   * 优化：减少不必要的请求，快速返回
    */
   const checkAuth = useCallback(async (): Promise<boolean> => {
     setLoading(true);

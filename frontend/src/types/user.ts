@@ -292,3 +292,203 @@ export interface StorageQuotaCheckResult {
   /** 使用百分比 */
   usagePercent: number;
 }
+
+
+// ============================================================================
+// 用户管理中心重新设计 - 扩展类型定义
+// Requirements: 5.1, 6.8
+// ============================================================================
+
+/**
+ * 用户管理视图模式类型
+ * 支持卡片视图和表格视图切换
+ * 注意：与 file.ts 中的 ViewMode 不同，这里是用户管理专用
+ */
+export type UserViewMode = 'card' | 'table';
+
+/**
+ * 活动记录项
+ * 用于展示用户的操作历史
+ */
+export interface ActivityLogItem {
+  /** 记录 ID */
+  id: string;
+  /** 操作类型 */
+  action: string;
+  /** 实体类型 */
+  entityType: string;
+  /** 实体 ID */
+  entityId?: string;
+  /** 详细信息 */
+  details?: string;
+  /** IP 地址 */
+  ipAddress?: string;
+  /** 用户代理 */
+  userAgent?: string;
+  /** 创建时间 */
+  createdAt: string;
+}
+
+/**
+ * 登录历史项
+ * 用于展示用户的登录记录
+ */
+export interface LoginHistoryItem {
+  /** 记录 ID */
+  id: string;
+  /** 登录时间 */
+  loginAt: string;
+  /** IP 地址 */
+  ipAddress: string;
+  /** 用户代理 */
+  userAgent: string;
+  /** 是否成功 */
+  success: boolean;
+  /** 失败原因 */
+  failureReason?: string;
+}
+
+/**
+ * 扩展的用户列表项（包含活动信息）
+ * 用于用户详情面板展示
+ */
+export interface UserListItemExtended extends UserListItem {
+  /** 最近活动记录 */
+  recentActivities?: ActivityLogItem[];
+  /** 登录历史 */
+  loginHistory?: LoginHistoryItem[];
+}
+
+/**
+ * 用户统计数据
+ * 用于页面头部统计卡片展示
+ */
+export interface UserStats {
+  /** 用户总数 */
+  totalUsers: number;
+  /** 活跃用户数 */
+  activeUsers: number;
+  /** 管理员数量 */
+  adminCount: number;
+  /** 禁用用户数 */
+  disabledCount: number;
+  /** 锁定用户数 */
+  lockedCount: number;
+  /** 总已用存储（字节） */
+  totalStorageUsed: number;
+  /** 总存储配额（字节） */
+  totalStorageQuota: number;
+}
+
+/**
+ * 用户搜索建议项
+ * 用于用户搜索框自动补全
+ * 注意：与 search.ts 中的 SearchSuggestion 不同，这里是用户管理专用
+ */
+export interface UserSearchSuggestion {
+  /** 建议类型 */
+  type: 'user' | 'email' | 'recent';
+  /** 建议值 */
+  value: string;
+  /** 显示标签 */
+  label: string;
+  /** 关联用户 ID */
+  userId?: string;
+}
+
+/**
+ * 筛选条件
+ * 用于筛选标签展示
+ */
+export interface FilterCondition {
+  /** 筛选类型 */
+  type: 'role' | 'status' | 'search';
+  /** 筛选值 */
+  value: string;
+  /** 显示标签 */
+  label: string;
+}
+
+/**
+ * 用户批量操作结果
+ * 用于展示用户批量操作的执行结果
+ * 注意：与 file.ts 中的 BatchOperationResult 不同，这里是用户管理专用
+ */
+export interface UserBatchOperationResult {
+  /** 成功数量 */
+  success: number;
+  /** 失败数量 */
+  failed: number;
+  /** 错误详情 */
+  errors: Array<{ userId: string; error: string }>;
+}
+
+/**
+ * 用户管理错误类型
+ * 用于统一错误处理
+ */
+export type UserManagementError =
+  | { type: 'NETWORK_ERROR'; message: string }
+  | { type: 'VALIDATION_ERROR'; field: string; message: string }
+  | { type: 'PERMISSION_DENIED'; action: string }
+  | { type: 'USER_NOT_FOUND'; userId: string }
+  | { type: 'DUPLICATE_USERNAME'; username: string }
+  | { type: 'DUPLICATE_EMAIL'; email: string }
+  | { type: 'SELF_OPERATION_DENIED'; action: string }
+  | { type: 'BATCH_PARTIAL_FAILURE'; results: UserBatchOperationResult };
+
+// ============================================================================
+// API 响应类型
+// ============================================================================
+
+/**
+ * 用户活动记录响应
+ */
+export interface GetUserActivitiesResponse {
+  /** 活动记录列表 */
+  items: ActivityLogItem[];
+  /** 总数 */
+  total: number;
+  /** 当前页 */
+  page: number;
+  /** 每页数量 */
+  pageSize: number;
+  /** 是否有更多 */
+  hasMore: boolean;
+}
+
+/**
+ * 用户统计响应
+ */
+export interface GetUserStatsResponse {
+  /** 统计数据 */
+  stats: UserStats;
+}
+
+/**
+ * 批量操作请求
+ */
+export interface BatchOperationRequest {
+  /** 用户 ID 列表 */
+  userIds: string[];
+  /** 操作类型 */
+  operation: 'enable' | 'disable' | 'delete' | 'change-role';
+  /** 新角色（仅 change-role 操作需要） */
+  newRole?: UserRole;
+}
+
+/**
+ * 批量操作响应
+ */
+export interface BatchOperationResponse {
+  /** 成功数量 */
+  success: number;
+  /** 失败数量 */
+  failed: number;
+  /** 错误详情 */
+  errors: Array<{
+    userId: string;
+    username: string;
+    error: string;
+  }>;
+}
