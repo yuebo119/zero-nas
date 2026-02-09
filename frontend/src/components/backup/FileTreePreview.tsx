@@ -30,6 +30,7 @@ import {
   FileText,
   Loader2,
 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
@@ -247,6 +248,7 @@ function TreeNode({
   onToggleExpand,
   pathToNodeMap,
 }: TreeNodeProps) {
+  const t = useTranslations('backup');
   const isExpanded = expandedPaths.has(node.path);
   const checkState = getNodeCheckState(node, selectedPaths);
   const isDirectory = node.type === 'directory';
@@ -283,7 +285,7 @@ function TreeNode({
             'p-0.5 rounded hover:bg-accent',
             !hasChildren && 'invisible'
           )}
-          aria-label={isExpanded ? '折叠' : '展开'}
+          aria-label={isExpanded ? t('fileTree.collapse') : t('fileTree.expand')}
         >
           {isExpanded ? (
             <ChevronDown className="h-4 w-4 text-muted-foreground" />
@@ -360,11 +362,12 @@ function TreeNode({
  * 空状态组件
  */
 function EmptyState() {
+  const t = useTranslations('backup');
   return (
     <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
       <Folder className="h-12 w-12 mb-4 opacity-50" />
-      <p className="text-lg font-medium">暂无文件</p>
-      <p className="text-sm mt-1">该备份版本没有文件内容</p>
+      <p className="text-lg font-medium">{t('fileTree.noFiles')}</p>
+      <p className="text-sm mt-1">{t('fileTree.noFilesDesc')}</p>
     </div>
   );
 }
@@ -373,10 +376,11 @@ function EmptyState() {
  * 加载状态组件
  */
 function LoadingState() {
+  const t = useTranslations('backup');
   return (
     <div className="flex items-center justify-center py-12">
       <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-      <span className="ml-3 text-muted-foreground">加载文件树...</span>
+      <span className="ml-3 text-muted-foreground">{t('fileTree.loadingTree')}</span>
     </div>
   );
 }
@@ -533,6 +537,9 @@ export function FileTreePreview({
     allFilePaths.every(p => selectedPathsSet.has(p));
   const _isNoneSelected = selectedPathsSet.size === 0;
   
+  // 翻译函数
+  const t = useTranslations('backup');
+  
   return (
     <TooltipProvider>
       <div className={cn('space-y-3', className)}>
@@ -549,18 +556,18 @@ export function FileTreePreview({
                   {isAllSelected ? (
                     <>
                       <Square className="h-4 w-4 mr-1" />
-                      取消全选
+                      {t('fileTree.deselectAll')}
                     </>
                   ) : (
                     <>
                       <CheckSquare className="h-4 w-4 mr-1" />
-                      全选
+                      {t('fileTree.selectAll')}
                     </>
                   )}
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
-                {isAllSelected ? '取消选择所有文件' : '选择所有文件'}
+                {isAllSelected ? t('fileTree.deselectAllTooltip') : t('fileTree.selectAllTooltip')}
               </TooltipContent>
             </Tooltip>
             
@@ -573,10 +580,10 @@ export function FileTreePreview({
                   size="sm"
                   onClick={handleExpandAll}
                 >
-                  展开全部
+                  {t('fileTree.expandAll')}
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>展开所有目录</TooltipContent>
+              <TooltipContent>{t('fileTree.expandAllTooltip')}</TooltipContent>
             </Tooltip>
             
             <Tooltip>
@@ -586,10 +593,10 @@ export function FileTreePreview({
                   size="sm"
                   onClick={handleCollapseAll}
                 >
-                  折叠全部
+                  {t('fileTree.collapseAll')}
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>折叠所有目录</TooltipContent>
+              <TooltipContent>{t('fileTree.collapseAllTooltip')}</TooltipContent>
             </Tooltip>
           </div>
         </div>
@@ -614,12 +621,12 @@ export function FileTreePreview({
           <div className="flex items-center gap-4 text-muted-foreground">
             <span className="flex items-center gap-1">
               <FileText className="h-4 w-4" />
-              已选择：{selectedFileCount} / {allFilePaths.length} 个文件
+              {t('fileTree.selected', { selected: selectedFileCount, total: allFilePaths.length })}
             </span>
           </div>
           <div className="flex items-center gap-1 font-medium">
             <HardDrive className="h-4 w-4 text-muted-foreground" />
-            <span>总大小：{formatStorageSize(selectedSize)}</span>
+            <span>{t('fileTree.totalSize', { size: formatStorageSize(selectedSize) })}</span>
           </div>
         </div>
       </div>

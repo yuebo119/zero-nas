@@ -4,12 +4,10 @@
 
 import { useEffect, useRef } from 'react';
 import { RefreshCw, Download } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
+  Dialog, DialogContent, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useContainerLogs } from '@/hooks/useDocker';
@@ -21,12 +19,8 @@ interface ContainerLogsDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
-export function ContainerLogsDialog({
-  containerId,
-  containerName,
-  open,
-  onOpenChange,
-}: ContainerLogsDialogProps) {
+export function ContainerLogsDialog({ containerId, containerName, open, onOpenChange }: ContainerLogsDialogProps) {
+  const t = useTranslations('docker');
   const { data: logs, isLoading, refetch } = useContainerLogs(containerId || '', 200);
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -40,7 +34,6 @@ export function ContainerLogsDialog({
   // 下载日志
   const handleDownload = () => {
     if (!logs) return;
-    
     const blob = new Blob([logs.logs], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -57,20 +50,19 @@ export function ContainerLogsDialog({
       <DialogContent className="max-w-4xl h-[80vh] flex flex-col">
         <DialogHeader className="flex-shrink-0">
           <div className="flex items-center justify-between">
-            <DialogTitle>容器日志 - {containerName}</DialogTitle>
+            <DialogTitle>{t('logs.title', { name: containerName })}</DialogTitle>
             <div className="flex items-center gap-2">
               <Button variant="outline" size="sm" onClick={() => refetch()}>
                 <RefreshCw className="h-4 w-4 mr-1" />
-                刷新
+                {t('actions.refresh')}
               </Button>
               <Button variant="outline" size="sm" onClick={handleDownload}>
                 <Download className="h-4 w-4 mr-1" />
-                下载
+                {t('actions.download')}
               </Button>
             </div>
           </div>
         </DialogHeader>
-        
         <ScrollArea className="flex-1 mt-4" ref={scrollRef}>
           {isLoading ? (
             <div className="flex items-center justify-center h-full">
@@ -78,7 +70,7 @@ export function ContainerLogsDialog({
             </div>
           ) : (
             <pre className="text-xs font-mono bg-black text-green-400 p-4 rounded-lg whitespace-pre-wrap break-all">
-              {logs?.logs || '暂无日志'}
+              {logs?.logs || t('logs.noLogs')}
             </pre>
           )}
         </ScrollArea>

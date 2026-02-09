@@ -52,6 +52,20 @@ public class AuditService : IAuditService
         ["USER_ENABLE"] = ("启用用户", "用户管理"),
         ["USER_QUOTA_UPDATE"] = ("更新配额", "用户管理"),
         
+        // 权限管理
+        ["ROLE_CHANGE"] = ("变更角色", "权限管理"),
+        ["PERMISSION_DENIED"] = ("权限拒绝", "权限管理"),
+        ["FOLDER_PERMISSION_GRANT"] = ("授予文件夹权限", "权限管理"),
+        ["FOLDER_PERMISSION_REVOKE"] = ("撤销文件夹权限", "权限管理"),
+        ["FOLDER_PERMISSION_UPDATE"] = ("更新文件夹权限", "权限管理"),
+        ["FOLDER_PERMISSION_BATCH"] = ("批量设置文件夹权限", "权限管理"),
+        
+        // 配额管理
+        ["QUOTA_UPDATE"] = ("更新配额", "配额管理"),
+        ["QUOTA_EXCEEDED"] = ("配额超限", "配额管理"),
+        ["QUOTA_WARNING"] = ("配额警告", "配额管理"),
+        ["QUOTA_RECALCULATE"] = ("重新计算配额", "配额管理"),
+        
         // 设置变更
         ["SETTING_UPDATE"] = ("更新设置", "设置"),
         ["SYSTEM_SETTING_UPDATE"] = ("更新系统设置", "设置"),
@@ -256,6 +270,338 @@ public class AuditService : IAuditService
             Details: logDetails,
             IpAddress: ipAddress
         ));
+    }
+
+    /// <summary>
+    /// 记录角色变更
+    /// </summary>
+    public async Task LogRoleChangeAsync(
+        string adminUserId, 
+        string targetUserId, 
+        string targetUsername,
+        string oldRole, 
+        string newRole, 
+        string? ipAddress)
+    {
+        var details = new Dictionary<string, object>
+        {
+            ["targetUserId"] = targetUserId,
+            ["targetUsername"] = targetUsername,
+            ["oldRole"] = oldRole,
+            ["newRole"] = newRole
+        };
+
+        await LogAsync(new CreateAuditLogRequest(
+            UserId: adminUserId,
+            Action: "ROLE_CHANGE",
+            EntityType: "User",
+            EntityId: targetUserId,
+            Details: details,
+            IpAddress: ipAddress
+        ));
+
+        _logger.LogInformation(
+            "角色变更: 管理员 {AdminId} 将用户 {TargetUser} 的角色从 {OldRole} 变更为 {NewRole}",
+            adminUserId, targetUsername, oldRole, newRole);
+    }
+
+    /// <summary>
+    /// 记录权限拒绝
+    /// </summary>
+    public async Task LogPermissionDeniedAsync(
+        string userId, 
+        string attemptedAction, 
+        string? resourceType,
+        string? resourceId,
+        string? ipAddress)
+    {
+        var details = new Dictionary<string, object>
+        {
+            ["attemptedAction"] = attemptedAction
+        };
+
+        if (!string.IsNullOrEmpty(resourceType))
+        {
+            details["resourceType"] = resourceType;
+        }
+
+        if (!string.IsNullOrEmpty(resourceId))
+        {
+            details["resourceId"] = resourceId;
+        }
+
+        await LogAsync(new CreateAuditLogRequest(
+            UserId: userId,
+            Action: "PERMISSION_DENIED",
+            EntityType: resourceType ?? "System",
+            EntityId: resourceId,
+            Details: details,
+            IpAddress: ipAddress,
+            Result: "failure"
+        ));
+
+        _logger.LogWarning(
+            "权限拒绝: 用户 {UserId} 尝试执行 {Action} 操作被拒绝",
+            userId, attemptedAction);
+    }
+
+    /// <summary>
+    /// 记录配额变更
+    /// </summary>
+    public async Task LogQuotaChangeAsync(
+        string adminUserId,
+        string targetUserId,
+        string targetUsername,
+        long? oldStorageLimit,
+        long? newStorageLimit,
+        long? oldSingleFileLimit,
+        long? newSingleFileLimit,
+        bool? oldUnlimitedStorage,
+        bool? newUnlimitedStorage,
+        string? ipAddress)
+    {
+        var details = new Dictionary<string, object>
+        {
+            ["targetUserId"] = targetUserId,
+            ["targetUsername"] = targetUsername
+        };
+
+        if (oldStorageLimit.HasValue)
+        {
+            details["oldStorageLimit"] = oldStorageLimit.Value;
+        }
+        if (newStorageLimit.HasValue)
+        {
+            details["newStorageLimit"] = newStorageLimit.Value;
+        }
+        if (oldSingleFileLimit.HasValue)
+        {
+            details["oldSingleFileLimit"] = oldSingleFileLimit.Value;
+        }
+        if (newSingleFileLimit.HasValue)
+        {
+            details["newSingleFileLimit"] = newSingleFileLimit.Value;
+        }
+        if (oldUnlimitedStorage.HasValue)
+        {
+            details["oldUnlimitedStorage"] = oldUnlimitedStorage.Value;
+        }
+        if (newUnlimitedStorage.HasValue)
+        {
+            details["newUnlimitedStorage"] = newUnlimitedStorage.Value;
+        }
+
+        await LogAsync(new CreateAuditLogRequest(
+            UserId: adminUserId,
+            Action: "QUOTA_UPDATE",
+            EntityType: "UserQuota",
+            EntityId: targetUserId,
+            Details: details,
+            IpAddress: ipAddress
+        ));
+
+        _logger.LogInformation(
+            "配额变更: 管理员 {AdminId} 更新了用户 {TargetUser} 的配额设置",
+            adminUserId, targetUsername);
+    }
+
+    /// <summary>
+    /// 记录配额超限
+    /// </summary>
+    public async Task LogQuotaExceededAsync(
+        string userId,
+        string operationType,
+        long requiredSpace,
+        long availableSpace,
+        string? ipAddress)
+    {
+        var details = new Dictionary<string, object>
+        {
+            ["operationType"] = operationType,
+            ["requiredSpace"] = requiredSpace,
+            ["availableSpace"] = availableSpace
+        };
+
+        await LogAsync(new CreateAuditLogRequest(
+            UserId: userId,
+            Action: "QUOTA_EXCEEDED",
+            EntityType: "UserQuota",
+            EntityId: userId,
+            Details: details,
+            IpAddress: ipAddress,
+            Result: "failure"
+        ));
+
+        _logger.LogWarning(
+            "配额超限: 用户 {UserId} 执行 {Operation} 时配额不足，需要 {Required} 字节，可用 {Available} 字节",
+            userId, operationType, requiredSpace, availableSpace);
+    }
+
+    /// <summary>
+    /// 记录配额警告
+    /// </summary>
+    public async Task LogQuotaWarningAsync(
+        string userId,
+        double usagePercent,
+        long storageUsed,
+        long storageLimit)
+    {
+        var details = new Dictionary<string, object>
+        {
+            ["usagePercent"] = usagePercent,
+            ["storageUsed"] = storageUsed,
+            ["storageLimit"] = storageLimit,
+            ["warningLevel"] = usagePercent >= 95 ? "critical" : "warning"
+        };
+
+        await LogAsync(new CreateAuditLogRequest(
+            UserId: userId,
+            Action: "QUOTA_WARNING",
+            EntityType: "UserQuota",
+            EntityId: userId,
+            Details: details
+        ));
+
+        _logger.LogWarning(
+            "配额警告: 用户 {UserId} 存储使用率达到 {Percent:F1}%",
+            userId, usagePercent);
+    }
+
+    /// <summary>
+    /// 记录文件夹权限授予
+    /// </summary>
+    public async Task LogFolderPermissionGrantAsync(
+        string grantorUserId,
+        string folderId,
+        string folderName,
+        string targetUserId,
+        string targetUsername,
+        string permission,
+        string? ipAddress)
+    {
+        var details = new Dictionary<string, object>
+        {
+            ["folderId"] = folderId,
+            ["folderName"] = folderName,
+            ["targetUserId"] = targetUserId,
+            ["targetUsername"] = targetUsername,
+            ["permission"] = permission
+        };
+
+        await LogAsync(new CreateAuditLogRequest(
+            UserId: grantorUserId,
+            Action: "FOLDER_PERMISSION_GRANT",
+            EntityType: "FolderPermission",
+            EntityId: folderId,
+            Details: details,
+            IpAddress: ipAddress
+        ));
+
+        _logger.LogInformation(
+            "文件夹权限授予: 用户 {Grantor} 授予用户 {Target} 对文件夹 {Folder} 的 {Permission} 权限",
+            grantorUserId, targetUsername, folderName, permission);
+    }
+
+    /// <summary>
+    /// 记录文件夹权限撤销
+    /// </summary>
+    public async Task LogFolderPermissionRevokeAsync(
+        string revokerUserId,
+        string folderId,
+        string folderName,
+        string targetUserId,
+        string targetUsername,
+        string? ipAddress)
+    {
+        var details = new Dictionary<string, object>
+        {
+            ["folderId"] = folderId,
+            ["folderName"] = folderName,
+            ["targetUserId"] = targetUserId,
+            ["targetUsername"] = targetUsername
+        };
+
+        await LogAsync(new CreateAuditLogRequest(
+            UserId: revokerUserId,
+            Action: "FOLDER_PERMISSION_REVOKE",
+            EntityType: "FolderPermission",
+            EntityId: folderId,
+            Details: details,
+            IpAddress: ipAddress
+        ));
+
+        _logger.LogInformation(
+            "文件夹权限撤销: 用户 {Revoker} 撤销了用户 {Target} 对文件夹 {Folder} 的权限",
+            revokerUserId, targetUsername, folderName);
+    }
+
+    /// <summary>
+    /// 记录文件夹权限更新
+    /// </summary>
+    public async Task LogFolderPermissionUpdateAsync(
+        string updaterUserId,
+        string folderId,
+        string folderName,
+        string targetUserId,
+        string targetUsername,
+        string oldPermission,
+        string newPermission,
+        string? ipAddress)
+    {
+        var details = new Dictionary<string, object>
+        {
+            ["folderId"] = folderId,
+            ["folderName"] = folderName,
+            ["targetUserId"] = targetUserId,
+            ["targetUsername"] = targetUsername,
+            ["oldPermission"] = oldPermission,
+            ["newPermission"] = newPermission
+        };
+
+        await LogAsync(new CreateAuditLogRequest(
+            UserId: updaterUserId,
+            Action: "FOLDER_PERMISSION_UPDATE",
+            EntityType: "FolderPermission",
+            EntityId: folderId,
+            Details: details,
+            IpAddress: ipAddress
+        ));
+
+        _logger.LogInformation(
+            "文件夹权限更新: 用户 {Updater} 将用户 {Target} 对文件夹 {Folder} 的权限从 {Old} 更新为 {New}",
+            updaterUserId, targetUsername, folderName, oldPermission, newPermission);
+    }
+
+    /// <summary>
+    /// 记录批量文件夹权限设置
+    /// </summary>
+    public async Task LogFolderPermissionBatchAsync(
+        string operatorUserId,
+        int totalCount,
+        int successCount,
+        int failedCount,
+        string? ipAddress)
+    {
+        var details = new Dictionary<string, object>
+        {
+            ["totalCount"] = totalCount,
+            ["successCount"] = successCount,
+            ["failedCount"] = failedCount
+        };
+
+        await LogAsync(new CreateAuditLogRequest(
+            UserId: operatorUserId,
+            Action: "FOLDER_PERMISSION_BATCH",
+            EntityType: "FolderPermission",
+            EntityId: null,
+            Details: details,
+            IpAddress: ipAddress,
+            Result: failedCount > 0 ? "partial" : "success"
+        ));
+
+        _logger.LogInformation(
+            "批量文件夹权限设置: 用户 {Operator} 执行批量操作，总计 {Total}，成功 {Success}，失败 {Failed}",
+            operatorUserId, totalCount, successCount, failedCount);
     }
 
     #endregion

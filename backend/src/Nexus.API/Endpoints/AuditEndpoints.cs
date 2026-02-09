@@ -120,11 +120,14 @@ public static class AuditEndpoints
 
         var request = new GetAuditLogsRequest(
             UserId: queryParams.UserId,
+            TargetUserId: queryParams.TargetUserId,
             Action: queryParams.Action,
+            ActionCategory: queryParams.ActionCategory,
             EntityType: queryParams.EntityType,
             StartTime: queryParams.StartTime,
             EndTime: queryParams.EndTime,
             Search: queryParams.Search,
+            Result: queryParams.Result,
             Page: queryParams.Page ?? 1,
             PageSize: queryParams.PageSize ?? 20
         );
@@ -340,16 +343,28 @@ public static class AuditEndpoints
 public class GetAuditLogsQueryParams
 {
     /// <summary>
-    /// 用户 ID 筛选
+    /// 操作者用户 ID 筛选
     /// </summary>
     [FromQuery(Name = "userId")]
     public string? UserId { get; set; }
+
+    /// <summary>
+    /// 目标用户 ID 筛选（被操作者）
+    /// </summary>
+    [FromQuery(Name = "targetUserId")]
+    public string? TargetUserId { get; set; }
 
     /// <summary>
     /// 操作类型筛选
     /// </summary>
     [FromQuery(Name = "action")]
     public string? Action { get; set; }
+
+    /// <summary>
+    /// 操作类型分类筛选（如：权限管理、配额管理）
+    /// </summary>
+    [FromQuery(Name = "actionCategory")]
+    public string? ActionCategory { get; set; }
 
     /// <summary>
     /// 实体类型筛选
@@ -374,6 +389,12 @@ public class GetAuditLogsQueryParams
     /// </summary>
     [FromQuery(Name = "search")]
     public string? Search { get; set; }
+
+    /// <summary>
+    /// 操作结果筛选（success, failure, partial）
+    /// </summary>
+    [FromQuery(Name = "result")]
+    public string? Result { get; set; }
 
     /// <summary>
     /// 页码

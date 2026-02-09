@@ -1,0 +1,205 @@
+{
+  "title": "System Settings",
+  "adminDescription": "Manage system configuration and personal preferences",
+  "userDescription": "Manage your personal preferences",
+  "tabs": {
+    "system": {
+      "label": "System Configuration",
+      "shortLabel": "System"
+    },
+    "directories": {
+      "label": "Directory Configuration",
+      "shortLabel": "Directories"
+    },
+    "security": {
+      "label": "Security Settings",
+      "shortLabel": "Security"
+    },
+    "notification": {
+      "label": "Notification Settings",
+      "shortLabel": "Notifications"
+    },
+    "preferences": {
+      "label": "Personal Preferences",
+      "shortLabel": "Preferences"
+    }
+  },
+  "directories": {
+    "alert": "Configure root directory paths for each module. These settings affect the file operation scope of the corresponding module.",
+    "selectDirectory": "Select Directory",
+    "browseDescription": "Browse and select a directory",
+    "configured": "Configured",
+    "notConfiguredMedia": "Media directory not configured",
+    "goToMediaCenter": "Go to Media Center to configure",
+    "goToMediaCenterToast": "Please go to the Media Center page to configure media directories",
+    "inputPlaceholder": "Click browse to select a directory...",
+    "browse": "Browse",
+    "validatePath": "Validate Path",
+    "pathValid": "Path validation passed",
+    "pathInvalidOrInaccessible": "Path is invalid or inaccessible",
+    "validationFailed": "Validation failed, please check the path",
+    "enterDirectoryPath": "Please enter a directory path",
+    "items": {
+      "fileManager": {
+        "label": "File Manager Root Directory",
+        "description": "Root directory for the file manager module, all file operations are performed under this directory"
+      },
+      "media": {
+        "label": "AI Album / Media Directory",
+        "description": "Scan directory for AI Album and Media Center, please configure in the Media Center page"
+      },
+      "storage": {
+        "label": "Storage Management Root Directory",
+        "description": "Root scan directory for the storage analysis module, defaults to the entire system disk"
+      },
+      "download": {
+        "label": "Download Center Directory",
+        "description": "Default save directory for download tasks"
+      },
+      "backup": {
+        "label": "Backup & Restore Directory",
+        "description": "Default storage directory for backup files"
+      },
+      "aiModel": {
+        "label": "AI Model Directory",
+        "description": "ONNX AI model file storage directory, including face detection, face recognition, CLIP models"
+      }
+    },
+    "toast": {
+      "fileManagerSaved": "File manager root directory saved",
+      "storageSaved": "Storage management root directory saved",
+      "downloadSaved": "Download center directory saved",
+      "backupSaved": "Backup & restore directory saved",
+      "aiModelSaved": "AI model directory saved, restart backend service to take effect",
+      "saveFailed": "Save failed, please try again"
+    }
+  },
+  "notification": {
+    "loadFailed": "Failed to load notification settings, please ensure you have admin privileges",
+    "smtp": {
+      "title": "Mail Server (SMTP)",
+      "enableEmail": "Enable email notifications",
+      "enableDescription": "When enabled, the system can send email notifications such as password resets and system alerts",
+      "serverConfig": "Server Configuration",
+      "smtpServer": "SMTP Server",
+      "port": "Port",
+      "username": "Username",
+      "password": "Password",
+      "passwordPlaceholder": "Leave empty to keep unchanged",
+      "fromEmail": "From Email",
+      "fromName": "From Name",
+      "enterSmtpServer": "Please enter SMTP server address",
+      "enterFromEmail": "Please enter sender email"
+    },
+    "toast": {
+      "saved": "Notification settings saved",
+      "saveFailed": "Save failed, please try again"
+    },
+    "saveButton": "Save Notification Settings",
+    "saving": "Saving..."
+  },
+  "security": {
+    "loadFailed": "Failed to load security settings, please ensure you have admin privileges",
+    "loginProtection": {
+      "title": "Login Protection",
+      "maxLoginAttempts": "Max Login Attempts",
+      "maxLoginAttemptsHint": "Account will be temporarily locked after exceeding this number of consecutive failed login attempts ({min}-{max})",
+      "lockoutDuration": "Lockout Duration (minutes)",
+      "lockoutDurationHint": "Time to wait after account is locked ({min}-{max} minutes, max 24 hours)"
+    },
+    "sessionManagement": {
+      "title": "Session Management",
+      "sessionTimeout": "Session Timeout (minutes)",
+      "sessionTimeoutHint": "User will need to re-login after being inactive for this duration ({min}-{max} minutes, max 7 days)"
+    },
+    "toast": {
+      "saved": "Security settings saved",
+      "saveFailed": "Save failed, please try again"
+    },
+    "saveButton": "Save Security Settings",
+    "saving": "Saving..."
+  },
+  "system": {
+    "loadFailed": "Failed to load system settings, please ensure you have admin privileges",
+    "site": {
+      "title": "Site Settings",
+      "siteName": "Site Name",
+      "siteNamePlaceholder": "Nexus NAS",
+      "siteNameRequired": "Site name cannot be empty",
+      "siteDescription": "Site Description",
+      "siteDescriptionPlaceholder": "Modern Personal Cloud Storage",
+      "saveButton": "Save Site Settings"
+    },
+    "registration": {
+      "title": "Registration Settings",
+      "allowRegistration": "Allow new user registration",
+      "description": "When disabled, new users cannot register on their own, only administrators can create accounts",
+      "saveButton": "Save Registration Settings"
+    },
+    "storage": {
+      "title": "Storage Settings",
+      "defaultQuota": "Default Storage Quota (GB)",
+      "maxFileSize": "Max File Size (GB)",
+      "quotaRangeError": "Quota must be between {min}GB and {max}GB",
+      "fileSizeRangeError": "File size limit must be between {min}GB and {max}GB",
+      "currentValue": "Current: {value}",
+      "saveButton": "Save Storage Settings"
+    },
+    "maintenance": {
+      "title": "Maintenance Mode",
+      "enableMaintenance": "Enable maintenance mode",
+      "description": "When enabled, regular users cannot access the system, only administrators can log in",
+      "maintenanceMessage": "Maintenance Message",
+      "messagePlaceholder": "System is under maintenance, please try again later...",
+      "enableButton": "Enable Maintenance Mode",
+      "saveButton": "Save Maintenance Settings"
+    },
+    "saving": "Saving...",
+    "toast": {
+      "siteSaved": "Site settings saved",
+      "registrationSaved": "Registration settings saved",
+      "storageSaved": "Storage settings saved",
+      "maintenanceSaved": "Maintenance settings saved",
+      "saveFailed": "Save failed, please try again"
+    }
+  },
+  "preferences": {
+    "loadFailed": "Failed to load preferences, please refresh the page and try again",
+    "theme": {
+      "title": "Theme Settings",
+      "themeStyle": "Theme Style",
+      "colorMode": "Color Mode",
+      "spaceos": "SpaceOS",
+      "spaceosDesc": "Fluid gradient dark theme",
+      "apple": "Apple",
+      "appleDesc": "macOS style theme",
+      "minimal": "Minimal",
+      "minimalDesc": "Minimalist light theme",
+      "light": "Light",
+      "dark": "Dark",
+      "system": "Follow System"
+    },
+    "language": {
+      "title": "Language Settings",
+      "interfaceLanguage": "Interface Language"
+    },
+    "notifications": {
+      "title": "Notification Settings",
+      "enableNotifications": "Enable notifications",
+      "desktopNotifications": "Desktop notifications",
+      "emailNotifications": "Email notifications"
+    },
+    "fileBrowsing": {
+      "title": "File Browsing",
+      "defaultView": "Default View",
+      "listView": "List View",
+      "gridView": "Grid View"
+    },
+    "saveButton": "Save Preferences",
+    "saving": "Saving...",
+    "toast": {
+      "saved": "Preferences saved",
+      "saveFailed": "Save failed, please try again"
+    }
+  }
+}

@@ -6,6 +6,7 @@ import {
   Search, Sparkles, Image as ImageIcon, Loader2, X, Clock, AlertCircle,
   TrendingUp, Tag, Lightbulb, RefreshCw
 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -141,6 +142,8 @@ export function SemanticSearch({
     showSuggestions: false,
   });
 
+  const t = useTranslations('ai');
+
   const { query, results, isSearching, hasSearched, searchHistory, loadedImages, error, showSuggestions } = state;
 
   /**
@@ -200,7 +203,7 @@ export function SemanticSearch({
       });
     } catch (err) {
       console.error('语义搜索失败:', err);
-      const errorMessage = err instanceof Error ? err.message : '搜索失败，请稍后重试';
+      const errorMessage = err instanceof Error ? err.message : t('messages.searchFailed');
       updateState({
         results: [],
         isSearching: false,
@@ -291,7 +294,7 @@ export function SemanticSearch({
           <Input
             value={query}
             onChange={(e) => updateState({ query: e.target.value })}
-            placeholder="搜索照片..."
+            placeholder={t('search.placeholderCompact')}
             className="pl-9 pr-16 h-10"
             disabled={isSearching}
           />
@@ -301,7 +304,7 @@ export function SemanticSearch({
             disabled={!isValidSearchQuery(query) || isSearching}
             className="absolute right-1 top-1/2 -translate-y-1/2 h-8"
           >
-            {isSearching ? <Loader2 className="h-4 w-4 animate-spin" /> : '搜索'}
+            {isSearching ? <Loader2 className="h-4 w-4 animate-spin" /> : t('search.searchBtn')}
           </Button>
         </div>
       </form>
@@ -319,11 +322,11 @@ export function SemanticSearch({
             onChange={(e) => updateState({ query: e.target.value, showSuggestions: true })}
             onFocus={() => updateState({ showSuggestions: true })}
             onBlur={() => setTimeout(() => updateState({ showSuggestions: false }), 200)}
-            placeholder="用自然语言描述你想找的照片，如：海边日落、生日蛋糕、家庭聚会..."
+            placeholder={t('search.placeholder')}
             className="pl-12 pr-24 h-14 text-lg rounded-xl border-2 focus:border-primary"
             autoFocus
             disabled={isSearching}
-            aria-label="搜索照片"
+            aria-label={t('search.searchLabel')}
           />
           <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-2">
             {query && (
@@ -334,7 +337,7 @@ export function SemanticSearch({
                 onClick={clearSearch}
                 className="h-8 w-8"
                 disabled={isSearching}
-                aria-label="清除搜索"
+                aria-label={t('search.clearSearch')}
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -343,14 +346,14 @@ export function SemanticSearch({
               type="submit"
               disabled={!isValidSearchQuery(query) || isSearching}
               className="h-10"
-              aria-label={isSearching ? '搜索中' : '搜索'}
+              aria-label={isSearching ? t('search.searching') : t('search.searchBtn')}
             >
               {isSearching ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <>
                   <Search className="h-4 w-4 mr-2" />
-                  搜索
+                  {t('search.searchBtn')}
                 </>
               )}
             </Button>
@@ -368,7 +371,7 @@ export function SemanticSearch({
             >
               <div className="flex items-center gap-2 px-2 py-1 text-xs text-muted-foreground mb-1">
                 <Lightbulb className="h-3 w-3" />
-                搜索建议
+                {t('search.suggestions')}
               </div>
               {filteredSuggestions.map((suggestion, index) => (
                 <button
@@ -404,7 +407,7 @@ export function SemanticSearch({
                   className="ml-4"
                 >
                   <RefreshCw className="h-3 w-3 mr-1" />
-                  重试
+                  {t('actions.retry')}
                 </Button>
               </AlertDescription>
             </Alert>
@@ -423,7 +426,7 @@ export function SemanticSearch({
           <div className="space-y-3">
             <h3 className="text-sm font-medium text-muted-foreground flex items-center gap-2">
               <TrendingUp className="h-4 w-4" />
-              热门标签
+              {t('search.popularTags')}
             </h3>
             <div className="flex flex-wrap gap-2">
               {popularTags.map((tag, index) => (
@@ -447,7 +450,7 @@ export function SemanticSearch({
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-medium text-muted-foreground flex items-center gap-2">
                   <Clock className="h-4 w-4" />
-                  最近搜索
+                  {t('search.recentSearch')}
                 </h3>
                 <Button
                   variant="ghost"
@@ -455,7 +458,7 @@ export function SemanticSearch({
                   onClick={clearHistory}
                   className="h-6 text-xs"
                 >
-                  清除历史
+                  {t('search.clearHistory')}
                 </Button>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -464,7 +467,7 @@ export function SemanticSearch({
                     key={`${historyItem}-${index}`}
                     onClick={() => handleHistoryClick(historyItem)}
                     className="px-3 py-1.5 rounded-full bg-muted text-sm hover:bg-primary/10 hover:text-primary transition-colors"
-                    aria-label={`搜索 ${historyItem}`}
+                    aria-label={t('search.searchPrefix', { term: historyItem })}
                   >
                     {historyItem}
                   </button>
@@ -485,9 +488,9 @@ export function SemanticSearch({
             >
               <Sparkles className="w-10 h-10 text-primary" />
             </motion.div>
-            <h3 className="text-lg font-medium mb-2">AI 语义搜索</h3>
+            <h3 className="text-lg font-medium mb-2">{t('search.aiSemanticSearch')}</h3>
             <p className="text-muted-foreground max-w-md mx-auto text-sm leading-relaxed">
-              使用自然语言描述你想找的照片内容，AI 会理解你的意图并找到相关照片。
+              {t('search.aiSearchDesc')}
             </p>
             <div className="flex flex-wrap justify-center gap-2 mt-4 text-xs text-muted-foreground">
               <span className="px-2 py-1 rounded bg-muted">蓝天白云</span>
@@ -508,23 +511,23 @@ export function SemanticSearch({
               {isSearching ? (
                 <span className="flex items-center gap-2">
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  正在搜索...
+                  {t('search.searchingText')}
                 </span>
               ) : results.length > 0 ? (
                 <>
-                  找到 <span className="font-medium text-foreground">{results.length}</span> 张相关照片
+                  {t('search.foundPhotos', { count: results.length })}
                   <Badge variant="secondary" className="ml-2 text-xs">
-                    按相似度排序
+                    {t('search.sortByScore')}
                   </Badge>
                 </>
               ) : (
-                '未找到相关照片'
+                t('search.noResults')
               )}
             </p>
             {results.length > 0 && !isSearching && (
               <Button variant="ghost" size="sm" onClick={clearSearch}>
                 <X className="h-4 w-4 mr-1" />
-                清除结果
+                {t('search.clearResults')}
               </Button>
             )}
           </div>
@@ -554,7 +557,7 @@ export function SemanticSearch({
                       onResultClick?.(result.id);
                     }
                   }}
-                  aria-label={`查看照片 ${result.name}，相似度 ${formatScoreAsPercentage(result.score)}`}
+                  aria-label={t('search.viewPhoto', { name: result.name, score: formatScoreAsPercentage(result.score) })}
                 >
                   {/* 加载占位符 */}
                   {!loadedImages.has(result.id) && (
@@ -605,15 +608,14 @@ export function SemanticSearch({
               <div className="w-20 h-20 rounded-full bg-muted flex items-center justify-center mx-auto mb-4">
                 <ImageIcon className="w-10 h-10 text-muted-foreground" />
               </div>
-              <h3 className="text-lg font-medium mb-2">未找到相关照片</h3>
+              <h3 className="text-lg font-medium mb-2">{t('search.noResultsTitle')}</h3>
               <p className="text-muted-foreground text-sm max-w-md mx-auto mb-6">
-                没有找到与 &quot;{query}&quot; 相关的照片。
-                请尝试使用不同的描述词，或确保照片已经过 AI 处理。
+                {t('search.noResultsDesc', { query })}
               </p>
               
               {/* 建议操作 */}
               <div className="space-y-4">
-                <p className="text-xs text-muted-foreground">试试这些搜索词：</p>
+                <p className="text-xs text-muted-foreground">{t('search.trySuggestions')}</p>
                 <div className="flex flex-wrap justify-center gap-2">
                   {suggestions.slice(0, 4).map((suggestion, index) => (
                     <Button
@@ -628,7 +630,7 @@ export function SemanticSearch({
                 </div>
                 <Button variant="ghost" size="sm" onClick={clearSearch}>
                   <RefreshCw className="h-4 w-4 mr-1" />
-                  重新搜索
+                  {t('search.reSearch')}
                 </Button>
               </div>
             </motion.div>

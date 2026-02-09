@@ -17,7 +17,8 @@ public record LoginRequest(
 public record RegisterRequest(
     string Username,
     string Email,
-    string Password
+    string Password,
+    UserRole? Role = null  // 可选，管理员创建用户时可指定角色
 );
 
 /// <summary>
@@ -25,7 +26,8 @@ public record RegisterRequest(
 /// </summary>
 public record AuthResult(
     UserDto User,
-    TokenResult Tokens
+    TokenResult Tokens,
+    UserPermissionInfoDto? Permissions = null  // 完整权限信息
 );
 
 /// <summary>
@@ -48,7 +50,8 @@ public record UserDto(
     string Role,
     long StorageQuota,
     long StorageUsed,
-    double StorageUsagePercent
+    double StorageUsagePercent,
+    List<string>? FeaturePermissions = null  // 功能权限列表
 )
 {
     /// <summary>
@@ -62,6 +65,22 @@ public record UserDto(
         user.Role.ToString().ToLower(),
         user.StorageQuota,
         user.StorageUsed,
-        user.StorageQuota > 0 ? (double)user.StorageUsed / user.StorageQuota * 100 : 0
+        user.StorageQuota > 0 ? (double)user.StorageUsed / user.StorageQuota * 100 : 0,
+        null
+    );
+
+    /// <summary>
+    /// 从实体创建 DTO（包含权限信息）
+    /// </summary>
+    public static UserDto FromEntityWithPermissions(User user, List<string> permissions) => new(
+        user.Id,
+        user.Username,
+        user.Email,
+        user.Avatar,
+        user.Role.ToString().ToLower(),
+        user.StorageQuota,
+        user.StorageUsed,
+        user.StorageQuota > 0 ? (double)user.StorageUsed / user.StorageQuota * 100 : 0,
+        permissions
     );
 }

@@ -1,0 +1,226 @@
+{
+  "app": {
+    "name": "Nexus NAS",
+    "description": "Modern Personal Cloud Storage",
+    "version": "0.1.0",
+    "tagline": "Modern Personal Cloud Storage - Native file operations, three theme styles, AI smart album, PWA offline support"
+  },
+  "nav": {
+    "dashboard": "Dashboard",
+    "files": "Files",
+    "shares": "Shares",
+    "media": "Media",
+    "aiAlbum": "AI Album",
+    "storage": "Storage",
+    "docker": "Docker",
+    "download": "Downloads",
+    "backup": "Backup",
+    "users": "Users",
+    "audit": "Audit Log",
+    "security": "Security",
+    "settings": "Settings",
+    "recycleBin": "Recycle Bin",
+    "personalSettings": "Personal Settings"
+  },
+  "actions": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "confirm": "Confirm",
+    "close": "Close",
+    "edit": "Edit",
+    "create": "Create",
+    "add": "Add",
+    "remove": "Remove",
+    "upload": "Upload",
+    "download": "Download",
+    "refresh": "Refresh",
+    "retry": "Retry",
+    "search": "Search",
+    "filter": "Filter",
+    "copy": "Copy",
+    "cut": "Cut",
+    "paste": "Paste",
+    "rename": "Rename",
+    "share": "Share",
+    "restore": "Restore",
+    "back": "Back",
+    "next": "Next",
+    "previous": "Previous",
+    "submit": "Submit",
+    "reset": "Reset",
+    "clear": "Clear",
+    "selectAll": "Select All",
+    "deselectAll": "Deselect All",
+    "export": "Export",
+    "import": "Import",
+    "sync": "Sync",
+    "start": "Start",
+    "stop": "Stop",
+    "pause": "Pause",
+    "resume": "Resume",
+    "enable": "Enable",
+    "disable": "Disable",
+    "view": "View",
+    "details": "Details",
+    "more": "More",
+    "goHome": "Go Home",
+    "goBack": "Go Back",
+    "switchAccount": "Switch Account"
+  },
+  "status": {
+    "loading": "Loading...",
+    "success": "Success",
+    "error": "Failed",
+    "saving": "Saving...",
+    "deleting": "Deleting...",
+    "creating": "Creating...",
+    "uploading": "Uploading...",
+    "downloading": "Downloading...",
+    "syncing": "Syncing...",
+    "processing": "Processing...",
+    "connecting": "Connecting",
+    "connected": "Connected",
+    "disconnected": "Disconnected",
+    "reconnecting": "Reconnecting",
+    "active": "Active",
+    "expired": "Expired",
+    "disabled": "Disabled",
+    "pending": "Pending",
+    "completed": "Completed",
+    "failed": "Failed",
+    "unknown": "Unknown"
+  },
+  "time": {
+    "justNow": "Just now",
+    "minutesAgo": "{count} minutes ago",
+    "hoursAgo": "{count} hours ago",
+    "daysAgo": "{count} days ago"
+  },
+  "pagination": {
+    "page": "Page {current} / {total}",
+    "total": "{count} items total",
+    "previousPage": "Previous",
+    "nextPage": "Next",
+    "selected": "{count} selected"
+  },
+  "user": {
+    "defaultName": "User",
+    "logout": "Log Out",
+    "storageSpace": "Storage",
+    "currentUser": "Current user",
+    "userRole": "Role"
+  },
+  "search": {
+    "placeholder": "Search files, settings... (Ctrl+K)",
+    "searchPlaceholder": "Search files, folders, settings...",
+    "searching": "Searching...",
+    "noResults": "No results found for \"{query}\"",
+    "tryOtherKeywords": "Try different keywords",
+    "startSearch": "Type to start searching",
+    "supportSearch": "Search files, folders, settings and more",
+    "suggestions": "Suggestions",
+    "recentSearches": "Recent Searches",
+    "clearAll": "Clear All",
+    "results": "Found {total} results in {time}ms",
+    "resultCount": "{count} results",
+    "recent": "Recent",
+    "popular": "Popular",
+    "navigate": "Navigate",
+    "select": "Select",
+    "closeSearch": "Close"
+  },
+  "searchTypes": {
+    "file": "File",
+    "folder": "Folder",
+    "image": "Image",
+    "video": "Video",
+    "audio": "Audio",
+    "setting": "Setting"
+  },
+  "features": {
+    "nativeFileOps": "Native File Operations",
+    "nativeFileOpsDesc": "Direct OS API access, files stored on real disk",
+    "threeThemes": "Three Theme Styles",
+    "threeThemesDesc": "SpaceOS / Apple / Minimal one-click switch",
+    "aiAlbum": "AI Smart Album",
+    "aiAlbumDesc": "Face recognition, semantic search, auto tagging",
+    "pwaOffline": "PWA Offline Ready",
+    "pwaOfflineDesc": "Desktop install, background sync, push notifications"
+  },
+  "home": {
+    "loginSystem": "Sign In",
+    "registerAccount": "Sign Up"
+  },
+  "offline": {
+    "title": "You are offline",
+    "description": "Unable to connect to the server. Please check your network connection and try again.",
+    "cachedContent": "Some cached content may still be available"
+  },
+  "accessDenied": {
+    "title": "Access Denied",
+    "description": "You do not have permission to access this page",
+    "contactAdmin": "If you believe this is an error, please contact the system administrator."
+  },
+  "confirm": {
+    "areYouSure": "Are you sure you want to proceed?",
+    "cannotUndo": "This action cannot be undone!",
+    "confirmDelete": "Confirm Delete",
+    "confirmAction": "Confirm Action"
+  },
+  "pwa": {
+    "install": {
+      "title": "Install Nexus NAS",
+      "description": "Install to desktop for a better experience",
+      "installButton": "Install",
+      "later": "Later"
+    },
+    "update": {
+      "title": "New Version Available",
+      "description": "Refresh the page to get the latest features",
+      "updateButton": "Update"
+    },
+    "offline": "You are currently offline"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "markAllRead": "Mark All Read",
+    "noNotifications": "No notifications",
+    "connectionState": {
+      "connected": "Connected",
+      "connecting": "Connecting",
+      "reconnecting": "Reconnecting",
+      "disconnected": "Disconnected"
+    },
+    "actions": {
+      "created": "Created",
+      "updated": "Updated",
+      "deleted": "Deleted",
+      "moved": "Moved",
+      "renamed": "Renamed"
+    },
+    "fileType": {
+      "folder": "folder",
+      "file": "file"
+    },
+    "uploadProgress": "Upload Progress"
+  },
+  "authGuard": {
+    "loading": "Loading...",
+    "accessDenied": "Access Restricted",
+    "accessDeniedDesc": "You do not have permission to access this page. Please contact the administrator for access.",
+    "goBack": "Go Back",
+    "goHome": "Go Home"
+  },
+  "directoryPicker": {
+    "title": "Select Directory",
+    "description": "Browse and select a directory",
+    "inputPlaceholder": "Enter path or browse...",
+    "rootDirectory": "Root",
+    "parentDirectory": "Parent Directory",
+    "cannotAccess": "Cannot access this directory",
+    "backToRoot": "Back to Root",
+    "emptyDirectory": "This directory is empty",
+    "selectDirectory": "Select This Directory"
+  }
+}

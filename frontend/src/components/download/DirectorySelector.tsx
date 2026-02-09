@@ -6,6 +6,7 @@
  */
 
 import { useState, useEffect } from 'react';
+import { useTranslations } from 'next-intl';
 import { ChevronRight, Folder, FolderOpen, Home, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -39,6 +40,9 @@ export function DirectorySelector({
   onSelect,
   currentPath,
 }: DirectorySelectorProps) {
+  const t = useTranslations('download.directorySelector');
+  const tc = useTranslations('common.actions');
+
   const [folders, setFolders] = useState<FileItem[]>([]);
   const [breadcrumbs, setBreadcrumbs] = useState<Breadcrumb[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -105,9 +109,9 @@ export function DirectorySelector({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>选择下载目录</DialogTitle>
+          <DialogTitle>{t('title')}</DialogTitle>
           <DialogDescription>
-            选择文件下载后的保存位置
+            {t('description')}
           </DialogDescription>
         </DialogHeader>
 
@@ -151,8 +155,8 @@ export function DirectorySelector({
           ) : folders.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
               <Folder className="h-12 w-12 mb-2 opacity-50" />
-              <p className="text-sm">此目录下没有子文件夹</p>
-              <p className="text-xs mt-1">可以直接选择当前目录</p>
+              <p className="text-sm">{t('noSubfolders')}</p>
+              <p className="text-xs mt-1">{t('selectCurrent')}</p>
             </div>
           ) : (
             <div className="p-2 space-y-1">
@@ -176,10 +180,10 @@ export function DirectorySelector({
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            取消
+            {tc('cancel')}
           </Button>
           <Button onClick={handleConfirm}>
-            选择此目录
+            {t('selectThis')}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -7,4 +7,5 @@ global using Microsoft.AspNetCore.Mvc.Testing;
 global using Microsoft.Extensions.DependencyInjection;
 global using Microsoft.EntityFrameworkCore;
 global using Nexus.Infrastructure.Data;
+global using Nexus.Core.Entities;
 global using Hangfire;

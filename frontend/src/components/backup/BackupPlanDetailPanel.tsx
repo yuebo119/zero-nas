@@ -33,6 +33,7 @@ import {
   Timer,
   History,
 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -118,14 +119,14 @@ function ConfigItem({
  * @param type - 备份类型
  * @returns 显示文本和样式配置
  */
-function getBackupTypeDisplay(type: BackupType): { text: string; variant: 'default' | 'secondary' } {
+function getBackupTypeDisplay(type: BackupType): { textKey: string; variant: 'default' | 'secondary' } {
   switch (type) {
     case 'Full':
-      return { text: '完整备份', variant: 'default' };
+      return { textKey: 'detail.fullBackup', variant: 'default' };
     case 'Incremental':
-      return { text: '增量备份', variant: 'secondary' };
+      return { textKey: 'detail.incrementalBackup', variant: 'secondary' };
     default:
-      return { text: type, variant: 'default' };
+      return { textKey: type, variant: 'default' };
   }
 }
 
@@ -133,18 +134,19 @@ function getBackupTypeDisplay(type: BackupType): { text: string; variant: 'defau
  * 获取调度频率显示文本
  * 
  * @param frequency - 调度频率
+ * @param t - 翻译函数
  * @returns 显示文本
  */
-function getFrequencyText(frequency: ScheduleFrequency): string {
+function getFrequencyText(frequency: ScheduleFrequency, t: ReturnType<typeof useTranslations>): string {
   switch (frequency) {
     case 'Hourly':
-      return '每小时';
+      return t('detail.frequencyHourly');
     case 'Daily':
-      return '每天';
+      return t('detail.frequencyDaily');
     case 'Weekly':
-      return '每周';
+      return t('detail.frequencyWeekly');
     case 'Monthly':
-      return '每月';
+      return t('detail.frequencyMonthly');
     default:
       return frequency;
   }
@@ -154,29 +156,49 @@ function getFrequencyText(frequency: ScheduleFrequency): string {
  * 获取星期几显示文本
  * 
  * @param dayOfWeek - 星期几（0-6，0 为周日）
+ * @param t - 翻译函数
  * @returns 显示文本
  */
-function getDayOfWeekText(dayOfWeek: number): string {
-  const days = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
-  return days[dayOfWeek] ?? `第 ${dayOfWeek} 天`;
+function getDayOfWeekText(dayOfWeek: number, t: ReturnType<typeof useTranslations>): string {
+  const dayKeys = ['schedule.sun', 'schedule.mon', 'schedule.tue', 'schedule.wed', 'schedule.thu', 'schedule.fri', 'schedule.sat'] as const;
+  return t(dayKeys[dayOfWeek] ?? dayKeys[0]);
 }
 
 /**
  * 格式化调度策略为完整描述
  * 
  * @param schedule - 调度配置
+ * @param t - 翻译函数
  * @returns 完整的调度描述文本
  */
-export function formatScheduleDescription(schedule: BackupSchedule): string {
+export function formatScheduleDescription(schedule: BackupSchedule, t?: ReturnType<typeof useTranslations>): string {
   const time = `${schedule.hour.toString().padStart(2, '0')}:${schedule.minute.toString().padStart(2, '0')}`;
   
+  if (t) {
+    switch (schedule.frequency) {
+      case 'Hourly':
+        return t('detail.hourlyDesc', { minute: schedule.minute });
+      case 'Daily':
+        return t('detail.dailyDesc', { time });
+      case 'Weekly':
+        return t('detail.weeklyDesc', { day: getDayOfWeekText(schedule.dayOfWeek ?? 0, t), time });
+      case 'Monthly':
+        return t('detail.monthlyDesc', { date: schedule.dayOfMonth ?? 1, time });
+      default:
+        return t('detail.defaultDesc', { time });
+    }
+  }
+  
+  // 回退：无翻译函数时使用中文
   switch (schedule.frequency) {
     case 'Hourly':
       return `每小时的第 ${schedule.minute} 分钟执行`;
     case 'Daily':
       return `每天 ${time} 执行`;
-    case 'Weekly':
-      return `每${getDayOfWeekText(schedule.dayOfWeek ?? 0)} ${time} 执行`;
+    case 'Weekly': {
+      const days = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+      return `每${days[schedule.dayOfWeek ?? 0]} ${time} 执行`;
+    }
     case 'Monthly':
       return `每月 ${schedule.dayOfMonth ?? 1} 日 ${time} 执行`;
     default:
@@ -190,8 +212,8 @@ export function formatScheduleDescription(schedule: BackupSchedule): string {
  * @param dateStr - ISO 日期字符串或 null
  * @returns 格式化后的日期字符串
  */
-function formatDateTime(dateStr: string | null): string {
-  if (!dateStr) return '暂无';
+function formatDateTime(dateStr: string | null, t: ReturnType<typeof useTranslations>): string {
+  if (!dateStr) return t('time.none');
   
   try {
     return formatDate(dateStr, {
@@ -202,7 +224,7 @@ function formatDateTime(dateStr: string | null): string {
       minute: '2-digit',
     });
   } catch {
-    return '暂无';
+    return t('time.none');
   }
 }
 
@@ -278,6 +300,7 @@ export function BackupPlanDetailPanel({
   onCompareVersions,
   className,
 }: BackupPlanDetailPanelProps) {
+  const t = useTranslations('backup');
   const backupTypeDisplay = getBackupTypeDisplay(plan.type);
   
   // 版本比较对话框状态
@@ -338,12 +361,12 @@ export function BackupPlanDetailPanel({
         {isExpanded ? (
           <>
             <ChevronUp className="h-4 w-4" />
-            <span>收起详情</span>
+            <span>{t('detail.collapse')}</span>
           </>
         ) : (
           <>
             <ChevronDown className="h-4 w-4" />
-            <span>展开详情</span>
+            <span>{t('detail.expand')}</span>
           </>
         )}
       </button>
@@ -373,7 +396,7 @@ export function BackupPlanDetailPanel({
                 {/* 源路径 */}
                 <ConfigItem
                   icon={FolderInput}
-                  label="源路径"
+                  label={t('detail.sourcePath')}
                   value={
                     <span className="font-mono text-xs bg-muted px-2 py-1 rounded">
                       {plan.sourcePath}
@@ -385,7 +408,7 @@ export function BackupPlanDetailPanel({
                 {/* 目标路径 */}
                 <ConfigItem
                   icon={FolderOutput}
-                  label="目标路径"
+                  label={t('detail.destinationPath')}
                   value={
                     <span className="font-mono text-xs bg-muted px-2 py-1 rounded">
                       {plan.destinationPath}
@@ -397,10 +420,10 @@ export function BackupPlanDetailPanel({
                 {/* 备份类型 */}
                 <ConfigItem
                   icon={HardDrive}
-                  label="备份类型"
+                  label={t('detail.backupType')}
                   value={
                     <Badge variant={backupTypeDisplay.variant}>
-                      {backupTypeDisplay.text}
+                      {t(backupTypeDisplay.textKey)}
                     </Badge>
                   }
                   iconColor="text-purple-500"
@@ -409,14 +432,14 @@ export function BackupPlanDetailPanel({
                 {/* 调度策略 */}
                 <ConfigItem
                   icon={Calendar}
-                  label="调度策略"
+                  label={t('detail.schedulePolicy')}
                   value={
                     <div className="space-y-1">
                       <Badge variant="outline" className="mr-2">
-                        {getFrequencyText(plan.schedule.frequency)}
+                        {getFrequencyText(plan.schedule.frequency, t)}
                       </Badge>
                       <p className="text-xs text-muted-foreground">
-                        {formatScheduleDescription(plan.schedule)}
+                        {formatScheduleDescription(plan.schedule, t)}
                       </p>
                     </div>
                   }
@@ -426,12 +449,12 @@ export function BackupPlanDetailPanel({
                 {/* 保留天数 */}
                 <ConfigItem
                   icon={Clock}
-                  label="保留天数"
+                  label={t('detail.retentionDays')}
                   value={
                     <span>
-                      {plan.retentionDays} 天
+                      {t('detail.retentionDaysValue', { days: plan.retentionDays })}
                       <span className="text-xs text-muted-foreground ml-2">
-                        （超过后自动清理）
+                        {t('detail.retentionDaysHint')}
                       </span>
                     </span>
                   }
@@ -441,12 +464,12 @@ export function BackupPlanDetailPanel({
                 {/* 最大版本数 */}
                 <ConfigItem
                   icon={Layers}
-                  label="最大版本数"
+                  label={t('detail.maxVersions')}
                   value={
                     <span>
-                      {plan.maxVersions} 个版本
+                      {t('detail.maxVersionsValue', { count: plan.maxVersions })}
                       <span className="text-xs text-muted-foreground ml-2">
-                        （超过后自动清理旧版本）
+                        {t('detail.maxVersionsHint')}
                       </span>
                     </span>
                   }
@@ -456,7 +479,7 @@ export function BackupPlanDetailPanel({
                 {/* 启用状态 */}
                 <ConfigItem
                   icon={Power}
-                  label="启用状态"
+                  label={t('detail.enabledStatus')}
                   value={
                     <Badge
                       variant={plan.isEnabled ? 'default' : 'secondary'}
@@ -466,7 +489,7 @@ export function BackupPlanDetailPanel({
                           : 'bg-gray-500 hover:bg-gray-600'
                       )}
                     >
-                      {plan.isEnabled ? '已启用' : '已禁用'}
+                      {plan.isEnabled ? t('detail.enabled') : t('detail.disabled')}
                     </Badge>
                   }
                   iconColor={plan.isEnabled ? 'text-green-500' : 'text-gray-500'}
@@ -475,20 +498,20 @@ export function BackupPlanDetailPanel({
                 {/* 创建时间 */}
                 <ConfigItem
                   icon={CalendarPlus}
-                  label="创建时间"
-                  value={formatDateTime(plan.createdAt)}
+                  label={t('detail.createdAt')}
+                  value={formatDateTime(plan.createdAt, t)}
                   iconColor="text-teal-500"
                 />
 
                 {/* 上次运行时间 */}
                 <ConfigItem
                   icon={Timer}
-                  label="上次运行"
+                  label={t('detail.lastRun')}
                   value={
                     plan.lastRunTime ? (
-                      <span>{formatDateTime(plan.lastRunTime)}</span>
+                      <span>{formatDateTime(plan.lastRunTime, t)}</span>
                     ) : (
-                      <span className="text-muted-foreground">从未运行</span>
+                      <span className="text-muted-foreground">{t('time.neverRun')}</span>
                     )
                   }
                   iconColor="text-amber-500"
@@ -497,13 +520,13 @@ export function BackupPlanDetailPanel({
                 {/* 下次运行时间 */}
                 <ConfigItem
                   icon={Archive}
-                  label="下次运行"
+                  label={t('detail.nextRun')}
                   value={
                     plan.nextRunTime ? (
-                      <span>{formatDateTime(plan.nextRunTime)}</span>
+                      <span>{formatDateTime(plan.nextRunTime, t)}</span>
                     ) : (
                       <span className="text-muted-foreground">
-                        {plan.isEnabled ? '计算中...' : '计划已禁用'}
+                        {plan.isEnabled ? t('time.calculating') : t('time.planDisabled')}
                       </span>
                     )
                   }
@@ -518,7 +541,7 @@ export function BackupPlanDetailPanel({
                   <TabsList className="grid w-full grid-cols-2">
                     <TabsTrigger value="history" className="gap-2">
                       <History className="h-4 w-4" />
-                      执行历史
+                      {t('detail.executionHistory')}
                       {history.length > 0 && (
                         <Badge variant="secondary" className="ml-1">
                           {history.length}
@@ -527,7 +550,7 @@ export function BackupPlanDetailPanel({
                     </TabsTrigger>
                     <TabsTrigger value="versions" className="gap-2">
                       <Layers className="h-4 w-4" />
-                      备份版本
+                      {t('detail.backupVersions')}
                       {versions.length > 0 && (
                         <Badge variant="secondary" className="ml-1">
                           {versions.length}
@@ -562,7 +585,7 @@ export function BackupPlanDetailPanel({
               {/* 底部提示 */}
               <div className="mt-4 px-2">
                 <p className="text-xs text-muted-foreground text-center">
-                  计划 ID: <code className="bg-muted px-1 rounded">{plan.id}</code>
+                  {t('detail.planId')}: <code className="bg-muted px-1 rounded">{plan.id}</code>
                 </p>
               </div>
             </motion.div>

@@ -738,6 +738,69 @@ public class UserService : IUserService
 
     #endregion
 
+    #region 语言偏好
+
+    /// <summary>
+    /// 支持的语言列表
+    /// </summary>
+    private static readonly string[] SupportedLocales = ["zh-CN", "en"];
+
+    /// <summary>
+    /// 获取当前用户的语言偏好
+    /// </summary>
+    public async Task<UserLocaleResponse> GetCurrentUserLocaleAsync()
+    {
+        var userId = GetCurrentUserId();
+        if (string.IsNullOrEmpty(userId))
+        {
+            throw new UnauthorizedException("用户未登录");
+        }
+
+        var user = await _userRepository.GetByIdAsync(userId);
+        if (user == null)
+        {
+            throw new UserNotFoundException();
+        }
+
+        return new UserLocaleResponse(user.PreferredLocale, SupportedLocales);
+    }
+
+    /// <summary>
+    /// 更新当前用户的语言偏好
+    /// </summary>
+    public async Task<UserLocaleResponse> UpdateCurrentUserLocaleAsync(UpdateUserLocaleRequest request)
+    {
+        var userId = GetCurrentUserId();
+        if (string.IsNullOrEmpty(userId))
+        {
+            throw new UnauthorizedException("用户未登录");
+        }
+
+        // 验证语言是否受支持
+        if (string.IsNullOrWhiteSpace(request.Locale) || !SupportedLocales.Contains(request.Locale))
+        {
+            throw new InvalidLocaleException(request.Locale ?? "", SupportedLocales);
+        }
+
+        _logger.LogInformation("更新用户语言偏好: UserId={UserId}, Locale={Locale}", userId, request.Locale);
+
+        var user = await _userRepository.GetByIdAsync(userId);
+        if (user == null)
+        {
+            throw new UserNotFoundException();
+        }
+
+        user.PreferredLocale = request.Locale;
+        user.UpdatedAt = DateTime.UtcNow;
+        await _userRepository.UpdateAsync(user);
+
+        _logger.LogInformation("用户语言偏好更新成功: UserId={UserId}, Locale={Locale}", userId, request.Locale);
+
+        return new UserLocaleResponse(user.PreferredLocale, SupportedLocales);
+    }
+
+    #endregion
+
     #region 私有方法
 
     /// <summary>

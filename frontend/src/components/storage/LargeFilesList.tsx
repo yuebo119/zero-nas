@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { FileIcon, Trash2, RefreshCw } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -24,6 +25,9 @@ interface LargeFilesListProps {
  * 大文件列表组件
  */
 export function LargeFilesList({ onDeleteFiles }: LargeFilesListProps) {
+  const t = useTranslations('storage.largeFiles');
+  const tc = useTranslations('common.actions');
+
   const [selectedFiles, setSelectedFiles] = useState<Set<string>>(new Set());
   const { data, isLoading, error, refetch } = useLargeFiles();
 
@@ -58,7 +62,7 @@ export function LargeFilesList({ onDeleteFiles }: LargeFilesListProps) {
 
   // 格式化日期
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('zh-CN', {
+    return new Date(dateString).toLocaleDateString(undefined, {
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
@@ -71,11 +75,11 @@ export function LargeFilesList({ onDeleteFiles }: LargeFilesListProps) {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <FileIcon className="h-5 w-5" />
-            大文件扫描
+            {t('title')}
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <Loading text="正在扫描大文件..." />
+          <Loading text={t('scanning')} />
         </CardContent>
       </Card>
     );
@@ -87,11 +91,11 @@ export function LargeFilesList({ onDeleteFiles }: LargeFilesListProps) {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <FileIcon className="h-5 w-5" />
-            大文件扫描
+            {t('title')}
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-destructive">加载失败: {error.message}</p>
+          <p className="text-destructive">{t('loadFailed', { message: error.message })}</p>
         </CardContent>
       </Card>
     );
@@ -103,24 +107,24 @@ export function LargeFilesList({ onDeleteFiles }: LargeFilesListProps) {
         <div className="flex items-center justify-between">
           <CardTitle className="flex items-center gap-2">
             <FileIcon className="h-5 w-5" />
-            大文件扫描
+            {t('title')}
           </CardTitle>
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => refetch()}>
               <RefreshCw className="h-4 w-4 mr-1" />
-              刷新
+              {tc('refresh')}
             </Button>
             {selectedFiles.size > 0 && onDeleteFiles && (
               <Button variant="destructive" size="sm" onClick={handleDelete}>
                 <Trash2 className="h-4 w-4 mr-1" />
-                删除选中 ({selectedFiles.size})
+                {t('deleteSelected', { count: selectedFiles.size })}
               </Button>
             )}
           </div>
         </div>
         {data && (
           <p className="text-sm text-muted-foreground">
-            共 {data.totalCount} 个大文件，占用 {formatBytes(data.totalSize)}
+            {t('totalCount', { count: data.totalCount, size: formatBytes(data.totalSize) })}
           </p>
         )}
       </CardHeader>
@@ -139,11 +143,11 @@ export function LargeFilesList({ onDeleteFiles }: LargeFilesListProps) {
                       onCheckedChange={toggleSelectAll}
                     />
                   </TableHead>
-                  <TableHead>文件名</TableHead>
-                  <TableHead>路径</TableHead>
-                  <TableHead className="text-right">大小</TableHead>
-                  <TableHead>修改时间</TableHead>
-                  <TableHead>所有者</TableHead>
+                  <TableHead>{t('fileName')}</TableHead>
+                  <TableHead>{t('path')}</TableHead>
+                  <TableHead className="text-right">{t('size')}</TableHead>
+                  <TableHead>{t('modifiedAt')}</TableHead>
+                  <TableHead>{t('owner')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -176,8 +180,8 @@ export function LargeFilesList({ onDeleteFiles }: LargeFilesListProps) {
         ) : (
           <div className="text-center py-8 text-muted-foreground">
             <FileIcon className="h-12 w-12 mx-auto mb-4 opacity-50" />
-            <p>没有找到大文件</p>
-            <p className="text-sm">所有文件都小于 100MB</p>
+            <p>{t('empty')}</p>
+            <p className="text-sm">{t('emptyHint')}</p>
           </div>
         )}
       </CardContent>

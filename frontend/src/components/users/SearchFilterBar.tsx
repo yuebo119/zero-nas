@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useCallback, useRef, useEffect } from 'react';
+import { useTranslations } from 'next-intl';
 import { Search, X, ChevronDown } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -49,22 +50,17 @@ interface SearchFilterBarProps {
   className?: string;
 }
 
-/**
- * 角色选项
- */
-const ROLE_OPTIONS: Array<{ value: UserRole | ''; label: string }> = [
-  { value: '', label: '全部角色' },
-  { value: 'admin', label: '管理员' },
-  { value: 'user', label: '普通用户' },
+// 角色和状态选项的值定义（标签通过翻译获取）
+const ROLE_VALUES: Array<{ value: UserRole | '' }> = [
+  { value: '' },
+  { value: 'admin' },
+  { value: 'user' },
 ];
 
-/**
- * 状态选项
- */
-const STATUS_OPTIONS: Array<{ value: boolean | ''; label: string }> = [
-  { value: '', label: '全部状态' },
-  { value: true, label: '激活' },
-  { value: false, label: '禁用' },
+const STATUS_VALUES: Array<{ value: boolean | '' }> = [
+  { value: '' },
+  { value: true },
+  { value: false },
 ];
 
 /**
@@ -88,6 +84,7 @@ export function SearchFilterBar({
   users = [],
   className,
 }: SearchFilterBarProps) {
+  const t = useTranslations('users');
   // 搜索建议弹出框状态
   const [searchOpen, setSearchOpen] = useState(false);
   const [suggestions, setSuggestions] = useState<UserSearchSuggestion[]>([]);
@@ -155,14 +152,16 @@ export function SearchFilterBar({
 
   // 获取角色筛选显示文本
   const getRoleLabel = () => {
-    const option = ROLE_OPTIONS.find((opt) => opt.value === roleFilter);
-    return option?.label || '全部角色';
+    if (roleFilter === '') return t('filter.allRoles');
+    if (roleFilter === 'admin') return t('filter.admin');
+    return t('filter.user');
   };
 
   // 获取状态筛选显示文本
   const getStatusLabel = () => {
-    const option = STATUS_OPTIONS.find((opt) => opt.value === statusFilter);
-    return option?.label || '全部状态';
+    if (statusFilter === '') return t('filter.allStatus');
+    if (statusFilter === true) return t('filter.active');
+    return t('filter.disabled');
   };
 
   // 点击外部关闭搜索建议
@@ -189,7 +188,7 @@ export function SearchFilterBar({
                 <Input
                   ref={inputRef}
                   type="text"
-                  placeholder="搜索用户名或邮箱..."
+                  placeholder={t('search.placeholder')}
                   value={searchQuery}
                   onChange={(e) => handleSearchInputChange(e.target.value)}
                   className="pl-9 pr-8"
@@ -199,7 +198,7 @@ export function SearchFilterBar({
                     type="button"
                     onClick={handleClearSearch}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                    aria-label="清除搜索"
+                    aria-label={t('search.clearSearch')}
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -214,7 +213,7 @@ export function SearchFilterBar({
               >
                 <div className="py-1">
                   <div className="px-2 py-1.5 text-xs font-medium text-muted-foreground">
-                    搜索建议
+                    {t('search.suggestions')}
                   </div>
                   {suggestions.map((suggestion) => (
                     <button
@@ -224,7 +223,7 @@ export function SearchFilterBar({
                       className="w-full flex items-center px-2 py-1.5 text-sm hover:bg-accent cursor-pointer"
                     >
                       <span className="text-xs text-muted-foreground mr-2">
-                        {suggestion.type === 'user' ? '用户' : '邮箱'}
+                        {suggestion.type === 'user' ? t('search.typeUser') : t('search.typeEmail')}
                       </span>
                       {suggestion.label}
                     </button>
@@ -246,7 +245,7 @@ export function SearchFilterBar({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
-              {ROLE_OPTIONS.map((option) => (
+              {ROLE_VALUES.map((option) => (
                 <DropdownMenuItem
                   key={String(option.value)}
                   onClick={() => onRoleFilterChange(option.value)}
@@ -255,7 +254,7 @@ export function SearchFilterBar({
                     roleFilter === option.value && 'bg-accent'
                   )}
                 >
-                  {option.label}
+                  {option.value === '' ? t('filter.allRoles') : option.value === 'admin' ? t('filter.admin') : t('filter.user')}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>
@@ -270,7 +269,7 @@ export function SearchFilterBar({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
-              {STATUS_OPTIONS.map((option) => (
+              {STATUS_VALUES.map((option) => (
                 <DropdownMenuItem
                   key={String(option.value)}
                   onClick={() => onStatusFilterChange(option.value)}
@@ -279,7 +278,7 @@ export function SearchFilterBar({
                     statusFilter === option.value && 'bg-accent'
                   )}
                 >
-                  {option.label}
+                  {option.value === '' ? t('filter.allStatus') : option.value === true ? t('filter.active') : t('filter.disabled')}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuContent>

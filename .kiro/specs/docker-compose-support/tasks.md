@@ -1,0 +1,322 @@
+# 实现计划：Docker Compose 支持
+
+## 概述
+
+基于设计文档，将 Docker Compose 支持功能分解为增量式编码任务。后端使用 C# / .NET 10，前端使用 TypeScript / Next.js 15。所有任务按依赖顺序排列，每个任务构建在前一个任务之上。
+
+## 任务
+
+- [ ] 1. 数据模型与数据库迁移
+  - [ ] 1.1 创建 Compose 相关实体类
+    - 在 `Nexus.Core/Entities/` 下创建 `ComposeProject.cs`、`ComposeVersion.cs`、`ComposeEnvironment.cs`、`ComposeTemplate.cs` 实体
+    - 包含所有字段定义、数据注解和关系映射
+    - _Requirements: 1.1, 5.1, 6.1, 8.1_
+  - [ ] 1.2 创建 Compose 相关 DTO
+    - 在 `Nexus.Core/DTOs/` 下创建 `ComposeDTOs.cs`，包含所有请求/响应 DTO
+    - 包括 `ComposeProjectDto`、`ComposeProjectDetailDto`、`ComposeServiceDto`、`ComposeEnvVarDto`、`ComposeValidationResult`、`ComposeVersionDto`、`ComposeTemplateDto`、`ComposeDeployProgressDto`、`ComposeLogEntryDto` 等
+    - _Requirements: 1.1, 2.2, 4.1, 5.1, 6.2, 8.2, 9.1_
+  - [ ] 1.3 配置 EF Core DbContext 和数据库迁移
+    - 在 `NexusDbContext` 中添加 `ComposeProjects`、`ComposeVersions`、`ComposeEnvironments`、`ComposeTemplates` DbSet
+    - 配置实体关系（一对多）、索引和约束
+    - 创建数据库迁移
+    - _Requirements: 1.1, 5.1, 8.1_
+  - [ ] 1.4 编写实体和 DTO 的单元测试
+    - 测试实体创建、DTO 映射、数据验证
+    - _Requirements: 1.1, 1.2_
+
+- [ ] 2. 核心服务接口与基础实现
+  - [ ] 2.1 创建服务接口
+    - 在 `Nexus.Core/Interfaces/` 下创建 `IComposeService.cs`、`ITemplateService.cs`、`IComposeExecutor.cs`、`IEnvironmentManager.cs`、`IComposeFileValidator.cs`
+    - 定义所有方法签名和文档注释
+    - _Requirements: 1.1-1.6, 2.1-2.4, 3.1-3.6, 5.1-5.6, 6.1-6.5, 7.1-7.3, 8.1-8.5_
+  - [ ] 2.2 实现 ComposeFileValidator
+    - 在 `Nexus.Infrastructure/Docker/` 下创建 `ComposeFileValidator.cs`
+    - 实现 YAML 语法验证（使用 YamlDotNet 库）
+    - 实现 Docker Compose v3.x 规范验证（检查 services 节点、镜像定义等）
+    - 实现服务预览解析（提取服务名、镜像、端口、卷、依赖）
+    - 返回带行号的错误信息
+    - _Requirements: 1.6, 2.1, 2.2, 2.3, 2.4_
+  - [ ] 2.3 编写 ComposeFileValidator 属性测试
+    - **Property 4: Compose 文件验证正确性**
+    - 使用 FsCheck 生成随机 YAML 字符串，验证有效文件返回成功、无效文件返回带行号的错误
+    - **Validates: Requirements 1.6, 2.1, 2.3**
+  - [ ] 2.4 编写 ComposeFileValidator 服务预览解析属性测试
+    - **Property 5: 服务预览解析正确性**
+    - 使用 FsCheck 生成随机有效 Compose 文件，验证解析的服务数量和名称与文件定义一致
+    - **Validates: Requirements 2.2**
+
+- [ ] 3. 环境变量管理器
+  - [ ] 3.1 实现 EnvironmentManager
+    - 在 `Nexus.Infrastructure/Docker/` 下创建 `EnvironmentManager.cs`
+    - 实现 .env 文件解析（支持注释、空行、引号值）
+    - 实现 .env 文件生成
+    - 实现环境变量 CRUD（数据库读写）
+    - 实现敏感变量检测（PASSWORD/SECRET/KEY/TOKEN 关键词匹配）
+    - 实现掩码函数
+    - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6_
+  - [ ] 3.2 编写 .env 文件导入导出 round-trip 属性测试
+    - **Property 9: .env 文件导入导出 round-trip**
+    - 使用 FsCheck 生成随机 KEY=VALUE 对，导入后导出应语义等价
+    - **Validates: Requirements 5.4, 5.5**
+  - [ ] 3.3 编写敏感变量掩码属性测试
+    - **Property 11: 敏感变量掩码**
+    - 使用 FsCheck 生成随机变量名，验证包含敏感关键词的变量被掩码、不包含的保持原值
+    - **Validates: Requirements 5.6**
+  - [ ] 3.4 编写环境变量 CRUD round-trip 属性测试
+    - **Property 8: 环境变量 CRUD round-trip**
+    - 使用 FsCheck 生成随机环境变量列表，添加后查询应返回一致的键值对
+    - **Validates: Requirements 5.1, 5.3**
+  - [ ] 3.5 编写环境变量注入正确性属性测试
+    - **Property 10: 环境变量注入正确性**
+    - 使用 FsCheck 生成随机环境变量集合，验证生成的 .env 文件包含所有变量
+    - **Validates: Requirements 5.2**
+
+- [ ] 4. Checkpoint - 确保所有测试通过
+  - 确保所有测试通过，如有问题请询问用户。
+
+- [ ] 5. ComposeExecutor CLI 封装
+  - [ ] 5.1 实现 ComposeExecutor
+    - 在 `Nexus.Infrastructure/Docker/` 下创建 `ComposeExecutor.cs`
+    - 封装 `docker compose` CLI 调用（使用 `System.Diagnostics.Process`）
+    - 支持实时输出回调（stdout/stderr 逐行读取）
+    - 支持 CancellationToken 取消
+    - 支持工作目录设置和环境变量传递
+    - _Requirements: 3.1, 3.2, 3.3, 7.1_
+  - [ ] 5.2 编写 ComposeExecutor 命令构建属性测试
+    - **Property 6: ComposeExecutor 命令构建正确性**
+    - 使用 FsCheck 生成随机项目 ID 和操作类型，验证构建的命令参数正确
+    - **Validates: Requirements 3.1, 3.2, 3.3, 7.1**
+
+- [ ] 6. ComposeService 核心实现
+  - [ ] 6.1 实现 ComposeService 项目 CRUD
+    - 在 `Nexus.Infrastructure/Docker/` 下创建 `ComposeService.cs`
+    - 实现 `GetProjectsAsync`、`GetProjectAsync`、`CreateProjectAsync`、`UpdateProjectAsync`、`DeleteProjectAsync`
+    - 创建时自动验证 Compose 文件
+    - 创建时支持自动命名（从首个服务名称生成）
+    - 删除时检查项目状态（运行中拒绝删除）
+    - 删除时级联清理关联数据
+    - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5_
+  - [ ] 6.2 编写项目 CRUD round-trip 属性测试
+    - **Property 1: 项目 CRUD round-trip**
+    - 使用 FsCheck 生成随机项目数据，创建后查询应返回一致数据
+    - **Validates: Requirements 1.1, 1.2**
+  - [ ] 6.3 编写删除运行中项目属性测试
+    - **Property 2: 删除运行中项目应被拒绝**
+    - 使用 FsCheck 生成随机运行中项目，验证删除返回失败
+    - **Validates: Requirements 1.4**
+  - [ ] 6.4 编写自动命名属性测试
+    - **Property 3: 自动命名**
+    - 使用 FsCheck 生成随机 Compose 文件，验证自动生成的名称包含首个服务名
+    - **Validates: Requirements 1.5**
+  - [ ] 6.5 编写删除清理完整性属性测试
+    - **Property 19: 删除清理完整性**
+    - 使用 FsCheck 生成随机已停止项目，删除后验证所有关联数据被清理
+    - **Validates: Requirements 1.3**
+
+- [ ] 7. ComposeService 生命周期管理
+  - [ ] 7.1 实现部署、停止、重启功能
+    - 在 `ComposeService` 中实现 `DeployProjectAsync`、`StopProjectAsync`、`RestartProjectAsync`
+    - 部署前写入临时目录（Compose 文件 + .env 文件）
+    - 部署前自动保存当前版本到历史记录
+    - 部署后更新项目状态和 LastDeployedAt
+    - 通过回调推送部署进度
+    - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 8.1_
+  - [ ] 7.2 编写部署后状态更新属性测试
+    - **Property 7: 部署后状态更新**
+    - 验证部署完成后 LastDeployedAt 被正确更新
+    - **Validates: Requirements 3.6**
+  - [ ] 7.3 编写版本历史创建属性测试
+    - **Property 15: 版本历史创建**
+    - 使用 FsCheck 生成随机项目，验证每次部署后版本历史增加一条
+    - **Validates: Requirements 8.1**
+  - [ ] 7.4 实现扩缩容功能
+    - 在 `ComposeService` 中实现 `ScaleServiceAsync`
+    - 验证副本数量范围（0-10）
+    - 调用 ComposeExecutor 执行 scale 命令
+    - _Requirements: 7.1, 7.2, 7.3_
+  - [ ] 7.5 编写扩缩容参数验证属性测试
+    - **Property 14: 扩缩容参数验证**
+    - 使用 FsCheck 生成随机整数，验证范围外的值被拒绝
+    - **Validates: Requirements 7.3**
+
+- [ ] 8. 版本管理与回滚
+  - [ ] 8.1 实现版本管理功能
+    - 在 `ComposeService` 中实现 `GetVersionsAsync`、`RollbackAsync`
+    - 回滚时使用历史版本的 Compose 文件和环境变量快照重新部署
+    - 实现版本数量限制（最多 20 条，超出自动清理最旧版本）
+    - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5_
+  - [ ] 8.2 编写版本回滚一致性属性测试
+    - **Property 16: 版本回滚一致性**
+    - 使用 FsCheck 生成随机项目和版本，回滚后验证内容一致
+    - **Validates: Requirements 8.3**
+  - [ ] 8.3 编写版本数量限制属性测试
+    - **Property 17: 版本数量限制**
+    - 使用 FsCheck 生成随机部署次数，验证版本数不超过 20
+    - **Validates: Requirements 8.4**
+
+- [ ] 9. Checkpoint - 确保所有后端测试通过
+  - 确保所有测试通过，如有问题请询问用户。
+
+- [ ] 10. 模板服务
+  - [ ] 10.1 实现 TemplateService
+    - 在 `Nexus.Infrastructure/Docker/` 下创建 `TemplateService.cs`
+    - 实现模板数据初始化（种子数据：Nginx、MySQL、Redis、PostgreSQL、WordPress、Gitea、Portainer、Nextcloud）
+    - 实现 `GetTemplatesAsync` 和 `DeployFromTemplateAsync`
+    - 实现参数替换逻辑（将 `${PARAM_NAME}` 占位符替换为实际值）
+    - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5_
+  - [ ] 10.2 编写模板数据完整性属性测试
+    - **Property 12: 模板数据完整性**
+    - 验证所有模板包含必需字段且分类属于有效集合
+    - **Validates: Requirements 6.2, 6.5**
+  - [ ] 10.3 编写模板参数替换完整性属性测试
+    - **Property 13: 模板参数替换完整性**
+    - 使用 FsCheck 生成随机参数值，验证替换后无残留占位符且 YAML 有效
+    - **Validates: Requirements 6.3, 6.4**
+
+- [ ] 11. API 端点与 SignalR Hub
+  - [ ] 11.1 创建 ComposeEndpoints
+    - 在 `Nexus.API/Endpoints/` 下创建 `ComposeEndpoints.cs`
+    - 实现所有 Compose API 路由（项目 CRUD、部署/停止/重启、服务管理、验证、环境变量、版本历史、模板）
+    - 在 `Program.cs` 中注册端点 `app.MapComposeEndpoints()`
+    - _Requirements: 1.1-10.4_
+  - [ ] 11.2 创建 ComposeHub
+    - 在 `Nexus.API/Hubs/` 下创建 `ComposeHub.cs`
+    - 实现 `SubscribeToProject`、`UnsubscribeFromProject`、`SubscribeToServiceLogs`、`UnsubscribeFromServiceLogs`
+    - 创建 `IComposeHubClient` 接口定义客户端方法
+    - 创建 `IComposeNotificationService` 和 `ComposeNotificationService` 用于推送通知
+    - 在 `Program.cs` 中注册 Hub `app.MapHub<ComposeHub>("/hubs/compose")`
+    - _Requirements: 3.4, 4.3, 4.4, 9.1, 9.2, 9.3, 9.4_
+  - [ ] 11.3 注册依赖注入
+    - 在 `Program.cs` 中注册所有 Compose 相关服务（IComposeService、ITemplateService、IComposeExecutor、IEnvironmentManager、IComposeFileValidator）
+    - _Requirements: 全部_
+  - [ ] 11.4 编写 API 端点单元测试
+    - 测试各端点的请求验证、响应格式、错误处理
+    - 使用 NSubstitute mock 服务层
+    - _Requirements: 1.1-10.4_
+
+- [ ] 12. Checkpoint - 确保后端完整功能测试通过
+  - 确保所有测试通过，如有问题请询问用户。
+
+- [ ] 13. 前端类型定义与 API 层
+  - [ ] 13.1 创建 Compose 类型定义
+    - 在 `frontend/src/types/` 下创建 `compose.ts`
+    - 定义所有 Compose 相关 TypeScript 接口（ComposeProject、ComposeService、ComposeEnvVar、ComposeTemplate 等）
+    - _Requirements: 1.1, 2.2, 4.1, 5.1, 6.2, 8.2_
+  - [ ] 13.2 创建 Compose API hooks
+    - 在 `frontend/src/hooks/` 下创建 `useCompose.ts`
+    - 使用 TanStack Query 实现项目 CRUD、部署/停止/重启、服务管理、验证、环境变量、版本历史的 hooks
+    - _Requirements: 1.1-8.5_
+  - [ ] 13.3 创建模板 API hooks
+    - 在 `frontend/src/hooks/` 下创建 `useComposeTemplates.ts`
+    - 实现模板列表查询和模板部署 hooks
+    - _Requirements: 6.1-6.5_
+  - [ ] 13.4 创建 SignalR 实时日志 hook
+    - 在 `frontend/src/hooks/` 下创建 `useComposeLogs.ts`
+    - 使用 @microsoft/signalr 连接 ComposeHub
+    - 实现日志订阅/取消订阅、部署进度监听
+    - 支持自动重连
+    - _Requirements: 3.4, 4.3, 4.4, 9.1, 9.3_
+  - [ ] 13.5 创建 Compose 状态管理 store
+    - 在 `frontend/src/stores/` 下创建 `useComposeStore.ts`
+    - 使用 Zustand 管理 Compose 页面状态（当前选中项目、编辑器内容、日志缓冲等）
+    - _Requirements: 10.1_
+
+- [ ] 14. 前端核心组件
+  - [ ] 14.1 实现 ComposeProjectList 组件
+    - 在 `frontend/src/components/docker/compose/` 下创建 `ComposeProjectList.tsx`
+    - 显示项目列表（名称、状态徽章、服务数量、时间）
+    - 支持搜索过滤
+    - 支持展开显示服务详情
+    - 操作按钮（部署、停止、重启、删除）
+    - _Requirements: 10.1, 10.2, 10.3, 10.4_
+  - [ ] 14.2 编写项目搜索过滤属性测试
+    - **Property 18: 项目搜索过滤**
+    - 使用 fast-check 生成随机项目列表和搜索词，验证过滤结果正确性
+    - **Validates: Requirements 10.3**
+  - [ ] 14.3 实现 ComposeEditor 组件
+    - 创建 `ComposeEditor.tsx`
+    - 使用 Monaco Editor 或 CodeMirror 实现 YAML 编辑器
+    - 支持语法高亮、行号显示
+    - 支持实时验证反馈（调用验证 API）
+    - _Requirements: 1.2, 2.5_
+  - [ ] 14.4 实现 ComposeProjectDetail 组件
+    - 创建 `ComposeProjectDetail.tsx`
+    - 显示项目详情：Compose 文件编辑器、服务状态列表、环境变量、版本历史
+    - 使用 Tabs 组织不同信息面板
+    - _Requirements: 4.1, 4.5_
+  - [ ] 14.5 实现 ComposeDeployDialog 组件
+    - 创建 `ComposeDeployDialog.tsx`
+    - 部署确认对话框，显示服务预览
+    - 显示实时部署进度（通过 SignalR）
+    - _Requirements: 3.1, 3.4_
+
+- [ ] 15. 前端环境变量与版本管理组件
+  - [ ] 15.1 实现 ComposeEnvEditor 组件
+    - 创建 `ComposeEnvEditor.tsx`
+    - 键值对编辑器（添加、编辑、删除环境变量）
+    - 敏感变量掩码显示（点击可切换显示/隐藏）
+    - 支持 .env 文件导入/导出
+    - _Requirements: 5.1, 5.3, 5.4, 5.5, 5.6_
+  - [ ] 15.2 实现 ComposeVersionHistory 组件
+    - 创建 `ComposeVersionHistory.tsx`
+    - 版本历史列表（版本号、时间、摘要）
+    - 回滚按钮和确认对话框
+    - _Requirements: 8.2, 8.3_
+  - [ ] 15.3 实现 ComposeScaleDialog 组件
+    - 创建 `ComposeScaleDialog.tsx`
+    - 副本数量输入（数字输入框，范围 0-10）
+    - 确认扩缩容操作
+    - _Requirements: 7.1, 7.3_
+
+- [ ] 16. 前端模板库与日志组件
+  - [ ] 16.1 实现 ComposeTemplateGallery 组件
+    - 创建 `ComposeTemplateGallery.tsx`
+    - 模板卡片网格布局（图标、名称、描述、分类标签）
+    - 分类筛选
+    - _Requirements: 6.1, 6.2, 6.5_
+  - [ ] 16.2 实现 ComposeTemplateDeployDialog 组件
+    - 创建 `ComposeTemplateDeployDialog.tsx`
+    - 参数配置表单（根据模板参数定义动态生成）
+    - 预览生成的 Compose 文件
+    - 一键部署
+    - _Requirements: 6.3, 6.4_
+  - [ ] 16.3 实现 ComposeServiceLogs 组件
+    - 创建 `ComposeServiceLogs.tsx`
+    - 实时日志显示（通过 SignalR hook）
+    - ANSI 颜色代码渲染（使用 ansi-to-html 库）
+    - 自动滚动/暂停滚动切换
+    - 服务选择器（支持同时查看多个服务日志）
+    - _Requirements: 4.2, 4.3, 9.1, 9.4, 9.5, 9.6_
+  - [ ] 16.4 编写 ANSI 颜色代码解析属性测试
+    - **Property 20: ANSI 颜色代码解析**
+    - 使用 fast-check 生成随机 ANSI 字符串，验证解析后纯文本内容一致
+    - **Validates: Requirements 9.5**
+
+- [ ] 17. 页面集成与导出
+  - [ ] 17.1 创建组件导出文件
+    - 创建 `frontend/src/components/docker/compose/index.ts`，导出所有 Compose 组件
+    - 更新 `frontend/src/hooks/index.ts`，导出 Compose 相关 hooks
+    - _Requirements: 全部_
+  - [ ] 17.2 集成到 Docker 管理页面
+    - 修改 `frontend/src/app/(dashboard)/docker/page.tsx`
+    - 在 Tabs 中添加 "Compose" 标签页
+    - 添加 "从模板部署" 和 "创建 Compose 项目" 按钮
+    - 集成 ComposeProjectList 和相关对话框
+    - _Requirements: 10.1_
+  - [ ] 17.3 编写前端组件单元测试
+    - 测试 ComposeProjectList 渲染和交互
+    - 测试 ComposeEnvEditor 掩码显示
+    - 测试 ComposeScaleDialog 输入验证
+    - 测试 ComposeTemplateGallery 分类筛选
+    - _Requirements: 5.6, 7.3, 10.2, 10.3_
+
+- [ ] 18. 最终 Checkpoint - 确保所有测试通过
+  - 确保所有前后端测试通过，如有问题请询问用户。
+
+## 备注
+
+- 所有任务均为必需，不可跳过
+- 每个属性测试引用设计文档中的对应属性编号
+- 属性测试使用 FsCheck（后端）和 fast-check（前端），每个测试最少 100 次迭代
+- 标签格式：**Feature: docker-compose-support, Property {number}: {property_text}**
+- Checkpoint 任务用于确保增量验证，及时发现问题

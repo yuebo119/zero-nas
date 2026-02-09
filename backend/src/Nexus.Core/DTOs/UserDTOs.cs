@@ -86,7 +86,8 @@ public record UserDetailDto(
     int? LockoutRemainingMinutes,
     DateTime? LastLoginAt,
     DateTime CreatedAt,
-    DateTime UpdatedAt
+    DateTime UpdatedAt,
+    string PreferredLocale
 )
 {
     /// <summary>
@@ -106,7 +107,8 @@ public record UserDetailDto(
         user.LockoutRemainingMinutes,
         user.LastLoginAt,
         user.CreatedAt,
-        user.UpdatedAt
+        user.UpdatedAt,
+        user.PreferredLocale
     );
 }
 
@@ -192,4 +194,29 @@ public record UserBatchOperationResponse(
     int SuccessCount,
     int FailureCount,
     List<UserBatchOperationError> Errors
+);
+
+/// <summary>
+/// 用户语言偏好响应
+/// </summary>
+public record UserLocaleResponse(
+    /// <summary>
+    /// 用户语言偏好
+    /// </summary>
+    string Locale,
+
+    /// <summary>
+    /// 支持的语言列表
+    /// </summary>
+    string[] SupportedLocales
+);
+
+/// <summary>
+/// 更新用户语言偏好请求
+/// </summary>
+public record UpdateUserLocaleRequest(
+    /// <summary>
+    /// 语言偏好，支持的值：zh-CN、en
+    /// </summary>
+    string Locale
 );

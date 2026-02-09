@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import {
@@ -28,17 +29,19 @@ interface ActivityFeedProps {
 }
 
 /**
- * 活动类型配置
+ * 活动类型图标和颜色配置（不含翻译文本）
  */
-const activityConfig: Record<string, { icon: LucideIcon; label: string; color: string }> = {
-  upload: { icon: Upload, label: '上传文件', color: 'text-blue-500 bg-blue-500/10' },
-  download: { icon: Download, label: '下载文件', color: 'text-green-500 bg-green-500/10' },
-  delete: { icon: Trash2, label: '删除文件', color: 'text-red-500 bg-red-500/10' },
-  share: { icon: Share2, label: '分享文件', color: 'text-purple-500 bg-purple-500/10' },
-  login: { icon: LogIn, label: '用户登录', color: 'text-cyan-500 bg-cyan-500/10' },
-  logout: { icon: LogOut, label: '用户登出', color: 'text-gray-500 bg-gray-500/10' },
-  create_folder: { icon: FolderPlus, label: '创建文件夹', color: 'text-yellow-500 bg-yellow-500/10' },
-  rename: { icon: FileEdit, label: '重命名', color: 'text-orange-500 bg-orange-500/10' },
+const activityIconConfig: Record<string, { icon: LucideIcon; typeKey: string; color: string }> = {
+  upload: { icon: Upload, typeKey: 'upload', color: 'text-blue-500 bg-blue-500/10' },
+  file_uploaded: { icon: Upload, typeKey: 'upload', color: 'text-blue-500 bg-blue-500/10' },
+  download: { icon: Download, typeKey: 'download', color: 'text-green-500 bg-green-500/10' },
+  delete: { icon: Trash2, typeKey: 'delete', color: 'text-red-500 bg-red-500/10' },
+  share: { icon: Share2, typeKey: 'share', color: 'text-purple-500 bg-purple-500/10' },
+  login: { icon: LogIn, typeKey: 'login', color: 'text-cyan-500 bg-cyan-500/10' },
+  logout: { icon: LogOut, typeKey: 'logout', color: 'text-gray-500 bg-gray-500/10' },
+  create_folder: { icon: FolderPlus, typeKey: 'createFolder', color: 'text-yellow-500 bg-yellow-500/10' },
+  folder_created: { icon: FolderPlus, typeKey: 'createFolder', color: 'text-yellow-500 bg-yellow-500/10' },
+  rename: { icon: FileEdit, typeKey: 'rename', color: 'text-orange-500 bg-orange-500/10' },
 };
 
 /**
@@ -50,11 +53,13 @@ export function ActivityFeed({
   isLoading = false,
   className,
 }: ActivityFeedProps) {
+  const t = useTranslations('dashboard.activityFeed');
+
   return (
     <Card className={className}>
       <CardHeader>
-        <CardTitle>最近活动</CardTitle>
-        <CardDescription>系统操作记录</CardDescription>
+        <CardTitle>{t('title')}</CardTitle>
+        <CardDescription>{t('description')}</CardDescription>
       </CardHeader>
       <CardContent>
         {isLoading ? (
@@ -72,7 +77,7 @@ export function ActivityFeed({
           </div>
         ) : activities.length === 0 ? (
           <div className="text-center py-8 text-muted-foreground">
-            暂无活动记录
+            {t('noActivities')}
           </div>
         ) : (
           <div className="space-y-4">
@@ -90,12 +95,17 @@ export function ActivityFeed({
  * 活动项组件
  */
 function ActivityItemComponent({ activity }: { activity: ActivityItem }) {
-  const config = activityConfig[activity.type] || {
+  const t = useTranslations('dashboard.activityFeed');
+
+  const config = activityIconConfig[activity.type] || {
     icon: FileEdit,
-    label: activity.type,
+    typeKey: activity.type,
     color: 'text-gray-500 bg-gray-500/10',
   };
   const Icon = config.icon;
+
+  // 从语言包获取活动类型标签
+  const label = t(`types.${config.typeKey}` as Parameters<typeof t>[0]);
 
   return (
     <div className="flex items-start gap-3">
@@ -108,22 +118,25 @@ function ActivityItemComponent({ activity }: { activity: ActivityItem }) {
         <Icon className="h-4 w-4" />
       </div>
       <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium">{config.label}</p>
+        <p className="text-sm font-medium">{label}</p>
         <p className="text-xs text-muted-foreground truncate">
           {activity.fileName || activity.description}
         </p>
       </div>
       <span className="text-xs text-muted-foreground whitespace-nowrap">
-        {formatRelativeTime(activity.createdAt)}
+        {formatRelativeTime(activity.createdAt, t)}
       </span>
     </div>
   );
 }
 
 /**
- * 格式化相对时间
+ * 格式化相对时间（使用翻译函数）
  */
-function formatRelativeTime(dateString: string): string {
+function formatRelativeTime(
+  dateString: string,
+  t: ReturnType<typeof useTranslations<'dashboard.activityFeed'>>
+): string {
   const date = new Date(dateString);
   const now = new Date();
   const diffMs = now.getTime() - date.getTime();
@@ -132,10 +145,10 @@ function formatRelativeTime(dateString: string): string {
   const diffHours = Math.floor(diffMinutes / 60);
   const diffDays = Math.floor(diffHours / 24);
 
-  if (diffSeconds < 60) return '刚刚';
-  if (diffMinutes < 60) return `${diffMinutes} 分钟前`;
-  if (diffHours < 24) return `${diffHours} 小时前`;
-  if (diffDays < 7) return `${diffDays} 天前`;
+  if (diffSeconds < 60) return t('time.justNow');
+  if (diffMinutes < 60) return t('time.minutesAgo', { count: diffMinutes });
+  if (diffHours < 24) return t('time.hoursAgo', { count: diffHours });
+  if (diffDays < 7) return t('time.daysAgo', { count: diffDays });
   
   return date.toLocaleDateString('zh-CN');
 }

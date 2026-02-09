@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -28,6 +29,8 @@ export function NewFolderDialog({
   onClose,
   onCreate,
 }: NewFolderDialogProps) {
+  const t = useTranslations('files');
+  const tc = useTranslations('common');
   const [folderName, setFolderName] = useState('');
   const [error, setError] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -44,15 +47,15 @@ export function NewFolderDialog({
   // 验证文件夹名称
   const validateName = (name: string): string => {
     if (!name.trim()) {
-      return '请输入文件夹名称';
+      return t('newFolder.validation.nameRequired');
     }
     if (name.length > 255) {
-      return '文件夹名称不能超过 255 个字符';
+      return t('newFolder.validation.nameTooLong');
     }
     // 检查非法字符
     const invalidChars = /[<>:"/\\|?*\x00-\x1f]/;
     if (invalidChars.test(name)) {
-      return '文件夹名称包含非法字符';
+      return t('newFolder.validation.invalidChars');
     }
     return '';
   };
@@ -99,7 +102,7 @@ export function NewFolderDialog({
         <button
           className="absolute right-4 top-4 rounded-sm opacity-70 hover:opacity-100"
           onClick={onClose}
-          aria-label="关闭"
+          aria-label={tc('actions.close')}
         >
           <X className="h-4 w-4" />
         </button>
@@ -110,19 +113,19 @@ export function NewFolderDialog({
             <FolderPlus className="h-5 w-5 text-primary" />
           </div>
           <h2 id="new-folder-title" className="text-lg font-semibold">
-            新建文件夹
+            {t('newFolder.title')}
           </h2>
         </div>
 
         {/* 表单 */}
         <div className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="folder-name">文件夹名称</Label>
+            <Label htmlFor="folder-name">{t('newFolder.nameLabel')}</Label>
             <Input
               ref={inputRef}
               id="folder-name"
               type="text"
-              placeholder="输入文件夹名称"
+              placeholder={t('newFolder.namePlaceholder')}
               value={folderName}
               onChange={(e) => {
                 setFolderName(e.target.value);
@@ -144,13 +147,13 @@ export function NewFolderDialog({
               onClick={onClose}
               disabled={isCreating}
             >
-              取消
+              {tc('actions.cancel')}
             </Button>
             <Button
               onClick={handleCreate}
               disabled={isCreating || !folderName.trim()}
             >
-              {isCreating ? '创建中...' : '创建'}
+              {isCreating ? t('newFolder.creating') : t('newFolder.create')}
             </Button>
           </div>
         </div>

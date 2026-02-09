@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { useTranslations } from 'next-intl';
 import {
   Dialog,
   DialogContent,
@@ -53,6 +54,9 @@ export function MediaScanDialog({
   onComplete,
   directoryId,
 }: MediaScanDialogProps) {
+  const t = useTranslations('media.scan');
+  const tTabs = useTranslations('media.tabs');
+
   // 当前扫描任务 ID
   const [taskId, setTaskId] = useState<string | null>(null);
   // 是否已完成（用于显示结果）
@@ -135,27 +139,27 @@ export function MediaScanDialog({
   // 获取状态文本
   const getStatusText = () => {
     if (startScan.isPending) {
-      return '正在启动扫描...';
+      return t('starting');
     }
     if (scanStatus?.status === 'pending') {
-      return '准备扫描...';
+      return t('preparing');
     }
     if (isRunning) {
-      return '正在扫描媒体文件...';
+      return t('scanning');
     }
     if (isCompleted) {
-      return '扫描完成';
+      return t('completed');
     }
     if (isFailed) {
-      return '扫描失败';
+      return t('failed');
     }
-    return '准备扫描';
+    return t('ready');
   };
 
   // 格式化预计剩余时间
   const formatEstimatedTime = (status: MediaScanStatus) => {
     if (!status.startedAt || status.processedFiles === 0) {
-      return '计算中...';
+      return t('calculating');
     }
 
     const startTime = new Date(status.startedAt).getTime();
@@ -165,12 +169,12 @@ export function MediaScanDialog({
     const estimatedMs = remaining / rate;
 
     if (estimatedMs < 1000) {
-      return '即将完成';
+      return t('almostDone');
     }
     if (estimatedMs < 60000) {
-      return `约 ${Math.ceil(estimatedMs / 1000)} 秒`;
+      return t('seconds', { count: Math.ceil(estimatedMs / 1000) });
     }
-    return `约 ${Math.ceil(estimatedMs / 60000)} 分钟`;
+    return t('minutes', { count: Math.ceil(estimatedMs / 60000) });
   };
 
   return (
@@ -179,10 +183,10 @@ export function MediaScanDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <RefreshCw className="h-5 w-5" />
-            媒体文件扫描
+            {t('dialogTitle')}
           </DialogTitle>
           <DialogDescription>
-            扫描媒体目录中的照片和视频文件，提取元数据信息。
+            {t('dialogDescription')}
           </DialogDescription>
         </DialogHeader>
 
@@ -199,7 +203,7 @@ export function MediaScanDialog({
               <Progress value={progress} className="h-2" />
               <div className="flex justify-between text-sm text-muted-foreground">
                 <span>
-                  {scanStatus.processedFiles} / {scanStatus.totalFiles} 文件
+                  {t('files', { processed: scanStatus.processedFiles, total: scanStatus.totalFiles })}
                 </span>
                 <span>{progress}%</span>
               </div>
@@ -211,13 +215,13 @@ export function MediaScanDialog({
             <div className="grid grid-cols-2 gap-4">
               <StatCard
                 icon={Image}
-                label="照片"
+                label={tTabs('photos')}
                 value={scanStatus.photosFound}
                 color="text-blue-500"
               />
               <StatCard
                 icon={Film}
-                label="视频"
+                label={tTabs('videos')}
                 value={scanStatus.videosFound}
                 color="text-purple-500"
               />
@@ -228,7 +232,7 @@ export function MediaScanDialog({
           {isRunning && scanStatus && scanStatus.totalFiles > 0 && (
             <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
               <Clock className="h-4 w-4" />
-              <span>预计剩余时间: {formatEstimatedTime(scanStatus)}</span>
+              <span>{t('estimatedTime', { time: formatEstimatedTime(scanStatus) })}</span>
             </div>
           )}
 
@@ -239,7 +243,7 @@ export function MediaScanDialog({
               <AlertDescription>
                 <div className="space-y-1">
                   <p className="font-medium">
-                    {isFailed ? '扫描失败' : `${scanStatus.errors.length} 个文件处理出错`}
+                    {isFailed ? t('failed') : t('errorCount', { count: scanStatus.errors.length })}
                   </p>
                   <ul className="text-xs max-h-24 overflow-y-auto">
                     {scanStatus.errors.slice(0, 5).map((error, index) => (
@@ -249,7 +253,7 @@ export function MediaScanDialog({
                     ))}
                     {scanStatus.errors.length > 5 && (
                       <li className="text-muted-foreground">
-                        ... 还有 {scanStatus.errors.length - 5} 个错误
+                        {t('moreErrors', { count: scanStatus.errors.length - 5 })}
                       </li>
                     )}
                   </ul>
@@ -263,8 +267,10 @@ export function MediaScanDialog({
             <Alert className="border-green-500 bg-green-50 dark:bg-green-950">
               <CheckCircle2 className="h-4 w-4 text-green-500" />
               <AlertDescription className="text-green-700 dark:text-green-300">
-                扫描完成！共发现 {scanStatus?.photosFound ?? 0} 张照片和{' '}
-                {scanStatus?.videosFound ?? 0} 个视频。
+                {t('completeSummary', {
+                  photos: scanStatus?.photosFound ?? 0,
+                  videos: scanStatus?.videosFound ?? 0,
+                })}
               </AlertDescription>
             </Alert>
           )}
@@ -274,18 +280,18 @@ export function MediaScanDialog({
           {isRunning ? (
             <Button variant="outline" disabled>
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              扫描中...
+              {t('inProgress')}
             </Button>
           ) : (
             <>
               {(isCompleted || isFailed) && (
                 <Button variant="outline" onClick={handleRescan}>
                   <RefreshCw className="mr-2 h-4 w-4" />
-                  重新扫描
+                  {t('rescan')}
                 </Button>
               )}
               <Button onClick={handleClose}>
-                {isCompleted ? '完成' : '关闭'}
+                {isCompleted ? t('done') : t('close')}
               </Button>
             </>
           )}

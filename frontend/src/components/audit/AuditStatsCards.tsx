@@ -5,6 +5,7 @@
  * 显示审计日志的统计信息
  */
 
+import { useTranslations } from 'next-intl';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Activity, Calendar, TrendingUp, FileText } from 'lucide-react';
 import type { AuditLogStats } from '@/types/audit';
@@ -17,39 +18,41 @@ interface AuditStatsCardsProps {
 }
 
 export function AuditStatsCards({ stats, isLoading }: AuditStatsCardsProps) {
+  const t = useTranslations('audit.stats');
+
   const cards = [
     {
-      title: '总日志数',
+      titleKey: 'totalLogs' as const,
       value: stats?.totalCount ?? 0,
       icon: Activity,
-      description: '所有审计日志',
+      descKey: 'totalLogsDesc' as const,
     },
     {
-      title: '今日日志',
+      titleKey: 'todayLogs' as const,
       value: stats?.todayCount ?? 0,
       icon: Calendar,
-      description: '今天产生的日志',
+      descKey: 'todayLogsDesc' as const,
     },
     {
-      title: '本周日志',
+      titleKey: 'weekLogs' as const,
       value: stats?.weekCount ?? 0,
       icon: TrendingUp,
-      description: '本周产生的日志',
+      descKey: 'weekLogsDesc' as const,
     },
     {
-      title: '操作类型',
+      titleKey: 'actionTypes' as const,
       value: stats?.byAction ? Object.keys(stats.byAction).length : 0,
       icon: FileText,
-      description: '不同的操作类型',
+      descKey: 'actionTypesDesc' as const,
     },
   ];
 
   return (
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
       {cards.map((card) => (
-        <Card key={card.title}>
+        <Card key={card.titleKey}>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">{card.title}</CardTitle>
+            <CardTitle className="text-sm font-medium">{t(card.titleKey)}</CardTitle>
             <card.icon className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -60,7 +63,7 @@ export function AuditStatsCards({ stats, isLoading }: AuditStatsCardsProps) {
                 <div className="text-2xl font-bold">
                   {card.value.toLocaleString()}
                 </div>
-                <p className="text-xs text-muted-foreground">{card.description}</p>
+                <p className="text-xs text-muted-foreground">{t(card.descKey)}</p>
               </>
             )}
           </CardContent>
@@ -69,4 +72,3 @@ export function AuditStatsCards({ stats, isLoading }: AuditStatsCardsProps) {
     </div>
   );
 }
-

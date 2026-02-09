@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { UserPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { StatsCards } from './StatsCards';
@@ -22,10 +23,6 @@ interface PageHeaderProps {
 
 /**
  * 页面头部组件
- * 
- * 包含标题、统计卡片、创建用户按钮
- * 
- * Requirements: 1.1
  */
 export function PageHeader({
   stats,
@@ -33,19 +30,21 @@ export function PageHeader({
   onCreateUser,
   className,
 }: PageHeaderProps) {
+  const t = useTranslations('users');
+
   return (
     <div className={cn('space-y-6', className)}>
       {/* 标题和操作 */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">用户管理</h1>
+          <h1 className="text-2xl font-bold">{t('title')}</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            管理系统用户、角色和权限
+            {t('description')}
           </p>
         </div>
         <Button onClick={onCreateUser}>
           <UserPlus className="mr-2 h-4 w-4" />
-          创建用户
+          {t('actions.createUser')}
         </Button>
       </div>
 

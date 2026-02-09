@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { LayoutGrid, List } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -29,6 +30,7 @@ export function ViewModeToggle({
   onViewModeChange,
   className,
 }: ViewModeToggleProps) {
+  const t = useTranslations('users');
   return (
     <div
       className={cn(
@@ -46,7 +48,7 @@ export function ViewModeToggle({
             ? 'bg-background shadow-sm'
             : 'hover:bg-transparent'
         )}
-        aria-label="卡片视图"
+        aria-label={t('viewMode.card')}
         aria-pressed={viewMode === 'card'}
       >
         <LayoutGrid className="h-4 w-4" />
@@ -61,7 +63,7 @@ export function ViewModeToggle({
             ? 'bg-background shadow-sm'
             : 'hover:bg-transparent'
         )}
-        aria-label="表格视图"
+        aria-label={t('viewMode.table')}
         aria-pressed={viewMode === 'table'}
       >
         <List className="h-4 w-4" />

@@ -7,3 +7,4 @@ export { Loading, FullPageLoading, Skeleton, CardSkeleton, ListSkeleton } from '
 export { DirectoryPicker } from './DirectoryPicker';
 export { LazyImage } from './LazyImage';
 export type { LazyImageProps, ImageLoadState, PlaceholderType } from './LazyImage';
+export { LanguageSwitcher } from './LanguageSwitcher';

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import {
   AlertDialog,
@@ -55,6 +56,8 @@ export function UserBatchToolbar({
   onBatchChangeRole,
   onClearSelection,
 }: UserBatchToolbarProps) {
+  const t = useTranslations('users');
+  const tc = useTranslations('common');
   const [confirmAction, setConfirmAction] = useState<BatchAction | null>(null);
   const [selectedRole, setSelectedRole] = useState<UserRole>('user');
   const [isLoading, setIsLoading] = useState(false);
@@ -73,19 +76,19 @@ export function UserBatchToolbar({
       switch (confirmAction) {
         case 'enable':
           await onBatchEnable();
-          setResult({ success: true, message: `已启用 ${safeCount} 个用户` });
+          setResult({ success: true, message: t('batch.enabledSuccess', { count: safeCount }) });
           break;
         case 'disable':
           await onBatchDisable();
-          setResult({ success: true, message: `已禁用 ${safeCount} 个用户` });
+          setResult({ success: true, message: t('batch.disabledSuccess', { count: safeCount }) });
           break;
         case 'delete':
           await onBatchDelete();
-          setResult({ success: true, message: `已删除 ${safeCount} 个用户` });
+          setResult({ success: true, message: t('batch.deletedSuccess', { count: safeCount }) });
           break;
         case 'changeRole':
           await onBatchChangeRole(selectedRole);
-          setResult({ success: true, message: `已修改 ${safeCount} 个用户的角色` });
+          setResult({ success: true, message: t('batch.roleChangedSuccess', { count: safeCount }) });
           break;
       }
       setTimeout(() => {
@@ -96,7 +99,7 @@ export function UserBatchToolbar({
     } catch (error) {
       setResult({
         success: false,
-        message: error instanceof Error ? error.message : '操作失败',
+        message: error instanceof Error ? error.message : t('batch.operationFailed'),
       });
     } finally {
       setIsLoading(false);
@@ -106,29 +109,29 @@ export function UserBatchToolbar({
   const getConfirmTitle = () => {
     switch (confirmAction) {
       case 'enable':
-        return '批量启用用户';
+        return t('batch.confirmEnable');
       case 'disable':
-        return '批量禁用用户';
+        return t('batch.confirmDisable');
       case 'delete':
-        return '批量删除用户';
+        return t('batch.confirmDelete');
       case 'changeRole':
-        return '批量修改角色';
+        return t('batch.confirmChangeRole');
       default:
         return '';
     }
   };
 
   const getConfirmDescription = () => {
-    const warning = includesCurrentUser ? '（不包含当前登录用户）' : '';
+    const warning = includesCurrentUser ? t('batch.excludeCurrentUser') : '';
     switch (confirmAction) {
       case 'enable':
-        return `确定要启用选中的 ${safeCount} 个用户吗？${warning}`;
+        return t('batch.enableDesc', { count: safeCount, warning });
       case 'disable':
-        return `确定要禁用选中的 ${safeCount} 个用户吗？${warning}`;
+        return t('batch.disableDesc', { count: safeCount, warning });
       case 'delete':
-        return `确定要删除选中的 ${safeCount} 个用户吗？此操作不可恢复。${warning}`;
+        return t('batch.deleteDesc', { count: safeCount, warning });
       case 'changeRole':
-        return `确定要将选中的 ${safeCount} 个用户的角色修改为 ${selectedRole === 'admin' ? '管理员' : '普通用户'} 吗？${warning}`;
+        return t('batch.changeRoleDesc', { count: safeCount, role: selectedRole === 'admin' ? t('filter.admin') : t('filter.user'), warning });
       default:
         return '';
     }
@@ -141,7 +144,7 @@ export function UserBatchToolbar({
       <div className="flex items-center gap-4 p-4 bg-primary/5 border rounded-lg">
         <div className="flex items-center gap-2">
           <span className="text-sm font-medium">
-            已选择 <span className="text-primary">{selectedCount}</span> 个用户
+            {t('batch.selected', { count: selectedCount })}
           </span>
           <Button variant="ghost" size="sm" onClick={onClearSelection}>
             <X className="h-4 w-4" />
@@ -158,7 +161,7 @@ export function UserBatchToolbar({
             disabled={safeCount === 0}
           >
             <Unlock className="mr-2 h-4 w-4" />
-            启用
+            {t('batch.enable')}
           </Button>
 
           <Button
@@ -168,7 +171,7 @@ export function UserBatchToolbar({
             disabled={safeCount === 0}
           >
             <Lock className="mr-2 h-4 w-4" />
-            禁用
+            {t('batch.disable')}
           </Button>
 
           <div className="flex items-center gap-1">
@@ -177,8 +180,8 @@ export function UserBatchToolbar({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="user">普通用户</SelectItem>
-                <SelectItem value="admin">管理员</SelectItem>
+                <SelectItem value="user">{t('filter.user')}</SelectItem>
+                <SelectItem value="admin">{t('filter.admin')}</SelectItem>
               </SelectContent>
             </Select>
             <Button
@@ -188,7 +191,7 @@ export function UserBatchToolbar({
               disabled={safeCount === 0}
             >
               <Shield className="mr-2 h-4 w-4" />
-              修改角色
+              {t('batch.changeRole')}
             </Button>
           </div>
 
@@ -199,13 +202,13 @@ export function UserBatchToolbar({
             disabled={safeCount === 0}
           >
             <Trash2 className="mr-2 h-4 w-4" />
-            删除
+            {t('batch.delete')}
           </Button>
         </div>
 
         {includesCurrentUser && (
           <span className="text-xs text-muted-foreground">
-            * 当前登录用户不会被操作
+            {t('batch.currentUserNote')}
           </span>
         )}
       </div>
@@ -229,15 +232,15 @@ export function UserBatchToolbar({
           )}
 
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={isLoading}>取消</AlertDialogCancel>
+            <AlertDialogCancel disabled={isLoading}>{tc('actions.cancel')}</AlertDialogCancel>
             <AlertDialogAction onClick={handleConfirm} disabled={isLoading || result?.success}>
               {isLoading ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  处理中...
+                  {t('batch.processing')}
                 </>
               ) : (
-                '确认'
+                tc('actions.confirm')
               )}
             </AlertDialogAction>
           </AlertDialogFooter>

@@ -128,7 +128,7 @@ export interface ActivityItem {
   /** 活动 ID */
   id: string;
   /** 活动类型 */
-  type: "upload" | "download" | "delete" | "share" | "login" | "logout";
+  type: "upload" | "download" | "delete" | "share" | "login" | "logout" | "file_uploaded" | "folder_created" | "create_folder" | "rename";
   /** 活动描述 */
   description: string;
   /** 相关文件名 */

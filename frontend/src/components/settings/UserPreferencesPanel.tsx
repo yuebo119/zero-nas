@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo, useCallback, memo } from "react";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -28,32 +29,6 @@ type ThemeType = "spaceos" | "apple" | "minimal";
 type ColorModeType = "light" | "dark" | "system";
 type FileViewType = "list" | "grid";
 
-// 主题选项配置
-const THEME_OPTIONS = [
-  {
-    value: "spaceos" as const,
-    label: "SpaceOS",
-    description: "流体渐变深色主题",
-  },
-  {
-    value: "apple" as const,
-    label: "Apple",
-    description: "macOS 风格主题",
-  },
-  {
-    value: "minimal" as const,
-    label: "Minimal",
-    description: "极简浅色主题",
-  },
-] as const;
-
-// 颜色模式选项配置
-const COLOR_MODE_OPTIONS = [
-  { value: "light" as const, label: "浅色", icon: Sun },
-  { value: "dark" as const, label: "深色", icon: Moon },
-  { value: "system" as const, label: "跟随系统", icon: Monitor },
-] as const;
-
 // 语言选项配置
 const LANGUAGE_OPTIONS = [
   { value: "zh-CN", label: "简体中文" },
@@ -66,11 +41,13 @@ const LANGUAGE_OPTIONS = [
  * 主题选择按钮组件
  */
 const ThemeButton = memo(function ThemeButton({
-  option,
+  label,
+  description,
   isSelected,
   onClick,
 }: {
-  option: typeof THEME_OPTIONS[number];
+  label: string;
+  description: string;
   isSelected: boolean;
   onClick: () => void;
 }) {
@@ -88,9 +65,9 @@ const ThemeButton = memo(function ThemeButton({
           <Check className="h-4 w-4 text-primary" />
         </div>
       )}
-      <div className="font-medium">{option.label}</div>
+      <div className="font-medium">{label}</div>
       <div className="text-sm text-muted-foreground">
-        {option.description}
+        {description}
       </div>
     </button>
   );
@@ -100,15 +77,16 @@ const ThemeButton = memo(function ThemeButton({
  * 颜色模式按钮组件
  */
 const ColorModeButton = memo(function ColorModeButton({
-  option,
+  label,
+  icon: Icon,
   isSelected,
   onClick,
 }: {
-  option: typeof COLOR_MODE_OPTIONS[number];
+  label: string;
+  icon: typeof Sun;
   isSelected: boolean;
   onClick: () => void;
 }) {
-  const Icon = option.icon;
   return (
     <button
       onClick={onClick}
@@ -119,7 +97,7 @@ const ColorModeButton = memo(function ColorModeButton({
       }`}
     >
       <Icon className={`h-4 w-4 ${isSelected ? "text-primary" : ""}`} />
-      <span>{option.label}</span>
+      <span>{label}</span>
     </button>
   );
 });
@@ -127,10 +105,9 @@ const ColorModeButton = memo(function ColorModeButton({
 /**
  * 个人偏好设置面板
  * 提供主题、语言、通知等个人设置
- * 
- * @see 需求 12.1, 12.2, 12.3, 12.4, 12.5, 12.6
  */
 export function UserPreferencesPanel() {
+  const t = useTranslations('settings');
   const { data: preferences, isLoading, error } = useUserPreferences();
   const updatePreferences = useUpdateUserPreferences();
   const { setTheme, setColorMode } = useThemeStore();
@@ -194,9 +171,9 @@ export function UserPreferencesPanel() {
       // 同步更新本地主题状态
       setTheme(theme);
       setColorMode(colorMode);
-      toast.success("偏好设置已保存");
+      toast.success(t('preferences.toast.saved'));
     } catch {
-      toast.error("保存失败，请重试");
+      toast.error(t('preferences.toast.saveFailed'));
     }
   }, [
     theme,
@@ -209,35 +186,52 @@ export function UserPreferencesPanel() {
     updatePreferences,
     setTheme,
     setColorMode,
+    t,
   ]);
+
+  // 主题选项配置（使用翻译）
+  const themeOptions = useMemo(() => [
+    { value: "spaceos" as const, label: t('preferences.theme.spaceos'), description: t('preferences.theme.spaceosDesc') },
+    { value: "apple" as const, label: t('preferences.theme.apple'), description: t('preferences.theme.appleDesc') },
+    { value: "minimal" as const, label: t('preferences.theme.minimal'), description: t('preferences.theme.minimalDesc') },
+  ], [t]);
+
+  // 颜色模式选项配置（使用翻译）
+  const colorModeOptions = useMemo(() => [
+    { value: "light" as const, label: t('preferences.theme.light'), icon: Sun },
+    { value: "dark" as const, label: t('preferences.theme.dark'), icon: Moon },
+    { value: "system" as const, label: t('preferences.theme.system'), icon: Monitor },
+  ], [t]);
 
   // 渲染主题选项
   const themeButtons = useMemo(() => (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-      {THEME_OPTIONS.map((option) => (
+      {themeOptions.map((option) => (
         <ThemeButton
           key={option.value}
-          option={option}
+          label={option.label}
+          description={option.description}
           isSelected={theme === option.value}
           onClick={() => handleThemeChange(option.value)}
         />
       ))}
     </div>
-  ), [theme, handleThemeChange]);
+  ), [theme, handleThemeChange, themeOptions]);
 
   // 渲染颜色模式选项
   const colorModeButtons = useMemo(() => (
     <div className="flex flex-wrap gap-2">
-      {COLOR_MODE_OPTIONS.map((option) => (
+      {colorModeOptions.map((option) => (
         <ColorModeButton
           key={option.value}
-          option={option}
+          label={option.label}
+          icon={option.icon}
           isSelected={colorMode === option.value}
           onClick={() => handleColorModeChange(option.value)}
         />
       ))}
     </div>
-  ), [colorMode, handleColorModeChange]);
+  ), [colorMode, handleColorModeChange, colorModeOptions]);
 
   // 渲染语言选项
   const languageButtons = useMemo(() => (
@@ -269,7 +263,7 @@ export function UserPreferencesPanel() {
             : "border-border hover:border-primary/50 hover:bg-accent/50"
         }`}
       >
-        列表视图
+        {t('preferences.fileBrowsing.listView')}
       </button>
       <button
         onClick={() => handleFileViewChange("grid")}
@@ -279,10 +273,10 @@ export function UserPreferencesPanel() {
             : "border-border hover:border-primary/50 hover:bg-accent/50"
         }`}
       >
-        网格视图
+        {t('preferences.fileBrowsing.gridView')}
       </button>
     </div>
-  ), [defaultFileView, handleFileViewChange]);
+  ), [defaultFileView, handleFileViewChange, t]);
 
   if (isLoading) {
     return (
@@ -295,7 +289,7 @@ export function UserPreferencesPanel() {
   if (error) {
     return (
       <div className="text-center py-8 text-destructive">
-        加载偏好设置失败，请刷新页面重试
+        {t('preferences.loadFailed')}
       </div>
     );
   }
@@ -306,16 +300,16 @@ export function UserPreferencesPanel() {
       <Card className="p-6">
         <div className="flex items-center gap-2 mb-4">
           <Palette className="h-5 w-5 text-primary" />
-          <h3 className="text-lg font-semibold">主题设置</h3>
+          <h3 className="text-lg font-semibold">{t('preferences.theme.title')}</h3>
         </div>
         <div className="space-y-4">
           <div className="space-y-2">
-            <Label>主题风格</Label>
+            <Label>{t('preferences.theme.themeStyle')}</Label>
             {themeButtons}
           </div>
 
           <div className="space-y-2">
-            <Label>颜色模式</Label>
+            <Label>{t('preferences.theme.colorMode')}</Label>
             {colorModeButtons}
           </div>
         </div>
@@ -325,10 +319,10 @@ export function UserPreferencesPanel() {
       <Card className="p-6">
         <div className="flex items-center gap-2 mb-4">
           <Globe className="h-5 w-5 text-primary" />
-          <h3 className="text-lg font-semibold">语言设置</h3>
+          <h3 className="text-lg font-semibold">{t('preferences.language.title')}</h3>
         </div>
         <div className="space-y-2">
-          <Label>界面语言</Label>
+          <Label>{t('preferences.language.interfaceLanguage')}</Label>
           {languageButtons}
         </div>
       </Card>
@@ -337,7 +331,7 @@ export function UserPreferencesPanel() {
       <Card className="p-6">
         <div className="flex items-center gap-2 mb-4">
           <Bell className="h-5 w-5 text-primary" />
-          <h3 className="text-lg font-semibold">通知设置</h3>
+          <h3 className="text-lg font-semibold">{t('preferences.notifications.title')}</h3>
         </div>
         <div className="space-y-4">
           <div className="flex items-center space-x-2">
@@ -348,7 +342,7 @@ export function UserPreferencesPanel() {
                 setNotificationsEnabled(checked as boolean)
               }
             />
-            <Label htmlFor="notificationsEnabled">启用通知</Label>
+            <Label htmlFor="notificationsEnabled">{t('preferences.notifications.enableNotifications')}</Label>
           </div>
 
           {notificationsEnabled && (
@@ -361,7 +355,7 @@ export function UserPreferencesPanel() {
                     setDesktopNotificationsEnabled(checked as boolean)
                   }
                 />
-                <Label htmlFor="desktopNotificationsEnabled">桌面通知</Label>
+                <Label htmlFor="desktopNotificationsEnabled">{t('preferences.notifications.desktopNotifications')}</Label>
               </div>
               <div className="flex items-center space-x-2">
                 <Checkbox
@@ -371,7 +365,7 @@ export function UserPreferencesPanel() {
                     setEmailNotificationsEnabled(checked as boolean)
                   }
                 />
-                <Label htmlFor="emailNotificationsEnabled">邮件通知</Label>
+                <Label htmlFor="emailNotificationsEnabled">{t('preferences.notifications.emailNotifications')}</Label>
               </div>
             </div>
           )}
@@ -382,10 +376,10 @@ export function UserPreferencesPanel() {
       <Card className="p-6">
         <div className="flex items-center gap-2 mb-4">
           <LayoutGrid className="h-5 w-5 text-primary" />
-          <h3 className="text-lg font-semibold">文件浏览</h3>
+          <h3 className="text-lg font-semibold">{t('preferences.fileBrowsing.title')}</h3>
         </div>
         <div className="space-y-2">
-          <Label>默认视图</Label>
+          <Label>{t('preferences.fileBrowsing.defaultView')}</Label>
           {fileViewButtons}
         </div>
       </Card>
@@ -396,7 +390,7 @@ export function UserPreferencesPanel() {
           onClick={handleSavePreferences}
           disabled={updatePreferences.isPending}
         >
-          {updatePreferences.isPending ? "保存中..." : "保存偏好设置"}
+          {updatePreferences.isPending ? t('preferences.saving') : t('preferences.saveButton')}
         </Button>
       </div>
     </div>

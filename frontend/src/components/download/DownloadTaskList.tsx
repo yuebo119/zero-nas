@@ -6,6 +6,7 @@
  */
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { 
   Play, 
   Pause, 
@@ -82,29 +83,12 @@ function formatSpeed(bytesPerSecond: number): string {
   return `${formatBytes(bytesPerSecond)}/s`;
 }
 
-// 格式化剩余时间
-function formatRemainingTime(totalSize: number, downloadedSize: number, speed: number): string {
-  if (speed <= 0 || totalSize <= downloadedSize) return '-';
-  
-  const remaining = totalSize - downloadedSize;
-  const seconds = Math.ceil(remaining / speed);
-  
-  if (seconds < 60) return `${seconds}秒`;
-  if (seconds < 3600) return `${Math.ceil(seconds / 60)}分钟`;
-  if (seconds < 86400) {
-    const hours = Math.floor(seconds / 3600);
-    const mins = Math.ceil((seconds % 3600) / 60);
-    return `${hours}小时${mins}分`;
-  }
-  return `${Math.floor(seconds / 86400)}天`;
-}
-
-// 获取状态配置
-function getStatusConfig(status: DownloadStatus) {
+// 获取状态配置（使用翻译函数）
+function getStatusConfig(status: DownloadStatus, t: (key: string) => string) {
   switch (status) {
     case 'Downloading':
       return {
-        label: '下载中',
+        label: t('downloading'),
         icon: Loader2,
         color: 'text-blue-500',
         bgColor: 'bg-blue-500/10',
@@ -113,7 +97,7 @@ function getStatusConfig(status: DownloadStatus) {
       };
     case 'Paused':
       return {
-        label: '已暂停',
+        label: t('paused'),
         icon: Pause,
         color: 'text-yellow-500',
         bgColor: 'bg-yellow-500/10',
@@ -122,7 +106,7 @@ function getStatusConfig(status: DownloadStatus) {
       };
     case 'Completed':
       return {
-        label: '已完成',
+        label: t('completed'),
         icon: CheckCircle2,
         color: 'text-green-500',
         bgColor: 'bg-green-500/10',
@@ -131,7 +115,7 @@ function getStatusConfig(status: DownloadStatus) {
       };
     case 'Failed':
       return {
-        label: '失败',
+        label: t('failed'),
         icon: AlertCircle,
         color: 'text-red-500',
         bgColor: 'bg-red-500/10',
@@ -140,7 +124,7 @@ function getStatusConfig(status: DownloadStatus) {
       };
     case 'Cancelled':
       return {
-        label: '已取消',
+        label: t('cancelled'),
         icon: X,
         color: 'text-gray-500',
         bgColor: 'bg-gray-500/10',
@@ -149,7 +133,7 @@ function getStatusConfig(status: DownloadStatus) {
       };
     case 'Pending':
       return {
-        label: '等待中',
+        label: t('pending'),
         icon: Clock,
         color: 'text-orange-500',
         bgColor: 'bg-orange-500/10',
@@ -188,10 +172,32 @@ function DownloadTaskCard({
   onRetry: () => void;
   onDelete: (deleteFile: boolean) => void;
 }) {
+  const t = useTranslations('download.taskList');
+  const tStatus = useTranslations('download.status');
+  const tTime = useTranslations('download.time');
+  const tc = useTranslations('common.actions');
+
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [copied, setCopied] = useState(false);
-  const statusConfig = getStatusConfig(task.status);
+  const statusConfig = getStatusConfig(task.status, (key) => tStatus(key));
   const StatusIcon = statusConfig.icon;
+
+  // 格式化剩余时间
+  const formatRemainingTime = (totalSize: number, downloadedSize: number, speed: number): string => {
+    if (speed <= 0 || totalSize <= downloadedSize) return '-';
+    
+    const remaining = totalSize - downloadedSize;
+    const seconds = Math.ceil(remaining / speed);
+    
+    if (seconds < 60) return tTime('seconds', { count: seconds });
+    if (seconds < 3600) return tTime('minutes', { count: Math.ceil(seconds / 60) });
+    if (seconds < 86400) {
+      const hours = Math.floor(seconds / 3600);
+      const mins = Math.ceil((seconds % 3600) / 60);
+      return tTime('hoursMinutes', { hours, minutes: mins });
+    }
+    return tTime('days', { count: Math.floor(seconds / 86400) });
+  };
 
   // 复制下载链接
   const handleCopyLink = async () => {
@@ -342,7 +348,7 @@ function DownloadTaskCard({
                       <Pause className="h-4 w-4 text-yellow-500" />
                     </Button>
                   </TooltipTrigger>
-                  <TooltipContent>暂停下载</TooltipContent>
+                  <TooltipContent>{t('pauseDownload')}</TooltipContent>
                 </Tooltip>
               )}
               
@@ -359,7 +365,7 @@ function DownloadTaskCard({
                       <Play className="h-4 w-4 text-green-500" />
                     </Button>
                   </TooltipTrigger>
-                  <TooltipContent>继续下载</TooltipContent>
+                  <TooltipContent>{t('resumeDownload')}</TooltipContent>
                 </Tooltip>
               )}
               
@@ -376,7 +382,7 @@ function DownloadTaskCard({
                       <RotateCcw className="h-4 w-4 text-blue-500" />
                     </Button>
                   </TooltipTrigger>
-                  <TooltipContent>重试下载</TooltipContent>
+                  <TooltipContent>{t('retryDownload')}</TooltipContent>
                 </Tooltip>
               )}
 
@@ -393,12 +399,12 @@ function DownloadTaskCard({
                     {copied ? (
                       <>
                         <CheckCircle2 className="h-4 w-4 mr-2 text-green-500" />
-                        已复制
+                        {t('copied')}
                       </>
                     ) : (
                       <>
                         <Link className="h-4 w-4 mr-2" />
-                        复制下载链接
+                        {t('copyLink')}
                       </>
                     )}
                   </DropdownMenuItem>
@@ -407,25 +413,25 @@ function DownloadTaskCard({
                   {task.status === 'Downloading' && (
                     <DropdownMenuItem onClick={onPause}>
                       <Pause className="h-4 w-4 mr-2" />
-                      暂停下载
+                      {t('pauseDownload')}
                     </DropdownMenuItem>
                   )}
                   {task.status === 'Paused' && (
                     <DropdownMenuItem onClick={onResume}>
                       <Play className="h-4 w-4 mr-2" />
-                      继续下载
+                      {t('resumeDownload')}
                     </DropdownMenuItem>
                   )}
                   {task.status === 'Failed' && (
                     <DropdownMenuItem onClick={onRetry}>
                       <RotateCcw className="h-4 w-4 mr-2" />
-                      重试下载
+                      {t('retryDownload')}
                     </DropdownMenuItem>
                   )}
                   {(task.status === 'Downloading' || task.status === 'Pending') && (
                     <DropdownMenuItem onClick={onCancel}>
                       <X className="h-4 w-4 mr-2" />
-                      取消下载
+                      {t('cancelDownload')}
                     </DropdownMenuItem>
                   )}
                   <DropdownMenuSeparator />
@@ -434,7 +440,7 @@ function DownloadTaskCard({
                     className="text-destructive focus:text-destructive"
                   >
                     <Trash2 className="h-4 w-4 mr-2" />
-                    删除任务
+                    {t('deleteTask')}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -447,20 +453,20 @@ function DownloadTaskCard({
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>删除下载任务</AlertDialogTitle>
+            <AlertDialogTitle>{t('deleteTitle')}</AlertDialogTitle>
             <AlertDialogDescription>
-              确定要删除 &ldquo;{task.name}&rdquo; 吗？
+              {t('deleteDescription', { name: task.name })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogCancel>{tc('cancel')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
                 onDelete(false);
                 setDeleteDialogOpen(false);
               }}
             >
-              仅删除任务
+              {t('taskOnly')}
             </AlertDialogAction>
             <AlertDialogAction
               onClick={() => {
@@ -469,7 +475,7 @@ function DownloadTaskCard({
               }}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              删除任务和文件
+              {t('taskAndFile')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -489,6 +495,8 @@ export function DownloadTaskList({
   onRetry,
   onDelete,
 }: DownloadTaskListProps) {
+  const t = useTranslations('download.taskList');
+
   if (isLoading) {
     return (
       <div className="space-y-4">
@@ -514,8 +522,8 @@ export function DownloadTaskList({
     return (
       <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
         <Download className="h-16 w-16 mb-4 opacity-30" />
-        <p className="text-lg font-medium">暂无下载任务</p>
-        <p className="text-sm mt-1">点击&quot;新建下载&quot;开始添加任务</p>
+        <p className="text-lg font-medium">{t('empty')}</p>
+        <p className="text-sm mt-1">{t('emptyHint')}</p>
       </div>
     );
   }

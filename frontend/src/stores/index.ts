@@ -67,3 +67,45 @@ export {
   selectIsResetPasswordModalOpen,
   selectHasOpenModal,
 } from "./userManagementStore";
+
+// 权限状态
+export {
+  usePermissionStore,
+  selectFeaturePermissions,
+  selectFeaturePermissionList,
+  selectRole,
+  selectPermissionLoading,
+  selectPermissionError,
+  selectIsAdmin,
+  selectIsPowerOrAbove,
+  selectIsUserOrAbove,
+} from "./permissionStore";
+
+// 配额状态
+export {
+  useQuotaStore,
+  selectQuota,
+  selectStorageLimit,
+  selectStorageUsed,
+  selectStorageAvailable,
+  selectUsagePercent,
+  selectSingleFileLimit,
+  selectIsUnlimited,
+  selectQuotaLoading,
+  selectQuotaError,
+  selectIsNearLimit,
+  selectIsAtLimit,
+  selectStorageSummary,
+  QUOTA_WARNING_THRESHOLD,
+  QUOTA_CRITICAL_THRESHOLD,
+} from "./quotaStore";
+
+// 语言偏好状态
+export {
+  useLocaleStore,
+  selectLocale,
+  SUPPORTED_LOCALES,
+  DEFAULT_LOCALE,
+  LOCALE_NAMES,
+  type SupportedLocale,
+} from "./localeStore";

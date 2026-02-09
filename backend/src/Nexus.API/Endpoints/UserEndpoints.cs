@@ -53,6 +53,23 @@ public static class UserEndpoints
             .Produces<ApiResponse<object>>(400)
             .Produces<ApiResponse<object>>(401);
 
+        // GET /api/v1/users/me/locale - 获取当前用户语言偏好
+        group.MapGet("/me/locale", GetCurrentUserLocale)
+            .WithName("GetCurrentUserLocale")
+            .WithSummary("获取用户语言偏好")
+            .WithDescription("获取当前登录用户的语言偏好设置")
+            .Produces<ApiResponse<UserLocaleResponse>>(200)
+            .Produces<ApiResponse<object>>(401);
+
+        // PUT /api/v1/users/me/locale - 更新当前用户语言偏好
+        group.MapPut("/me/locale", UpdateCurrentUserLocale)
+            .WithName("UpdateCurrentUserLocale")
+            .WithSummary("更新用户语言偏好")
+            .WithDescription("更新当前登录用户的语言偏好，支持的语言：zh-CN（简体中文）、en（英文）")
+            .Produces<ApiResponse<UserLocaleResponse>>(200)
+            .Produces<ApiResponse<object>>(400)
+            .Produces<ApiResponse<object>>(401);
+
         // GET /api/v1/users/{id} - 获取指定用户信息
         group.MapGet("/{id}", GetUserById)
             .WithName("GetUserById")
@@ -233,6 +250,26 @@ public static class UserEndpoints
     {
         await userService.ChangePasswordAsync(request);
         return Results.Ok(ApiResponse<object>.Ok(null!, "密码修改成功"));
+    }
+
+    /// <summary>
+    /// 获取当前用户语言偏好
+    /// </summary>
+    private static async Task<IResult> GetCurrentUserLocale(IUserService userService)
+    {
+        var result = await userService.GetCurrentUserLocaleAsync();
+        return Results.Ok(ApiResponse<UserLocaleResponse>.Ok(result));
+    }
+
+    /// <summary>
+    /// 更新当前用户语言偏好
+    /// </summary>
+    private static async Task<IResult> UpdateCurrentUserLocale(
+        [FromBody] UpdateUserLocaleRequest request,
+        IUserService userService)
+    {
+        var result = await userService.UpdateCurrentUserLocaleAsync(request);
+        return Results.Ok(ApiResponse<UserLocaleResponse>.Ok(result, "语言偏好更新成功"));
     }
 
     /// <summary>

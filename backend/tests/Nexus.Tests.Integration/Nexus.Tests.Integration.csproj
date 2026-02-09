@@ -26,6 +26,9 @@
     <!-- 假数据生成 -->
     <PackageReference Include="Bogus" Version="35.6.5" />
     
+    <!-- Mock 框架 -->
+    <PackageReference Include="Moq" Version="4.20.72" />
+    
     <!-- EF Core SQLite 内存数据库 -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.2" />
     

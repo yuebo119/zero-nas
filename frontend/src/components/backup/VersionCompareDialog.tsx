@@ -29,6 +29,7 @@ import {
   AlertCircle,
   CheckCircle2,
 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import {
   Dialog,
   DialogContent,
@@ -112,21 +113,21 @@ function getChangeTypeConfig(type: 'added' | 'removed' | 'modified') {
         icon: Plus,
         color: 'text-green-600',
         bgColor: 'bg-green-100 dark:bg-green-900/30',
-        label: '新增',
+        labelKey: 'versionCompare.added',
       };
     case 'removed':
       return {
         icon: Minus,
         color: 'text-red-600',
         bgColor: 'bg-red-100 dark:bg-red-900/30',
-        label: '删除',
+        labelKey: 'versionCompare.removed',
       };
     case 'modified':
       return {
         icon: Edit,
         color: 'text-blue-600',
         bgColor: 'bg-blue-100 dark:bg-blue-900/30',
-        label: '修改',
+        labelKey: 'versionCompare.modified',
       };
   }
 }
@@ -176,10 +177,11 @@ function FileListItem({ path, type, index }: FileListItemProps) {
  * 空状态组件
  */
 function EmptyFileList({ type }: { type: string }) {
+  const t = useTranslations('backup');
   return (
     <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
       <CheckCircle2 className="h-8 w-8 mb-2 opacity-50" />
-      <p className="text-sm">没有{type}的文件</p>
+      <p className="text-sm">{t('versionCompare.noChanges', { type })}</p>
     </div>
   );
 }
@@ -207,7 +209,7 @@ function VersionSelector({
       <label className="text-sm font-medium">{label}</label>
       <Select value={value} onValueChange={onChange}>
         <SelectTrigger>
-          <SelectValue placeholder="选择版本" />
+          <SelectValue placeholder={label} />
         </SelectTrigger>
         <SelectContent>
           {availableVersions.map((version) => (
@@ -232,9 +234,10 @@ function VersionSelector({
  * 比较结果统计卡片
  */
 function ComparisonStats({ comparison }: { comparison: VersionComparison }) {
+  const t = useTranslations('backup');
   const stats = [
     {
-      label: '新增文件',
+      label: t('versionCompare.addedFiles'),
       count: comparison.addedFiles.length,
       size: comparison.addedSize,
       color: 'text-green-600',
@@ -242,7 +245,7 @@ function ComparisonStats({ comparison }: { comparison: VersionComparison }) {
       icon: Plus,
     },
     {
-      label: '删除文件',
+      label: t('versionCompare.removedFiles'),
       count: comparison.removedFiles.length,
       size: comparison.removedSize,
       color: 'text-red-600',
@@ -250,7 +253,7 @@ function ComparisonStats({ comparison }: { comparison: VersionComparison }) {
       icon: Minus,
     },
     {
-      label: '修改文件',
+      label: t('versionCompare.modifiedFiles'),
       count: comparison.modifiedFiles.length,
       size: null,
       color: 'text-blue-600',
@@ -318,6 +321,9 @@ export function VersionCompareDialog({
   // 搜索和筛选
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState<ChangeType>('all');
+  
+  // 翻译函数
+  const t = useTranslations('backup');
 
   // 获取选中的版本信息
   const version1 = versions.find((v) => v.id === version1Id);
@@ -335,7 +341,7 @@ export function VersionCompareDialog({
       const result = await onCompare(version1Id, version2Id);
       setComparison(result);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '比较失败，请重试');
+      setError(err instanceof Error ? err.message : t('versionCompare.compareFailed'));
     } finally {
       setIsComparing(false);
     }
@@ -390,10 +396,10 @@ export function VersionCompareDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <GitCompare className="h-5 w-5" />
-            版本比较
+            {t('versionCompare.title')}
           </DialogTitle>
           <DialogDescription>
-            选择两个版本进行比较，查看文件变更详情
+            {t('versionCompare.description')}
           </DialogDescription>
         </DialogHeader>
 
@@ -401,14 +407,14 @@ export function VersionCompareDialog({
           {/* 版本选择器 */}
           <div className="grid grid-cols-2 gap-4 items-end">
             <VersionSelector
-              label="基准版本"
+              label={t('versionCompare.baseVersion')}
               value={version1Id}
               onChange={setVersion1Id}
               versions={versions}
               excludeId={version2Id}
             />
             <VersionSelector
-              label="比较版本"
+              label={t('versionCompare.compareVersion')}
               value={version2Id}
               onChange={setVersion2Id}
               versions={versions}
@@ -449,12 +455,12 @@ export function VersionCompareDialog({
               {isComparing ? (
                 <>
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  正在比较...
+                  {t('versionCompare.comparing')}
                 </>
               ) : (
                 <>
                   <GitCompare className="h-4 w-4 mr-2" />
-                  开始比较
+                  {t('versionCompare.startCompare')}
                 </>
               )}
             </Button>
@@ -478,7 +484,7 @@ export function VersionCompareDialog({
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
-                  placeholder="搜索文件..."
+                  placeholder={t('versionCompare.searchFiles')}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="pl-9"
@@ -493,7 +499,7 @@ export function VersionCompareDialog({
               >
                 <TabsList className="grid grid-cols-4">
                   <TabsTrigger value="all" className="gap-1">
-                    全部
+                    {t('versionCompare.all')}
                     <Badge variant="secondary" className="ml-1">
                       {filteredFiles.added.length +
                         filteredFiles.removed.length +
@@ -502,21 +508,21 @@ export function VersionCompareDialog({
                   </TabsTrigger>
                   <TabsTrigger value="added" className="gap-1">
                     <Plus className="h-3 w-3" />
-                    新增
+                    {t('versionCompare.added')}
                     <Badge variant="secondary" className="ml-1">
                       {filteredFiles.added.length}
                     </Badge>
                   </TabsTrigger>
                   <TabsTrigger value="modified" className="gap-1">
                     <Edit className="h-3 w-3" />
-                    修改
+                    {t('versionCompare.modified')}
                     <Badge variant="secondary" className="ml-1">
                       {filteredFiles.modified.length}
                     </Badge>
                   </TabsTrigger>
                   <TabsTrigger value="removed" className="gap-1">
                     <Minus className="h-3 w-3" />
-                    删除
+                    {t('versionCompare.removed')}
                     <Badge variant="secondary" className="ml-1">
                       {filteredFiles.removed.length}
                     </Badge>
@@ -529,12 +535,12 @@ export function VersionCompareDialog({
                       <EmptyFileList
                         type={
                           activeTab === 'all'
-                            ? '变更'
+                            ? t('versionCompare.changeType')
                             : activeTab === 'added'
-                            ? '新增'
+                            ? t('versionCompare.added')
                             : activeTab === 'removed'
-                            ? '删除'
-                            : '修改'
+                            ? t('versionCompare.removed')
+                            : t('versionCompare.modified')
                         }
                       />
                     ) : (
@@ -564,7 +570,7 @@ export function VersionCompareDialog({
                   setActiveTab('all');
                 }}
               >
-                重新选择版本
+                {t('versionCompare.reselect')}
               </Button>
             </div>
           )}

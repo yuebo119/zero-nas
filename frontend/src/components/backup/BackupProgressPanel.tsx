@@ -35,6 +35,7 @@ import {
   AlertCircle,
   Ban,
 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -108,14 +109,24 @@ function ProgressInfoItem({
  * @param seconds - 剩余秒数
  * @returns 格式化后的时间字符串
  */
-export function formatEstimatedTime(seconds: number): string {
+export function formatEstimatedTime(seconds: number, t?: ReturnType<typeof useTranslations>): string {
   if (seconds <= 0 || !isFinite(seconds)) {
-    return '计算中...';
+    return t ? t('progress.estimateCalculating') : '计算中...';
   }
 
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
   const secs = Math.floor(seconds % 60);
+
+  if (t) {
+    if (hours > 0) {
+      return t('progress.estimateHours', { hours, minutes });
+    } else if (minutes > 0) {
+      return t('progress.estimateMinutes', { minutes, seconds: secs });
+    } else {
+      return t('progress.estimateSeconds', { seconds: secs });
+    }
+  }
 
   if (hours > 0) {
     return `约 ${hours} 小时 ${minutes} 分钟`;
@@ -181,7 +192,7 @@ export function calculateEstimatedTimeRemaining(
  * @param status - 备份状态
  * @returns 状态配置（图标、颜色、文本）
  */
-function getStatusConfig(status: BackupStatus): {
+function getStatusConfig(status: BackupStatus, t?: ReturnType<typeof useTranslations>): {
   icon: React.ElementType;
   color: string;
   bgColor: string;
@@ -193,35 +204,35 @@ function getStatusConfig(status: BackupStatus): {
         icon: Loader2,
         color: 'text-blue-500',
         bgColor: 'bg-blue-500/10',
-        text: '备份中',
+        text: t ? t('progress.statusBackingUp') : '备份中',
       };
     case 'Completed':
       return {
         icon: CheckCircle2,
         color: 'text-green-500',
         bgColor: 'bg-green-500/10',
-        text: '已完成',
+        text: t ? t('progress.statusCompleted') : '已完成',
       };
     case 'Failed':
       return {
         icon: XCircle,
         color: 'text-red-500',
         bgColor: 'bg-red-500/10',
-        text: '失败',
+        text: t ? t('progress.statusFailed') : '失败',
       };
     case 'Cancelled':
       return {
         icon: Ban,
         color: 'text-gray-500',
         bgColor: 'bg-gray-500/10',
-        text: '已取消',
+        text: t ? t('progress.statusCancelled') : '已取消',
       };
     case 'Pending':
       return {
         icon: Clock,
         color: 'text-yellow-500',
         bgColor: 'bg-yellow-500/10',
-        text: '等待中',
+        text: t ? t('progress.statusPending') : '等待中',
       };
     default:
       return {
@@ -318,6 +329,8 @@ export function BackupProgressPanel({
   const [showCancelDialog, setShowCancelDialog] = useState(false);
   // 是否正在取消
   const [isCancelling, setIsCancelling] = useState(false);
+  // 翻译函数
+  const t = useTranslations('backup');
 
   // 处理进度更新
   const handleProgressUpdate = useCallback((newProgress: BackupProgress) => {
@@ -378,7 +391,7 @@ export function BackupProgressPanel({
 
   // 获取当前状态
   const currentStatus = progress?.status ?? 'Pending';
-  const statusConfig = getStatusConfig(currentStatus);
+  const statusConfig = getStatusConfig(currentStatus, t);
   const StatusIcon = statusConfig.icon;
 
   // 是否显示取消按钮
@@ -414,7 +427,7 @@ export function BackupProgressPanel({
                   <div>
                     <CardTitle className="text-base">{planName}</CardTitle>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      任务 ID: {taskId.slice(0, 8)}...
+                      {t('progress.taskId', { id: taskId.slice(0, 8) })}...
                     </p>
                   </div>
                 </div>
@@ -449,7 +462,7 @@ export function BackupProgressPanel({
               {/* 进度条 */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-sm">
-                  <span className="text-muted-foreground">进度</span>
+                  <span className="text-muted-foreground">{t('progress.progressLabel')}</span>
                   <span className="font-medium">
                     {(progress?.progress ?? 0).toFixed(1)}%
                   </span>
@@ -477,7 +490,7 @@ export function BackupProgressPanel({
                 {/* 文件数量 - 需求 3.2 */}
                 <ProgressInfoItem
                   icon={FileText}
-                  label="文件"
+                  label={t('progress.files')}
                   value={`${(progress?.processedFiles ?? 0).toLocaleString()} / ${(progress?.totalFiles ?? 0).toLocaleString()}`}
                   iconColor="text-blue-500"
                 />
@@ -485,7 +498,7 @@ export function BackupProgressPanel({
                 {/* 数据大小 - 需求 3.2 */}
                 <ProgressInfoItem
                   icon={HardDrive}
-                  label="大小"
+                  label={t('progress.size')}
                   value={`${formatStorageSize(progress?.processedSize ?? 0)} / ${formatStorageSize(progress?.totalSize ?? 0)}`}
                   iconColor="text-purple-500"
                 />
@@ -493,7 +506,7 @@ export function BackupProgressPanel({
                 {/* 传输速度 */}
                 <ProgressInfoItem
                   icon={Zap}
-                  label="速度"
+                  label={t('progress.speed')}
                   value={formatSpeed(progress?.speed ?? 0)}
                   iconColor="text-yellow-500"
                 />
@@ -501,8 +514,8 @@ export function BackupProgressPanel({
                 {/* 预估剩余时间 - 需求 3.4 */}
                 <ProgressInfoItem
                   icon={Clock}
-                  label="剩余"
-                  value={formatEstimatedTime(progress?.estimatedTimeRemaining ?? 0)}
+                  label={t('progress.remaining')}
+                  value={formatEstimatedTime(progress?.estimatedTimeRemaining ?? 0, t)}
                   iconColor="text-cyan-500"
                 />
               </div>
@@ -510,7 +523,7 @@ export function BackupProgressPanel({
               {/* 当前文件 - 需求 3.3 */}
               {progress?.currentFile && currentStatus === 'Running' && (
                 <div className="pt-2 border-t">
-                  <p className="text-xs text-muted-foreground mb-1">当前文件</p>
+                  <p className="text-xs text-muted-foreground mb-1">{t('progress.currentFile')}</p>
                   <p className="text-sm font-mono bg-muted px-2 py-1 rounded truncate">
                     {truncateFilePath(progress.currentFile)}
                   </p>
@@ -525,7 +538,7 @@ export function BackupProgressPanel({
                       <XCircle className="h-4 w-4 text-red-500 mt-0.5 flex-shrink-0" />
                       <div>
                         <p className="text-sm font-medium text-red-700 dark:text-red-400">
-                          备份失败
+                          {t('progress.backupFailed')}
                         </p>
                         <p className="text-xs text-red-600 dark:text-red-300 mt-1">
                           {error.errorMessage}
@@ -544,12 +557,12 @@ export function BackupProgressPanel({
                       <CheckCircle2 className="h-4 w-4 text-green-500 mt-0.5 flex-shrink-0" />
                       <div className="space-y-1">
                         <p className="text-sm font-medium text-green-700 dark:text-green-400">
-                          备份完成
+                          {t('progress.backupCompleted')}
                         </p>
                         <div className="text-xs text-green-600 dark:text-green-300 space-y-0.5">
-                          <p>共备份 {result.totalFiles.toLocaleString()} 个文件</p>
-                          <p>总大小 {formatStorageSize(result.totalSize)}</p>
-                          <p>耗时 {result.duration.toFixed(1)} 秒</p>
+                          <p>{t('progress.totalFiles', { count: result.totalFiles.toLocaleString() })}</p>
+                          <p>{t('progress.totalSize', { size: formatStorageSize(result.totalSize) })}</p>
+                          <p>{t('progress.totalDuration', { duration: result.duration.toFixed(1) })}</p>
                         </div>
                       </div>
                     </div>
@@ -561,7 +574,7 @@ export function BackupProgressPanel({
               {progress?.errors && progress.errors.length > 0 && (
                 <div className="pt-2 border-t">
                   <p className="text-xs text-muted-foreground mb-2">
-                    错误 ({progress.errors.length})
+                    {t('progress.errors')} ({progress.errors.length})
                   </p>
                   <div className="max-h-24 overflow-y-auto space-y-1">
                     {progress.errors.slice(0, 5).map((err, index) => (
@@ -574,7 +587,7 @@ export function BackupProgressPanel({
                     ))}
                     {progress.errors.length > 5 && (
                       <p className="text-xs text-muted-foreground">
-                        还有 {progress.errors.length - 5} 个错误...
+                        {t('progress.moreErrors', { count: progress.errors.length - 5 })}
                       </p>
                     )}
                   </div>
@@ -586,7 +599,7 @@ export function BackupProgressPanel({
                 <div className="pt-2 border-t">
                   <div className="flex items-center gap-2 text-xs text-yellow-600 dark:text-yellow-400">
                     <AlertCircle className="h-3 w-3" />
-                    <span>连接中断，正在重新连接...</span>
+                    <span>{t('progress.connectionLost')}</span>
                   </div>
                 </div>
               )}
@@ -599,15 +612,14 @@ export function BackupProgressPanel({
       <AlertDialog open={showCancelDialog} onOpenChange={setShowCancelDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>确认取消备份？</AlertDialogTitle>
+            <AlertDialogTitle>{t('progress.confirmCancel')}</AlertDialogTitle>
             <AlertDialogDescription>
-              取消后，已备份的文件将被保留，但备份任务将停止。
-              您可以稍后重新执行备份。
+              {t('progress.confirmCancelDesc')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isCancelling}>
-              继续备份
+              {t('progress.continueBackup')}
             </AlertDialogCancel>
             <AlertDialogAction
               onClick={handleCancel}
@@ -617,10 +629,10 @@ export function BackupProgressPanel({
               {isCancelling ? (
                 <>
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  取消中...
+                  {t('progress.cancelling')}
                 </>
               ) : (
-                '确认取消'
+                t('progress.confirmCancelBtn')
               )}
             </AlertDialogAction>
           </AlertDialogFooter>

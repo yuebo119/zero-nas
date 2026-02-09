@@ -1,0 +1,236 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema
+
+    该资源文件为 Nexus NAS 系统的英文（en）错误消息。
+    键名与 ErrorCodes.cs 中的常量值一致。
+  -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+
+  <!-- ========================================
+       Authentication Error Messages (AUTH_*)
+       ======================================== -->
+  <data name="AUTH_INVALID_CREDENTIALS" xml:space="preserve">
+    <value>Invalid username or password</value>
+    <comment>Authentication failed: invalid credentials</comment>
+  </data>
+  <data name="AUTH_TOKEN_EXPIRED" xml:space="preserve">
+    <value>Session expired, please log in again</value>
+    <comment>Authentication failed: token expired</comment>
+  </data>
+  <data name="AUTH_ACCOUNT_LOCKED" xml:space="preserve">
+    <value>Account has been locked, please contact the administrator</value>
+    <comment>Authentication failed: account locked</comment>
+  </data>
+  <data name="AUTH_USERNAME_EXISTS" xml:space="preserve">
+    <value>Username already exists</value>
+    <comment>Registration failed: duplicate username</comment>
+  </data>
+  <data name="AUTH_EMAIL_EXISTS" xml:space="preserve">
+    <value>Email address is already registered</value>
+    <comment>Registration failed: duplicate email</comment>
+  </data>
+  <data name="AUTH_WEAK_PASSWORD" xml:space="preserve">
+    <value>Password is too weak, please use a stronger password</value>
+    <comment>Registration/password change failed: weak password</comment>
+  </data>
+  <data name="AUTH_UNAUTHORIZED" xml:space="preserve">
+    <value>Unauthorized access, please log in first</value>
+    <comment>Authentication failed: not logged in</comment>
+  </data>
+
+  <!-- ========================================
+       File Error Messages (FILE_*)
+       ======================================== -->
+  <data name="FILE_NOT_FOUND" xml:space="preserve">
+    <value>File not found or has been deleted</value>
+    <comment>File operation failed: file not found</comment>
+  </data>
+  <data name="FILE_TOO_LARGE" xml:space="preserve">
+    <value>File size exceeds the limit</value>
+    <comment>File upload failed: file too large</comment>
+  </data>
+  <data name="FILE_TYPE_NOT_ALLOWED" xml:space="preserve">
+    <value>File type is not allowed</value>
+    <comment>File upload failed: unsupported file type</comment>
+  </data>
+
+  <!-- ========================================
+       Storage Error Messages (STORAGE_*)
+       ======================================== -->
+  <data name="STORAGE_QUOTA_EXCEEDED" xml:space="preserve">
+    <value>Insufficient storage space, please free up space or contact the administrator</value>
+    <comment>Storage operation failed: quota exceeded</comment>
+  </data>
+
+  <!-- ========================================
+       Quota Error Messages (QUOTA_*)
+       ======================================== -->
+  <data name="QUOTA_SINGLE_FILE_LIMIT_EXCEEDED" xml:space="preserve">
+    <value>Single file size exceeds the quota limit</value>
+    <comment>Quota limit: single file size exceeded</comment>
+  </data>
+  <data name="QUOTA_INVALID_VALUE" xml:space="preserve">
+    <value>Invalid quota value</value>
+    <comment>Quota setting failed: invalid value</comment>
+  </data>
+  <data name="QUOTA_NOT_FOUND" xml:space="preserve">
+    <value>Quota record not found</value>
+    <comment>Quota query failed: record not found</comment>
+  </data>
+  <data name="QUOTA_CANNOT_REDUCE_BELOW_USED" xml:space="preserve">
+    <value>Cannot reduce quota below the current usage</value>
+    <comment>Quota adjustment failed: new quota below used amount</comment>
+  </data>
+
+  <!-- ========================================
+       Permission Error Messages (PERMISSION_*)
+       ======================================== -->
+  <data name="PERMISSION_DENIED" xml:space="preserve">
+    <value>Permission denied, unable to perform this action</value>
+    <comment>Permission check failed: no permission</comment>
+  </data>
+  <data name="RESOURCE_PERMISSION_DENIED" xml:space="preserve">
+    <value>No permission to access this resource</value>
+    <comment>Permission check failed: resource-level permission denied</comment>
+  </data>
+  <data name="CANNOT_MODIFY_OWN_ROLE" xml:space="preserve">
+    <value>Cannot modify your own role</value>
+    <comment>Permission operation failed: self role modification</comment>
+  </data>
+  <data name="CANNOT_REVOKE_OWNER_PERMISSION" xml:space="preserve">
+    <value>Cannot revoke the owner's permission</value>
+    <comment>Permission operation failed: revoking owner permission</comment>
+  </data>
+  <data name="FOLDER_NOT_FOUND" xml:space="preserve">
+    <value>Folder not found</value>
+    <comment>Folder operation failed: folder not found</comment>
+  </data>
+  <data name="NOT_FOLDER_OWNER" xml:space="preserve">
+    <value>You are not the owner of this folder</value>
+    <comment>Permission operation failed: not folder owner</comment>
+  </data>
+  <data name="CANNOT_SET_PERMISSION_FOR_SELF" xml:space="preserve">
+    <value>Cannot set permissions for yourself</value>
+    <comment>Permission operation failed: self permission setting</comment>
+  </data>
+
+  <!-- ========================================
+       Security Error Messages (PATH_*)
+       ======================================== -->
+  <data name="PATH_TRAVERSAL_DETECTED" xml:space="preserve">
+    <value>Path traversal attack detected, request has been denied</value>
+    <comment>Security detection: path traversal attack</comment>
+  </data>
+
+  <!-- ========================================
+       Share Error Messages (SHARE_*)
+       ======================================== -->
+  <data name="SHARE_LINK_EXPIRED" xml:space="preserve">
+    <value>Share link has expired</value>
+    <comment>Share access failed: link expired</comment>
+  </data>
+  <data name="SHARE_PASSWORD_REQUIRED" xml:space="preserve">
+    <value>This share link requires a password</value>
+    <comment>Share access failed: password required</comment>
+  </data>
+  <data name="SHARE_MAX_DOWNLOADS" xml:space="preserve">
+    <value>Share link has reached the maximum number of downloads</value>
+    <comment>Share access failed: download limit reached</comment>
+  </data>
+  <data name="SHARE_NOT_FOUND" xml:space="preserve">
+    <value>Share link not found or has been cancelled</value>
+    <comment>Share access failed: link not found</comment>
+  </data>
+  <data name="SHARE_PASSWORD_INVALID" xml:space="preserve">
+    <value>Incorrect share password</value>
+    <comment>Share access failed: wrong password</comment>
+  </data>
+
+  <!-- ========================================
+       User Error Messages (USER_*)
+       ======================================== -->
+  <data name="USER_NOT_FOUND" xml:space="preserve">
+    <value>User not found</value>
+    <comment>User operation failed: user not found</comment>
+  </data>
+  <data name="USER_INVALID_ROLE" xml:space="preserve">
+    <value>Invalid user role</value>
+    <comment>User operation failed: invalid role value</comment>
+  </data>
+  <data name="USER_INVALID_QUOTA" xml:space="preserve">
+    <value>Invalid storage quota</value>
+    <comment>User operation failed: invalid quota value</comment>
+  </data>
+  <data name="USER_INVALID_LOCALE" xml:space="preserve">
+    <value>Unsupported language setting</value>
+    <comment>User operation failed: invalid locale preference</comment>
+  </data>
+
+  <!-- ========================================
+       System Error Messages (INTERNAL_*)
+       ======================================== -->
+  <data name="INTERNAL_ERROR" xml:space="preserve">
+    <value>Internal server error, please try again later</value>
+    <comment>System error: unknown internal error</comment>
+  </data>
+
+</root>

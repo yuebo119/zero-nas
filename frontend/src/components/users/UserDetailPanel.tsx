@@ -1,5 +1,7 @@
 'use client';
 
+import { useMemo } from 'react';
+import { useTranslations } from 'next-intl';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Edit, Key, Lock, Unlock, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -9,7 +11,11 @@ import { cn } from '@/lib/utils';
 import { UserProfileHeader } from './UserProfileHeader';
 import { StorageUsageChart } from './StorageUsageChart';
 import { ActivityTimeline } from './ActivityTimeline';
-import type { UserListItem, ActivityLogItem } from '@/types/user';
+import { QuotaInfoCard } from './QuotaInfoCard';
+import { StorageTrendChart } from './StorageTrendChart';
+import { RoleBadge } from './RoleSelector';
+import type { UserListItem, ActivityLogItem, UserQuota } from '@/types/user';
+import { DefaultRoleQuotas } from '@/types/user';
 
 /**
  * 用户详情面板组件 Props
@@ -92,12 +98,32 @@ export function UserDetailPanel({
   onLoadMoreActivities,
   className,
 }: UserDetailPanelProps) {
+  const t = useTranslations('users');
+  const tc = useTranslations('common');
   // 处理键盘事件（ESC 关闭）
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') {
       onClose();
     }
   };
+
+  // 构建用户配额信息
+  const userQuota: UserQuota | null = useMemo(() => {
+    if (!user) return null;
+    const roleDefaults = DefaultRoleQuotas[user.role];
+    const isUnlimited = user.storageQuota < 0;
+    return {
+      userId: user.id,
+      storageLimit: user.storageQuota,
+      storageUsed: user.storageUsed,
+      storageAvailable: isUnlimited ? -1 : Math.max(0, user.storageQuota - user.storageUsed),
+      usagePercent: user.storageUsagePercent,
+      singleFileLimit: roleDefaults.singleFileLimit,
+      fileCountLimit: roleDefaults.fileCountLimit,
+      unlimitedStorage: isUnlimited,
+      lastCalculatedAt: null,
+    };
+  }, [user]);
 
   return (
     <AnimatePresence>
@@ -129,7 +155,7 @@ export function UserDetailPanel({
           >
             {/* 头部 */}
             <div className="flex items-center justify-between p-4 border-b">
-              <h2 className="text-lg font-semibold">用户详情</h2>
+              <h2 className="text-lg font-semibold">{t('detail.title')}</h2>
               <Button variant="ghost" size="icon" onClick={onClose}>
                 <X className="h-5 w-5" />
               </Button>
@@ -141,23 +167,34 @@ export function UserDetailPanel({
                 {/* 用户头部信息 */}
                 <UserProfileHeader user={user} isCurrentUser={isCurrentUser} />
 
+                {/* 角色信息 */}
+                <div className="flex items-center justify-between">
+                  <span className="text-sm text-muted-foreground">{t('detail.userRole')}</span>
+                  <RoleBadge role={user.role} showIcon />
+                </div>
+
                 <Separator />
 
-                {/* 存储使用图表 */}
-                <div>
-                  <h3 className="text-sm font-medium mb-3">存储使用</h3>
-                  <StorageUsageChart
-                    used={user.storageUsed}
-                    quota={user.storageQuota}
-                    percent={user.storageUsagePercent}
-                  />
-                </div>
+                {/* 配额信息卡片 */}
+                {userQuota && (
+                  <QuotaInfoCard quota={userQuota} showDetails />
+                )}
+
+                <Separator />
+
+                {/* 存储使用趋势图表 */}
+                <StorageTrendChart
+                  days={30}
+                  storageLimit={user.storageQuota > 0 ? user.storageQuota : undefined}
+                  showCard={false}
+                  height={150}
+                />
 
                 <Separator />
 
                 {/* 活动时间线 */}
                 <div>
-                  <h3 className="text-sm font-medium mb-3">最近活动</h3>
+                  <h3 className="text-sm font-medium mb-3">{t('detail.recentActivity')}</h3>
                   <ActivityTimeline
                     activities={activities}
                     isLoading={activitiesLoading}
@@ -177,7 +214,7 @@ export function UserDetailPanel({
                   onClick={onEdit}
                 >
                   <Edit className="mr-2 h-4 w-4" />
-                  编辑
+                  {tc('actions.edit')}
                 </Button>
                 <Button
                   variant="outline"
@@ -185,7 +222,7 @@ export function UserDetailPanel({
                   onClick={onResetPassword}
                 >
                   <Key className="mr-2 h-4 w-4" />
-                  重置密码
+                  {t('actions.resetPassword')}
                 </Button>
               </div>
               {!isCurrentUser && (
@@ -198,12 +235,12 @@ export function UserDetailPanel({
                     {user.isActive ? (
                       <>
                         <Lock className="mr-2 h-4 w-4" />
-                        禁用
+                        {tc('actions.disable')}
                       </>
                     ) : (
                       <>
                         <Unlock className="mr-2 h-4 w-4" />
-                        启用
+                        {tc('actions.enable')}
                       </>
                     )}
                   </Button>
@@ -213,7 +250,7 @@ export function UserDetailPanel({
                     onClick={onDelete}
                   >
                     <Trash2 className="mr-2 h-4 w-4" />
-                    删除
+                    {tc('actions.delete')}
                   </Button>
                 </div>
               )}

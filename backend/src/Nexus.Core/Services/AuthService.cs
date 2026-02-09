@@ -22,6 +22,8 @@ namespace Nexus.Core.Services;
 public class AuthService : IAuthService
 {
     private readonly IUserRepository _userRepository;
+    private readonly IPermissionService? _permissionService;
+    private readonly IQuotaService? _quotaService;
     private readonly JwtSettings _jwtSettings;
     private readonly AuthSettings _authSettings;
     private readonly ILogger<AuthService> _logger;
@@ -37,13 +39,17 @@ public class AuthService : IAuthService
         IOptions<JwtSettings> jwtSettings,
         IOptions<AuthSettings> authSettings,
         ILogger<AuthService> logger,
-        IHttpContextAccessor httpContextAccessor)
+        IHttpContextAccessor httpContextAccessor,
+        IPermissionService? permissionService = null,
+        IQuotaService? quotaService = null)
     {
         _userRepository = userRepository;
         _jwtSettings = jwtSettings.Value;
         _authSettings = authSettings.Value;
         _logger = logger;
         _httpContextAccessor = httpContextAccessor;
+        _permissionService = permissionService;
+        _quotaService = quotaService;
     }
 
     /// <summary>
@@ -99,7 +105,36 @@ public class AuthService : IAuthService
 
         _logger.LogInformation("用户登录成功: {Username}", request.Username);
 
-        return new AuthResult(UserDto.FromEntity(user), tokens);
+        // 获取完整权限信息
+        UserPermissionInfoDto? permissions = null;
+        if (_permissionService != null && _quotaService != null)
+        {
+            try
+            {
+                var featurePermissions = await _permissionService.GetUserFeaturePermissionsAsync(user.Id);
+                var quota = await _quotaService.GetUserQuotaAsync(user.Id);
+                var permissionList = GetPermissionList(featurePermissions);
+
+                permissions = new UserPermissionInfoDto(
+                    UserId: user.Id,
+                    Role: user.Role,
+                    FeaturePermissions: (long)featurePermissions,
+                    FeaturePermissionList: permissionList,
+                    Quota: quota
+                );
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "获取用户权限信息失败: {UserId}", user.Id);
+            }
+        }
+
+        // 创建包含权限信息的 UserDto
+        var userDto = permissions != null
+            ? UserDto.FromEntityWithPermissions(user, permissions.FeaturePermissionList)
+            : UserDto.FromEntity(user);
+
+        return new AuthResult(userDto, tokens, permissions);
     }
 
     /// <summary>
@@ -126,6 +161,12 @@ public class AuthService : IAuthService
             throw new EmailExistsException();
         }
 
+        // 确定用户角色（默认为 User，管理员可指定其他角色）
+        var role = request.Role ?? UserRole.User;
+
+        // 获取角色默认配额
+        var defaultQuota = RoleQuotaDefaults.GetByRole(role);
+
         // 创建用户
         var user = new User
         {
@@ -133,7 +174,9 @@ public class AuthService : IAuthService
             Username = request.Username,
             Email = request.Email.ToLowerInvariant(),
             PasswordHash = HashPassword(request.Password),
-            Role = UserRole.User,
+            Role = role,
+            StorageQuota = defaultQuota.StorageLimit,
+            StorageUsed = 0,
             IsActive = true,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
@@ -146,9 +189,37 @@ public class AuthService : IAuthService
 
         await _userRepository.CreateAsync(user);
 
-        _logger.LogInformation("用户注册成功: {Username}", request.Username);
+        _logger.LogInformation("用户注册成功: {Username}, Role: {Role}", request.Username, role);
 
-        return new AuthResult(UserDto.FromEntity(user), tokens);
+        // 获取完整权限信息
+        UserPermissionInfoDto? permissions = null;
+        if (_permissionService != null && _quotaService != null)
+        {
+            try
+            {
+                var featurePermissions = await _permissionService.GetUserFeaturePermissionsAsync(user.Id);
+                var quota = await _quotaService.GetUserQuotaAsync(user.Id);
+                var permissionList = GetPermissionList(featurePermissions);
+
+                permissions = new UserPermissionInfoDto(
+                    UserId: user.Id,
+                    Role: user.Role,
+                    FeaturePermissions: (long)featurePermissions,
+                    FeaturePermissionList: permissionList,
+                    Quota: quota
+                );
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "获取用户权限信息失败: {UserId}", user.Id);
+            }
+        }
+
+        var userDto = permissions != null
+            ? UserDto.FromEntityWithPermissions(user, permissions.FeaturePermissionList)
+            : UserDto.FromEntity(user);
+
+        return new AuthResult(userDto, tokens, permissions);
     }
 
     /// <summary>
@@ -372,6 +443,29 @@ public class AuthService : IAuthService
         user.UpdatedAt = DateTime.UtcNow;
 
         await _userRepository.UpdateAsync(user);
+    }
+
+    /// <summary>
+    /// 将权限位标志转换为字符串列表
+    /// </summary>
+    private static List<string> GetPermissionList(FeaturePermission permissions)
+    {
+        var list = new List<string>();
+        
+        foreach (FeaturePermission value in Enum.GetValues<FeaturePermission>())
+        {
+            if (value != FeaturePermission.None && 
+                value != FeaturePermission.AdminAll &&
+                value != FeaturePermission.PowerUser &&
+                value != FeaturePermission.StandardUser &&
+                value != FeaturePermission.GuestUser &&
+                permissions.HasFlag(value))
+            {
+                list.Add(value.ToString());
+            }
+        }
+        
+        return list;
     }
 
     #endregion

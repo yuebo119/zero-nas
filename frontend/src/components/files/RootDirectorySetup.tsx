@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { useTranslations } from 'next-intl';
 import {
   Dialog,
   DialogContent,
@@ -62,6 +63,9 @@ export function RootDirectorySetup({
   onSave,
   onClose,
 }: RootDirectorySetupProps) {
+  const t = useTranslations('files.rootSetup');
+  const tc = useTranslations('common');
+
   // 路径输入状态
   const [path, setPath] = useState(currentPath || '');
   // 验证状态
@@ -105,9 +109,9 @@ export function RootDirectorySetup({
       setParentPath(result.parentPath);
       setIsRoot(result.isRoot);
     } catch (error) {
-      console.error('加载目录失败:', error);
+      console.error(t('loadDirFailed'), error);
     }
-  }, [browseDirectory]);
+  }, [browseDirectory, t]);
 
   // 打开目录浏览器
   const handleOpenBrowser = useCallback(() => {
@@ -145,7 +149,7 @@ export function RootDirectorySetup({
   const handleValidate = useCallback(async () => {
     if (!path.trim()) {
       setValidationStatus('invalid');
-      setValidationError('请输入目录路径');
+      setValidationError(t('pathRequired'));
       return;
     }
 
@@ -160,13 +164,13 @@ export function RootDirectorySetup({
         setValidationError(null);
       } else {
         setValidationStatus('invalid');
-        setValidationError(result.errorMessage || '路径无效或不可访问');
+        setValidationError(result.errorMessage || t('pathInvalid'));
       }
     } catch {
       setValidationStatus('invalid');
-      setValidationError('验证失败，请检查路径是否正确');
+      setValidationError(t('validationFailed'));
     }
-  }, [path, validatePath]);
+  }, [path, validatePath, t]);
 
   // 保存配置
   const handleSave = useCallback(async () => {
@@ -181,9 +185,9 @@ export function RootDirectorySetup({
       onSave?.(result.path || path.trim());
       onClose();
     } catch {
-      setValidationError('保存失败，请重试');
+      setValidationError(t('saveFailed'));
     }
-  }, [validationStatus, path, setRootDirectory, onSave, onClose, handleValidate]);
+  }, [validationStatus, path, setRootDirectory, onSave, onClose, handleValidate, t]);
 
   // 路径输入变化时重置验证状态
   const handlePathChange = (value: string) => {
@@ -212,24 +216,22 @@ export function RootDirectorySetup({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <FolderOpen className="h-5 w-5" />
-            {isWizard ? '配置文件存储目录' : '修改根目录'}
+            {isWizard ? t('configTitle') : t('editTitle')}
           </DialogTitle>
           <DialogDescription>
-            {isWizard
-              ? '请指定一个目录作为文件管理的根目录。系统将在此目录下管理您的所有文件。'
-              : '修改文件管理的根目录路径。更改后，文件列表将显示新目录下的内容。'}
+            {isWizard ? t('wizardDescription') : t('editDescription')}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-4">
           {/* 路径输入 */}
           <div className="space-y-2">
-            <Label htmlFor="root-path">目录路径</Label>
+            <Label htmlFor="root-path">{t('pathLabel')}</Label>
             <div className="flex gap-2">
               <div className="relative flex-1">
                 <Input
                   id="root-path"
-                  placeholder="例如: /home/user/files 或 D:\Files"
+                  placeholder={t('pathPlaceholder')}
                   value={path}
                   onChange={(e) => handlePathChange(e.target.value)}
                   className={cn(
@@ -245,7 +247,7 @@ export function RootDirectorySetup({
               <Button
                 variant="outline"
                 onClick={handleOpenBrowser}
-                title="浏览目录"
+                title={t('browse')}
               >
                 <FolderOpen className="h-4 w-4" />
               </Button>
@@ -257,12 +259,12 @@ export function RootDirectorySetup({
                 {validatePath.isPending ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
-                  '验证'
+                  t('validate')
                 )}
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
-              请输入服务器上的绝对路径，或点击浏览按钮选择目录
+              {t('pathHint')}
             </p>
           </div>
 
@@ -273,7 +275,7 @@ export function RootDirectorySetup({
                 <div className="flex items-center gap-2 text-sm font-medium">
                   <HardDrive className="h-4 w-4" />
                   <span className="truncate max-w-[300px]">
-                    {isRoot ? '选择驱动器/根目录' : browseCurrentPath || '根目录'}
+                    {isRoot ? t('selectDrive') : browseCurrentPath || t('rootDir')}
                   </span>
                 </div>
                 <div className="flex gap-1">
@@ -285,7 +287,7 @@ export function RootDirectorySetup({
                       disabled={browseDirectory.isPending}
                     >
                       <ChevronUp className="h-4 w-4 mr-1" />
-                      上级
+                      {t('goUp')}
                     </Button>
                   )}
                   {!isRoot && browseCurrentPath && (
@@ -294,7 +296,7 @@ export function RootDirectorySetup({
                       size="sm"
                       onClick={handleSelectDirectory}
                     >
-                      选择此目录
+                      {t('selectThisDir')}
                     </Button>
                   )}
                 </div>
@@ -308,7 +310,7 @@ export function RootDirectorySetup({
                 ) : directories.length === 0 ? (
                   <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
                     <FolderX className="h-8 w-8 mb-2" />
-                    <span className="text-sm">此目录为空</span>
+                    <span className="text-sm">{t('emptyDir')}</span>
                   </div>
                 ) : (
                   <div className="p-1">
@@ -344,7 +346,7 @@ export function RootDirectorySetup({
             <Alert className="border-green-500 bg-green-50 dark:bg-green-950">
               <CheckCircle2 className="h-4 w-4 text-green-500" />
               <AlertDescription className="text-green-700 dark:text-green-300">
-                路径验证通过！该目录存在且可访问。
+                {t('validationSuccess')}
               </AlertDescription>
             </Alert>
           )}
@@ -361,7 +363,7 @@ export function RootDirectorySetup({
             <Alert>
               <AlertTriangle className="h-4 w-4" />
               <AlertDescription>
-                首次使用需要配置根目录。配置完成后，您可以在设置中随时修改。
+                {t('wizardHint')}
               </AlertDescription>
             </Alert>
           )}
@@ -370,7 +372,7 @@ export function RootDirectorySetup({
         <DialogFooter>
           {!isWizard && (
             <Button variant="outline" onClick={onClose}>
-              取消
+              {tc('actions.cancel')}
             </Button>
           )}
           <Button
@@ -380,12 +382,12 @@ export function RootDirectorySetup({
             {setRootDirectory.isPending ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                保存中...
+                {t('saving')}
               </>
             ) : validationStatus === 'idle' ? (
-              '验证并保存'
+              t('validateAndSave')
             ) : (
-              '保存配置'
+              t('saveConfig')
             )}
           </Button>
         </DialogFooter>

@@ -2,6 +2,20 @@
  * 应用常量定义
  */
 
+import { useLocaleStore } from "@/stores/localeStore";
+
+// 导入语言包 JSON 文件（非 React 上下文中使用）
+import zhCNErrors from "../../messages/zh-CN/errors.json";
+import enErrors from "../../messages/en/errors.json";
+
+/**
+ * 错误消息语言包映射
+ */
+const ERROR_MESSAGES_MAP: Record<string, Record<string, string>> = {
+  "zh-CN": zhCNErrors as unknown as Record<string, string>,
+  en: enErrors as unknown as Record<string, string>,
+};
+
 /**
  * API 基础 URL
  */
@@ -141,27 +155,25 @@ export const FILE_ICONS: Record<string, string> = {
 };
 
 /**
- * 错误码消息映射
+ * 错误码消息映射（国际化）
+ * 根据当前语言动态返回对应的错误消息
+ * 使用 Proxy 实现惰性求值，每次访问时从当前 locale 的语言包中获取翻译
  */
-export const ERROR_MESSAGES: Record<string, string> = {
-  AUTH_INVALID_CREDENTIALS: "用户名或密码错误",
-  AUTH_TOKEN_EXPIRED: "登录已过期，请重新登录",
-  AUTH_ACCOUNT_LOCKED: "账号已被锁定，请稍后再试",
-  AUTH_USERNAME_EXISTS: "用户名已存在",
-  AUTH_EMAIL_EXISTS: "邮箱已被注册",
-  AUTH_WEAK_PASSWORD: "密码强度不足",
-  FILE_NOT_FOUND: "文件不存在",
-  FILE_TOO_LARGE: "文件大小超过限制",
-  FILE_TYPE_NOT_ALLOWED: "不支持的文件类型",
-  STORAGE_QUOTA_EXCEEDED: "存储空间不足",
-  PERMISSION_DENIED: "没有权限执行此操作",
-  PATH_TRAVERSAL_DETECTED: "检测到非法路径访问",
-  SHARE_LINK_EXPIRED: "分享链接已过期",
-  SHARE_PASSWORD_REQUIRED: "需要输入访问密码",
-  SHARE_MAX_DOWNLOADS: "已达最大下载次数",
-  NETWORK_ERROR: "网络连接失败，请检查网络",
-  INTERNAL_ERROR: "服务器内部错误",
-};
+export const ERROR_MESSAGES: Record<string, string> = new Proxy(
+  {} as Record<string, string>,
+  {
+    get(_target, prop: string) {
+      const locale = useLocaleStore.getState().locale;
+      const messages = ERROR_MESSAGES_MAP[locale] || ERROR_MESSAGES_MAP["zh-CN"];
+      return messages[prop] ?? prop;
+    },
+    has(_target, prop: string) {
+      const locale = useLocaleStore.getState().locale;
+      const messages = ERROR_MESSAGES_MAP[locale] || ERROR_MESSAGES_MAP["zh-CN"];
+      return prop in messages;
+    },
+  }
+);
 
 /**
  * 路由路径

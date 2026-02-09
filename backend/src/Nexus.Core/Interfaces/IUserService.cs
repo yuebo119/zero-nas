@@ -179,4 +179,21 @@ public interface IUserService
     Task<UserBatchOperationResponse> BatchOperationAsync(BatchUserOperationRequest request, string currentUserId);
 
     #endregion
+
+    #region 语言偏好
+
+    /// <summary>
+    /// 获取当前用户的语言偏好
+    /// </summary>
+    /// <returns>用户语言偏好响应</returns>
+    Task<UserLocaleResponse> GetCurrentUserLocaleAsync();
+
+    /// <summary>
+    /// 更新当前用户的语言偏好
+    /// </summary>
+    /// <param name="request">更新语言偏好请求</param>
+    /// <returns>更新后的语言偏好响应</returns>
+    Task<UserLocaleResponse> UpdateCurrentUserLocaleAsync(UpdateUserLocaleRequest request);
+
+    #endregion
 }

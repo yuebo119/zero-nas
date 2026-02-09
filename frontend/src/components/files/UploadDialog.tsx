@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback } from 'react';
-// useState 已移除，未使用
+import { useTranslations } from 'next-intl';
 import {
   Dialog,
   DialogContent,
@@ -32,6 +32,7 @@ export function UploadDialog({
   targetFolderId = null,
   onClose,
 }: UploadDialogProps) {
+  const t = useTranslations('files');
   const { upload } = useUploadManager();
 
   /**
@@ -46,7 +47,7 @@ export function UploadDialog({
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>上传文件</DialogTitle>
+          <DialogTitle>{t('upload.title')}</DialogTitle>
         </DialogHeader>
         
         <FileUploader

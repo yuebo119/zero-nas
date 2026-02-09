@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { Play, Clock, Film } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -45,6 +46,7 @@ function formatDuration(seconds: number): string {
  * 视频网格组件
  */
 export function VideoGrid({ videos, onVideoClick, className }: VideoGridProps) {
+  const t = useTranslations('media.videoGrid');
   const [loadedThumbnails, setLoadedThumbnails] = useState<Set<string>>(new Set());
 
   const handleThumbnailLoad = (id: string) => {
@@ -55,8 +57,8 @@ export function VideoGrid({ videos, onVideoClick, className }: VideoGridProps) {
     return (
       <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
         <Film className="h-16 w-16 mb-4 opacity-50" />
-        <p className="text-lg">暂无视频</p>
-        <p className="text-sm">上传一些视频开始使用媒体中心</p>
+        <p className="text-lg">{t('noVideos')}</p>
+        <p className="text-sm">{t('uploadHint')}</p>
       </div>
     );
   }

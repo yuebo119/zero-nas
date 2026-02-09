@@ -12,6 +12,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { useTranslations } from 'next-intl';
 import {
   Users,
   Search,
@@ -67,26 +68,26 @@ export interface AIAlbumLayoutProps {
 }
 
 /**
- * 导航项列表
+ * 导航项列表（使用翻译键）
  */
-const navItems: NavItem[] = [
+const NAV_ITEM_KEYS: { id: ViewMode; labelKey: string; icon: React.ReactNode; descKey: string }[] = [
   {
     id: 'persons',
-    label: '人物',
+    labelKey: 'layout.persons',
     icon: <Users className="h-5 w-5" />,
-    description: '浏览识别的人物',
+    descKey: 'layout.browsePersons',
   },
   {
     id: 'search',
-    label: '搜索',
+    labelKey: 'layout.search',
     icon: <Search className="h-5 w-5" />,
-    description: '语义搜索照片',
+    descKey: 'layout.searchPhotos',
   },
   {
     id: 'tags',
-    label: '标签',
+    labelKey: 'layout.tags',
     icon: <Tags className="h-5 w-5" />,
-    description: '按标签浏览',
+    descKey: 'layout.browseTags',
   },
 ];
 
@@ -101,9 +102,10 @@ export function AIAlbumLayout({
   onViewModeChange,
   showBackButton = false,
   onBack,
-  title = 'AI 智能相册',
+  title,
   subtitle,
 }: AIAlbumLayoutProps) {
+  const t = useTranslations('ai');
   const isMobile = useIsMobile();
   const isTablet = useIsTablet();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -129,7 +131,7 @@ export function AIAlbumLayout({
   );
 
   // 渲染导航项
-  const renderNavItem = (item: NavItem, isActive: boolean) => (
+  const renderNavItem = (item: typeof NAV_ITEM_KEYS[0], isActive: boolean) => (
     <Button
       key={item.id}
       variant={isActive ? 'secondary' : 'ghost'}
@@ -140,7 +142,7 @@ export function AIAlbumLayout({
       onClick={() => handleNavClick(item.id)}
     >
       {item.icon}
-      <span className="flex-1 text-left">{item.label}</span>
+      <span className="flex-1 text-left">{t(item.labelKey)}</span>
     </Button>
   );
 
@@ -152,7 +154,7 @@ export function AIAlbumLayout({
       className="fixed bottom-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-lg border-t safe-area-bottom"
     >
       <div className="flex items-center justify-around h-16 px-2">
-        {navItems.map((item) => {
+        {NAV_ITEM_KEYS.map((item) => {
           const isActive = viewMode === item.id;
           return (
             <Button
@@ -165,7 +167,7 @@ export function AIAlbumLayout({
               onClick={() => handleNavClick(item.id)}
             >
               {item.icon}
-              <span className="text-xs">{item.label}</span>
+              <span className="text-xs">{t(item.labelKey)}</span>
             </Button>
           );
         })}
@@ -175,7 +177,7 @@ export function AIAlbumLayout({
           onClick={toggleMobileMenu}
         >
           <Settings className="h-5 w-5" />
-          <span className="text-xs">更多</span>
+          <span className="text-xs">{t('layout.more')}</span>
         </Button>
       </div>
     </motion.nav>
@@ -208,7 +210,7 @@ export function AIAlbumLayout({
               
               {/* 标题 */}
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-semibold">AI 相册设置</h3>
+                <h3 className="text-lg font-semibold">{t('layout.albumSettings')}</h3>
                 <Button variant="ghost" size="icon" onClick={toggleMobileMenu}>
                   <X className="h-5 w-5" />
                 </Button>
@@ -243,7 +245,7 @@ export function AIAlbumLayout({
             <div className="p-2 rounded-lg bg-primary/10">
               <Brain className="h-5 w-5 text-primary" />
             </div>
-            <span className="font-semibold">AI 相册</span>
+            <span className="font-semibold">{t('layout.album')}</span>
           </div>
         )}
         <Button
@@ -262,7 +264,7 @@ export function AIAlbumLayout({
 
       {/* 导航列表 */}
       <nav className="flex-1 p-2 space-y-1">
-        {navItems.map((item) => {
+        {NAV_ITEM_KEYS.map((item) => {
           const isActive = viewMode === item.id;
           if (sidebarCollapsed) {
             return (
@@ -275,7 +277,7 @@ export function AIAlbumLayout({
                   isActive && 'bg-primary/10 text-primary'
                 )}
                 onClick={() => handleNavClick(item.id)}
-                title={item.label}
+                title={t(item.labelKey)}
               >
                 {item.icon}
               </Button>
@@ -309,7 +311,7 @@ export function AIAlbumLayout({
         <>
           {/* 导航列表 */}
           <nav className="flex-1 p-2 space-y-1">
-            {navItems.map((item) => renderNavItem(item, viewMode === item.id))}
+            {NAV_ITEM_KEYS.map((item) => renderNavItem(item, viewMode === item.id))}
           </nav>
 
           {/* 侧边栏内容 */}

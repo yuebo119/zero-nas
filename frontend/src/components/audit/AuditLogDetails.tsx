@@ -5,8 +5,8 @@
  * 显示单条审计日志的详细信息
  */
 
-import { format } from 'date-fns';
-import { zhCN } from 'date-fns/locale';
+import { useTranslations } from 'next-intl';
+import { useFormatter } from 'next-intl';
 import {
   Dialog,
   DialogContent,
@@ -40,6 +40,9 @@ interface AuditLogDetailsProps {
 }
 
 export function AuditLogDetails({ log, open, onClose }: AuditLogDetailsProps) {
+  const t = useTranslations('audit.details');
+  const format = useFormatter();
+
   if (!log) return null;
 
   const resultInfo = formatResult(log.result);
@@ -50,10 +53,10 @@ export function AuditLogDetails({ log, open, onClose }: AuditLogDetailsProps) {
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Activity className="h-5 w-5" />
-            审计日志详情
+            {t('title')}
           </DialogTitle>
           <DialogDescription>
-            日志 ID: {log.id}
+            {t('logId', { id: log.id })}
           </DialogDescription>
         </DialogHeader>
 
@@ -63,7 +66,7 @@ export function AuditLogDetails({ log, open, onClose }: AuditLogDetailsProps) {
             <div className="grid grid-cols-2 gap-4">
               {/* 操作类型 */}
               <div className="space-y-1">
-                <p className="text-sm text-muted-foreground">操作类型</p>
+                <p className="text-sm text-muted-foreground">{t('actionType')}</p>
                 <p className={`font-medium ${getActionColor(log.action)}`}>
                   {log.actionDisplayName}
                 </p>
@@ -74,7 +77,7 @@ export function AuditLogDetails({ log, open, onClose }: AuditLogDetailsProps) {
 
               {/* 操作结果 */}
               <div className="space-y-1">
-                <p className="text-sm text-muted-foreground">操作结果</p>
+                <p className="text-sm text-muted-foreground">{t('actionResult')}</p>
                 <div className="flex items-center gap-2">
                   {log.result === 'success' ? (
                     <CheckCircle className="h-5 w-5 text-green-500" />
@@ -91,10 +94,17 @@ export function AuditLogDetails({ log, open, onClose }: AuditLogDetailsProps) {
               <div className="space-y-1">
                 <p className="text-sm text-muted-foreground flex items-center gap-1">
                   <Clock className="h-3.5 w-3.5" />
-                  操作时间
+                  {t('actionTime')}
                 </p>
                 <p className="font-mono">
-                  {format(new Date(log.createdAt), 'yyyy-MM-dd HH:mm:ss', { locale: zhCN })}
+                  {format.dateTime(new Date(log.createdAt), {
+                    year: 'numeric',
+                    month: '2-digit',
+                    day: '2-digit',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit',
+                  })}
                 </p>
               </div>
 
@@ -102,9 +112,9 @@ export function AuditLogDetails({ log, open, onClose }: AuditLogDetailsProps) {
               <div className="space-y-1">
                 <p className="text-sm text-muted-foreground flex items-center gap-1">
                   <User className="h-3.5 w-3.5" />
-                  操作用户
+                  {t('actionUser')}
                 </p>
-                <p>{log.username || '未知用户'}</p>
+                <p>{log.username || t('unknownUser')}</p>
                 <p className="text-xs text-muted-foreground font-mono">
                   {log.userId}
                 </p>
@@ -117,15 +127,15 @@ export function AuditLogDetails({ log, open, onClose }: AuditLogDetailsProps) {
             <div className="space-y-2">
               <p className="text-sm font-medium flex items-center gap-1">
                 <FileText className="h-4 w-4" />
-                操作对象
+                {t('targetObject')}
               </p>
               <div className="grid grid-cols-2 gap-4 pl-5">
                 <div className="space-y-1">
-                  <p className="text-sm text-muted-foreground">对象类型</p>
+                  <p className="text-sm text-muted-foreground">{t('objectType')}</p>
                   <p>{formatEntityType(log.entityType)}</p>
                 </div>
                 <div className="space-y-1">
-                  <p className="text-sm text-muted-foreground">对象 ID</p>
+                  <p className="text-sm text-muted-foreground">{t('objectId')}</p>
                   <p className="font-mono text-sm">{log.entityId || '-'}</p>
                 </div>
               </div>
@@ -137,17 +147,17 @@ export function AuditLogDetails({ log, open, onClose }: AuditLogDetailsProps) {
             <div className="space-y-2">
               <p className="text-sm font-medium flex items-center gap-1">
                 <Globe className="h-4 w-4" />
-                客户端信息
+                {t('clientInfo')}
               </p>
               <div className="grid grid-cols-1 gap-4 pl-5">
                 <div className="space-y-1">
-                  <p className="text-sm text-muted-foreground">IP 地址</p>
+                  <p className="text-sm text-muted-foreground">{t('ipAddress')}</p>
                   <p className="font-mono">{log.ipAddress || '-'}</p>
                 </div>
                 <div className="space-y-1">
                   <p className="text-sm text-muted-foreground flex items-center gap-1">
                     <Monitor className="h-3.5 w-3.5" />
-                    User-Agent
+                    {t('userAgent')}
                   </p>
                   <p className="text-sm text-muted-foreground break-all">
                     {log.userAgent || '-'}
@@ -161,7 +171,7 @@ export function AuditLogDetails({ log, open, onClose }: AuditLogDetailsProps) {
               <>
                 <Separator />
                 <div className="space-y-2">
-                  <p className="text-sm font-medium">操作详情</p>
+                  <p className="text-sm font-medium">{t('operationDetails')}</p>
                   <div className="rounded-md bg-muted p-4">
                     <pre className="text-sm whitespace-pre-wrap break-all">
                       {JSON.stringify(log.details, null, 2)}
@@ -176,4 +186,3 @@ export function AuditLogDetails({ log, open, onClose }: AuditLogDetailsProps) {
     </Dialog>
   );
 }
-

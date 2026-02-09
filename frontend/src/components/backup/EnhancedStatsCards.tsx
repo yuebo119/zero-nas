@@ -30,6 +30,7 @@ import {
   Calendar,
   TrendingUp,
 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Tooltip,
@@ -127,8 +128,8 @@ function StatsCardSkeleton() {
  * @param dateStr - ISO 日期字符串或 null
  * @returns 格式化后的日期字符串
  */
-function formatDateTime(dateStr: string | null): string {
-  if (!dateStr) return '暂无';
+function formatDateTime(dateStr: string | null, t: ReturnType<typeof useTranslations>): string {
+  if (!dateStr) return t('time.none');
   
   try {
     return formatDate(dateStr, {
@@ -138,7 +139,7 @@ function formatDateTime(dateStr: string | null): string {
       minute: '2-digit',
     });
   } catch {
-    return '暂无';
+    return t('time.none');
   }
 }
 
@@ -148,13 +149,13 @@ function formatDateTime(dateStr: string | null): string {
  * @param dateStr - ISO 日期字符串或 null
  * @returns 相对时间字符串
  */
-function formatRelative(dateStr: string | null): string {
-  if (!dateStr) return '暂无记录';
+function formatRelative(dateStr: string | null, t: ReturnType<typeof useTranslations>): string {
+  if (!dateStr) return t('time.noRecord');
   
   try {
     return formatRelativeTime(dateStr);
   } catch {
-    return '暂无记录';
+    return t('time.noRecord');
   }
 }
 
@@ -164,26 +165,26 @@ function formatRelative(dateStr: string | null): string {
  * @param dateStr - ISO 日期字符串或 null
  * @returns 距离时间字符串
  */
-function formatTimeUntil(dateStr: string | null): string {
-  if (!dateStr) return '未计划';
+function formatTimeUntil(dateStr: string | null, t: ReturnType<typeof useTranslations>): string {
+  if (!dateStr) return t('time.unplanned');
   
   try {
     const targetDate = new Date(dateStr);
     const now = new Date();
     const diff = targetDate.getTime() - now.getTime();
     
-    if (diff <= 0) return '即将执行';
+    if (diff <= 0) return t('time.imminent');
     
     const minutes = Math.floor(diff / (1000 * 60));
     const hours = Math.floor(minutes / 60);
     const days = Math.floor(hours / 24);
     
-    if (days > 0) return `${days} 天后`;
-    if (hours > 0) return `${hours} 小时后`;
-    if (minutes > 0) return `${minutes} 分钟后`;
-    return '即将执行';
+    if (days > 0) return t('time.inDays', { count: days });
+    if (hours > 0) return t('time.inHours', { count: hours });
+    if (minutes > 0) return t('time.inMinutes', { count: minutes });
+    return t('time.imminent');
   } catch {
-    return '未计划';
+    return t('time.unplanned');
   }
 }
 
@@ -243,6 +244,8 @@ export function EnhancedStatsCards({
   isLoading,
   className,
 }: EnhancedStatsCardsProps) {
+  const t = useTranslations('backup');
+
   // 如果正在加载，显示骨架屏
   if (isLoading) {
     return (
@@ -258,47 +261,47 @@ export function EnhancedStatsCards({
   const cards = [
     {
       id: 'plans',
-      title: '备份计划',
+      title: t('statsCards.plans'),
       value: stats?.activePlans ?? 0,
       displayValue: `${stats?.activePlans ?? 0} / ${stats?.totalPlans ?? 0}`,
-      description: '活跃 / 总数',
+      description: t('statsCards.activeTotalDesc'),
       icon: Database,
       color: 'text-blue-500',
       bgColor: 'bg-blue-500/10',
-      tooltip: `共 ${stats?.totalPlans ?? 0} 个备份计划，其中 ${stats?.activePlans ?? 0} 个处于活跃状态`,
+      tooltip: t('stats.plansTooltip', { total: stats?.totalPlans ?? 0, active: stats?.activePlans ?? 0 }),
     },
     {
       id: 'nextBackup',
-      title: '下次备份',
-      value: null, // 不使用数字动画
-      displayValue: formatTimeUntil(stats?.nextScheduledBackup ?? null),
-      description: formatDateTime(stats?.nextScheduledBackup ?? null),
+      title: t('statsCards.nextBackup'),
+      value: null,
+      displayValue: formatTimeUntil(stats?.nextScheduledBackup ?? null, t),
+      description: formatDateTime(stats?.nextScheduledBackup ?? null, t),
       icon: Calendar,
       color: 'text-indigo-500',
       bgColor: 'bg-indigo-500/10',
       tooltip: stats?.nextScheduledBackup
-        ? `下次计划备份时间：${formatDateTime(stats.nextScheduledBackup)}`
-        : '当前没有计划中的备份任务',
+        ? t('stats.nextBackupTooltip', { time: formatDateTime(stats.nextScheduledBackup, t) })
+        : t('stats.nextBackupNone'),
     },
     {
       id: 'lastBackup',
-      title: '最近备份',
-      value: null, // 不使用数字动画
-      displayValue: formatRelative(stats?.lastBackupTime ?? null),
-      description: formatDateTime(stats?.lastBackupTime ?? null),
+      title: t('statsCards.lastBackup'),
+      value: null,
+      displayValue: formatRelative(stats?.lastBackupTime ?? null, t),
+      description: formatDateTime(stats?.lastBackupTime ?? null, t),
       icon: Clock,
       color: 'text-cyan-500',
       bgColor: 'bg-cyan-500/10',
       tooltip: stats?.lastBackupTime
-        ? `最近一次备份完成于：${formatDateTime(stats.lastBackupTime)}`
-        : '尚未执行过备份任务',
+        ? t('stats.lastBackupTooltip', { time: formatDateTime(stats.lastBackupTime, t) })
+        : t('stats.lastBackupNone'),
     },
     {
       id: 'successRate',
-      title: '成功率',
+      title: t('statsCards.successRate'),
       value: stats?.successRate ?? 0,
       displayValue: formatSuccessRate(stats?.successRate ?? 0),
-      description: `${stats?.successfulBackups ?? 0} 成功 / ${stats?.failedBackups ?? 0} 失败`,
+      description: t('stats.successRateDesc', { success: stats?.successfulBackups ?? 0, failed: stats?.failedBackups ?? 0 }),
       icon: TrendingUp,
       color: getSuccessRateColor(stats?.successRate ?? 0),
       bgColor: stats?.successRate && stats.successRate >= 90
@@ -306,32 +309,32 @@ export function EnhancedStatsCards({
         : stats?.successRate && stats.successRate >= 70
           ? 'bg-yellow-500/10'
           : 'bg-red-500/10',
-      tooltip: `备份成功率：${formatSuccessRate(stats?.successRate ?? 0)}（${stats?.successfulBackups ?? 0} 次成功，${stats?.failedBackups ?? 0} 次失败，共 ${stats?.totalBackups ?? 0} 次）`,
+      tooltip: t('stats.successRateTooltip', { rate: formatSuccessRate(stats?.successRate ?? 0), success: stats?.successfulBackups ?? 0, failed: stats?.failedBackups ?? 0, total: stats?.totalBackups ?? 0 }),
       useAnimation: true,
       formatter: (v: number) => formatSuccessRate(v),
     },
     {
       id: 'totalBackups',
-      title: '备份总数',
+      title: t('statsCards.totalBackups'),
       value: stats?.totalBackups ?? 0,
       displayValue: (stats?.totalBackups ?? 0).toString(),
-      description: '历史备份次数',
+      description: t('statsCards.historyCount'),
       icon: CheckCircle,
       color: 'text-green-500',
       bgColor: 'bg-green-500/10',
-      tooltip: `已完成 ${stats?.totalBackups ?? 0} 次备份任务`,
+      tooltip: t('stats.totalBackupsTooltip', { count: stats?.totalBackups ?? 0 }),
       useAnimation: true,
     },
     {
       id: 'storage',
-      title: '存储空间',
+      title: t('statsCards.storage'),
       value: stats?.storageUsed ?? 0,
       displayValue: formatStorageSize(stats?.storageUsed ?? 0),
-      description: `可用 ${formatStorageSize(stats?.storageAvailable ?? 0)}`,
+      description: t('statsCards.availableStorage', { size: formatStorageSize(stats?.storageAvailable ?? 0) }),
       icon: HardDrive,
       color: getStorageColor(stats?.storageUsed ?? 0, stats?.storageAvailable ?? 0),
       bgColor: 'bg-purple-500/10',
-      tooltip: `已使用：${formatStorageSize(stats?.storageUsed ?? 0)}，可用：${formatStorageSize(stats?.storageAvailable ?? 0)}`,
+      tooltip: t('stats.storageTooltip', { used: formatStorageSize(stats?.storageUsed ?? 0), available: formatStorageSize(stats?.storageAvailable ?? 0) }),
       useAnimation: true,
       formatter: (v: number) => formatStorageSize(v),
     },

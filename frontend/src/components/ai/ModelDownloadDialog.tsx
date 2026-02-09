@@ -27,6 +27,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { useModelStatus, useDownloadSingleModel, useAllModelsDownloadProgress, useResetDownloadProgress } from '@/hooks/useAI';
+import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 
 interface ModelDownloadDialogProps {
@@ -35,18 +36,19 @@ interface ModelDownloadDialogProps {
 }
 
 /**
- * 模型信息配置
+ * 模型信息配置（使用翻译键）
  * key: 用于 API 调用的键名（camelCase）
  * statusKey: 后端返回的状态键名（PascalCase）
  */
 const MODEL_INFO = [
-  { key: 'faceDetection', statusKey: 'FaceDetection', label: '人脸检测', description: 'YOLOv8-face 模型' },
-  { key: 'faceRecognition', statusKey: 'FaceRecognition', label: '人脸识别', description: 'ArcFace 模型' },
-  { key: 'clipImage', statusKey: 'ClipImage', label: '图像编码', description: 'CLIP 图像编码器' },
-  { key: 'clipText', statusKey: 'ClipText', label: '文本编码', description: 'CLIP 文本编码器' },
+  { key: 'faceDetection', statusKey: 'FaceDetection', labelKey: 'model.faceDetection', descKey: 'model.faceDetectionDesc' },
+  { key: 'faceRecognition', statusKey: 'FaceRecognition', labelKey: 'model.faceRecognition', descKey: 'model.faceRecognitionDesc' },
+  { key: 'clipImage', statusKey: 'ClipImage', labelKey: 'model.clipImage', descKey: 'model.clipImageDesc' },
+  { key: 'clipText', statusKey: 'ClipText', labelKey: 'model.clipText', descKey: 'model.clipTextDesc' },
 ];
 
 export function ModelDownloadDialog({ open, onOpenChange }: ModelDownloadDialogProps) {
+  const t = useTranslations('ai');
   const { data: modelStatus, refetch: refetchStatus } = useModelStatus();
   const downloadSingleModel = useDownloadSingleModel();
   const resetDownload = useResetDownloadProgress();
@@ -78,7 +80,7 @@ export function ModelDownloadDialog({ open, onOpenChange }: ModelDownloadDialogP
       refetchProgress();
     } catch (error) {
       console.error('下载失败:', error);
-      toast.error('下载请求失败');
+      toast.error(t('messages.downloadFailed'));
     }
   };
 
@@ -86,11 +88,11 @@ export function ModelDownloadDialog({ open, onOpenChange }: ModelDownloadDialogP
   const handleReset = async () => {
     try {
       await resetDownload.mutateAsync();
-      toast.success('下载状态已重置');
+      toast.success(t('messages.downloadResetSuccess'));
       refetchProgress();
     } catch (error) {
       console.error('重置失败:', error);
-      toast.error('重置失败');
+      toast.error(t('messages.downloadResetFailed'));
     }
   };
 
@@ -117,10 +119,10 @@ export function ModelDownloadDialog({ open, onOpenChange }: ModelDownloadDialogP
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Brain className="h-5 w-5 text-primary" />
-            AI 模型配置
+            {t('model.dialogTitle')}
           </DialogTitle>
           <DialogDescription>
-            AI 智能相册需要下载模型文件才能使用人脸识别和语义搜索功能
+            {t('model.dialogDesc')}
           </DialogDescription>
         </DialogHeader>
 
@@ -129,14 +131,14 @@ export function ModelDownloadDialog({ open, onOpenChange }: ModelDownloadDialogP
           {modelStatus?.modelsPath && (
             <div className="flex items-center gap-2 p-3 rounded-lg bg-muted text-sm">
               <FolderOpen className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-              <span className="text-muted-foreground">模型目录：</span>
+              <span className="text-muted-foreground">{t('model.modelDir')}</span>
               <span className="truncate">{modelStatus.modelsPath}</span>
             </div>
           )}
 
           {/* 模型列表 - 每个模型单独显示状态和下载按钮 */}
           <div className="space-y-3">
-            <h4 className="text-sm font-medium">模型状态</h4>
+            <h4 className="text-sm font-medium">{t('model.modelStatusTitle')}</h4>
             {MODEL_INFO.map((model) => {
               // 检查模型是否已加载（同时检查 PascalCase 和 camelCase）
               const models = modelStatus?.models as Record<string, boolean> | undefined;
@@ -151,24 +153,24 @@ export function ModelDownloadDialog({ open, onOpenChange }: ModelDownloadDialogP
                   {/* 模型信息和状态 */}
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-sm font-medium">{model.label}</p>
-                      <p className="text-xs text-muted-foreground">{model.description}</p>
+                      <p className="text-sm font-medium">{t(model.labelKey)}</p>
+                      <p className="text-xs text-muted-foreground">{t(model.descKey)}</p>
                     </div>
                     <div className="flex items-center gap-2">
                       {isLoaded ? (
                         <span className="flex items-center text-xs text-green-500 bg-green-500/10 px-2 py-1 rounded-full">
                           <CheckCircle2 className="w-3 h-3 mr-1" />
-                          已加载
+                          {t('status.loaded')}
                         </span>
                       ) : isDownloading ? (
                         <span className="flex items-center text-xs text-blue-500 bg-blue-500/10 px-2 py-1 rounded-full">
                           <Loader2 className="w-3 h-3 mr-1 animate-spin" />
-                          下载中
+                          {t('status.downloading')}
                         </span>
                       ) : hasError ? (
                         <span className="flex items-center text-xs text-red-500 bg-red-500/10 px-2 py-1 rounded-full">
                           <AlertCircle className="w-3 h-3 mr-1" />
-                          失败
+                          {t('status.failed')}
                         </span>
                       ) : (
                         <Button
@@ -179,7 +181,7 @@ export function ModelDownloadDialog({ open, onOpenChange }: ModelDownloadDialogP
                           className="h-7 text-xs"
                         >
                           <Download className="w-3 h-3 mr-1" />
-                          下载
+                          {t('model.download')}
                         </Button>
                       )}
                     </div>
@@ -200,7 +202,7 @@ export function ModelDownloadDialog({ open, onOpenChange }: ModelDownloadDialogP
                               ? 'bg-blue-500/10 text-blue-500' 
                               : 'bg-orange-500/10 text-orange-500'
                           }`}>
-                            {progress.currentSourceIndex === 1 ? '主源' : `备选源`}
+                            {progress.currentSourceIndex === 1 ? t('model.primarySource') : t('model.alternateSource')}
                           </span>
                           <a 
                             href={progress.downloadUrl} 
@@ -231,7 +233,7 @@ export function ModelDownloadDialog({ open, onOpenChange }: ModelDownloadDialogP
             <Alert className="border-green-500 bg-green-50 dark:bg-green-950">
               <CheckCircle2 className="h-4 w-4 text-green-500" />
               <AlertDescription className="text-green-700 dark:text-green-300">
-                所有模型已加载完成，可以使用 AI 功能了！
+                {t('messages.allModelsLoaded')}
               </AlertDescription>
             </Alert>
           )}
@@ -241,7 +243,7 @@ export function ModelDownloadDialog({ open, onOpenChange }: ModelDownloadDialogP
             <Alert>
               <AlertCircle className="h-4 w-4" />
               <AlertDescription>
-                点击每个模型的"下载"按钮单独下载，支持同时下载多个模型。
+                {t('messages.downloadHint')}
               </AlertDescription>
             </Alert>
           )}
@@ -250,7 +252,7 @@ export function ModelDownloadDialog({ open, onOpenChange }: ModelDownloadDialogP
         <DialogFooter className="flex-col sm:flex-row gap-2">
           {allLoaded ? (
             <Button onClick={() => onOpenChange(false)}>
-              开始使用
+              {t('actions.startUse')}
             </Button>
           ) : (
             <>
@@ -265,10 +267,10 @@ export function ModelDownloadDialog({ open, onOpenChange }: ModelDownloadDialogP
                 ) : (
                   <RotateCcw className="mr-2 h-4 w-4" />
                 )}
-                重置状态
+                {t('actions.resetStatus')}
               </Button>
               <Button variant="outline" onClick={() => onOpenChange(false)}>
-                稍后再说
+                {t('actions.laterOn')}
               </Button>
             </>
           )}

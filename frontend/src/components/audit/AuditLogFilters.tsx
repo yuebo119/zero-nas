@@ -6,10 +6,9 @@
  */
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { format } from 'date-fns';
-import { zhCN } from 'date-fns/locale';
 import { CalendarIcon, Search, X } from 'lucide-react';
-// Filter 已移除，未使用
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -49,6 +48,8 @@ export function AuditLogFilters({
   entityTypes = [],
   isLoading,
 }: AuditLogFiltersProps) {
+  const t = useTranslations('audit.filters');
+
   const [search, setSearch] = useState(filters.search || '');
   const [startDate, setStartDate] = useState<Date | undefined>(
     filters.startTime ? new Date(filters.startTime) : undefined
@@ -122,7 +123,7 @@ export function AuditLogFilters({
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="搜索日志详情..."
+            placeholder={t('searchPlaceholder')}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
@@ -130,7 +131,7 @@ export function AuditLogFilters({
           />
         </div>
         <Button onClick={handleSearch} disabled={isLoading}>
-          搜索
+          {t('search')}
         </Button>
       </div>
 
@@ -138,7 +139,7 @@ export function AuditLogFilters({
       <div className="flex flex-wrap items-end gap-4">
         {/* 操作类型 */}
         <div className="space-y-1.5">
-          <Label className="text-xs text-muted-foreground">操作类型</Label>
+          <Label className="text-xs text-muted-foreground">{t('actionType')}</Label>
           <Select
             value={filters.action || 'all'}
             onValueChange={(value) =>
@@ -150,10 +151,10 @@ export function AuditLogFilters({
             }
           >
             <SelectTrigger className="w-[180px]">
-              <SelectValue placeholder="全部操作" />
+              <SelectValue placeholder={t('allActions')} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">全部操作</SelectItem>
+              <SelectItem value="all">{t('allActions')}</SelectItem>
               {Object.entries(groupedActionTypes).map(([category, types]) => (
                 <div key={category}>
                   <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground">
@@ -172,7 +173,7 @@ export function AuditLogFilters({
 
         {/* 实体类型 */}
         <div className="space-y-1.5">
-          <Label className="text-xs text-muted-foreground">对象类型</Label>
+          <Label className="text-xs text-muted-foreground">{t('entityType')}</Label>
           <Select
             value={filters.entityType || 'all'}
             onValueChange={(value) =>
@@ -184,10 +185,10 @@ export function AuditLogFilters({
             }
           >
             <SelectTrigger className="w-[140px]">
-              <SelectValue placeholder="全部类型" />
+              <SelectValue placeholder={t('allTypes')} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">全部类型</SelectItem>
+              <SelectItem value="all">{t('allTypes')}</SelectItem>
               {entityTypes.map((type) => (
                 <SelectItem key={type} value={type}>
                   {type}
@@ -199,7 +200,7 @@ export function AuditLogFilters({
 
         {/* 开始日期 */}
         <div className="space-y-1.5">
-          <Label className="text-xs text-muted-foreground">开始日期</Label>
+          <Label className="text-xs text-muted-foreground">{t('startDate')}</Label>
           <Popover>
             <PopoverTrigger asChild>
               <Button
@@ -210,7 +211,7 @@ export function AuditLogFilters({
                 )}
               >
                 <CalendarIcon className="mr-2 h-4 w-4" />
-                {startDate ? format(startDate, 'yyyy-MM-dd') : '选择日期'}
+                {startDate ? format(startDate, 'yyyy-MM-dd') : t('selectDate')}
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0" align="start">
@@ -218,7 +219,6 @@ export function AuditLogFilters({
                 mode="single"
                 selected={startDate}
                 onSelect={(date) => handleDateChange('start', date)}
-                locale={zhCN}
                 initialFocus
               />
             </PopoverContent>
@@ -227,7 +227,7 @@ export function AuditLogFilters({
 
         {/* 结束日期 */}
         <div className="space-y-1.5">
-          <Label className="text-xs text-muted-foreground">结束日期</Label>
+          <Label className="text-xs text-muted-foreground">{t('endDate')}</Label>
           <Popover>
             <PopoverTrigger asChild>
               <Button
@@ -238,7 +238,7 @@ export function AuditLogFilters({
                 )}
               >
                 <CalendarIcon className="mr-2 h-4 w-4" />
-                {endDate ? format(endDate, 'yyyy-MM-dd') : '选择日期'}
+                {endDate ? format(endDate, 'yyyy-MM-dd') : t('selectDate')}
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0" align="start">
@@ -246,7 +246,6 @@ export function AuditLogFilters({
                 mode="single"
                 selected={endDate}
                 onSelect={(date) => handleDateChange('end', date)}
-                locale={zhCN}
                 initialFocus
               />
             </PopoverContent>
@@ -263,7 +262,7 @@ export function AuditLogFilters({
               className="text-muted-foreground"
             >
               <X className="mr-1 h-4 w-4" />
-              清除筛选
+              {t('clearFilters')}
             </Button>
           </div>
         )}
@@ -271,4 +270,3 @@ export function AuditLogFilters({
     </div>
   );
 }
-

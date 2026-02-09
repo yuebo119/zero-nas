@@ -5,6 +5,7 @@
  * 现代化设计，实时显示下载统计
  */
 
+import { useTranslations } from 'next-intl';
 import { Download, CheckCircle, Pause, Activity, HardDrive, TrendingUp } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
@@ -32,9 +33,11 @@ function formatSpeed(bytesPerSecond: number): string {
 }
 
 export function DownloadStatsCards({ stats, isLoading }: DownloadStatsCardsProps) {
+  const t = useTranslations('download.stats');
+
   const cards = [
     {
-      title: '下载中',
+      title: t('downloading'),
       value: stats?.activeDownloads ?? 0,
       icon: Download,
       color: 'text-blue-500',
@@ -43,7 +46,7 @@ export function DownloadStatsCards({ stats, isLoading }: DownloadStatsCardsProps
       pulse: (stats?.activeDownloads ?? 0) > 0,
     },
     {
-      title: '已完成',
+      title: t('completed'),
       value: stats?.completedDownloads ?? 0,
       icon: CheckCircle,
       color: 'text-green-500',
@@ -52,7 +55,7 @@ export function DownloadStatsCards({ stats, isLoading }: DownloadStatsCardsProps
       pulse: false,
     },
     {
-      title: '已暂停',
+      title: t('paused'),
       value: stats?.pausedDownloads ?? 0,
       icon: Pause,
       color: 'text-yellow-500',
@@ -61,7 +64,7 @@ export function DownloadStatsCards({ stats, isLoading }: DownloadStatsCardsProps
       pulse: false,
     },
     {
-      title: '当前速度',
+      title: t('currentSpeed'),
       value: formatSpeed(stats?.currentSpeed ?? 0),
       icon: Activity,
       color: 'text-purple-500',
@@ -71,7 +74,7 @@ export function DownloadStatsCards({ stats, isLoading }: DownloadStatsCardsProps
       pulse: (stats?.currentSpeed ?? 0) > 0,
     },
     {
-      title: '总下载量',
+      title: t('totalDownloaded'),
       value: formatBytes(stats?.totalDownloadedBytes ?? 0),
       icon: HardDrive,
       color: 'text-cyan-500',
@@ -81,7 +84,7 @@ export function DownloadStatsCards({ stats, isLoading }: DownloadStatsCardsProps
       pulse: false,
     },
     {
-      title: '任务总数',
+      title: t('totalTasks'),
       value: stats?.totalDownloads ?? 0,
       icon: TrendingUp,
       color: 'text-orange-500',

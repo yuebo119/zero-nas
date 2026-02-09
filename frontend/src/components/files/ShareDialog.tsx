@@ -7,6 +7,7 @@
  */
 
 import { useState, useCallback } from "react";
+import { useTranslations } from "next-intl";
 import {
   Dialog,
   DialogContent,
@@ -32,6 +33,9 @@ interface ShareDialogProps {
 }
 
 export function ShareDialog({ open, onClose, files, file }: ShareDialogProps) {
+  const t = useTranslations('files.share');
+  const tc = useTranslations('common');
+
   // 兼容旧版单文件属性
   const filesToShare = files.length > 0 ? files : (file ? [file] : []);
   
@@ -90,9 +94,9 @@ export function ShareDialog({ open, onClose, files, file }: ShareDialogProps) {
 
       setShareResult(result);
     } catch (error) {
-      console.error("创建分享链接失败:", error);
+      console.error(t('createFailed'), error);
     }
-  }, [filesToShare, password, expiresIn, maxDownloads, createShare, createBatchShare]);
+  }, [filesToShare, password, expiresIn, maxDownloads, createShare, createBatchShare, t]);
 
   // 复制链接
   const handleCopyLink = useCallback(async () => {
@@ -114,10 +118,10 @@ export function ShareDialog({ open, onClose, files, file }: ShareDialogProps) {
 
   // 获取标题
   const getTitle = useCallback(() => {
-    if (shareResult) return "分享链接已创建";
-    if (filesToShare.length === 1) return `分享 "${filesToShare[0].name}"`;
-    return `分享 ${filesToShare.length} 个文件`;
-  }, [shareResult, filesToShare]);
+    if (shareResult) return t('linkCreated');
+    if (filesToShare.length === 1) return t('shareSingle', { name: filesToShare[0].name });
+    return t('shareMultiple', { count: filesToShare.length });
+  }, [shareResult, filesToShare, t]);
 
   if (filesToShare.length === 0) return null;
 
@@ -145,31 +149,31 @@ export function ShareDialog({ open, onClose, files, file }: ShareDialogProps) {
                 onClick={handleCopyLink}
                 variant={copied ? "default" : "outline"}
               >
-                {copied ? "已复制" : "复制"}
+                {copied ? t('copied') : t('copy')}
               </Button>
             </div>
 
             {filesToShare.length > 1 && (
               <p className="text-sm text-muted-foreground">
-                📦 包含 {filesToShare.length} 个文件，下载时将打包为 ZIP
+                📦 {t('zipHint', { count: filesToShare.length })}
               </p>
             )}
 
             {shareResult.hasPassword && (
               <p className="text-sm text-muted-foreground">
-                🔒 访问密码: {password}
+                🔒 {t('passwordHint', { password })}
               </p>
             )}
 
             {shareResult.expiresAt && (
               <p className="text-sm text-muted-foreground">
-                ⏰ 过期时间: {new Date(shareResult.expiresAt).toLocaleString()}
+                ⏰ {t('expiresAt', { time: new Date(shareResult.expiresAt).toLocaleString() })}
               </p>
             )}
 
             {shareResult.maxDownloads && (
               <p className="text-sm text-muted-foreground">
-                📥 最大下载次数: {shareResult.maxDownloads}
+                📥 {t('maxDownloads', { count: shareResult.maxDownloads })}
               </p>
             )}
           </div>
@@ -179,38 +183,38 @@ export function ShareDialog({ open, onClose, files, file }: ShareDialogProps) {
             {/* 多文件提示 */}
             {filesToShare.length > 1 && (
               <div className="p-3 bg-muted rounded-lg text-sm">
-                <p className="font-medium mb-1">将分享 {filesToShare.length} 个文件：</p>
+                <p className="font-medium mb-1">{t('willShareCount', { count: filesToShare.length })}</p>
                 <ul className="text-muted-foreground space-y-0.5 max-h-24 overflow-auto">
                   {filesToShare.slice(0, 5).map(f => (
                     <li key={f.id} className="truncate">• {f.name}</li>
                   ))}
                   {filesToShare.length > 5 && (
-                    <li className="text-muted-foreground">... 还有 {filesToShare.length - 5} 个文件</li>
+                    <li className="text-muted-foreground">{t('moreFiles', { count: filesToShare.length - 5 })}</li>
                   )}
                 </ul>
                 <p className="mt-2 text-xs text-muted-foreground">
-                  下载时将自动打包为 ZIP 文件
+                  {t('autoZipHint')}
                 </p>
               </div>
             )}
 
             <div className="space-y-2">
-              <Label htmlFor="password">访问密码（可选）</Label>
+              <Label htmlFor="password">{t('passwordLabel')}</Label>
               <Input
                 id="password"
                 type="password"
-                placeholder="留空则无需密码"
+                placeholder={t('passwordPlaceholder')}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="expiresIn">有效期（天）</Label>
+              <Label htmlFor="expiresIn">{t('expiresInLabel')}</Label>
               <Input
                 id="expiresIn"
                 type="number"
-                placeholder="留空则永久有效"
+                placeholder={t('expiresInPlaceholder')}
                 value={expiresIn}
                 onChange={(e) => setExpiresIn(e.target.value)}
                 min="1"
@@ -218,11 +222,11 @@ export function ShareDialog({ open, onClose, files, file }: ShareDialogProps) {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="maxDownloads">最大下载次数（可选）</Label>
+              <Label htmlFor="maxDownloads">{t('maxDownloadsLabel')}</Label>
               <Input
                 id="maxDownloads"
                 type="number"
-                placeholder="留空则不限制"
+                placeholder={t('maxDownloadsPlaceholder')}
                 value={maxDownloads}
                 onChange={(e) => setMaxDownloads(e.target.value)}
                 min="1"
@@ -233,17 +237,17 @@ export function ShareDialog({ open, onClose, files, file }: ShareDialogProps) {
 
         <DialogFooter>
           {shareResult ? (
-            <Button onClick={handleClose}>完成</Button>
+            <Button onClick={handleClose}>{t('done')}</Button>
           ) : (
             <>
               <Button variant="outline" onClick={handleClose}>
-                取消
+                {tc('actions.cancel')}
               </Button>
               <Button
                 onClick={handleCreateShare}
                 disabled={isPending}
               >
-                {isPending ? "创建中..." : "创建分享链接"}
+                {isPending ? t('creating') : t('createLink')}
               </Button>
             </>
           )}

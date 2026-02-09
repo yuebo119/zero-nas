@@ -201,3 +201,51 @@ export type {
   UseLazyImagesOptions,
   LazyImageState,
 } from './useLazyImage';
+
+// 权限管理相关 Hooks
+export {
+  usePermissions,
+  useRoles,
+  useCheckPermission,
+  useFilePermissions,
+  useUserManagementPermissions,
+  useSettingsPermissions,
+  useBackupPermissions,
+  useAuditPermissions,
+  useDockerPermissions,
+  useAIAlbumPermissions,
+  useDownloadPermissions,
+  useSharePermissions,
+  permissionKeys,
+} from './usePermissions';
+
+// 配额管理相关 Hooks
+export {
+  useQuota,
+  usePreCheckUpload,
+  useBatchPreCheckUpload,
+  useStorageTrend,
+  useSystemQuotaStats,
+  useUpdateUserQuota,
+  useRecalculateUserStorage,
+  formatStorageSize,
+  parseStorageSize,
+  getQuotaStatusColor,
+  getQuotaStatusBgColor,
+  getQuotaStatusLabel,
+  quotaKeys,
+} from './useQuota';
+
+// 文件夹权限管理相关 Hooks
+export {
+  useFolderPermissions,
+  useSetFolderPermission,
+  useRemoveFolderPermission,
+  useBatchSetFolderPermissions,
+  useCheckFolderPermission,
+  useFolderPermissionManager,
+  getPermissionDisplayName,
+  getPermissionLevel,
+  permissionLevelOptions,
+  folderPermissionKeys,
+} from './useFolderPermissions';

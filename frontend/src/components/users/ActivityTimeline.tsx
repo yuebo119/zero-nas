@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { motion } from 'framer-motion';
 import {
   LogIn,
@@ -51,55 +52,10 @@ function getActivityIcon(action: string) {
 }
 
 /**
- * 获取活动描述
- */
-function getActivityDescription(activity: ActivityLogItem): string {
-  const actionMap: Record<string, string> = {
-    login: '登录系统',
-    logout: '退出系统',
-    upload: '上传文件',
-    download: '下载文件',
-    delete: '删除文件',
-    edit: '编辑文件',
-    share: '分享文件',
-    failed_login: '登录失败',
-  };
-  return actionMap[activity.action.toLowerCase()] || activity.action;
-}
-
-/**
  * 检查是否为异常活动
  */
 function isAbnormalActivity(activity: ActivityLogItem): boolean {
   return activity.action.toLowerCase().includes('failed');
-}
-
-/**
- * 格式化时间
- */
-function formatTime(dateString: string): string {
-  const date = new Date(dateString);
-  const now = new Date();
-  const diff = now.getTime() - date.getTime();
-  
-  // 小于 1 分钟
-  if (diff < 60 * 1000) {
-    return '刚刚';
-  }
-  // 小于 1 小时
-  if (diff < 60 * 60 * 1000) {
-    return `${Math.floor(diff / (60 * 1000))} 分钟前`;
-  }
-  // 小于 24 小时
-  if (diff < 24 * 60 * 60 * 1000) {
-    return `${Math.floor(diff / (60 * 60 * 1000))} 小时前`;
-  }
-  // 小于 7 天
-  if (diff < 7 * 24 * 60 * 60 * 1000) {
-    return `${Math.floor(diff / (24 * 60 * 60 * 1000))} 天前`;
-  }
-  // 其他
-  return date.toLocaleDateString('zh-CN');
 }
 
 /**
@@ -128,12 +84,57 @@ export function ActivityTimeline({
   onLoadMore,
   className,
 }: ActivityTimelineProps) {
+  const t = useTranslations('users');
+
+  /**
+   * 获取活动描述（使用翻译）
+   */
+  const getActivityDescription = (activity: ActivityLogItem): string => {
+    const actionKey = activity.action.toLowerCase().replace('_', '');
+    const keyMap: Record<string, string> = {
+      login: 'activity.login',
+      logout: 'activity.logout',
+      upload: 'activity.upload',
+      download: 'activity.download',
+      delete: 'activity.delete',
+      edit: 'activity.edit',
+      share: 'activity.share',
+      failed_login: 'activity.failedLogin',
+      failedlogin: 'activity.failedLogin',
+    };
+    const key = keyMap[activity.action.toLowerCase()] || keyMap[actionKey];
+    return key ? t(key) : activity.action;
+  };
+
+  /**
+   * 格式化时间（使用翻译）
+   */
+  const formatTime = (dateString: string): string => {
+    const date = new Date(dateString);
+    const now = new Date();
+    const diff = now.getTime() - date.getTime();
+    
+    if (diff < 60 * 1000) {
+      return t('activity.justNow');
+    }
+    if (diff < 60 * 60 * 1000) {
+      return t('activity.minutesAgo', { count: Math.floor(diff / (60 * 1000)) });
+    }
+    if (diff < 24 * 60 * 60 * 1000) {
+      return t('activity.hoursAgo', { count: Math.floor(diff / (60 * 60 * 1000)) });
+    }
+    if (diff < 7 * 24 * 60 * 60 * 1000) {
+      return t('activity.daysAgo', { count: Math.floor(diff / (24 * 60 * 60 * 1000)) });
+    }
+    return date.toLocaleDateString();
+  };
+
   // 空状态
   if (!isLoading && activities.length === 0) {
     return (
       <div className={cn('text-center py-8', className)}>
         <Activity className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
-        <p className="text-sm text-muted-foreground">暂无活动记录</p>
+        <p className="text-sm text-muted-foreground">{t('activity.noRecords')}</p>
       </div>
     );
   }
@@ -224,7 +225,7 @@ export function ActivityTimeline({
       {hasMore && !isLoading && onLoadMore && (
         <div className="text-center">
           <Button variant="ghost" size="sm" onClick={onLoadMore}>
-            加载更多
+            {t('activity.loadMore')}
           </Button>
         </div>
       )}

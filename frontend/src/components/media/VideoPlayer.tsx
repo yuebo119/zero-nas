@@ -44,6 +44,8 @@ function formatTime(seconds: number): string {
 
 /**
  * 视频播放器组件
+ * 注意：该组件主要是媒体播放器 UI，硬编码文本极少，
+ * 时间格式化使用纯数字格式，无需国际化。
  */
 export function VideoPlayer({ video, isOpen, onClose }: VideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);

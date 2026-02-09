@@ -11,6 +11,7 @@
  */
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useTranslations } from 'next-intl';
 import { Loader2, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -59,6 +60,9 @@ export function NewFirewallRuleDialog({
   isSubmitting,
   editRule,
 }: NewFirewallRuleDialogProps) {
+  const t = useTranslations('security.newRule');
+  const tCommon = useTranslations('common.actions');
+
   const [name, setName] = useState('');
   const [type, setType] = useState<FirewallRuleType>('Block');
   const [ipAddress, setIpAddress] = useState('');
@@ -95,20 +99,20 @@ export function NewFirewallRuleDialog({
     const newErrors: FormErrors = { ...errors };
     switch (field) {
       case 'name':
-        if (!value.trim()) newErrors.name = '规则名称不能为空';
+        if (!value.trim()) newErrors.name = t('ruleNameRequired');
         else delete newErrors.name;
         break;
       case 'ipAddress':
-        if (!isValidIPAddress(value)) newErrors.ipAddress = 'IP 地址格式无效';
+        if (!isValidIPAddress(value)) newErrors.ipAddress = t('ipAddressInvalid');
         else delete newErrors.ipAddress;
         break;
       case 'ipRange':
-        if (value && !isValidCIDR(value)) newErrors.ipRange = 'CIDR 格式无效';
+        if (value && !isValidCIDR(value)) newErrors.ipRange = t('ipRangeInvalid');
         else delete newErrors.ipRange;
         break;
     }
     setErrors(newErrors);
-  }, [errors]);
+  }, [errors, t]);
 
   const handleBlur = useCallback((field: string) => {
     setTouched(prev => ({ ...prev, [field]: true }));
@@ -150,16 +154,16 @@ export function NewFirewallRuleDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{editRule ? '编辑防火墙规则' : '新建防火墙规则'}</DialogTitle>
-          <DialogDescription>配置 IP 地址的访问权限</DialogDescription>
+          <DialogTitle>{editRule ? t('editTitle') : t('createTitle')}</DialogTitle>
+          <DialogDescription>{t('description')}</DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit}>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label htmlFor="name">规则名称 <span className="text-destructive">*</span></Label>
+              <Label htmlFor="name">{t('ruleName')} <span className="text-destructive">*</span></Label>
               <Input
                 id="name"
-                placeholder="例如：阻止恶意 IP"
+                placeholder={t('ruleNamePlaceholder')}
                 value={name}
                 onChange={(e) => { setName(e.target.value); if (touched.name) validateField('name', e.target.value); }}
                 onBlur={() => handleBlur('name')}
@@ -173,20 +177,20 @@ export function NewFirewallRuleDialog({
               )}
             </div>
             <div className="space-y-2">
-              <Label>规则类型 <span className="text-destructive">*</span></Label>
+              <Label>{t('ruleType')} <span className="text-destructive">*</span></Label>
               <Select value={type} onValueChange={(v) => setType(v as FirewallRuleType)} disabled={isSubmitting}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="Block">阻止</SelectItem>
-                  <SelectItem value="Allow">允许</SelectItem>
+                  <SelectItem value="Block">{t('block')}</SelectItem>
+                  <SelectItem value="Allow">{t('allow')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="ipAddress">IP 地址 <span className="text-destructive">*</span></Label>
+              <Label htmlFor="ipAddress">{t('ipAddress')} <span className="text-destructive">*</span></Label>
               <Input
                 id="ipAddress"
-                placeholder="例如：192.168.1.100 或 *"
+                placeholder={t('ipAddressPlaceholder')}
                 value={ipAddress}
                 onChange={(e) => { setIpAddress(e.target.value); if (touched.ipAddress) validateField('ipAddress', e.target.value); }}
                 onBlur={() => handleBlur('ipAddress')}
@@ -198,14 +202,14 @@ export function NewFirewallRuleDialog({
                   <AlertCircle className="h-3 w-3" />{errors.ipAddress}
                 </p>
               ) : (
-                <p className="text-xs text-muted-foreground">使用 * 匹配所有 IP 地址</p>
+                <p className="text-xs text-muted-foreground">{t('ipAddressHint')}</p>
               )}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="ipRange">IP 范围（可选）</Label>
+              <Label htmlFor="ipRange">{t('ipRange')}</Label>
               <Input
                 id="ipRange"
-                placeholder="例如：192.168.1.0/24"
+                placeholder={t('ipRangePlaceholder')}
                 value={ipRange}
                 onChange={(e) => { setIpRange(e.target.value); if (touched.ipRange) validateField('ipRange', e.target.value); }}
                 onBlur={() => handleBlur('ipRange')}
@@ -219,10 +223,10 @@ export function NewFirewallRuleDialog({
               )}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="description">描述（可选）</Label>
+              <Label htmlFor="description">{t('descriptionLabel')}</Label>
               <Input
                 id="description"
-                placeholder="规则描述"
+                placeholder={t('descriptionPlaceholder')}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 disabled={isSubmitting}
@@ -230,9 +234,9 @@ export function NewFirewallRuleDialog({
             </div>
           </div>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>取消</Button>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSubmitting}>{tCommon('cancel')}</Button>
             <Button type="submit" disabled={!isFormValid || isSubmitting}>
-              {isSubmitting ? (<><Loader2 className="h-4 w-4 mr-2 animate-spin" />保存中...</>) : (editRule ? '保存' : '创建')}
+              {isSubmitting ? (<><Loader2 className="h-4 w-4 mr-2 animate-spin" />{t('saving')}</>) : (editRule ? t('save') : t('create'))}
             </Button>
           </DialogFooter>
         </form>

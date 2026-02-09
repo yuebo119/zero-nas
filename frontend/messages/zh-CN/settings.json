@@ -1,0 +1,205 @@
+{
+  "title": "系统设置",
+  "adminDescription": "管理系统配置和个人偏好",
+  "userDescription": "管理您的个人偏好设置",
+  "tabs": {
+    "system": {
+      "label": "系统配置",
+      "shortLabel": "系统"
+    },
+    "directories": {
+      "label": "目录配置",
+      "shortLabel": "目录"
+    },
+    "security": {
+      "label": "安全设置",
+      "shortLabel": "安全"
+    },
+    "notification": {
+      "label": "通知设置",
+      "shortLabel": "通知"
+    },
+    "preferences": {
+      "label": "个人偏好",
+      "shortLabel": "偏好"
+    }
+  },
+  "directories": {
+    "alert": "配置各模块的根目录路径。这些设置将影响对应模块的文件操作范围。",
+    "selectDirectory": "选择目录",
+    "browseDescription": "浏览并选择目录",
+    "configured": "已配置",
+    "notConfiguredMedia": "尚未配置媒体目录",
+    "goToMediaCenter": "前往媒体中心配置",
+    "goToMediaCenterToast": "请前往媒体中心页面配置媒体目录",
+    "inputPlaceholder": "点击浏览按钮选择目录...",
+    "browse": "浏览",
+    "validatePath": "验证路径",
+    "pathValid": "路径验证通过",
+    "pathInvalidOrInaccessible": "路径无效或不可访问",
+    "validationFailed": "验证失败，请检查路径是否正确",
+    "enterDirectoryPath": "请输入目录路径",
+    "items": {
+      "fileManager": {
+        "label": "文件管理根目录",
+        "description": "文件管理模块的根目录，所有文件操作都在此目录下进行"
+      },
+      "media": {
+        "label": "AI相册/媒体目录",
+        "description": "AI相册和媒体中心的扫描目录，请在媒体中心页面配置"
+      },
+      "storage": {
+        "label": "存储管理根目录",
+        "description": "存储分析模块的扫描根目录，默认为整个系统磁盘"
+      },
+      "download": {
+        "label": "下载中心目录",
+        "description": "下载任务的默认保存目录"
+      },
+      "backup": {
+        "label": "备份还原目录",
+        "description": "备份文件的默认存储目录"
+      },
+      "aiModel": {
+        "label": "AI模型目录",
+        "description": "ONNX AI模型文件存储目录，包含人脸检测、人脸识别、CLIP等模型"
+      }
+    },
+    "toast": {
+      "fileManagerSaved": "文件管理根目录已保存",
+      "storageSaved": "存储管理根目录已保存",
+      "downloadSaved": "下载中心目录已保存",
+      "backupSaved": "备份还原目录已保存",
+      "aiModelSaved": "AI模型目录已保存，重启后端服务后生效",
+      "saveFailed": "保存失败，请重试"
+    }
+  },
+  "notification": {
+    "loadFailed": "加载通知设置失败，请确保您有管理员权限",
+    "smtp": {
+      "title": "邮件服务器 (SMTP)",
+      "enableEmail": "启用邮件通知",
+      "enableDescription": "启用后，系统可以发送邮件通知，如密码重置、系统告警等",
+      "serverConfig": "服务器配置",
+      "smtpServer": "SMTP 服务器",
+      "port": "端口",
+      "username": "用户名",
+      "password": "密码",
+      "passwordPlaceholder": "留空则不修改",
+      "fromEmail": "发件人邮箱",
+      "fromName": "发件人名称",
+      "enterSmtpServer": "请输入 SMTP 服务器地址",
+      "enterFromEmail": "请输入发件人邮箱"
+    },
+    "toast": {
+      "saved": "通知设置已保存",
+      "saveFailed": "保存失败，请重试"
+    },
+    "saveButton": "保存通知设置",
+    "saving": "保存中..."
+  },
+  "security": {
+    "loadFailed": "加载安全设置失败，请确保您有管理员权限",
+    "loginProtection": {
+      "title": "登录保护",
+      "maxLoginAttempts": "最大登录尝试次数",
+      "maxLoginAttemptsHint": "连续登录失败超过此次数后，账号将被临时锁定（{min}-{max}）",
+      "lockoutDuration": "锁定时长（分钟）",
+      "lockoutDurationHint": "账号被锁定后需要等待的时间（{min}-{max} 分钟，最长 24 小时）"
+    },
+    "sessionManagement": {
+      "title": "会话管理",
+      "sessionTimeout": "会话超时时间（分钟）",
+      "sessionTimeoutHint": "用户无操作超过此时间后需要重新登录（{min}-{max} 分钟，最长 7 天）"
+    },
+    "toast": {
+      "saved": "安全设置已保存",
+      "saveFailed": "保存失败，请重试"
+    },
+    "saveButton": "保存安全设置",
+    "saving": "保存中..."
+  },
+  "system": {
+    "loadFailed": "加载系统设置失败，请确保您有管理员权限",
+    "site": {
+      "title": "站点设置",
+      "siteName": "站点名称",
+      "siteNamePlaceholder": "Nexus NAS",
+      "siteNameRequired": "站点名称不能为空",
+      "siteDescription": "站点描述",
+      "siteDescriptionPlaceholder": "现代化个人云存储系统",
+      "saveButton": "保存站点设置"
+    },
+    "registration": {
+      "title": "注册设置",
+      "allowRegistration": "允许新用户注册",
+      "description": "关闭后，新用户将无法自行注册账号，只能由管理员创建",
+      "saveButton": "保存注册设置"
+    },
+    "storage": {
+      "title": "存储设置",
+      "defaultQuota": "默认存储配额 (GB)",
+      "maxFileSize": "最大文件大小 (GB)",
+      "quotaRangeError": "配额必须在 {min}GB 到 {max}GB 之间",
+      "fileSizeRangeError": "文件大小限制必须在 {min}GB 到 {max}GB 之间",
+      "currentValue": "当前：{value}",
+      "saveButton": "保存存储设置"
+    },
+    "maintenance": {
+      "title": "维护模式",
+      "enableMaintenance": "启用维护模式",
+      "description": "启用后，普通用户将无法访问系统，只有管理员可以登录",
+      "maintenanceMessage": "维护消息",
+      "messagePlaceholder": "系统正在维护中，请稍后再试...",
+      "enableButton": "启用维护模式",
+      "saveButton": "保存维护设置"
+    },
+    "saving": "保存中...",
+    "toast": {
+      "siteSaved": "站点设置已保存",
+      "registrationSaved": "注册设置已保存",
+      "storageSaved": "存储设置已保存",
+      "maintenanceSaved": "维护设置已保存",
+      "saveFailed": "保存失败，请重试"
+    }
+  },
+  "preferences": {
+    "loadFailed": "加载偏好设置失败，请刷新页面重试",
+    "theme": {
+      "title": "主题设置",
+      "themeStyle": "主题风格",
+      "colorMode": "颜色模式",
+      "spaceos": "SpaceOS",
+      "spaceosDesc": "流体渐变深色主题",
+      "apple": "Apple",
+      "appleDesc": "macOS 风格主题",
+      "minimal": "Minimal",
+      "minimalDesc": "极简浅色主题",
+      "light": "浅色",
+      "dark": "深色",
+      "system": "跟随系统"
+    },
+    "language": {
+      "title": "语言设置",
+      "interfaceLanguage": "界面语言"
+    },
+    "notifications": {
+      "title": "通知设置",
+      "enableNotifications": "启用通知",
+      "desktopNotifications": "桌面通知",
+      "emailNotifications": "邮件通知"
+    },
+    "fileBrowsing": {
+      "title": "文件浏览",
+      "defaultView": "默认视图",
+      "listView": "列表视图",
+      "gridView": "网格视图"
+    },
+    "saveButton": "保存偏好设置",
+    "saving": "保存中...",
+    "toast": {
+      "saved": "偏好设置已保存",
+      "saveFailed": "保存失败，请重试"
+    }
+  }
+}

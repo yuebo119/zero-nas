@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { ChevronRight, ChevronLeft, Home, MoreHorizontal, Folder } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
@@ -57,14 +58,18 @@ interface BreadcrumbsProps {
  */
 export function Breadcrumbs({
   breadcrumbs,
-  rootName = '我的文件',
+  rootName,
   maxVisible = 4,
   onNavigate,
   className,
 }: BreadcrumbsProps) {
+  const t = useTranslations('common');
+  // 如果未提供 rootName，使用翻译文本
+  const displayRootName = rootName || t('nav.files');
+
   // 构建完整的面包屑项列表（包含根目录）
   const allItems: BreadcrumbItem[] = [
-    { id: null, name: rootName, path: '/' },
+    { id: null, name: displayRootName, path: '/' },
     ...breadcrumbs.map((item, index) => ({
       id: item.id,
       name: item.name,
@@ -103,7 +108,7 @@ export function Breadcrumbs({
     <TooltipProvider delayDuration={300}>
       <nav
         className={cn('flex items-center gap-1 text-sm', className)}
-        aria-label="面包屑导航"
+        aria-label={t('nav.files')}
       >
         {/* 返回上级目录按钮 */}
         <Tooltip>
@@ -114,13 +119,13 @@ export function Breadcrumbs({
               className="h-8 w-8 shrink-0"
               onClick={() => onNavigate(parentFolderId)}
               disabled={isAtRoot}
-              aria-label="返回上级目录"
+              aria-label={t('actions.goBack')}
             >
               <ChevronLeft className="h-4 w-4" />
             </Button>
           </TooltipTrigger>
           <TooltipContent side="bottom">
-            <p>{isAtRoot ? '已在根目录' : '返回上级目录'}</p>
+            <p>{isAtRoot ? t('nav.files') : t('actions.goBack')}</p>
           </TooltipContent>
         </Tooltip>
 
@@ -171,14 +176,14 @@ export function Breadcrumbs({
                                 'hover:bg-accent hover:text-accent-foreground',
                                 'text-muted-foreground'
                               )}
-                              aria-label={`展开 ${collapsedItems.length} 个隐藏的目录`}
+                              aria-label={`${collapsedItems.length}`}
                             >
                               <MoreHorizontal className="h-4 w-4" />
                             </button>
                           </DropdownMenuTrigger>
                         </TooltipTrigger>
                         <TooltipContent side="bottom">
-                          <p>点击展开 {collapsedItems.length} 个隐藏的目录</p>
+                          <p>{collapsedItems.length}</p>
                         </TooltipContent>
                       </Tooltip>
                       <DropdownMenuContent align="start" className="min-w-[200px]">
@@ -210,7 +215,7 @@ export function Breadcrumbs({
         {needsCollapse && (
           <Tooltip>
             <TooltipTrigger asChild>
-              <span className="sr-only">完整路径</span>
+              <span className="sr-only">{fullPath}</span>
             </TooltipTrigger>
             <TooltipContent side="bottom">
               <p className="max-w-[400px] break-all">{fullPath}</p>

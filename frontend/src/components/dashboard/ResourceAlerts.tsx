@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { AlertTriangle, X, Cpu, MemoryStick, HardDrive } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { SystemStatus } from '@/types/system';
@@ -12,7 +13,7 @@ interface Alert {
   id: string;
   type: 'cpu' | 'memory' | 'disk';
   level: 'warning' | 'danger';
-  message: string;
+  messageKey: string;
   value: number;
 }
 
@@ -68,16 +69,16 @@ export function ResourceAlerts({
         id: 'cpu-danger',
         type: 'cpu',
         level: 'danger',
-        message: `CPU 使用率过高 (${Math.round(cpu.usage)}%)，可能影响系统性能`,
-        value: cpu.usage,
+        messageKey: 'cpuDanger',
+        value: Math.round(cpu.usage),
       });
     } else if (cpu.usage >= cpuWarningThreshold) {
       newAlerts.push({
         id: 'cpu-warning',
         type: 'cpu',
         level: 'warning',
-        message: `CPU 使用率较高 (${Math.round(cpu.usage)}%)，请关注系统负载`,
-        value: cpu.usage,
+        messageKey: 'cpuWarning',
+        value: Math.round(cpu.usage),
       });
     }
 
@@ -87,16 +88,16 @@ export function ResourceAlerts({
         id: 'memory-danger',
         type: 'memory',
         level: 'danger',
-        message: `内存使用率过高 (${Math.round(memory.usagePercent)}%)，可能导致系统不稳定`,
-        value: memory.usagePercent,
+        messageKey: 'memoryDanger',
+        value: Math.round(memory.usagePercent),
       });
     } else if (memory.usagePercent >= memoryWarningThreshold) {
       newAlerts.push({
         id: 'memory-warning',
         type: 'memory',
         level: 'warning',
-        message: `内存使用率较高 (${Math.round(memory.usagePercent)}%)，建议清理内存`,
-        value: memory.usagePercent,
+        messageKey: 'memoryWarning',
+        value: Math.round(memory.usagePercent),
       });
     }
 
@@ -106,16 +107,16 @@ export function ResourceAlerts({
         id: 'disk-danger',
         type: 'disk',
         level: 'danger',
-        message: `磁盘空间严重不足 (${Math.round(disk.usagePercent)}%)，请立即清理`,
-        value: disk.usagePercent,
+        messageKey: 'diskDanger',
+        value: Math.round(disk.usagePercent),
       });
     } else if (disk.usagePercent >= diskWarningThreshold) {
       newAlerts.push({
         id: 'disk-warning',
         type: 'disk',
         level: 'warning',
-        message: `磁盘空间不足 (${Math.round(disk.usagePercent)}%)，建议清理文件`,
-        value: disk.usagePercent,
+        messageKey: 'diskWarning',
+        value: Math.round(disk.usagePercent),
       });
     }
 
@@ -165,12 +166,21 @@ function AlertItem({
   alert: Alert;
   onDismiss: () => void;
 }) {
+  const t = useTranslations('dashboard.resourceAlerts');
+
   const icons = {
     cpu: Cpu,
     memory: MemoryStick,
     disk: HardDrive,
   };
   const Icon = icons[alert.type];
+
+  // 获取资源类型名称
+  const typeLabel = t(alert.type as Parameters<typeof t>[0]);
+  // 获取告警级别名称
+  const levelLabel = alert.level === 'danger' ? t('alert') : t('warning');
+  // 获取告警消息（使用变量插值）
+  const message = t(alert.messageKey as Parameters<typeof t>[0], { value: alert.value });
 
   return (
     <div
@@ -186,18 +196,15 @@ function AlertItem({
         <div className="flex items-center gap-2">
           <Icon className="h-4 w-4" />
           <span className="font-medium text-sm">
-            {alert.type === 'cpu' && 'CPU'}
-            {alert.type === 'memory' && '内存'}
-            {alert.type === 'disk' && '磁盘'}
-            {alert.level === 'danger' ? '告警' : '警告'}
+            {typeLabel} {levelLabel}
           </span>
         </div>
-        <p className="text-sm mt-1 opacity-90">{alert.message}</p>
+        <p className="text-sm mt-1 opacity-90">{message}</p>
       </div>
       <button
         onClick={onDismiss}
         className="p-1 rounded hover:bg-black/10 dark:hover:bg-white/10 transition-colors"
-        aria-label="关闭告警"
+        aria-label={t('closeAlert')}
       >
         <X className="h-4 w-4" />
       </button>

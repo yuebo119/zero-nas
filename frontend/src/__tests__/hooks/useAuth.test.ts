@@ -33,13 +33,13 @@ const getMockApi = () => {
   return api;
 };
 
-// Mock next/navigation
+// Mock @/i18n/navigation（本地化路由导航）
 const mockRouter = {
   push: jest.fn(),
   replace: jest.fn(),
 };
 
-jest.mock('next/navigation', () => ({
+jest.mock('@/i18n/navigation', () => ({
   useRouter: () => mockRouter,
 }));
 

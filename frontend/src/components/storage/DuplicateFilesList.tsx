@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { Copy, Trash2, RefreshCw, ChevronDown, ChevronRight } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -25,11 +26,12 @@ function DuplicateGroup({
   selectedFiles: Set<string>;
   onToggleSelect: (fileId: string) => void;
 }) {
+  const t = useTranslations('storage.duplicates');
   const [expanded, setExpanded] = useState(false);
 
   // 格式化日期
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('zh-CN', {
+    return new Date(dateString).toLocaleDateString(undefined, {
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
@@ -51,19 +53,19 @@ function DuplicateGroup({
           )}
           <div>
             <p className="font-medium">
-              {group.files.length} 个重复文件
+              {t('duplicateCount', { count: group.files.length })}
             </p>
             <p className="text-sm text-muted-foreground">
-              单个文件大小: {formatBytes(group.fileSize)}
+              {t('singleFileSize', { size: formatBytes(group.fileSize) })}
             </p>
           </div>
         </div>
         <div className="text-right">
           <p className="text-sm font-medium text-green-500">
-            可节省 {formatBytes(group.savableSpace)}
+            {t('savable', { size: formatBytes(group.savableSpace) })}
           </p>
           <p className="text-xs text-muted-foreground">
-            哈希: {group.hash.substring(0, 16)}...
+            {t('hash', { hash: group.hash.substring(0, 16) })}
           </p>
         </div>
       </div>
@@ -88,7 +90,7 @@ function DuplicateGroup({
                   {file.name}
                   {index === 0 && (
                     <span className="ml-2 text-xs text-green-500 font-normal">
-                      (保留)
+                      {t('keep')}
                     </span>
                   )}
                 </p>
@@ -112,6 +114,9 @@ function DuplicateGroup({
  * 重复文件列表组件
  */
 export function DuplicateFilesList({ onDeleteFiles }: DuplicateFilesListProps) {
+  const t = useTranslations('storage.duplicates');
+  const tc = useTranslations('common.actions');
+
   const [selectedFiles, setSelectedFiles] = useState<Set<string>>(new Set());
   const { data, isLoading, error, refetch } = useDuplicateFiles();
 
@@ -172,11 +177,11 @@ export function DuplicateFilesList({ onDeleteFiles }: DuplicateFilesListProps) {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Copy className="h-5 w-5" />
-            重复文件检测
+            {t('title')}
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <Loading text="正在检测重复文件..." />
+          <Loading text={t('scanning')} />
         </CardContent>
       </Card>
     );
@@ -188,11 +193,11 @@ export function DuplicateFilesList({ onDeleteFiles }: DuplicateFilesListProps) {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Copy className="h-5 w-5" />
-            重复文件检测
+            {t('title')}
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-destructive">加载失败: {error.message}</p>
+          <p className="text-destructive">{t('loadFailed', { message: error.message })}</p>
         </CardContent>
       </Card>
     );
@@ -204,27 +209,27 @@ export function DuplicateFilesList({ onDeleteFiles }: DuplicateFilesListProps) {
         <div className="flex items-center justify-between">
           <CardTitle className="flex items-center gap-2">
             <Copy className="h-5 w-5" />
-            重复文件检测
+            {t('title')}
           </CardTitle>
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => refetch()}>
               <RefreshCw className="h-4 w-4 mr-1" />
-              重新扫描
+              {t('rescan')}
             </Button>
             {data && data.groups.length > 0 && (
               <>
                 <Button variant="outline" size="sm" onClick={selectAllDuplicates}>
-                  全选重复
+                  {t('selectAll')}
                 </Button>
                 {selectedFiles.size > 0 && (
                   <>
                     <Button variant="outline" size="sm" onClick={clearSelection}>
-                      清除选择
+                      {t('clearSelection')}
                     </Button>
                     {onDeleteFiles && (
                       <Button variant="destructive" size="sm" onClick={handleDelete}>
                         <Trash2 className="h-4 w-4 mr-1" />
-                        删除 ({selectedFiles.size})
+                        {t('delete', { count: selectedFiles.size })}
                       </Button>
                     )}
                   </>
@@ -235,14 +240,14 @@ export function DuplicateFilesList({ onDeleteFiles }: DuplicateFilesListProps) {
         </div>
         {data && (
           <div className="flex items-center gap-4 text-sm text-muted-foreground">
-            <span>共 {data.groupCount} 组重复文件</span>
-            <span>{data.totalDuplicates} 个文件</span>
+            <span>{t('groupCount', { count: data.groupCount })}</span>
+            <span>{t('totalDuplicates', { count: data.totalDuplicates })}</span>
             <span className="text-green-500">
-              可节省 {formatBytes(data.totalSavableSpace)}
+              {t('savableSpace', { size: formatBytes(data.totalSavableSpace) })}
             </span>
             {selectedFiles.size > 0 && (
               <span className="text-primary">
-                已选择 {formatBytes(getSelectedSize())}
+                {t('selected', { size: formatBytes(getSelectedSize()) })}
               </span>
             )}
           </div>
@@ -263,8 +268,8 @@ export function DuplicateFilesList({ onDeleteFiles }: DuplicateFilesListProps) {
         ) : (
           <div className="text-center py-8 text-muted-foreground">
             <Copy className="h-12 w-12 mx-auto mb-4 opacity-50" />
-            <p>没有找到重复文件</p>
-            <p className="text-sm">您的文件都是唯一的</p>
+            <p>{t('empty')}</p>
+            <p className="text-sm">{t('emptyHint')}</p>
           </div>
         )}
       </CardContent>

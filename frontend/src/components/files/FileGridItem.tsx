@@ -1,6 +1,7 @@
 'use client';
 
 import { memo, useCallback } from 'react';
+import { useTranslations } from 'next-intl';
 import { FileIcon } from './FileIcon';
 import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/lib/utils';
@@ -42,6 +43,8 @@ export const FileGridItem = memo(function FileGridItem({
   onMoreClick,
   onCheckboxChange,
 }: FileGridItemProps) {
+  const t = useTranslations('files');
+
   // 判断是否为图片文件
   const isImage =
     file.type === 'file' &&
@@ -82,7 +85,7 @@ export const FileGridItem = memo(function FileGridItem({
           <Checkbox
             checked={isSelected}
             onCheckedChange={handleCheckboxChange}
-            aria-label={`选择 ${file.name}`}
+            aria-label={t('listItem.select', { name: file.name })}
             className="bg-background/80 backdrop-blur-sm"
           />
         </div>
@@ -100,7 +103,7 @@ export const FileGridItem = memo(function FileGridItem({
           'bg-background/80 hover:bg-accent backdrop-blur-sm'
         )}
         onClick={onMoreClick}
-        aria-label="更多操作"
+        aria-label={t('listItem.moreActions')}
       >
         <MoreHorizontal className="h-4 w-4" />
       </button>
@@ -130,7 +133,7 @@ export const FileGridItem = memo(function FileGridItem({
           )}
         </div>
         <p className="text-xs text-muted-foreground mt-0.5">
-          {file.type === 'file' ? formatFileSize(file.size) : '文件夹'}
+          {file.type === 'file' ? formatFileSize(file.size) : t('grid.folder')}
         </p>
       </div>
     </div>

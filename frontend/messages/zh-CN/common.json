@@ -1,0 +1,226 @@
+{
+  "app": {
+    "name": "Nexus NAS",
+    "description": "现代化个人云存储系统",
+    "version": "0.1.0",
+    "tagline": "现代化个人云存储系统 - 基于操作系统的文件操作、三种主题风格、AI 智能相册、PWA 离线支持"
+  },
+  "nav": {
+    "dashboard": "仪表盘",
+    "files": "文件管理",
+    "shares": "分享管理",
+    "media": "媒体中心",
+    "aiAlbum": "AI 相册",
+    "storage": "存储管理",
+    "docker": "Docker",
+    "download": "下载中心",
+    "backup": "备份恢复",
+    "users": "用户管理",
+    "audit": "审计日志",
+    "security": "安全中心",
+    "settings": "系统设置",
+    "recycleBin": "回收站",
+    "personalSettings": "个人设置"
+  },
+  "actions": {
+    "save": "保存",
+    "cancel": "取消",
+    "delete": "删除",
+    "confirm": "确认",
+    "close": "关闭",
+    "edit": "编辑",
+    "create": "创建",
+    "add": "添加",
+    "remove": "移除",
+    "upload": "上传",
+    "download": "下载",
+    "refresh": "刷新",
+    "retry": "重试",
+    "search": "搜索",
+    "filter": "筛选",
+    "copy": "复制",
+    "cut": "剪切",
+    "paste": "粘贴",
+    "rename": "重命名",
+    "share": "分享",
+    "restore": "恢复",
+    "back": "返回",
+    "next": "下一步",
+    "previous": "上一步",
+    "submit": "提交",
+    "reset": "重置",
+    "clear": "清除",
+    "selectAll": "全选",
+    "deselectAll": "取消全选",
+    "export": "导出",
+    "import": "导入",
+    "sync": "同步",
+    "start": "开始",
+    "stop": "停止",
+    "pause": "暂停",
+    "resume": "继续",
+    "enable": "启用",
+    "disable": "禁用",
+    "view": "查看",
+    "details": "详情",
+    "more": "更多",
+    "goHome": "返回首页",
+    "goBack": "返回上一页",
+    "switchAccount": "切换账号"
+  },
+  "status": {
+    "loading": "加载中...",
+    "success": "操作成功",
+    "error": "操作失败",
+    "saving": "保存中...",
+    "deleting": "删除中...",
+    "creating": "创建中...",
+    "uploading": "上传中...",
+    "downloading": "下载中...",
+    "syncing": "同步中...",
+    "processing": "处理中...",
+    "connecting": "连接中",
+    "connected": "已连接",
+    "disconnected": "未连接",
+    "reconnecting": "重连中",
+    "active": "有效",
+    "expired": "已过期",
+    "disabled": "已禁用",
+    "pending": "待处理",
+    "completed": "已完成",
+    "failed": "失败",
+    "unknown": "未知"
+  },
+  "time": {
+    "justNow": "刚刚",
+    "minutesAgo": "{count} 分钟前",
+    "hoursAgo": "{count} 小时前",
+    "daysAgo": "{count} 天前"
+  },
+  "pagination": {
+    "page": "第 {current} / {total} 页",
+    "total": "共 {count} 项",
+    "previousPage": "上一页",
+    "nextPage": "下一页",
+    "selected": "已选 {count} 项"
+  },
+  "user": {
+    "defaultName": "用户",
+    "logout": "退出登录",
+    "storageSpace": "存储空间",
+    "currentUser": "当前登录用户",
+    "userRole": "用户角色"
+  },
+  "search": {
+    "placeholder": "搜索文件、设置... (Ctrl+K)",
+    "searchPlaceholder": "搜索文件、文件夹、设置...",
+    "searching": "搜索中...",
+    "noResults": "未找到 \"{query}\" 相关结果",
+    "tryOtherKeywords": "尝试使用其他关键词搜索",
+    "startSearch": "输入关键词开始搜索",
+    "supportSearch": "支持搜索文件、文件夹、设置等",
+    "suggestions": "搜索建议",
+    "recentSearches": "最近搜索",
+    "clearAll": "清除全部",
+    "results": "找到 {total} 个结果，耗时 {time}ms",
+    "resultCount": "{count} 个结果",
+    "recent": "最近",
+    "popular": "热门",
+    "navigate": "导航",
+    "select": "选择",
+    "closeSearch": "关闭"
+  },
+  "searchTypes": {
+    "file": "文件",
+    "folder": "文件夹",
+    "image": "图片",
+    "video": "视频",
+    "audio": "音频",
+    "setting": "设置"
+  },
+  "features": {
+    "nativeFileOps": "原生文件操作",
+    "nativeFileOpsDesc": "直接使用操作系统 API，文件存于真实磁盘",
+    "threeThemes": "三种主题风格",
+    "threeThemesDesc": "SpaceOS / Apple / Minimal 一键切换",
+    "aiAlbum": "AI 智能相册",
+    "aiAlbumDesc": "人脸识别、语义搜索、自动标签",
+    "pwaOffline": "PWA 离线可用",
+    "pwaOfflineDesc": "桌面安装、后台同步、推送通知"
+  },
+  "home": {
+    "loginSystem": "登录系统",
+    "registerAccount": "注册账号"
+  },
+  "offline": {
+    "title": "您已离线",
+    "description": "无法连接到服务器。请检查您的网络连接后重试。",
+    "cachedContent": "部分已缓存的内容可能仍然可用"
+  },
+  "accessDenied": {
+    "title": "访问被拒绝",
+    "description": "您没有权限访问此页面",
+    "contactAdmin": "如果您认为这是一个错误，请联系系统管理员。"
+  },
+  "confirm": {
+    "areYouSure": "确定要执行此操作吗？",
+    "cannotUndo": "此操作无法撤销！",
+    "confirmDelete": "确认删除",
+    "confirmAction": "确认操作"
+  },
+  "pwa": {
+    "install": {
+      "title": "安装 Nexus NAS",
+      "description": "安装到桌面，获得更好的体验",
+      "installButton": "安装",
+      "later": "稍后"
+    },
+    "update": {
+      "title": "有新版本可用",
+      "description": "刷新页面以获取最新功能",
+      "updateButton": "更新"
+    },
+    "offline": "您当前处于离线状态"
+  },
+  "notifications": {
+    "title": "通知",
+    "markAllRead": "全部已读",
+    "noNotifications": "暂无通知",
+    "connectionState": {
+      "connected": "已连接",
+      "connecting": "连接中",
+      "reconnecting": "重连中",
+      "disconnected": "已断开"
+    },
+    "actions": {
+      "created": "新建",
+      "updated": "更新",
+      "deleted": "删除",
+      "moved": "移动",
+      "renamed": "重命名"
+    },
+    "fileType": {
+      "folder": "文件夹",
+      "file": "文件"
+    },
+    "uploadProgress": "上传进度"
+  },
+  "authGuard": {
+    "loading": "加载中...",
+    "accessDenied": "访问受限",
+    "accessDeniedDesc": "您没有权限访问此页面。请联系管理员获取相应权限。",
+    "goBack": "返回上一页",
+    "goHome": "返回首页"
+  },
+  "directoryPicker": {
+    "title": "选择目录",
+    "description": "浏览并选择一个目录",
+    "inputPlaceholder": "输入路径或浏览选择...",
+    "rootDirectory": "根目录",
+    "parentDirectory": "上级目录",
+    "cannotAccess": "无法访问该目录",
+    "backToRoot": "返回根目录",
+    "emptyDirectory": "此目录为空",
+    "selectDirectory": "选择此目录"
+  }
+}

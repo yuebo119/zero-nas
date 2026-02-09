@@ -3,6 +3,7 @@
 import { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import { motion, AnimatePresence, LayoutGroup } from 'framer-motion';
 import { useVirtualizer } from '@tanstack/react-virtual';
+import { useTranslations } from 'next-intl';
 import { PersonCard } from './PersonCard';
 import { Button } from '@/components/ui/button';
 import { Merge, Users, X, AlertCircle, UserPlus, Grid3X3, CheckSquare, Square } from 'lucide-react';
@@ -206,6 +207,7 @@ export function PersonGrid({
 }: PersonGridProps) {
   // 内部选中状态（当没有外部控制时使用）
   const [internalSelectedIds, setInternalSelectedIds] = useState<Set<string>>(new Set());
+  const t = useTranslations('ai');
   
   // 使用外部或内部选中状态
   const selectedIds = externalSelectedIds ?? internalSelectedIds;
@@ -365,7 +367,7 @@ export function PersonGrid({
     const validationResult = validateMergeRequest(mergeRequest);
     
     if (!validationResult.valid) {
-      setMergeError(validationResult.error || '合并请求无效');
+      setMergeError(validationResult.error || t('messages.mergeInvalid'));
       return;
     }
 
@@ -403,7 +405,7 @@ export function PersonGrid({
   const openMergeDialog = useCallback(() => {
     // 再次验证选择数量
     if (!canMerge) {
-      setMergeError(`请至少选择 ${MIN_MERGE_PERSON_IDS} 个人物进行合并`);
+      setMergeError(t('personGrid.mergeMinHint', { count: MIN_MERGE_PERSON_IDS }));
       return;
     }
     setMergeError(null);
@@ -483,19 +485,18 @@ export function PersonGrid({
         >
           <Users className="w-12 h-12 text-primary/60" />
         </motion.div>
-        <h3 className="text-xl font-semibold mb-3 text-foreground">暂无识别的人物</h3>
+        <h3 className="text-xl font-semibold mb-3 text-foreground">{t('personGrid.noPersonsTitle')}</h3>
         <p className="text-muted-foreground max-w-md text-sm leading-relaxed mb-6">
-          上传照片后，系统会自动识别照片中的人脸并进行分类。
-          您也可以手动触发 AI 处理来加速识别过程。
+          {t('personGrid.noPersonsDesc')}
         </p>
         <div className="flex flex-col sm:flex-row gap-3 text-xs text-muted-foreground">
           <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-muted/50">
             <UserPlus className="w-4 h-4" />
-            <span>上传照片自动识别人脸</span>
+            <span>{t('personGrid.uploadHint')}</span>
           </div>
           <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-muted/50">
             <Merge className="w-4 h-4" />
-            <span>支持合并相似人物</span>
+            <span>{t('personGrid.mergeHint')}</span>
           </div>
         </div>
       </motion.div>
@@ -518,7 +519,7 @@ export function PersonGrid({
               <div className="flex items-center gap-2">
                 <CheckSquare className="w-4 h-4 text-primary" />
                 <span className="text-sm font-medium">
-                  已选择 <span className="text-primary font-semibold">{selectedCount}</span> 个人物
+                  {t('personGrid.selectedCount', { count: selectedCount })}
                 </span>
               </div>
               <Button 
@@ -529,22 +530,22 @@ export function PersonGrid({
                 className="hidden sm:inline-flex"
               >
                 <Square className="w-4 h-4 mr-1" />
-                全选 ({persons.length})
+                {t('personGrid.selectAllCount', { count: persons.length })}
               </Button>
             </div>
             <div className="flex items-center gap-2">
               <Button variant="ghost" size="sm" onClick={clearSelection}>
                 <X className="w-4 h-4 mr-1" />
-                <span className="hidden sm:inline">取消选择</span>
+                <span className="hidden sm:inline">{t('actions.cancelSelect')}</span>
               </Button>
               <Button
                 size="sm"
                 onClick={openMergeDialog}
                 disabled={!canMerge}
-                title={!canMerge ? `请至少选择 ${MIN_MERGE_PERSON_IDS} 个人物` : '合并选中的人物'}
+                title={!canMerge ? t('personGrid.mergeMinHint', { count: MIN_MERGE_PERSON_IDS }) : t('personGrid.mergePerson')}
               >
                 <Merge className="w-4 h-4 sm:mr-2" />
-                <span className="hidden sm:inline">合并人物</span>
+                <span className="hidden sm:inline">{t('personGrid.mergePerson')}</span>
                 {canMerge && <span className="ml-1">({selectedCount})</span>}
               </Button>
             </div>
@@ -571,17 +572,17 @@ export function PersonGrid({
       {/* 人物统计信息 */}
       <div className="flex items-center justify-between mb-4">
         <p className="text-sm text-muted-foreground">
-          共 <span className="font-medium text-foreground">{persons.length}</span> 个识别的人物
+          {t('personGrid.totalPersons', { count: persons.length })}
           {selectedCount > 0 && (
             <span className="ml-2 text-primary">
-              （已选择 {selectedCount} 个）
+              {t('personGrid.selectedSuffix', { count: selectedCount })}
             </span>
           )}
         </p>
         <div className="flex items-center gap-1 text-muted-foreground">
           <Grid3X3 className="w-4 h-4" />
           <span className="text-xs hidden sm:inline">
-            {shouldVirtualize ? '虚拟滚动' : '响应式网格'}
+            {shouldVirtualize ? t('personGrid.virtualScroll') : t('personGrid.responsiveGrid')}
           </span>
         </div>
       </div>
@@ -594,7 +595,7 @@ export function PersonGrid({
           className="overflow-auto"
           style={{ height: virtualContainerHeight }}
           role="grid"
-          aria-label="人物网格（虚拟滚动）"
+          aria-label={t('personGrid.gridVirtual')}
           data-testid="virtual-scroll-container"
         >
           <div
@@ -668,7 +669,7 @@ export function PersonGrid({
             animate={enableAnimation ? 'visible' : undefined}
             tabIndex={0}
             role="grid"
-            aria-label="人物网格"
+            aria-label={t('personGrid.grid')}
           >
             <AnimatePresence mode="popLayout">
               {persons.map((person) => (
@@ -704,11 +705,10 @@ export function PersonGrid({
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Merge className="w-5 h-5" />
-              合并人物
+              {t('personGrid.mergeDialogTitle')}
             </DialogTitle>
             <DialogDescription>
-              将选中的 <span className="font-medium text-foreground">{selectedCount}</span> 个人物合并为一个。
-              合并后，所有照片将归属到同一个人物下。
+              {t('personGrid.mergeDialogDesc', { count: selectedCount })}
             </DialogDescription>
           </DialogHeader>
           
@@ -717,7 +717,7 @@ export function PersonGrid({
             {selectedPersons.length > 0 && (
               <div className="space-y-2">
                 <label className="text-sm font-medium text-muted-foreground">
-                  将要合并的人物：
+                  {t('personGrid.mergePersonsLabel')}
                 </label>
                 <div className="flex flex-wrap gap-2">
                   {selectedPersons.slice(0, 5).map(person => (
@@ -725,15 +725,15 @@ export function PersonGrid({
                       key={person.id}
                       className="inline-flex items-center px-2 py-1 rounded-md bg-muted text-sm"
                     >
-                      {person.name || '未命名'}
+                      {person.name || t('personCard.unnamed')}
                       <span className="ml-1 text-xs text-muted-foreground">
-                        ({person.photoCount}张)
+                        {t('personGrid.photoCountBrief', { count: person.photoCount })}
                       </span>
                     </span>
                   ))}
                   {selectedPersons.length > 5 && (
                     <span className="inline-flex items-center px-2 py-1 rounded-md bg-muted text-sm text-muted-foreground">
-                      +{selectedPersons.length - 5} 个
+                      {t('personGrid.morePersons', { count: selectedPersons.length - 5 })}
                     </span>
                   )}
                 </div>
@@ -743,17 +743,17 @@ export function PersonGrid({
             {/* 合并名称输入 */}
             <div className="space-y-2">
               <label className="text-sm font-medium">
-                合并后的名称
-                <span className="text-muted-foreground font-normal ml-1">（可选）</span>
+                {t('personGrid.mergeNameLabel')}
+                <span className="text-muted-foreground font-normal ml-1">{t('personGrid.mergeNameOptional')}</span>
               </label>
               <Input
                 value={mergeName}
                 onChange={(e) => setMergeName(e.target.value)}
-                placeholder="输入合并后的名称"
+                placeholder={t('personGrid.mergeNamePlaceholder')}
                 maxLength={50}
               />
               <p className="text-xs text-muted-foreground">
-                如果不填写，将使用第一个人物的名称
+                {t('personGrid.mergeNameHint')}
               </p>
             </div>
 
@@ -769,7 +769,7 @@ export function PersonGrid({
             <Alert>
               <AlertCircle className="h-4 w-4" />
               <AlertDescription>
-                此操作不可撤销，请确认后再进行合并。
+                {t('personGrid.mergeWarning')}
               </AlertDescription>
             </Alert>
           </div>
@@ -779,14 +779,14 @@ export function PersonGrid({
               variant="outline"
               onClick={closeMergeDialog}
             >
-              取消
+              {t('actions.cancel')}
             </Button>
             <Button 
               onClick={handleMerge}
               disabled={!canMerge}
             >
               <Merge className="w-4 h-4 mr-2" />
-              确认合并
+              {t('personGrid.confirmMerge')}
             </Button>
           </DialogFooter>
         </DialogContent>

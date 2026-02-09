@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { FileX, Trash2, RefreshCw } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -42,29 +43,23 @@ function getFileTypeBadgeVariant(
 }
 
 /**
- * 获取文件类型中文名称
- */
-function getFileTypeLabel(fileType: string): string {
-  switch (fileType) {
-    case 'temp':
-      return '临时文件';
-    case 'cache':
-      return '缓存';
-    case 'log':
-      return '日志';
-    case 'thumbnail':
-      return '缩略图';
-    default:
-      return fileType;
-  }
-}
-
-/**
  * 临时文件列表组件
  */
 export function TempFilesList({ onDeleteFiles }: TempFilesListProps) {
+  const t = useTranslations('storage.tempFiles');
+  const tc = useTranslations('common.actions');
+
   const [selectedFiles, setSelectedFiles] = useState<Set<string>>(new Set());
   const { data, isLoading, error, refetch } = useTempFiles();
+
+  // 获取文件类型中文名称
+  const getFileTypeLabel = (fileType: string): string => {
+    const typeKey = fileType as 'temp' | 'cache' | 'log' | 'thumbnail';
+    if (['temp', 'cache', 'log', 'thumbnail'].includes(fileType)) {
+      return t(`fileTypes.${typeKey}`);
+    }
+    return fileType;
+  };
 
   // 切换选择
   const toggleSelect = (filePath: string) => {
@@ -105,7 +100,7 @@ export function TempFilesList({ onDeleteFiles }: TempFilesListProps) {
 
   // 格式化日期
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('zh-CN', {
+    return new Date(dateString).toLocaleDateString(undefined, {
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
@@ -118,11 +113,11 @@ export function TempFilesList({ onDeleteFiles }: TempFilesListProps) {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <FileX className="h-5 w-5" />
-            临时文件
+            {t('title')}
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <Loading text="正在扫描临时文件..." />
+          <Loading text={t('scanning')} />
         </CardContent>
       </Card>
     );
@@ -134,11 +129,11 @@ export function TempFilesList({ onDeleteFiles }: TempFilesListProps) {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <FileX className="h-5 w-5" />
-            临时文件
+            {t('title')}
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-destructive">加载失败: {error.message}</p>
+          <p className="text-destructive">{t('loadFailed', { message: error.message })}</p>
         </CardContent>
       </Card>
     );
@@ -150,28 +145,28 @@ export function TempFilesList({ onDeleteFiles }: TempFilesListProps) {
         <div className="flex items-center justify-between">
           <CardTitle className="flex items-center gap-2">
             <FileX className="h-5 w-5" />
-            临时文件
+            {t('title')}
           </CardTitle>
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => refetch()}>
               <RefreshCw className="h-4 w-4 mr-1" />
-              刷新
+              {tc('refresh')}
             </Button>
             {selectedFiles.size > 0 && onDeleteFiles && (
               <Button variant="destructive" size="sm" onClick={handleDelete}>
                 <Trash2 className="h-4 w-4 mr-1" />
-                删除选中 ({selectedFiles.size})
+                {t('deleteSelected', { count: selectedFiles.size })}
               </Button>
             )}
           </div>
         </div>
         {data && (
           <div className="flex items-center gap-4 text-sm text-muted-foreground">
-            <span>共 {data.totalCount} 个临时文件</span>
-            <span>占用 {formatBytes(data.totalSize)}</span>
+            <span>{t('totalCount', { count: data.totalCount })}</span>
+            <span>{t('totalSize', { size: formatBytes(data.totalSize) })}</span>
             {selectedFiles.size > 0 && (
               <span className="text-primary">
-                已选择 {formatBytes(getSelectedSize())}
+                {t('selected', { size: formatBytes(getSelectedSize()) })}
               </span>
             )}
           </div>
@@ -192,10 +187,10 @@ export function TempFilesList({ onDeleteFiles }: TempFilesListProps) {
                       onCheckedChange={toggleSelectAll}
                     />
                   </TableHead>
-                  <TableHead>文件名</TableHead>
-                  <TableHead>类型</TableHead>
-                  <TableHead className="text-right">大小</TableHead>
-                  <TableHead>修改时间</TableHead>
+                  <TableHead>{t('fileName')}</TableHead>
+                  <TableHead>{t('type')}</TableHead>
+                  <TableHead className="text-right">{t('size')}</TableHead>
+                  <TableHead>{t('modifiedAt')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -234,8 +229,8 @@ export function TempFilesList({ onDeleteFiles }: TempFilesListProps) {
         ) : (
           <div className="text-center py-8 text-muted-foreground">
             <FileX className="h-12 w-12 mx-auto mb-4 opacity-50" />
-            <p>没有找到临时文件</p>
-            <p className="text-sm">系统很干净</p>
+            <p>{t('empty')}</p>
+            <p className="text-sm">{t('emptyHint')}</p>
           </div>
         )}
       </CardContent>

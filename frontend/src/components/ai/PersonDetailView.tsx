@@ -26,6 +26,7 @@ import {
   Move,
   MoreHorizontal,
 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -143,8 +144,8 @@ function convertToViewerPhotos(photos: Photo[]): PhotoViewerItem[] {
  * @param dateString - ISO 日期字符串
  * @returns 格式化后的日期字符串
  */
-function formatDate(dateString: string | null): string {
-  if (!dateString) return '未知日期';
+function formatDate(dateString: string | null, t?: ReturnType<typeof useTranslations>): string {
+  if (!dateString) return t ? t('personDetail.unknownDate') : '未知日期';
   try {
     return new Date(dateString).toLocaleDateString('zh-CN', {
       year: 'numeric',
@@ -152,7 +153,7 @@ function formatDate(dateString: string | null): string {
       day: 'numeric',
     });
   } catch {
-    return '未知日期';
+    return t ? t('personDetail.unknownDate') : '未知日期';
   }
 }
 
@@ -228,6 +229,8 @@ export function PersonDetailView({
   
   // 封面图片加载状态
   const [coverImageError, setCoverImageError] = useState(false);
+
+  const t = useTranslations('ai');
 
   // ============================================================================
   // 计算属性
@@ -375,7 +378,7 @@ export function PersonDetailView({
           {person.coverPhotoUrl && !coverImageError ? (
             <img
               src={getAuthenticatedThumbnailUrl(person.coverPhotoUrl)}
-              alt={person.name || '未命名'}
+              alt={person.name || t('personCard.unnamed')}
               className="w-full h-full object-cover"
               onError={() => setCoverImageError(true)}
             />
@@ -391,7 +394,7 @@ export function PersonDetailView({
           <div className="flex items-center gap-2 mb-2">
             <h1 className="text-xl sm:text-2xl font-bold truncate">
               {person.name || (
-                <span className="text-muted-foreground italic">未命名</span>
+                <span className="text-muted-foreground italic">{t('personCard.unnamed')}</span>
               )}
             </h1>
             <Button
@@ -407,12 +410,12 @@ export function PersonDetailView({
           <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
             <div className="flex items-center gap-1.5">
               <ImageIcon className="h-4 w-4" />
-              <span>{person.photoCount} 张照片</span>
+              <span>{person.photoCount} {t('personCard.photoCount', { count: person.photoCount }).replace(`${person.photoCount} `, '')}</span>
             </div>
             {sortedPhotos.length > 0 && sortedPhotos[0].takenAt && (
               <div className="flex items-center gap-1.5">
                 <Calendar className="h-4 w-4" />
-                <span>最近: {formatDate(sortedPhotos[0].takenAt)}</span>
+                <span>{t('personDetail.recentDate', { date: formatDate(sortedPhotos[0].takenAt, t) })}</span>
               </div>
             )}
           </div>
@@ -428,11 +431,11 @@ export function PersonDetailView({
           <DropdownMenuContent align="end">
             <DropdownMenuItem onClick={toggleSelectMode}>
               <CheckSquare className="h-4 w-4 mr-2" />
-              {isSelectMode ? '退出选择' : '选择照片'}
+              {isSelectMode ? t('actions.exitSelect') : t('actions.selectPhotos')}
             </DropdownMenuItem>
             <DropdownMenuItem onClick={handleOpenEdit}>
               <Edit2 className="h-4 w-4 mr-2" />
-              编辑名称
+              {t('actions.editName')}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -457,7 +460,7 @@ export function PersonDetailView({
             <div className="flex items-center gap-2">
               <CheckSquare className="w-4 h-4 text-primary" />
               <span className="text-sm font-medium">
-                已选择 <span className="text-primary font-semibold">{selectedCount}</span> 张照片
+                {t('personDetail.selectedCount', { count: selectedCount })}
               </span>
             </div>
             <Button
@@ -469,12 +472,12 @@ export function PersonDetailView({
               {isAllSelected ? (
                 <>
                   <Square className="w-4 h-4 mr-1" />
-                  取消全选
+                  {t('actions.deselectAll')}
                 </>
               ) : (
                 <>
                   <CheckSquare className="w-4 h-4 mr-1" />
-                  全选 ({photos.length})
+                  {t('actions.selectAll')} ({photos.length})
                 </>
               )}
             </Button>
@@ -487,7 +490,7 @@ export function PersonDetailView({
               onClick={handleClearSelection}
             >
               <X className="w-4 h-4 mr-1" />
-              <span className="hidden sm:inline">取消</span>
+              <span className="hidden sm:inline">{t('actions.cancel')}</span>
             </Button>
             
             {onMovePhotos && (
@@ -495,10 +498,10 @@ export function PersonDetailView({
                 variant="outline"
                 size="sm"
                 disabled={selectedCount === 0}
-                title="移动到其他人物"
+                title={t('personDetail.moveToOther')}
               >
                 <Move className="w-4 h-4 sm:mr-2" />
-                <span className="hidden sm:inline">移动</span>
+                <span className="hidden sm:inline">{t('actions.move')}</span>
               </Button>
             )}
             
@@ -510,7 +513,7 @@ export function PersonDetailView({
                 disabled={selectedCount === 0}
               >
                 <Trash2 className="w-4 h-4 sm:mr-2" />
-                <span className="hidden sm:inline">删除</span>
+                <span className="hidden sm:inline">{t('actions.delete')}</span>
                 {selectedCount > 0 && <span className="ml-1">({selectedCount})</span>}
               </Button>
             )}
@@ -551,9 +554,9 @@ export function PersonDetailView({
           <div className="w-20 h-20 rounded-full bg-muted/50 flex items-center justify-center mb-4">
             <ImageIcon className="w-10 h-10 text-muted-foreground/50" />
           </div>
-          <h3 className="text-lg font-medium mb-2">暂无照片</h3>
+          <h3 className="text-lg font-medium mb-2">{t('personDetail.noPhotos')}</h3>
           <p className="text-sm text-muted-foreground">
-            该人物还没有关联的照片
+            {t('personDetail.noPhotosDesc')}
           </p>
         </motion.div>
       );
@@ -598,16 +601,16 @@ export function PersonDetailView({
       <Dialog open={isEditing} onOpenChange={setIsEditing}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>编辑人物名称</DialogTitle>
+            <DialogTitle>{t('personDetail.editNameTitle')}</DialogTitle>
             <DialogDescription>
-              为这个人物设置一个名称，方便您以后查找
+              {t('personDetail.editNameDesc')}
             </DialogDescription>
           </DialogHeader>
           <div className="py-4">
             <Input
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
-              placeholder="输入名称，如：小明、妈妈、同事张三"
+              placeholder={t('personDetail.namePlaceholder')}
               autoFocus
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && newName.trim()) {
@@ -618,10 +621,10 @@ export function PersonDetailView({
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsEditing(false)}>
-              取消
+              {t('actions.cancel')}
             </Button>
             <Button onClick={handleSaveName} disabled={!newName.trim()}>
-              保存
+              {t('actions.save')}
             </Button>
           </DialogFooter>
         </DialogContent>

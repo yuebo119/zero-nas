@@ -1,0 +1,236 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema
+
+    该资源文件为 Nexus NAS 系统的默认语言（zh-CN）错误消息。
+    键名与 ErrorCodes.cs 中的常量值一致。
+  -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+
+  <!-- ========================================
+       认证相关错误消息 (AUTH_*)
+       ======================================== -->
+  <data name="AUTH_INVALID_CREDENTIALS" xml:space="preserve">
+    <value>用户名或密码错误</value>
+    <comment>认证失败：凭据无效</comment>
+  </data>
+  <data name="AUTH_TOKEN_EXPIRED" xml:space="preserve">
+    <value>登录已过期，请重新登录</value>
+    <comment>认证失败：Token 已过期</comment>
+  </data>
+  <data name="AUTH_ACCOUNT_LOCKED" xml:space="preserve">
+    <value>账号已被锁定，请联系管理员</value>
+    <comment>认证失败：账号被锁定</comment>
+  </data>
+  <data name="AUTH_USERNAME_EXISTS" xml:space="preserve">
+    <value>用户名已存在</value>
+    <comment>注册失败：用户名重复</comment>
+  </data>
+  <data name="AUTH_EMAIL_EXISTS" xml:space="preserve">
+    <value>邮箱已被注册</value>
+    <comment>注册失败：邮箱重复</comment>
+  </data>
+  <data name="AUTH_WEAK_PASSWORD" xml:space="preserve">
+    <value>密码强度不足，请使用更复杂的密码</value>
+    <comment>注册/修改密码失败：密码太弱</comment>
+  </data>
+  <data name="AUTH_UNAUTHORIZED" xml:space="preserve">
+    <value>未授权访问，请先登录</value>
+    <comment>认证失败：未登录</comment>
+  </data>
+
+  <!-- ========================================
+       文件相关错误消息 (FILE_*)
+       ======================================== -->
+  <data name="FILE_NOT_FOUND" xml:space="preserve">
+    <value>文件不存在或已被删除</value>
+    <comment>文件操作失败：文件未找到</comment>
+  </data>
+  <data name="FILE_TOO_LARGE" xml:space="preserve">
+    <value>文件大小超出限制</value>
+    <comment>文件上传失败：文件过大</comment>
+  </data>
+  <data name="FILE_TYPE_NOT_ALLOWED" xml:space="preserve">
+    <value>不支持的文件类型</value>
+    <comment>文件上传失败：文件类型不允许</comment>
+  </data>
+
+  <!-- ========================================
+       存储相关错误消息 (STORAGE_*)
+       ======================================== -->
+  <data name="STORAGE_QUOTA_EXCEEDED" xml:space="preserve">
+    <value>存储空间不足，请清理文件或联系管理员扩容</value>
+    <comment>存储操作失败：配额已满</comment>
+  </data>
+
+  <!-- ========================================
+       配额相关错误消息 (QUOTA_*)
+       ======================================== -->
+  <data name="QUOTA_SINGLE_FILE_LIMIT_EXCEEDED" xml:space="preserve">
+    <value>单个文件大小超出配额限制</value>
+    <comment>配额限制：单文件大小超限</comment>
+  </data>
+  <data name="QUOTA_INVALID_VALUE" xml:space="preserve">
+    <value>配额值无效</value>
+    <comment>配额设置失败：值不合法</comment>
+  </data>
+  <data name="QUOTA_NOT_FOUND" xml:space="preserve">
+    <value>配额记录不存在</value>
+    <comment>配额查询失败：记录未找到</comment>
+  </data>
+  <data name="QUOTA_CANNOT_REDUCE_BELOW_USED" xml:space="preserve">
+    <value>无法将配额降低到已使用量以下</value>
+    <comment>配额调整失败：新配额低于已用量</comment>
+  </data>
+
+  <!-- ========================================
+       权限相关错误消息 (PERMISSION_*)
+       ======================================== -->
+  <data name="PERMISSION_DENIED" xml:space="preserve">
+    <value>权限不足，无法执行此操作</value>
+    <comment>权限验证失败：无权限</comment>
+  </data>
+  <data name="RESOURCE_PERMISSION_DENIED" xml:space="preserve">
+    <value>无权访问该资源</value>
+    <comment>权限验证失败：资源级权限不足</comment>
+  </data>
+  <data name="CANNOT_MODIFY_OWN_ROLE" xml:space="preserve">
+    <value>不能修改自己的角色</value>
+    <comment>权限操作失败：自我角色修改</comment>
+  </data>
+  <data name="CANNOT_REVOKE_OWNER_PERMISSION" xml:space="preserve">
+    <value>不能撤销所有者的权限</value>
+    <comment>权限操作失败：撤销所有者权限</comment>
+  </data>
+  <data name="FOLDER_NOT_FOUND" xml:space="preserve">
+    <value>文件夹不存在</value>
+    <comment>文件夹操作失败：文件夹未找到</comment>
+  </data>
+  <data name="NOT_FOLDER_OWNER" xml:space="preserve">
+    <value>您不是该文件夹的所有者</value>
+    <comment>权限操作失败：非文件夹所有者</comment>
+  </data>
+  <data name="CANNOT_SET_PERMISSION_FOR_SELF" xml:space="preserve">
+    <value>不能为自己设置权限</value>
+    <comment>权限操作失败：自我权限设置</comment>
+  </data>
+
+  <!-- ========================================
+       安全相关错误消息 (PATH_*)
+       ======================================== -->
+  <data name="PATH_TRAVERSAL_DETECTED" xml:space="preserve">
+    <value>检测到路径遍历攻击，请求已被拒绝</value>
+    <comment>安全检测：路径遍历攻击</comment>
+  </data>
+
+  <!-- ========================================
+       分享相关错误消息 (SHARE_*)
+       ======================================== -->
+  <data name="SHARE_LINK_EXPIRED" xml:space="preserve">
+    <value>分享链接已过期</value>
+    <comment>分享访问失败：链接过期</comment>
+  </data>
+  <data name="SHARE_PASSWORD_REQUIRED" xml:space="preserve">
+    <value>该分享链接需要密码</value>
+    <comment>分享访问失败：需要密码</comment>
+  </data>
+  <data name="SHARE_MAX_DOWNLOADS" xml:space="preserve">
+    <value>分享链接已达到最大下载次数</value>
+    <comment>分享访问失败：下载次数已满</comment>
+  </data>
+  <data name="SHARE_NOT_FOUND" xml:space="preserve">
+    <value>分享链接不存在或已被取消</value>
+    <comment>分享访问失败：链接未找到</comment>
+  </data>
+  <data name="SHARE_PASSWORD_INVALID" xml:space="preserve">
+    <value>分享密码错误</value>
+    <comment>分享访问失败：密码不正确</comment>
+  </data>
+
+  <!-- ========================================
+       用户相关错误消息 (USER_*)
+       ======================================== -->
+  <data name="USER_NOT_FOUND" xml:space="preserve">
+    <value>用户不存在</value>
+    <comment>用户操作失败：用户未找到</comment>
+  </data>
+  <data name="USER_INVALID_ROLE" xml:space="preserve">
+    <value>无效的用户角色</value>
+    <comment>用户操作失败：角色值不合法</comment>
+  </data>
+  <data name="USER_INVALID_QUOTA" xml:space="preserve">
+    <value>无效的存储配额</value>
+    <comment>用户操作失败：配额值不合法</comment>
+  </data>
+  <data name="USER_INVALID_LOCALE" xml:space="preserve">
+    <value>不支持的语言设置</value>
+    <comment>用户操作失败：语言偏好值不合法</comment>
+  </data>
+
+  <!-- ========================================
+       系统错误消息 (INTERNAL_*)
+       ======================================== -->
+  <data name="INTERNAL_ERROR" xml:space="preserve">
+    <value>服务器内部错误，请稍后重试</value>
+    <comment>系统错误：未知内部错误</comment>
+  </data>
+
+</root>

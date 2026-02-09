@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useTranslations } from 'next-intl';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn, formatStorageSize } from '@/lib/utils';
@@ -57,6 +58,7 @@ export function StorageQuotaSlider({
   step = 1,
   className,
 }: StorageQuotaSliderProps) {
+  const t = useTranslations('users');
   // 转换为 GB 显示
   const [gbValue, setGbValue] = useState(bytesToGb(value));
   const [inputValue, setInputValue] = useState(String(Math.round(bytesToGb(value))));
@@ -114,7 +116,7 @@ export function StorageQuotaSlider({
       {/* 滑块 */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <Label>存储配额</Label>
+          <Label>{t('quota.storageQuota')}</Label>
           <span className="text-sm font-medium">
             {formatStorageSize(value)}
           </span>

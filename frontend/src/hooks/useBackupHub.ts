@@ -21,6 +21,22 @@ import {
   LogLevel,
 } from '@microsoft/signalr';
 import { toast } from 'sonner';
+import { useLocaleStore } from '@/stores/localeStore';
+import { interpolate } from '@/lib/errorHandler';
+
+// 导入语言包 JSON 文件（非 React 上下文中使用）
+import zhCNErrors from '../../messages/zh-CN/errors.json';
+import enErrors from '../../messages/en/errors.json';
+
+/**
+ * 获取当前语言的备份错误消息
+ */
+function getBackupMessages() {
+  const locale = useLocaleStore.getState().locale;
+  const messages = locale === 'en' ? enErrors : zhCNErrors;
+  return messages.backup;
+}
+
 import type {
   BackupProgress,
   RestoreProgress,
@@ -321,7 +337,7 @@ export function useBackupHub(options: UseBackupHubOptions = {}): UseBackupHubRet
       connection.onreconnecting((error) => {
         setConnectionState('reconnecting');
         if (showToasts) {
-          toast.warning('备份服务连接中断，正在重新连接...');
+          toast.warning(getBackupMessages().reconnecting);
         }
         console.warn('备份 Hub 重连中:', error);
       });
@@ -329,7 +345,7 @@ export function useBackupHub(options: UseBackupHubOptions = {}): UseBackupHubRet
       connection.onreconnected((connectionId) => {
         setConnectionState('connected');
         if (showToasts) {
-          toast.success('备份服务已重新连接');
+          toast.success(getBackupMessages().reconnected);
         }
         console.info('备份 Hub 已重连:', connectionId);
 
@@ -361,7 +377,7 @@ export function useBackupHub(options: UseBackupHubOptions = {}): UseBackupHubRet
       setConnectionState('disconnected');
       
       if (showToasts) {
-        toast.error('备份服务连接失败');
+        toast.error(getBackupMessages().connectionFailed);
       }
     }
   }, [

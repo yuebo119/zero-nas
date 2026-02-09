@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -25,6 +26,7 @@ interface FilterTagProps {
  * Requirements: 7.5
  */
 export function FilterTag({ filter, onRemove, className }: FilterTagProps) {
+  const t = useTranslations('users');
   // 根据筛选类型获取样式变体
   const getVariant = () => {
     switch (filter.type) {
@@ -52,7 +54,7 @@ export function FilterTag({ filter, onRemove, className }: FilterTagProps) {
         type="button"
         onClick={onRemove}
         className="ml-1 rounded-full p-0.5 hover:bg-muted-foreground/20 transition-colors"
-        aria-label={`移除筛选: ${filter.label}`}
+        aria-label={t('filter.removeFilter', { label: filter.label })}
       >
         <X className="h-3 w-3" />
       </button>
@@ -80,6 +82,7 @@ interface FilterTagListProps {
  * 展示所有激活的筛选条件标签
  */
 export function FilterTagList({ filters, onRemove, onClearAll, className }: FilterTagListProps) {
+  const t = useTranslations('users');
   if (filters.length === 0) {
     return null;
   }
@@ -99,7 +102,7 @@ export function FilterTagList({ filters, onRemove, onClearAll, className }: Filt
           onClick={onClearAll}
           className="text-xs text-muted-foreground hover:text-foreground transition-colors"
         >
-          清除全部
+          {t('filter.clearAll')}
         </button>
       )}
     </div>

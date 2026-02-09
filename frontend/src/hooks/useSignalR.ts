@@ -12,6 +12,7 @@ import {
   LogLevel,
 } from '@microsoft/signalr';
 import { toast } from 'sonner';
+import { useTranslations } from 'next-intl';
 import { useAuthStore } from '@/stores/authStore';
 import { useNotificationStore } from '@/stores/notificationStore';
 import { useQueryClient } from '@tanstack/react-query';
@@ -35,6 +36,8 @@ export function useSignalR() {
   const { setConnectionState, addNotification, addSubscribedFolder, removeSubscribedFolder } =
     useNotificationStore();
   const queryClient = useQueryClient();
+  const t = useTranslations('errors.signalr');
+  const tActions = useTranslations('errors.signalr.fileAction');
 
   // 处理文件夹变更通知
   const handleFolderChanged = useCallback(
@@ -50,18 +53,12 @@ export function useSignalR() {
         queryKey: ['files', notification.folderId || 'root'],
       });
 
-      // 显示 Toast
-      const actionText = {
-        created: '创建',
-        updated: '更新',
-        deleted: '删除',
-        moved: '移动',
-        renamed: '重命名',
-      }[notification.changeType];
+      // 显示 Toast（使用翻译后的操作文本）
+      const actionText = tActions(notification.changeType as 'created' | 'updated' | 'deleted' | 'moved' | 'renamed');
 
-      toast.info(`文件${actionText}: ${notification.file.name}`);
+      toast.info(t('fileChanged', { action: actionText, name: notification.file.name }));
     },
-    [addNotification, queryClient]
+    [addNotification, queryClient, t, tActions]
   );
 
   // 处理上传进度通知
@@ -79,20 +76,20 @@ export function useSignalR() {
   // 处理上传完成通知
   const handleUploadCompleted = useCallback(
     (notification: UploadCompletedNotification) => {
-      toast.success(`上传完成: ${notification.fileName}`);
+      toast.success(t('uploadCompleted', { fileName: notification.fileName }));
 
       // 刷新文件列表
       queryClient.invalidateQueries({ queryKey: ['files'] });
     },
-    [queryClient]
+    [queryClient, t]
   );
 
   // 处理上传失败通知
   const handleUploadFailed = useCallback(
     (notification: UploadFailedNotification) => {
-      toast.error(`上传失败: ${notification.fileName} - ${notification.error}`);
+      toast.error(t('uploadFailed', { fileName: notification.fileName, error: notification.error }));
     },
-    []
+    [t]
   );
 
   // 处理系统通知
@@ -159,12 +156,12 @@ export function useSignalR() {
       // 连接状态变化
       connection.onreconnecting(() => {
         setConnectionState('reconnecting');
-        toast.warning('正在重新连接...');
+        toast.warning(t('reconnecting'));
       });
 
       connection.onreconnected(() => {
         setConnectionState('connected');
-        toast.success('已重新连接');
+        toast.success(t('reconnected'));
       });
 
       connection.onclose(() => {
@@ -185,6 +182,7 @@ export function useSignalR() {
     handleUploadCompleted,
     handleUploadFailed,
     handleSystemNotification,
+    t,
   ]);
 
   // 断开连接

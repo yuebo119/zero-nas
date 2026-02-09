@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { Check, X } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
@@ -24,35 +25,24 @@ interface PasswordRequirement {
 }
 
 /**
- * 密码要求列表
- */
-const PASSWORD_REQUIREMENTS: PasswordRequirement[] = [
-  { label: '至少 6 个字符', test: (p) => p.length >= 6 },
-  { label: '包含大写字母', test: (p) => /[A-Z]/.test(p) },
-  { label: '包含小写字母', test: (p) => /[a-z]/.test(p) },
-  { label: '包含数字', test: (p) => /\d/.test(p) },
-  { label: '包含特殊字符', test: (p) => /[!@#$%^&*(),.?":{}|<>]/.test(p) },
-];
-
-/**
  * 获取强度配置
  */
-function getStrengthConfig(strength: PasswordStrength) {
+function getStrengthConfig(strength: PasswordStrength, t: ReturnType<typeof useTranslations>) {
   const configs = {
     weak: {
-      label: '弱',
+      label: t('password.weak'),
       color: 'bg-destructive',
       textColor: 'text-destructive',
       percent: 33,
     },
     medium: {
-      label: '中',
+      label: t('password.medium'),
       color: 'bg-yellow-500',
       textColor: 'text-yellow-600',
       percent: 66,
     },
     strong: {
-      label: '强',
+      label: t('password.strong'),
       color: 'bg-green-500',
       textColor: 'text-green-600',
       percent: 100,
@@ -72,8 +62,18 @@ export function PasswordStrengthIndicator({
   password,
   className,
 }: PasswordStrengthIndicatorProps) {
+  const t = useTranslations('users');
   const strength = calculatePasswordStrength(password);
-  const config = getStrengthConfig(strength);
+  const config = getStrengthConfig(strength, t);
+
+  // 密码要求列表（使用翻译）
+  const PASSWORD_REQUIREMENTS: PasswordRequirement[] = [
+    { label: t('password.minChars'), test: (p) => p.length >= 6 },
+    { label: t('password.uppercase'), test: (p) => /[A-Z]/.test(p) },
+    { label: t('password.lowercase'), test: (p) => /[a-z]/.test(p) },
+    { label: t('password.number'), test: (p) => /\d/.test(p) },
+    { label: t('password.special'), test: (p) => /[!@#$%^&*(),.?":{}|<>]/.test(p) },
+  ];
 
   if (!password) {
     return null;
@@ -84,7 +84,7 @@ export function PasswordStrengthIndicator({
       {/* 强度条 */}
       <div className="space-y-1">
         <div className="flex items-center justify-between text-xs">
-          <span className="text-muted-foreground">密码强度</span>
+          <span className="text-muted-foreground">{t('password.strength')}</span>
           <span className={cn('font-medium', config.textColor)}>
             {config.label}
           </span>

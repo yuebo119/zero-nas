@@ -1,6 +1,6 @@
 'use client';
 
-// useCallback 已移除，未使用
+import { useTranslations } from 'next-intl';
 import {
   X,
   Pause,
@@ -24,6 +24,7 @@ import { useUploadManager } from '@/hooks/useUploadManager';
  * 显示上传队列和进度
  */
 export function UploadPanel() {
+  const t = useTranslations('files.upload');
   const { isPanelOpen, togglePanel } = useUploadStore();
   const {
     tasks,
@@ -55,7 +56,7 @@ export function UploadPanel() {
         <div className="flex items-center gap-2">
           <Upload className="h-4 w-4" />
           <span className="font-medium text-sm">
-            上传队列 ({stats.uploading + stats.pending}/{stats.total})
+            {t('queue')} ({stats.uploading + stats.pending}/{stats.total})
           </span>
         </div>
         <div className="flex items-center gap-2">
@@ -81,19 +82,19 @@ export function UploadPanel() {
               {isAllPaused ? (
                 <Button variant="ghost" size="sm" onClick={resumeAll}>
                   <Play className="h-3 w-3 mr-1" />
-                  全部继续
+                  {t('resumeAll')}
                 </Button>
               ) : (
                 <Button variant="ghost" size="sm" onClick={pauseAll}>
                   <Pause className="h-3 w-3 mr-1" />
-                  全部暂停
+                  {t('pauseAll')}
                 </Button>
               )}
             </div>
             <div className="flex gap-1">
               {stats.completed > 0 && (
                 <Button variant="ghost" size="sm" onClick={clearCompleted}>
-                  清除已完成
+                  {t('clearCompleted')}
                 </Button>
               )}
               <Button variant="ghost" size="sm" onClick={clearAll}>
@@ -145,6 +146,8 @@ function UploadTaskItem({
   onRetry,
   onRemove,
 }: UploadTaskItemProps) {
+  const t = useTranslations('files.upload');
+
   return (
     <div className="p-3 border-b last:border-b-0 hover:bg-muted/30">
       <div className="flex items-start justify-between gap-2">
@@ -209,7 +212,7 @@ function UploadTaskItem({
       {/* 分片进度 */}
       {task.isChunked && task.status === 'uploading' && (
         <p className="text-xs text-muted-foreground mt-1">
-          分片 {task.currentChunk}/{task.totalChunks}
+          {t('chunk', { current: task.currentChunk, total: task.totalChunks })}
         </p>
       )}
     </div>
@@ -220,20 +223,22 @@ function UploadTaskItem({
  * 状态徽章组件
  */
 function StatusBadge({ status }: { status: UploadStatus }) {
+  const t = useTranslations('files.upload');
+
   const config = {
-    pending: { icon: Upload, text: '等待中', className: 'text-muted-foreground' },
-    uploading: { icon: Upload, text: '上传中', className: 'text-blue-500' },
-    paused: { icon: Pause, text: '已暂停', className: 'text-yellow-500' },
-    completed: { icon: CheckCircle2, text: '已完成', className: 'text-green-500' },
-    error: { icon: AlertCircle, text: '失败', className: 'text-destructive' },
+    pending: { icon: Upload, textKey: 'statusPending' as const, className: 'text-muted-foreground' },
+    uploading: { icon: Upload, textKey: 'statusUploading' as const, className: 'text-blue-500' },
+    paused: { icon: Pause, textKey: 'statusPaused' as const, className: 'text-yellow-500' },
+    completed: { icon: CheckCircle2, textKey: 'statusCompleted' as const, className: 'text-green-500' },
+    error: { icon: AlertCircle, textKey: 'statusError' as const, className: 'text-destructive' },
   };
 
-  const { icon: Icon, text, className } = config[status];
+  const { icon: Icon, textKey, className } = config[status];
 
   return (
     <span className={cn('flex items-center gap-1 text-xs', className)}>
       <Icon className="h-3 w-3" />
-      {text}
+      {t(textKey)}
     </span>
   );
 }

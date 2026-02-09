@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { Trash2, AlertTriangle, X } from 'lucide-react';
@@ -29,6 +30,9 @@ export function DeleteConfirmDialog({
   onClose,
   onConfirm,
 }: DeleteConfirmDialogProps) {
+  const t = useTranslations('files');
+  const tc = useTranslations('common');
+
   if (!isOpen || files.length === 0) return null;
 
   const isSingle = files.length === 1;
@@ -56,7 +60,7 @@ export function DeleteConfirmDialog({
         <button
           className="absolute right-4 top-4 rounded-sm opacity-70 hover:opacity-100"
           onClick={onClose}
-          aria-label="关闭"
+          aria-label={tc('actions.close')}
         >
           <X className="h-4 w-4" />
         </button>
@@ -67,7 +71,7 @@ export function DeleteConfirmDialog({
             <Trash2 className="h-5 w-5 text-destructive" />
           </div>
           <h2 id="delete-title" className="text-lg font-semibold">
-            确认删除
+            {t('delete.title')}
           </h2>
         </div>
 
@@ -76,19 +80,11 @@ export function DeleteConfirmDialog({
           <p className="text-muted-foreground">
             {isSingle ? (
               <>
-                确定要删除{' '}
-                <span className="font-medium text-foreground">
-                  {files[0].name}
-                </span>{' '}
-                吗？
+                {t('delete.singleConfirm', { name: files[0].name })}
               </>
             ) : (
               <>
-                确定要删除选中的{' '}
-                <span className="font-medium text-foreground">
-                  {files.length} 个项目
-                </span>{' '}
-                吗？
+                {t('delete.batchConfirm', { count: files.length })}
               </>
             )}
           </p>
@@ -98,13 +94,13 @@ export function DeleteConfirmDialog({
             <div className="flex items-start gap-2 rounded-md bg-amber-500/10 p-3 text-sm">
               <AlertTriangle className="h-4 w-4 text-amber-500 mt-0.5 flex-shrink-0" />
               <p className="text-amber-600 dark:text-amber-400">
-                选中的项目包含文件夹，文件夹内的所有内容也将被删除。
+                {t('delete.folderWarning')}
               </p>
             </div>
           )}
 
           <p className="text-sm text-muted-foreground">
-            删除的文件将移动到回收站，您可以在回收站中恢复。
+            {t('delete.recycleBinHint')}
           </p>
         </div>
 
@@ -119,7 +115,7 @@ export function DeleteConfirmDialog({
               ))}
               {files.length > 5 && (
                 <li className="text-muted-foreground">
-                  ...还有 {files.length - 5} 个项目
+                  {t('delete.moreItems', { count: files.length - 5 })}
                 </li>
               )}
             </ul>
@@ -133,14 +129,14 @@ export function DeleteConfirmDialog({
             onClick={onClose}
             disabled={isDeleting}
           >
-            取消
+            {tc('actions.cancel')}
           </Button>
           <Button
             variant="destructive"
             onClick={onConfirm}
             disabled={isDeleting}
           >
-            {isDeleting ? '删除中...' : '删除'}
+            {isDeleting ? t('delete.deleting') : tc('actions.delete')}
           </Button>
         </div>
       </div>

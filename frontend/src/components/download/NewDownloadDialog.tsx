@@ -6,6 +6,7 @@
  */
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { Download, Loader2, FolderOpen, Link2, FileText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -33,6 +34,9 @@ export function NewDownloadDialog({
   onSubmit,
   isSubmitting,
 }: NewDownloadDialogProps) {
+  const t = useTranslations('download.newDownload');
+  const tc = useTranslations('common.actions');
+
   const [url, setUrl] = useState('');
   const [fileName, setFileName] = useState('');
   const [savePath, setSavePath] = useState('/');
@@ -87,10 +91,10 @@ export function NewDownloadDialog({
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Download className="h-5 w-5 text-primary" />
-              新建下载任务
+              {t('title')}
             </DialogTitle>
             <DialogDescription>
-              输入下载链接，选择保存位置开始下载
+              {t('description')}
             </DialogDescription>
           </DialogHeader>
           
@@ -100,18 +104,18 @@ export function NewDownloadDialog({
               <div className="space-y-2">
                 <Label htmlFor="url" className="flex items-center gap-2">
                   <Link2 className="h-4 w-4" />
-                  下载链接
+                  {t('url')}
                 </Label>
                 <Input
                   id="url"
-                  placeholder="https://example.com/file.zip"
+                  placeholder={t('urlPlaceholder')}
                   value={url}
                   onChange={(e) => handleUrlChange(e.target.value)}
                   disabled={isSubmitting}
                   className="font-mono text-sm"
                 />
                 <p className="text-xs text-muted-foreground">
-                  支持 HTTP/HTTPS 直链下载
+                  {t('urlHint')}
                 </p>
               </div>
 
@@ -119,11 +123,11 @@ export function NewDownloadDialog({
               <div className="space-y-2">
                 <Label htmlFor="fileName" className="flex items-center gap-2">
                   <FileText className="h-4 w-4" />
-                  文件名
+                  {t('fileName')}
                 </Label>
                 <Input
                   id="fileName"
-                  placeholder="自动从链接获取"
+                  placeholder={t('fileNamePlaceholder')}
                   value={fileName}
                   onChange={(e) => setFileName(e.target.value)}
                   disabled={isSubmitting}
@@ -134,7 +138,7 @@ export function NewDownloadDialog({
               <div className="space-y-2">
                 <Label className="flex items-center gap-2">
                   <FolderOpen className="h-4 w-4" />
-                  保存目录
+                  {t('savePath')}
                 </Label>
                 <div className="flex gap-2">
                   <div className="flex-1 flex items-center px-3 py-2 bg-muted/50 border rounded-md">
@@ -147,7 +151,7 @@ export function NewDownloadDialog({
                     onClick={() => setDirectorySelectorOpen(true)}
                     disabled={isSubmitting}
                   >
-                    选择目录
+                    {t('selectDirectory')}
                   </Button>
                 </div>
               </div>
@@ -160,18 +164,18 @@ export function NewDownloadDialog({
                 onClick={handleClose}
                 disabled={isSubmitting}
               >
-                取消
+                {tc('cancel')}
               </Button>
               <Button type="submit" disabled={!url.trim() || isSubmitting}>
                 {isSubmitting ? (
                   <>
                     <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    创建中...
+                    {t('creating')}
                   </>
                 ) : (
                   <>
                     <Download className="h-4 w-4 mr-2" />
-                    开始下载
+                    {t('startDownload')}
                   </>
                 )}
               </Button>

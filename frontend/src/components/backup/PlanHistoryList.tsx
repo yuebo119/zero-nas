@@ -27,6 +27,7 @@ import {
   Calendar,
   AlertTriangle,
 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { formatDate, formatStorageSize } from '@/lib/utils';
@@ -70,7 +71,7 @@ function getStatusConfig(status: BackupStatus): {
   icon: React.ElementType;
   color: string;
   bgColor: string;
-  text: string;
+  textKey: string;
 } {
   switch (status) {
     case 'Completed':
@@ -78,42 +79,42 @@ function getStatusConfig(status: BackupStatus): {
         icon: CheckCircle2,
         color: 'text-green-600',
         bgColor: 'bg-green-100 dark:bg-green-900/30',
-        text: '成功',
+        textKey: 'planHistory.success',
       };
     case 'Failed':
       return {
         icon: XCircle,
         color: 'text-red-600',
         bgColor: 'bg-red-100 dark:bg-red-900/30',
-        text: '失败',
+        textKey: 'planHistory.failed',
       };
     case 'Running':
       return {
         icon: Loader2,
         color: 'text-blue-600',
         bgColor: 'bg-blue-100 dark:bg-blue-900/30',
-        text: '运行中',
+        textKey: 'planHistory.running',
       };
     case 'Pending':
       return {
         icon: Clock,
         color: 'text-yellow-600',
         bgColor: 'bg-yellow-100 dark:bg-yellow-900/30',
-        text: '等待中',
+        textKey: 'planHistory.pending',
       };
     case 'Cancelled':
       return {
         icon: Ban,
         color: 'text-gray-600',
         bgColor: 'bg-gray-100 dark:bg-gray-900/30',
-        text: '已取消',
+        textKey: 'planHistory.cancelled',
       };
     default:
       return {
         icon: AlertCircle,
         color: 'text-gray-600',
         bgColor: 'bg-gray-100 dark:bg-gray-900/30',
-        text: status,
+        textKey: status,
       };
   }
 }
@@ -147,8 +148,8 @@ function formatDateTime(dateStr: string | null): string {
  * @param endTime - 结束时间
  * @returns 格式化后的时长字符串
  */
-function calculateDuration(startTime: string, endTime: string | null): string {
-  if (!endTime) return '进行中';
+function calculateDuration(startTime: string, endTime: string | null, t: ReturnType<typeof useTranslations>): string {
+  if (!endTime) return t('planHistory.inProgress');
   
   try {
     const start = new Date(startTime).getTime();
@@ -162,11 +163,11 @@ function calculateDuration(startTime: string, endTime: string | null): string {
     const hours = Math.floor(minutes / 60);
     
     if (hours > 0) {
-      return `${hours}小时${minutes % 60}分钟`;
+      return t('planHistory.duration', { hours, minutes: minutes % 60 });
     } else if (minutes > 0) {
-      return `${minutes}分钟${seconds % 60}秒`;
+      return t('planHistory.durationMinutes', { minutes, seconds: seconds % 60 });
     } else {
-      return `${seconds}秒`;
+      return t('planHistory.durationSeconds', { seconds });
     }
   } catch {
     return '-';
@@ -179,6 +180,7 @@ function calculateDuration(startTime: string, endTime: string | null): string {
  * 显示单条历史记录的详细信息
  */
 function HistoryItem({ record, isLast }: HistoryItemProps) {
+  const t = useTranslations('backup');
   const statusConfig = getStatusConfig(record.status);
   const StatusIcon = statusConfig.icon;
   
@@ -218,7 +220,7 @@ function HistoryItem({ record, isLast }: HistoryItemProps) {
               record.status === 'Cancelled' && 'bg-gray-500 hover:bg-gray-600'
             )}
           >
-            {statusConfig.text}
+            {t(statusConfig.textKey)}
           </Badge>
           <span className="text-xs text-muted-foreground flex items-center gap-1">
             <Calendar className="h-3 w-3" />
@@ -231,7 +233,7 @@ function HistoryItem({ record, isLast }: HistoryItemProps) {
           {/* 文件数量 */}
           <div className="flex items-center gap-1 text-muted-foreground">
             <FileText className="h-3 w-3" />
-            <span>{record.fileCount.toLocaleString()} 个文件</span>
+            <span>{t('planHistory.files', { count: record.fileCount.toLocaleString() })}</span>
           </div>
 
           {/* 备份大小 */}
@@ -243,7 +245,7 @@ function HistoryItem({ record, isLast }: HistoryItemProps) {
           {/* 执行时长 */}
           <div className="flex items-center gap-1 text-muted-foreground">
             <Clock className="h-3 w-3" />
-            <span>{calculateDuration(record.startTime, record.endTime)}</span>
+            <span>{calculateDuration(record.startTime, record.endTime, t)}</span>
           </div>
 
           {/* 警告/错误数量 */}
@@ -283,11 +285,12 @@ function HistoryItem({ record, isLast }: HistoryItemProps) {
  * 空状态组件
  */
 function EmptyState() {
+  const t = useTranslations('backup');
   return (
     <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
       <Clock className="h-8 w-8 mb-2 opacity-50" />
-      <p className="text-sm">暂无执行历史</p>
-      <p className="text-xs mt-1">该计划尚未执行过备份任务</p>
+      <p className="text-sm">{t('planHistory.noHistory')}</p>
+      <p className="text-xs mt-1">{t('planHistory.noHistoryDesc')}</p>
     </div>
   );
 }
@@ -296,10 +299,11 @@ function EmptyState() {
  * 加载状态组件
  */
 function LoadingState() {
+  const t = useTranslations('backup');
   return (
     <div className="flex items-center justify-center py-8">
       <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      <span className="ml-2 text-sm text-muted-foreground">加载历史记录...</span>
+      <span className="ml-2 text-sm text-muted-foreground">{t('planHistory.loading')}</span>
     </div>
   );
 }
@@ -347,6 +351,8 @@ export function PlanHistoryList({
   isLoading = false,
   className,
 }: PlanHistoryListProps) {
+  const t = useTranslations('backup');
+
   // 加载状态
   if (isLoading) {
     return (
@@ -374,10 +380,10 @@ export function PlanHistoryList({
       <div className="flex items-center justify-between mb-4">
         <h4 className="text-sm font-medium flex items-center gap-2">
           <Clock className="h-4 w-4" />
-          最近执行历史
+          {t('planHistory.title')}
         </h4>
         <span className="text-xs text-muted-foreground">
-          显示最近 {processedHistory.length} 条记录
+          {t('planHistory.showRecent', { count: processedHistory.length })}
         </span>
       </div>
 

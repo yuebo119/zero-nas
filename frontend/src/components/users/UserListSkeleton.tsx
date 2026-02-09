@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -141,6 +142,7 @@ export function UserListSkeleton({
   count = 8,
   className,
 }: UserListSkeletonProps) {
+  const t = useTranslations('users');
   if (viewMode === 'card') {
     return (
       <div
@@ -162,15 +164,15 @@ export function UserListSkeleton({
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead className="w-[50px]">
+            <TableHead>
               <Skeleton className="h-4 w-4 rounded" />
             </TableHead>
-            <TableHead>用户</TableHead>
-            <TableHead>角色</TableHead>
-            <TableHead>状态</TableHead>
-            <TableHead>存储使用</TableHead>
-            <TableHead>最后登录</TableHead>
-            <TableHead className="w-[80px]">操作</TableHead>
+            <TableHead>{t('table.user')}</TableHead>
+            <TableHead>{t('table.role')}</TableHead>
+            <TableHead>{t('table.statusCol')}</TableHead>
+            <TableHead>{t('table.storageUsage')}</TableHead>
+            <TableHead>{t('table.lastLogin')}</TableHead>
+            <TableHead className="w-[80px]">{t('table.operations')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>

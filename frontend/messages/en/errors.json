@@ -1,0 +1,63 @@
+{
+  "AUTH_INVALID_CREDENTIALS": "Invalid username or password",
+  "AUTH_TOKEN_EXPIRED": "Session expired, please sign in again",
+  "AUTH_ACCOUNT_LOCKED": "Account has been locked, please try again later",
+  "AUTH_USERNAME_EXISTS": "Username already exists",
+  "AUTH_EMAIL_EXISTS": "Email is already registered",
+  "AUTH_WEAK_PASSWORD": "Password is too weak",
+  "FILE_NOT_FOUND": "File not found",
+  "FILE_TOO_LARGE": "File size exceeds the limit",
+  "FILE_TYPE_NOT_ALLOWED": "File type not supported",
+  "STORAGE_QUOTA_EXCEEDED": "Insufficient storage space",
+  "PERMISSION_DENIED": "Permission denied",
+  "PATH_TRAVERSAL_DETECTED": "Illegal path access detected",
+  "SHARE_LINK_EXPIRED": "Share link has expired",
+  "SHARE_PASSWORD_REQUIRED": "Access password required",
+  "SHARE_MAX_DOWNLOADS": "Maximum download limit reached",
+  "NETWORK_ERROR": "Network connection failed, please check your network",
+  "INTERNAL_ERROR": "Internal server error",
+  "defaultError": "Operation failed",
+  "requestTimeout": "Request timed out, please try again later",
+  "uploadFailed": "Upload failed",
+  "requestFailed": "Request failed",
+  "httpStatus": {
+    "400": "Bad request",
+    "401": "Unauthorized, please sign in again",
+    "403": "Permission denied",
+    "404": "Resource not found",
+    "500": "Internal server error",
+    "502": "Bad gateway",
+    "503": "Service temporarily unavailable",
+    "unknown": "Request failed ({status})"
+  },
+  "signalr": {
+    "fileAction": {
+      "created": "created",
+      "updated": "updated",
+      "deleted": "deleted",
+      "moved": "moved",
+      "renamed": "renamed"
+    },
+    "fileChanged": "File {action}: {name}",
+    "uploadCompleted": "Upload completed: {fileName}",
+    "uploadFailed": "Upload failed: {fileName} - {error}",
+    "reconnecting": "Reconnecting...",
+    "reconnected": "Reconnected"
+  },
+  "backup": {
+    "reconnecting": "Backup service disconnected, reconnecting...",
+    "reconnected": "Backup service reconnected",
+    "connectionFailed": "Backup service connection failed"
+  },
+  "ai": {
+    "processingStarted": "Processing {count} photos",
+    "processingStartedDesc": "AI is analyzing faces in photos...",
+    "newPersonDetected": "New person detected",
+    "unnamed": "Unnamed",
+    "processingCompleted": "AI processing completed",
+    "processingCompletedDesc": "Processed {totalProcessed} photos, detected {totalFaces} faces, {newPersons} new persons",
+    "processingFailed": "Processing failed: {photoName}",
+    "modelLoaded": "Model loaded: {modelName}",
+    "modelLoadFailed": "Model load failed: {modelName}"
+  }
+}

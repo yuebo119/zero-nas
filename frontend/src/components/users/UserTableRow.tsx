@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { motion } from 'framer-motion';
 import {
   MoreHorizontal,
@@ -77,6 +78,8 @@ export function UserTableRow({
   onClick,
   onQuickAction,
 }: UserTableRowProps) {
+  const t = useTranslations('users');
+  const tc = useTranslations('common');
   // 获取用户头像显示
   const getAvatarContent = () => {
     if (user.avatar) {
@@ -122,7 +125,7 @@ export function UserTableRow({
         <Checkbox
           checked={isSelected}
           onCheckedChange={onSelect}
-          aria-label={`选择用户 ${user.username}`}
+          aria-label={t('table.selectUser', { username: user.username })}
         />
       </TableCell>
 
@@ -143,7 +146,7 @@ export function UserTableRow({
               <span className="font-medium text-sm">{user.username}</span>
               {isCurrentUser && (
                 <Badge variant="outline" className="text-[10px] px-1 py-0">
-                  我
+                  {t('table.me')}
                 </Badge>
               )}
             </div>
@@ -163,7 +166,7 @@ export function UserTableRow({
           ) : (
             <UserIcon className="mr-1 h-3 w-3" />
           )}
-          {user.role === 'admin' ? '管理员' : '普通用户'}
+          {user.role === 'admin' ? t('filter.admin') : t('filter.user')}
         </Badge>
       </TableCell>
 
@@ -178,7 +181,7 @@ export function UserTableRow({
               : 'bg-muted text-muted-foreground'
           )}
         >
-          {user.isActive ? '激活' : '禁用'}
+          {user.isActive ? t('status.active') : t('status.disabled')}
         </Badge>
       </TableCell>
 
@@ -205,7 +208,7 @@ export function UserTableRow({
       {/* 最后登录 */}
       <TableCell className="text-xs text-muted-foreground">
         {user.lastLoginAt
-          ? new Date(user.lastLoginAt).toLocaleDateString('zh-CN')
+          ? new Date(user.lastLoginAt).toLocaleDateString()
           : '-'}
       </TableCell>
 
@@ -220,11 +223,11 @@ export function UserTableRow({
           <DropdownMenuContent align="end">
             <DropdownMenuItem onClick={() => onQuickAction('edit')}>
               <Edit className="mr-2 h-4 w-4" />
-              编辑
+              {tc('actions.edit')}
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => onQuickAction('resetPassword')}>
               <Key className="mr-2 h-4 w-4" />
-              重置密码
+              {t('actions.resetPassword')}
             </DropdownMenuItem>
             {!isCurrentUser && (
               <>
@@ -233,12 +236,12 @@ export function UserTableRow({
                   {user.isActive ? (
                     <>
                       <Lock className="mr-2 h-4 w-4" />
-                      禁用
+                      {tc('actions.disable')}
                     </>
                   ) : (
                     <>
                       <Unlock className="mr-2 h-4 w-4" />
-                      启用
+                      {tc('actions.enable')}
                     </>
                   )}
                 </DropdownMenuItem>
@@ -247,7 +250,7 @@ export function UserTableRow({
                   className="text-destructive focus:text-destructive"
                 >
                   <Trash2 className="mr-2 h-4 w-4" />
-                  删除
+                  {tc('actions.delete')}
                 </DropdownMenuItem>
               </>
             )}

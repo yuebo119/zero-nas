@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useCallback, useEffect, useRef } from 'react';
+import { useTranslations } from 'next-intl';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
@@ -111,6 +112,8 @@ export function FilePreview({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, handlePrev, handleNext]);
 
+  const t = useTranslations('files.preview');
+
   if (!file) return null;
 
   const previewType = getPreviewType(file);
@@ -163,7 +166,7 @@ export function FilePreview({
                   onClick={() => onDownload(file)}
                 >
                   <Download className="h-4 w-4" />
-                  <span className="hidden sm:inline">下载</span>
+                  <span className="hidden sm:inline">{t('download')}</span>
                 </Button>
               )}
               
@@ -175,7 +178,7 @@ export function FilePreview({
                   className="h-9 w-9 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 transition-colors"
                 >
                   <X className="h-5 w-5" />
-                  <span className="sr-only">关闭</span>
+                  <span className="sr-only">{t('close')}</span>
                 </Button>
               </DialogPrimitive.Close>
             </div>
@@ -213,7 +216,7 @@ export function FilePreview({
                   )}
                   onClick={handlePrev}
                   disabled={!hasPrev}
-                  title="上一个 (←)"
+                  title={t('prevFile') + ' (←)'}
                 >
                   <ChevronLeft className="h-6 w-6" />
                 </button>
@@ -228,7 +231,7 @@ export function FilePreview({
                   )}
                   onClick={handleNext}
                   disabled={!hasNext}
-                  title="下一个 (→)"
+                  title={t('nextFile') + ' (→)'}
                 >
                   <ChevronRight className="h-6 w-6" />
                 </button>
@@ -239,7 +242,7 @@ export function FilePreview({
           {/* 底部快捷键提示 */}
           <div className="px-5 py-3 text-center bg-zinc-900/80 border-t border-white/10">
             <span className="text-zinc-500 text-xs">
-              ← → 切换文件 · 滚轮缩放 · 双击重置 · Esc 关闭
+              {t('shortcuts')}
             </span>
           </div>
         </DialogPrimitive.Content>
@@ -260,6 +263,7 @@ function ImagePreview({
   file: FileItem; 
   onDownload?: (file: FileItem) => void;
 }) {
+  const t = useTranslations('files.preview');
   const [scale, setScale] = useState(1);
   const [rotation, setRotation] = useState(0);
   const [loadingState, setLoadingState] = useState<LoadingState>('loading');
@@ -412,7 +416,7 @@ function ImagePreview({
   // 图片加载失败
   const handleError = useCallback(() => {
     setLoadingState('error');
-    setErrorMessage('图片加载失败，请检查网络连接或文件是否存在');
+    setErrorMessage('imageLoadError');
   }, []);
 
   // 重试加载
@@ -435,7 +439,7 @@ function ImagePreview({
             <div className="w-40">
               <Progress value={loadProgress} className="h-1.5" />
             </div>
-            <p className="text-white/70 text-sm mt-3">加载中... {Math.round(loadProgress)}%</p>
+            <p className="text-white/70 text-sm mt-3">{t('loading', { percent: Math.round(loadProgress) })}</p>
           </div>
         </div>
       )}
@@ -447,8 +451,8 @@ function ImagePreview({
             <div className="w-16 h-16 rounded-full bg-red-500/20 flex items-center justify-center mb-4">
               <AlertCircle className="h-8 w-8 text-red-400" />
             </div>
-            <p className="text-white text-lg font-medium mb-2">加载失败</p>
-            <p className="text-zinc-400 text-sm mb-6 text-center">{errorMessage}</p>
+            <p className="text-white text-lg font-medium mb-2">{t('loadFailed')}</p>
+            <p className="text-zinc-400 text-sm mb-6 text-center">{t(errorMessage as any)}</p>
             <div className="flex gap-3">
               <Button
                 variant="outline"
@@ -457,12 +461,12 @@ function ImagePreview({
                 onClick={handleRetry}
               >
                 <RefreshCw className="h-4 w-4 mr-2" />
-                重试
+                {t('retry')}
               </Button>
               {onDownload && (
                 <Button size="sm" onClick={() => onDownload(file)}>
                   <Download className="h-4 w-4 mr-2" />
-                  下载
+                  {t('download')}
                 </Button>
               )}
             </div>
@@ -514,7 +518,7 @@ function ImagePreview({
             size="icon"
             className="h-8 w-8 text-zinc-300 hover:text-white hover:bg-white/10 rounded-full"
             onClick={handleZoomOut}
-            title="缩小"
+            title={t('zoomOut')}
           >
             <ZoomOut className="h-4 w-4" />
           </Button>
@@ -526,7 +530,7 @@ function ImagePreview({
             size="icon"
             className="h-8 w-8 text-zinc-300 hover:text-white hover:bg-white/10 rounded-full"
             onClick={handleZoomIn}
-            title="放大"
+            title={t('zoomIn')}
           >
             <ZoomIn className="h-4 w-4" />
           </Button>
@@ -536,7 +540,7 @@ function ImagePreview({
             size="icon"
             className="h-8 w-8 text-zinc-300 hover:text-white hover:bg-white/10 rounded-full"
             onClick={handleRotateLeft}
-            title="逆时针旋转"
+            title={t('rotateLeft')}
           >
             <RotateCcw className="h-4 w-4" />
           </Button>
@@ -545,7 +549,7 @@ function ImagePreview({
             size="icon"
             className="h-8 w-8 text-zinc-300 hover:text-white hover:bg-white/10 rounded-full"
             onClick={handleRotateRight}
-            title="顺时针旋转"
+            title={t('rotateRight')}
           >
             <RotateCw className="h-4 w-4" />
           </Button>
@@ -555,7 +559,7 @@ function ImagePreview({
             size="icon"
             className="h-8 w-8 text-zinc-300 hover:text-white hover:bg-white/10 rounded-full"
             onClick={handleReset}
-            title="重置"
+            title={t('reset')}
           >
             <Maximize2 className="h-4 w-4" />
           </Button>
@@ -577,6 +581,7 @@ function VideoPreview({
   file: FileItem; 
   onDownload?: (file: FileItem) => void;
 }) {
+  const t = useTranslations('files.preview');
   const videoRef = useRef<HTMLVideoElement>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
@@ -631,8 +636,8 @@ function VideoPreview({
       video.pause();
     } else {
       video.play().catch(err => {
-        console.error('播放失败:', err);
-        setErrorMessage('视频播放失败');
+        console.error(t('videoPlayError'), err);
+        setErrorMessage(t('videoPlayError'));
       });
     }
   }, [isPlaying]);
@@ -704,8 +709,8 @@ function VideoPreview({
   // 加载错误
   const handleError = useCallback(() => {
     setLoadingState('error');
-    setErrorMessage('视频加载失败，请检查网络连接或文件格式是否支持');
-  }, []);
+    setErrorMessage(t('videoLoadError'));
+  }, [t]);
 
   // 重试加载
   const handleRetry = useCallback(() => {
@@ -771,7 +776,7 @@ function VideoPreview({
         <div className="absolute inset-0 flex flex-col items-center justify-center z-20 pointer-events-none">
           <div className="bg-black/60 backdrop-blur-sm rounded-2xl p-6 flex flex-col items-center">
             <Loader2 className="h-10 w-10 text-white animate-spin" />
-            <p className="text-white/70 text-sm mt-3">加载中...</p>
+            <p className="text-white/70 text-sm mt-3">{t('loading', { percent: '' })}</p>
           </div>
         </div>
       )}
@@ -783,7 +788,7 @@ function VideoPreview({
             <div className="w-16 h-16 rounded-full bg-red-500/20 flex items-center justify-center mb-4">
               <AlertCircle className="h-8 w-8 text-red-400" />
             </div>
-            <p className="text-white text-lg font-medium mb-2">加载失败</p>
+            <p className="text-white text-lg font-medium mb-2">{t('loadFailed')}</p>
             <p className="text-zinc-400 text-sm mb-6 text-center">{errorMessage}</p>
             <div className="flex gap-3">
               <Button
@@ -793,12 +798,12 @@ function VideoPreview({
                 onClick={handleRetry}
               >
                 <RefreshCw className="h-4 w-4 mr-2" />
-                重试
+                {t('retry')}
               </Button>
               {onDownload && (
                 <Button size="sm" onClick={() => onDownload(file)}>
                   <Download className="h-4 w-4 mr-2" />
-                  下载
+                  {t('download')}
                 </Button>
               )}
             </div>
@@ -873,7 +878,7 @@ function VideoPreview({
               size="icon"
               className="h-8 w-8 text-white hover:bg-white/10 rounded-full"
               onClick={(e) => { e.stopPropagation(); togglePlay(); }}
-              title={isPlaying ? '暂停' : '播放'}
+              title={isPlaying ? t('pause') : t('play')}
             >
               {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
             </Button>
@@ -884,7 +889,7 @@ function VideoPreview({
               size="icon"
               className="h-8 w-8 text-white hover:bg-white/10 rounded-full"
               onClick={(e) => { e.stopPropagation(); handleSeek(-10); }}
-              title="快退 10 秒"
+              title={t('rewind')}
             >
               <span className="text-xs font-medium">-10</span>
             </Button>
@@ -893,7 +898,7 @@ function VideoPreview({
               size="icon"
               className="h-8 w-8 text-white hover:bg-white/10 rounded-full"
               onClick={(e) => { e.stopPropagation(); handleSeek(10); }}
-              title="快进 10 秒"
+              title={t('forward')}
             >
               <span className="text-xs font-medium">+10</span>
             </Button>
@@ -905,7 +910,7 @@ function VideoPreview({
                 size="icon"
                 className="h-8 w-8 text-white hover:bg-white/10 rounded-full"
                 onClick={(e) => { e.stopPropagation(); toggleMute(); }}
-                title={isMuted ? '取消静音' : '静音'}
+                title={isMuted ? t('unmute') : t('mute')}
               >
                 {isMuted || volume === 0 ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
               </Button>
@@ -943,6 +948,7 @@ function PdfPreview({
   file: FileItem; 
   onDownload?: (file: FileItem) => void;
 }) {
+  const t = useTranslations('files.preview');
   const [loadingState, setLoadingState] = useState<LoadingState>('loading');
   const [loadProgress, setLoadProgress] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string>('');
@@ -983,8 +989,8 @@ function PdfPreview({
   // iframe 加载错误
   const handleError = useCallback(() => {
     setLoadingState('error');
-    setErrorMessage('PDF 加载失败，您的浏览器可能不支持内嵌 PDF 预览');
-  }, []);
+    setErrorMessage(t('pdfLoadError'));
+  }, [t]);
 
   // 重试加载
   const handleRetry = useCallback(() => {
@@ -1005,7 +1011,7 @@ function PdfPreview({
           <div className="w-48">
             <Progress value={loadProgress} className="h-2" />
           </div>
-          <p className="text-white/70 text-sm mt-2">加载 PDF... {Math.round(loadProgress)}%</p>
+          <p className="text-white/70 text-sm mt-2">{t('pdfLoading', { percent: Math.round(loadProgress) })}</p>
         </div>
       )}
 
@@ -1013,7 +1019,7 @@ function PdfPreview({
       {loadingState === 'error' && (
         <div className="absolute inset-0 flex flex-col items-center justify-center z-20">
           <AlertCircle className="h-16 w-16 text-red-400 mb-4" />
-          <p className="text-white text-lg font-medium mb-2">加载失败</p>
+          <p className="text-white text-lg font-medium mb-2">{t('loadFailed')}</p>
           <p className="text-white/70 text-sm mb-6 max-w-md text-center">{errorMessage}</p>
           <div className="flex gap-3">
             <Button
@@ -1022,7 +1028,7 @@ function PdfPreview({
               onClick={handleRetry}
             >
               <RefreshCw className="h-4 w-4 mr-2" />
-              重试
+              {t('retry')}
             </Button>
             {onDownload && (
               <Button
@@ -1030,7 +1036,7 @@ function PdfPreview({
                 onClick={() => onDownload(file)}
               >
                 <Download className="h-4 w-4 mr-2" />
-                下载文件
+                {t('downloadFile')}
               </Button>
             )}
           </div>
@@ -1064,6 +1070,7 @@ function TextPreview({
   file: FileItem; 
   onDownload?: (file: FileItem) => void;
 }) {
+  const t = useTranslations('files.preview');
   const [content, setContent] = useState<string>('');
   const [loadingState, setLoadingState] = useState<LoadingState>('loading');
   const [errorMessage, setErrorMessage] = useState<string>('');
@@ -1088,11 +1095,11 @@ function TextPreview({
         setLoadingState('loaded');
       })
       .catch(err => {
-        console.error('加载文本失败:', err);
+        console.error(t('textLoadError'), err);
         setLoadingState('error');
-        setErrorMessage('文本文件加载失败，请检查网络连接');
+        setErrorMessage(t('textLoadError'));
       });
-  }, [file.id, textUrl]);
+  }, [file.id, textUrl, t]);
 
   // 重试加载
   const handleRetry = useCallback(() => {
@@ -1112,11 +1119,11 @@ function TextPreview({
         setLoadingState('loaded');
       })
       .catch(err => {
-        console.error('加载文本失败:', err);
+        console.error(t('textLoadError'), err);
         setLoadingState('error');
-        setErrorMessage('文本文件加载失败，请检查网络连接');
+        setErrorMessage(t('textLoadError'));
       });
-  }, [textUrl]);
+  }, [textUrl, t]);
 
   // 获取语言类型用于语法高亮提示
   const getLanguage = useCallback(() => {
@@ -1125,18 +1132,18 @@ function TextPreview({
       'json': 'JSON',
       'xml': 'XML',
       'md': 'Markdown',
-      'txt': '纯文本',
-      'log': '日志',
+      'txt': t('textPlain'),
+      'log': t('textLog'),
       'yml': 'YAML',
       'yaml': 'YAML',
       'ini': 'INI',
-      'conf': '配置文件',
+      'conf': t('textConfig'),
       'sh': 'Shell',
       'bat': 'Batch',
       'ps1': 'PowerShell',
     };
-    return langMap[ext] || '文本';
-  }, [file.name]);
+    return langMap[ext] || t('textGeneric');
+  }, [file.name, t]);
 
   return (
     <div className="relative w-full h-full flex flex-col">
@@ -1144,7 +1151,7 @@ function TextPreview({
       {loadingState === 'loading' && (
         <div className="absolute inset-0 flex flex-col items-center justify-center z-20 bg-black/50">
           <Loader2 className="h-12 w-12 text-white animate-spin mb-4" />
-          <p className="text-white/70 text-sm">加载文本内容...</p>
+          <p className="text-white/70 text-sm">{t('textLoading')}</p>
         </div>
       )}
 
@@ -1152,7 +1159,7 @@ function TextPreview({
       {loadingState === 'error' && (
         <div className="absolute inset-0 flex flex-col items-center justify-center z-20">
           <AlertCircle className="h-16 w-16 text-red-400 mb-4" />
-          <p className="text-white text-lg font-medium mb-2">加载失败</p>
+          <p className="text-white text-lg font-medium mb-2">{t('loadFailed')}</p>
           <p className="text-white/70 text-sm mb-6 max-w-md text-center">{errorMessage}</p>
           <div className="flex gap-3">
             <Button
@@ -1161,7 +1168,7 @@ function TextPreview({
               onClick={handleRetry}
             >
               <RefreshCw className="h-4 w-4 mr-2" />
-              重试
+              {t('retry')}
             </Button>
             {onDownload && (
               <Button
@@ -1169,7 +1176,7 @@ function TextPreview({
                 onClick={() => onDownload(file)}
               >
                 <Download className="h-4 w-4 mr-2" />
-                下载文件
+                {t('downloadFile')}
               </Button>
             )}
           </div>
@@ -1183,7 +1190,7 @@ function TextPreview({
             <FileText className="h-4 w-4" />
             <span>{getLanguage()}</span>
             <span className="text-gray-600">|</span>
-            <span>{content.split('\n').length} 行</span>
+            <span>{t('textLines', { count: content.split('\n').length })}</span>
             <span className="text-gray-600">|</span>
             <span>{formatFileSize(new Blob([content]).size)}</span>
           </div>
@@ -1206,12 +1213,14 @@ function UnsupportedPreview({
   file: FileItem; 
   onDownload?: (file: FileItem) => void;
 }) {
+  const t = useTranslations('files.preview');
+
   return (
     <div className="flex flex-col items-center justify-center gap-4 text-white p-8">
       <div className="text-6xl">📄</div>
       <p className="text-lg font-medium">{file.name}</p>
       <p className="text-sm text-white/70 text-center max-w-md">
-        此文件类型暂不支持在线预览，您可以下载后使用本地应用打开
+        {t('unsupportedTitle')}
       </p>
       {onDownload && (
         <Button
@@ -1220,11 +1229,11 @@ function UnsupportedPreview({
           onClick={() => onDownload(file)}
         >
           <Download className="h-4 w-4 mr-2" />
-          下载文件
+          {t('downloadFile')}
         </Button>
       )}
       <div className="mt-4 text-xs text-white/50">
-        文件大小: {formatFileSize(file.size)}
+        {t('fileSize', { size: formatFileSize(file.size) })}
       </div>
     </div>
   );

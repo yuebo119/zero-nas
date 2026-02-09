@@ -1,9 +1,14 @@
 'use client';
 
 import { useCallback, useRef, useState } from 'react';
-import { Upload, FolderUp } from 'lucide-react';
+import { useTranslations } from 'next-intl';
+import { Upload, FolderUp, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
+import { useQuota, formatStorageSize } from '@/hooks/useQuota';
+import { QUOTA_WARNING_THRESHOLD } from '@/stores/quotaStore';
 
 /**
  * 文件上传组件属性
@@ -11,16 +16,22 @@ import { cn } from '@/lib/utils';
 interface FileUploaderProps {
   /** 目标文件夹 ID */
   targetFolderId?: string | null;
-  /** 上传回调 */
-  onUpload: (files: File[], targetFolderId: string | null) => void;
+  /** 上传回调，返回上传结果 */
+  onUpload: (files: File[], targetFolderId: string | null) => { 
+    success: boolean; 
+    error?: string;
+    failedFiles?: Array<{ name: string; error: string }>;
+  } | void;
   /** 是否禁用 */
   disabled?: boolean;
   /** 接受的文件类型 */
   accept?: string;
   /** 是否允许多选 */
   multiple?: boolean;
-  /** 最大文件大小（字节） */
+  /** 最大文件大小（字节），如果不设置则使用配额中的单文件限制 */
   maxSize?: number;
+  /** 是否显示配额信息 */
+  showQuotaInfo?: boolean;
   /** 自定义类名 */
   className?: string;
 }
@@ -28,6 +39,7 @@ interface FileUploaderProps {
 /**
  * 文件上传组件
  * 支持拖拽上传、点击上传、文件夹上传
+ * 集成配额信息显示和警告提示
  */
 export function FileUploader({
   targetFolderId = null,
@@ -36,12 +48,29 @@ export function FileUploader({
   accept,
   multiple = true,
   maxSize,
+  showQuotaInfo = true,
   className,
 }: FileUploaderProps) {
+  const t = useTranslations('files');
   const [isDragging, setIsDragging] = useState(false);
   const [_dragCounter, setDragCounter] = useState(0);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
+
+  // 获取配额信息
+  const { 
+    quota, 
+    singleFileLimit, 
+    isNearLimit, 
+    isAtLimit, 
+    isUnlimited,
+    storageAvailable,
+    usagePercent,
+  } = useQuota();
+
+  // 实际使用的最大文件大小限制
+  const effectiveMaxSize = maxSize ?? (singleFileLimit > 0 ? singleFileLimit : undefined);
 
   /**
    * 验证文件
@@ -49,25 +78,34 @@ export function FileUploader({
   const validateFiles = useCallback((files: File[]): File[] => {
     return files.filter(file => {
       // 检查文件大小
-      if (maxSize && file.size > maxSize) {
-        console.warn(`文件 ${file.name} 超过大小限制`);
+      if (effectiveMaxSize && file.size > effectiveMaxSize) {
+        console.warn(`File ${file.name} exceeds size limit`);
         return false;
       }
       return true;
     });
-  }, [maxSize]);
+  }, [effectiveMaxSize]);
 
   /**
    * 处理文件选择
    */
   const handleFiles = useCallback((files: FileList | File[]) => {
+    setUploadError(null);
+    
     const fileArray = Array.from(files);
     const validFiles = validateFiles(fileArray);
     
     if (validFiles.length > 0) {
-      onUpload(validFiles, targetFolderId);
+      const result = onUpload(validFiles, targetFolderId);
+      
+      // 处理上传结果
+      if (result && !result.success) {
+        setUploadError(result.error || t('upload.uploadFailed'));
+      }
+    } else if (fileArray.length > 0) {
+      setUploadError(t('upload.fileTooLarge', { size: formatFileSize(effectiveMaxSize || 0) }));
     }
-  }, [validateFiles, onUpload, targetFolderId]);
+  }, [validateFiles, onUpload, targetFolderId, effectiveMaxSize, t]);
 
   /**
    * 处理拖拽进入
@@ -149,20 +187,48 @@ export function FileUploader({
   }, []);
 
   return (
-    <div
-      className={cn(
-        'relative rounded-lg border-2 border-dashed transition-colors',
-        isDragging
-          ? 'border-primary bg-primary/5'
-          : 'border-muted-foreground/25 hover:border-muted-foreground/50',
-        disabled && 'opacity-50 cursor-not-allowed',
-        className
+    <div className={cn('space-y-3', className)}>
+      {/* 配额警告 */}
+      {showQuotaInfo && isAtLimit && (
+        <Alert variant="destructive">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertDescription>
+            {t('upload.quotaFull')}
+          </AlertDescription>
+        </Alert>
       )}
-      onDragEnter={handleDragEnter}
-      onDragLeave={handleDragLeave}
-      onDragOver={handleDragOver}
-      onDrop={handleDrop}
-    >
+      
+      {showQuotaInfo && isNearLimit && !isAtLimit && (
+        <Alert>
+          <AlertTriangle className="h-4 w-4" />
+          <AlertDescription>
+            {t('upload.quotaNearLimit', { percent: usagePercent.toFixed(1) })}
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {/* 上传错误提示 */}
+      {uploadError && (
+        <Alert variant="destructive">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertDescription>{uploadError}</AlertDescription>
+        </Alert>
+      )}
+
+      {/* 上传区域 */}
+      <div
+        className={cn(
+          'relative rounded-lg border-2 border-dashed transition-colors',
+          isDragging
+            ? 'border-primary bg-primary/5'
+            : 'border-muted-foreground/25 hover:border-muted-foreground/50',
+          (disabled || isAtLimit) && 'opacity-50 cursor-not-allowed',
+        )}
+        onDragEnter={handleDragEnter}
+        onDragLeave={handleDragLeave}
+        onDragOver={handleDragOver}
+        onDrop={handleDrop}
+      >
       {/* 隐藏的文件输入 */}
       <input
         ref={fileInputRef}
@@ -201,10 +267,10 @@ export function FileUploader({
 
         <div className="text-center">
           <p className="text-sm font-medium">
-            {isDragging ? '释放以上传文件' : '拖拽文件到此处上传'}
+            {isDragging ? t('upload.releaseToUpload') : t('upload.dragDrop')}
           </p>
           <p className="text-xs text-muted-foreground mt-1">
-            或点击下方按钮选择文件
+            {t('upload.orClickBelow')}
           </p>
         </div>
 
@@ -213,25 +279,25 @@ export function FileUploader({
             variant="outline"
             size="sm"
             onClick={handleClickUpload}
-            disabled={disabled}
+            disabled={disabled || isAtLimit}
           >
             <Upload className="h-4 w-4 mr-2" />
-            选择文件
+            {t('upload.selectFiles')}
           </Button>
           <Button
             variant="outline"
             size="sm"
             onClick={handleClickUploadFolder}
-            disabled={disabled}
+            disabled={disabled || isAtLimit}
           >
             <FolderUp className="h-4 w-4 mr-2" />
-            选择文件夹
+            {t('upload.selectFolder')}
           </Button>
         </div>
 
-        {maxSize && (
+        {effectiveMaxSize && (
           <p className="text-xs text-muted-foreground">
-            单个文件最大 {formatFileSize(maxSize)}
+            {t('upload.maxFileSize', { size: formatFileSize(effectiveMaxSize) })}
           </p>
         )}
       </div>
@@ -241,8 +307,27 @@ export function FileUploader({
         <div className="absolute inset-0 flex items-center justify-center bg-primary/5 rounded-lg">
           <div className="text-center">
             <Upload className="h-12 w-12 text-primary mx-auto mb-2" />
-            <p className="text-sm font-medium text-primary">释放以上传</p>
+            <p className="text-sm font-medium text-primary">{t('upload.releaseToUploadShort')}</p>
           </div>
+        </div>
+      )}
+    </div>
+
+      {/* 配额信息 */}
+      {showQuotaInfo && !isUnlimited && (
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span>{t('upload.availableSpace')}</span>
+            <span>{formatStorageSize(storageAvailable)}</span>
+          </div>
+          <Progress
+            value={usagePercent}
+            className={cn(
+              'h-1.5',
+              usagePercent >= 95 && '[&>div]:bg-destructive',
+              usagePercent >= QUOTA_WARNING_THRESHOLD && usagePercent < 95 && '[&>div]:bg-yellow-500'
+            )}
+          />
         </div>
       )}
     </div>

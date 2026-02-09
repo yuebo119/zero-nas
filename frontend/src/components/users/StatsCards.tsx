@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { motion } from 'framer-motion';
 import { Users, UserCheck, Shield, UserX } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
@@ -19,40 +20,6 @@ interface StatsCardsProps {
 }
 
 /**
- * 统计项配置
- */
-const STAT_ITEMS = [
-  {
-    key: 'totalUsers',
-    label: '用户总数',
-    icon: Users,
-    color: 'text-blue-500',
-    bgColor: 'bg-blue-500/10',
-  },
-  {
-    key: 'activeUsers',
-    label: '活跃用户',
-    icon: UserCheck,
-    color: 'text-green-500',
-    bgColor: 'bg-green-500/10',
-  },
-  {
-    key: 'adminCount',
-    label: '管理员',
-    icon: Shield,
-    color: 'text-purple-500',
-    bgColor: 'bg-purple-500/10',
-  },
-  {
-    key: 'disabledCount',
-    label: '已禁用',
-    icon: UserX,
-    color: 'text-muted-foreground',
-    bgColor: 'bg-muted',
-  },
-] as const;
-
-/**
  * 卡片动画变体
  */
 const cardVariants = {
@@ -66,12 +33,41 @@ const cardVariants = {
 
 /**
  * 统计卡片组件
- * 
- * 显示用户总数、活跃用户、管理员数量等统计信息
- * 
- * Requirements: 1.1, 10.1
  */
 export function StatsCards({ stats, isLoading, className }: StatsCardsProps) {
+  const t = useTranslations('users');
+
+  const STAT_ITEMS = [
+    {
+      key: 'totalUsers' as const,
+      label: t('stats.totalUsers'),
+      icon: Users,
+      color: 'text-blue-500',
+      bgColor: 'bg-blue-500/10',
+    },
+    {
+      key: 'activeUsers' as const,
+      label: t('stats.activeUsers'),
+      icon: UserCheck,
+      color: 'text-green-500',
+      bgColor: 'bg-green-500/10',
+    },
+    {
+      key: 'adminCount' as const,
+      label: t('stats.adminCount'),
+      icon: Shield,
+      color: 'text-purple-500',
+      bgColor: 'bg-purple-500/10',
+    },
+    {
+      key: 'disabledCount' as const,
+      label: t('stats.disabledCount'),
+      icon: UserX,
+      color: 'text-muted-foreground',
+      bgColor: 'bg-muted',
+    },
+  ];
+
   return (
     <div className={cn('grid grid-cols-2 md:grid-cols-4 gap-4', className)}>
       {STAT_ITEMS.map((item, index) => (

@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -26,12 +27,12 @@ interface SystemHealthProps {
 }
 
 /**
- * 健康状态配置
+ * 健康状态图标配置（不含翻译文本）
  */
-const healthConfig: Record<HealthStatus, { icon: typeof CheckCircle2; label: string; color: string }> = {
-  healthy: { icon: CheckCircle2, label: '运行正常', color: 'text-green-500' },
-  warning: { icon: AlertCircle, label: '需要注意', color: 'text-yellow-500' },
-  error: { icon: XCircle, label: '存在问题', color: 'text-red-500' },
+const healthIconConfig: Record<HealthStatus, { icon: typeof CheckCircle2; labelKey: string; color: string }> = {
+  healthy: { icon: CheckCircle2, labelKey: 'healthy', color: 'text-green-500' },
+  warning: { icon: AlertCircle, labelKey: 'warning', color: 'text-yellow-500' },
+  error: { icon: XCircle, labelKey: 'error', color: 'text-red-500' },
 };
 
 /**
@@ -46,13 +47,16 @@ export function SystemHealth({
   onRetry,
   className,
 }: SystemHealthProps) {
+  const t = useTranslations('dashboard.systemHealth');
+  const tCommon = useTranslations('common.actions');
+
   // 加载状态骨架屏
   if (isLoading) {
     return (
       <Card className={className}>
         <CardHeader>
-          <CardTitle>系统健康</CardTitle>
-          <CardDescription>组件运行状态</CardDescription>
+          <CardTitle>{t('title')}</CardTitle>
+          <CardDescription>{t('description')}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
@@ -73,22 +77,22 @@ export function SystemHealth({
     return (
       <Card className={className}>
         <CardHeader>
-          <CardTitle>系统健康</CardTitle>
-          <CardDescription>组件运行状态</CardDescription>
+          <CardTitle>{t('title')}</CardTitle>
+          <CardDescription>{t('description')}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="flex flex-col items-center justify-center py-8 space-y-4">
             <XCircle className="h-12 w-12 text-red-500" />
             <div className="text-center">
-              <p className="font-medium text-red-500">加载失败</p>
+              <p className="font-medium text-red-500">{t('loadFailed')}</p>
               <p className="text-sm text-muted-foreground mt-1">
-                {error?.message || '无法获取系统状态'}
+                {error?.message || t('cannotGetStatus')}
               </p>
             </div>
             {onRetry && (
               <Button variant="outline" size="sm" onClick={onRetry}>
                 <RefreshCw className="h-4 w-4 mr-2" />
-                重试
+                {tCommon('retry')}
               </Button>
             )}
           </div>
@@ -102,22 +106,22 @@ export function SystemHealth({
     return (
       <Card className={className}>
         <CardHeader>
-          <CardTitle>系统健康</CardTitle>
-          <CardDescription>组件运行状态</CardDescription>
+          <CardTitle>{t('title')}</CardTitle>
+          <CardDescription>{t('description')}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="flex flex-col items-center justify-center py-8 space-y-4">
             <AlertCircle className="h-12 w-12 text-muted-foreground" />
             <div className="text-center">
-              <p className="font-medium text-muted-foreground">暂无数据</p>
+              <p className="font-medium text-muted-foreground">{t('noData')}</p>
               <p className="text-sm text-muted-foreground mt-1">
-                系统状态数据尚未加载
+                {t('statusNotLoaded')}
               </p>
             </div>
             {onRetry && (
               <Button variant="outline" size="sm" onClick={onRetry}>
                 <RefreshCw className="h-4 w-4 mr-2" />
-                刷新
+                {tCommon('refresh')}
               </Button>
             )}
           </div>
@@ -127,7 +131,7 @@ export function SystemHealth({
   }
 
   // 防御性处理：如果状态值不在配置中，使用默认值
-  const healthInfo = healthConfig[status.status] || healthConfig.healthy;
+  const healthInfo = healthIconConfig[status.status] || healthIconConfig.healthy;
   const HealthIcon = healthInfo.icon;
 
   // 防御性处理：确保 components 存在
@@ -140,8 +144,8 @@ export function SystemHealth({
   return (
     <Card className={className}>
       <CardHeader>
-        <CardTitle>系统健康</CardTitle>
-        <CardDescription>组件运行状态</CardDescription>
+        <CardTitle>{t('title')}</CardTitle>
+        <CardDescription>{t('description')}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {/* 整体状态 */}
@@ -149,9 +153,9 @@ export function SystemHealth({
           <div className="flex items-center gap-3">
             <HealthIcon className={cn('h-6 w-6', healthInfo.color)} />
             <div>
-              <p className="font-medium">{healthInfo.label}</p>
+              <p className="font-medium">{t(healthInfo.labelKey as Parameters<typeof t>[0])}</p>
               <p className="text-xs text-muted-foreground">
-                版本 {status.version || '未知'} · 运行 {formatUptime(status.uptime || 0)}
+                {t('version', { version: status.version || t('unknown') })} · {t('uptime', { time: formatUptime(status.uptime || 0) })}
               </p>
             </div>
           </div>
@@ -161,21 +165,21 @@ export function SystemHealth({
         <div className="space-y-2">
           <ComponentStatus
             icon={Database}
-            label="数据库"
+            label={t('database')}
             status={components.database === 'connected' ? 'healthy' : 'error'}
-            statusText={components.database === 'connected' ? '已连接' : '未连接'}
+            statusText={components.database === 'connected' ? t('connected') : t('disconnected')}
           />
           <ComponentStatus
             icon={HardDrive}
-            label="存储服务"
+            label={t('storageService')}
             status={components.storage === 'available' ? 'healthy' : 'error'}
-            statusText={components.storage === 'available' ? '可用' : '不可用'}
+            statusText={components.storage === 'available' ? t('available') : t('unavailable')}
           />
           <ComponentStatus
             icon={Cpu}
-            label="AI 服务"
+            label={t('aiService')}
             status={components.aiService === 'running' ? 'healthy' : 'warning'}
-            statusText={components.aiService === 'running' ? '运行中' : '已停止'}
+            statusText={components.aiService === 'running' ? t('running') : t('stopped')}
           />
         </div>
       </CardContent>
@@ -198,7 +202,7 @@ function ComponentStatus({
   statusText: string;
 }) {
   // 防御性处理：如果状态值不在配置中，使用默认值
-  const config = healthConfig[status] || healthConfig.healthy;
+  const config = healthIconConfig[status] || healthIconConfig.healthy;
   const StatusIcon = config.icon;
 
   return (

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { Trash2, AlertTriangle, CheckCircle, Loader2 } from 'lucide-react';
 import {
   Dialog,
@@ -33,6 +34,9 @@ export function CleanupDialog({
   tempFilePaths = [],
   estimatedSavings = 0,
 }: CleanupDialogProps) {
+  const t = useTranslations('storage.cleanup');
+  const tc = useTranslations('common.actions');
+
   const [cleanDuplicates, setCleanDuplicates] = useState(duplicateFileIds.length > 0);
   const [cleanTempFiles, setCleanTempFiles] = useState(tempFilePaths.length > 0);
   const [cleanCacheFiles, setCleanCacheFiles] = useState(false);
@@ -67,6 +71,18 @@ export function CleanupDialog({
   // 是否选择了任何清理选项
   const hasSelectedOptions = cleanDuplicates || cleanTempFiles || cleanCacheFiles;
 
+  // 获取清理详情类型标签
+  const getDetailTypeLabel = (type: string) => {
+    switch (type) {
+      case 'duplicate':
+        return t('duplicateFiles');
+      case 'temp':
+        return t('tempFiles');
+      default:
+        return t('cacheFiles');
+    }
+  };
+
   return (
     <Dialog open={open} onOpenChange={handleClose}>
       <DialogContent className="sm:max-w-[500px]">
@@ -80,17 +96,17 @@ export function CleanupDialog({
                 ) : (
                   <AlertTriangle className="h-5 w-5 text-yellow-500" />
                 )}
-                清理完成
+                {t('completed')}
               </DialogTitle>
             </DialogHeader>
             <div className="py-4 space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div className="p-4 rounded-lg bg-muted">
-                  <p className="text-sm text-muted-foreground">清理文件数</p>
+                  <p className="text-sm text-muted-foreground">{t('cleanedFileCount')}</p>
                   <p className="text-2xl font-bold">{result.cleanedFileCount}</p>
                 </div>
                 <div className="p-4 rounded-lg bg-muted">
-                  <p className="text-sm text-muted-foreground">释放空间</p>
+                  <p className="text-sm text-muted-foreground">{t('freedSpace')}</p>
                   <p className="text-2xl font-bold text-green-500">
                     {formatBytes(result.freedSpace)}
                   </p>
@@ -99,21 +115,15 @@ export function CleanupDialog({
 
               {result.details.length > 0 && (
                 <div className="space-y-2">
-                  <p className="text-sm font-medium">清理详情</p>
+                  <p className="text-sm font-medium">{t('details')}</p>
                   {result.details.map((detail, index) => (
                     <div
                       key={index}
                       className="flex justify-between text-sm p-2 rounded bg-muted/50"
                     >
+                      <span>{getDetailTypeLabel(detail.type)}</span>
                       <span>
-                        {detail.type === 'duplicate'
-                          ? '重复文件'
-                          : detail.type === 'temp'
-                          ? '临时文件'
-                          : '缓存文件'}
-                      </span>
-                      <span>
-                        {detail.fileCount} 个文件，{formatBytes(detail.freedSpace)}
+                        {t('fileCount', { count: detail.fileCount })}，{formatBytes(detail.freedSpace)}
                       </span>
                     </div>
                   ))}
@@ -122,7 +132,7 @@ export function CleanupDialog({
 
               {result.errors && result.errors.length > 0 && (
                 <div className="space-y-2">
-                  <p className="text-sm font-medium text-destructive">错误信息</p>
+                  <p className="text-sm font-medium text-destructive">{t('errors')}</p>
                   <div className="max-h-32 overflow-y-auto space-y-1">
                     {result.errors.map((error, index) => (
                       <p key={index} className="text-xs text-destructive">
@@ -134,7 +144,7 @@ export function CleanupDialog({
               )}
             </div>
             <DialogFooter>
-              <Button onClick={handleClose}>完成</Button>
+              <Button onClick={handleClose}>{t('done')}</Button>
             </DialogFooter>
           </>
         ) : (
@@ -143,10 +153,10 @@ export function CleanupDialog({
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <Trash2 className="h-5 w-5" />
-                一键清理
+                {t('title')}
               </DialogTitle>
               <DialogDescription>
-                选择要清理的内容，释放存储空间
+                {t('description')}
               </DialogDescription>
             </DialogHeader>
             <div className="py-4 space-y-4">
@@ -161,9 +171,9 @@ export function CleanupDialog({
                       }
                     />
                     <div className="flex-1">
-                      <p className="font-medium">重复文件</p>
+                      <p className="font-medium">{t('duplicateFiles')}</p>
                       <p className="text-sm text-muted-foreground">
-                        {duplicateFileIds.length} 个文件
+                        {t('fileCount', { count: duplicateFileIds.length })}
                       </p>
                     </div>
                   </label>
@@ -178,9 +188,9 @@ export function CleanupDialog({
                       }
                     />
                     <div className="flex-1">
-                      <p className="font-medium">临时文件</p>
+                      <p className="font-medium">{t('tempFiles')}</p>
                       <p className="text-sm text-muted-foreground">
-                        {tempFilePaths.length} 个文件
+                        {t('fileCount', { count: tempFilePaths.length })}
                       </p>
                     </div>
                   </label>
@@ -194,9 +204,9 @@ export function CleanupDialog({
                     }
                   />
                   <div className="flex-1">
-                    <p className="font-medium">缓存文件</p>
+                    <p className="font-medium">{t('cacheFiles')}</p>
                     <p className="text-sm text-muted-foreground">
-                      清理系统缓存和缩略图
+                      {t('cacheDescription')}
                     </p>
                   </div>
                 </label>
@@ -205,7 +215,7 @@ export function CleanupDialog({
               {/* 预估节省空间 */}
               {estimatedSavings > 0 && (
                 <div className="p-4 rounded-lg bg-green-500/10 border border-green-500/20">
-                  <p className="text-sm text-muted-foreground">预计可释放空间</p>
+                  <p className="text-sm text-muted-foreground">{t('estimatedSavings')}</p>
                   <p className="text-xl font-bold text-green-500">
                     {formatBytes(estimatedSavings)}
                   </p>
@@ -216,13 +226,13 @@ export function CleanupDialog({
               <div className="flex items-start gap-2 p-3 rounded-lg bg-yellow-500/10 border border-yellow-500/20">
                 <AlertTriangle className="h-5 w-5 text-yellow-500 shrink-0 mt-0.5" />
                 <p className="text-sm text-yellow-600 dark:text-yellow-400">
-                  清理操作不可撤销，请确认选择的文件可以安全删除。
+                  {t('warning')}
                 </p>
               </div>
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={handleClose}>
-                取消
+                {tc('cancel')}
               </Button>
               <Button
                 variant="destructive"
@@ -232,12 +242,12 @@ export function CleanupDialog({
                 {cleanup.isPending ? (
                   <>
                     <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    清理中...
+                    {t('cleaning')}
                   </>
                 ) : (
                   <>
                     <Trash2 className="h-4 w-4 mr-2" />
-                    开始清理
+                    {t('startCleanup')}
                   </>
                 )}
               </Button>

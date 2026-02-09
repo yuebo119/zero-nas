@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { Image as ImageIcon, Calendar } from 'lucide-react';
 // Play 和 MapPin 已移除，未使用
 import { cn } from '@/lib/utils';
@@ -42,6 +43,7 @@ export function PhotoGrid({
   onSelectionChange,
   className,
 }: PhotoGridProps) {
+  const t = useTranslations('media.photoGrid');
   const [loadedImages, setLoadedImages] = useState<Set<string>>(new Set());
 
   const handleImageLoad = (id: string) => {
@@ -65,8 +67,8 @@ export function PhotoGrid({
     return (
       <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
         <ImageIcon className="h-16 w-16 mb-4 opacity-50" />
-        <p className="text-lg">暂无照片</p>
-        <p className="text-sm">上传一些照片开始使用媒体中心</p>
+        <p className="text-lg">{t('noPhotos')}</p>
+        <p className="text-sm">{t('uploadHint')}</p>
       </div>
     );
   }

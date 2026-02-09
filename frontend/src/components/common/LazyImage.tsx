@@ -20,6 +20,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback, forwardRef } from 'react';
+import { useTranslations } from 'next-intl';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Image as ImageIcon, RefreshCw, AlertCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -292,6 +293,8 @@ interface ErrorStateProps {
  * 显示加载失败时的错误提示和重试按钮
  */
 function ErrorState({ onRetry, showRetryButton = true, errorContent, className }: ErrorStateProps) {
+  const t = useTranslations('common');
+
   if (errorContent) {
     return <div className="absolute inset-0">{errorContent}</div>;
   }
@@ -306,7 +309,7 @@ function ErrorState({ onRetry, showRetryButton = true, errorContent, className }
       )}
     >
       <AlertCircle className="w-6 h-6 text-muted-foreground/70" />
-      <span className="text-xs text-muted-foreground">加载失败</span>
+      <span className="text-xs text-muted-foreground">{t('status.failed')}</span>
       {showRetryButton && onRetry && (
         <button
           onClick={(e) => {
@@ -316,7 +319,7 @@ function ErrorState({ onRetry, showRetryButton = true, errorContent, className }
           className="flex items-center gap-1 px-2 py-1 text-xs rounded-md bg-background/80 hover:bg-background transition-colors"
         >
           <RefreshCw className="w-3 h-3" />
-          重试
+          {t('actions.retry')}
         </button>
       )}
     </motion.div>

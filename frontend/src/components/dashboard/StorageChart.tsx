@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -53,6 +54,9 @@ export function StorageChart({
   onRetry,
   className,
 }: StorageChartProps) {
+  const t = useTranslations('dashboard.storageChart');
+  const tCommon = useTranslations('common.actions');
+
   const usagePercent = totalCapacity > 0 
     ? Math.round((totalUsed / totalCapacity) * 100) 
     : 0;
@@ -66,22 +70,22 @@ export function StorageChart({
     return (
       <Card className={className}>
         <CardHeader>
-          <CardTitle>存储使用情况</CardTitle>
-          <CardDescription>文件类型分布</CardDescription>
+          <CardTitle>{t('title')}</CardTitle>
+          <CardDescription>{t('description')}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="flex flex-col items-center justify-center h-48 space-y-4">
             <AlertCircle className="h-12 w-12 text-red-500" />
             <div className="text-center">
-              <p className="font-medium text-red-500">加载失败</p>
+              <p className="font-medium text-red-500">{t('loadFailed')}</p>
               <p className="text-sm text-muted-foreground mt-1">
-                {error?.message || '无法获取存储分布数据'}
+                {error?.message || t('cannotGetData')}
               </p>
             </div>
             {onRetry && (
               <Button variant="outline" size="sm" onClick={onRetry}>
                 <RefreshCw className="h-4 w-4 mr-2" />
-                重试
+                {tCommon('retry')}
               </Button>
             )}
           </div>
@@ -93,8 +97,8 @@ export function StorageChart({
   return (
     <Card className={className}>
       <CardHeader>
-        <CardTitle>存储使用情况</CardTitle>
-        <CardDescription>文件类型分布</CardDescription>
+        <CardTitle>{t('title')}</CardTitle>
+        <CardDescription>{t('description')}</CardDescription>
       </CardHeader>
       <CardContent>
         {isLoading ? (
@@ -148,7 +152,7 @@ export function StorageChart({
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center">
                   <span className="text-2xl font-bold">{usagePercent}%</span>
-                  <span className="text-xs text-muted-foreground">已使用</span>
+                  <span className="text-xs text-muted-foreground">{t('used')}</span>
                 </div>
               </div>
             </div>
@@ -173,7 +177,7 @@ export function StorageChart({
               </div>
             ) : (
               <div className="text-center text-sm text-muted-foreground py-4">
-                暂无文件类型分布数据
+                {t('noDistribution')}
               </div>
             )}
           </div>

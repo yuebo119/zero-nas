@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -32,6 +33,8 @@ export function RenameDialog({
   onClose,
   onRename,
 }: RenameDialogProps) {
+  const t = useTranslations('files');
+  const tc = useTranslations('common');
   const [newName, setNewName] = useState('');
   const [error, setError] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -63,18 +66,18 @@ export function RenameDialog({
   // 验证文件名
   const validateName = (name: string): string => {
     if (!name.trim()) {
-      return '请输入名称';
+      return t('rename.validation.nameRequired');
     }
     if (name.length > 255) {
-      return '名称不能超过 255 个字符';
+      return t('rename.validation.nameTooLong');
     }
     // 检查非法字符
     const invalidChars = /[<>:"/\\|?*\x00-\x1f]/;
     if (invalidChars.test(name)) {
-      return '名称包含非法字符';
+      return t('rename.validation.invalidChars');
     }
     if (name === file?.name) {
-      return '名称未更改';
+      return t('rename.validation.nameUnchanged');
     }
     return '';
   };
@@ -121,7 +124,7 @@ export function RenameDialog({
         <button
           className="absolute right-4 top-4 rounded-sm opacity-70 hover:opacity-100"
           onClick={onClose}
-          aria-label="关闭"
+          aria-label={tc('actions.close')}
         >
           <X className="h-4 w-4" />
         </button>
@@ -132,19 +135,19 @@ export function RenameDialog({
             <Pencil className="h-5 w-5 text-primary" />
           </div>
           <h2 id="rename-title" className="text-lg font-semibold">
-            重命名
+            {t('rename.title')}
           </h2>
         </div>
 
         {/* 表单 */}
         <div className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="new-name">新名称</Label>
+            <Label htmlFor="new-name">{t('rename.newNameLabel')}</Label>
             <Input
               ref={inputRef}
               id="new-name"
               type="text"
-              placeholder="输入新名称"
+              placeholder={t('rename.newNamePlaceholder')}
               value={newName}
               onChange={(e) => {
                 setNewName(e.target.value);
@@ -166,13 +169,13 @@ export function RenameDialog({
               onClick={onClose}
               disabled={isRenaming}
             >
-              取消
+              {tc('actions.cancel')}
             </Button>
             <Button
               onClick={handleRename}
               disabled={isRenaming || !newName.trim() || newName === file.name}
             >
-              {isRenaming ? '重命名中...' : '确定'}
+              {isRenaming ? t('rename.renaming') : t('rename.confirm')}
             </Button>
           </div>
         </div>

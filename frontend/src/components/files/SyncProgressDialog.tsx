@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
+import { useTranslations } from 'next-intl';
 import {
   Dialog,
   DialogContent,
@@ -21,7 +22,6 @@ import {
   FileEdit,
 } from 'lucide-react';
 import type { SyncStatusResponse } from '@/types/file';
-// cn 已移除，未使用
 
 /**
  * 同步进度对话框组件
@@ -48,6 +48,8 @@ export function SyncProgressDialog({
   onComplete,
   getSyncStatus,
 }: SyncProgressDialogProps) {
+  const t = useTranslations('files.sync');
+  const tc = useTranslations('common');
   const [status, setStatus] = useState<SyncStatusResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -69,10 +71,10 @@ export function SyncProgressDialog({
       }
       return true; // 继续轮询
     } catch (err) {
-      setError(err instanceof Error ? err.message : '获取同步状态失败');
+      setError(err instanceof Error ? err.message : t('getSyncStatusFailed'));
       return false; // 停止轮询
     }
-  }, [taskId, getSyncStatus, onComplete]);
+  }, [taskId, getSyncStatus, onComplete, t]);
 
   // 启动轮询
   useEffect(() => {
@@ -136,19 +138,19 @@ export function SyncProgressDialog({
 
   // 获取状态文本
   const getStatusText = () => {
-    if (!status) return '正在初始化...';
+    if (!status) return t('initializing');
     
     switch (status.status) {
       case 'pending':
-        return '等待开始...';
+        return t('pending');
       case 'running':
-        return '正在同步...';
+        return t('running');
       case 'completed':
-        return '同步完成';
+        return t('completed');
       case 'failed':
-        return '同步失败';
+        return t('failed');
       default:
-        return '未知状态';
+        return t('unknown');
     }
   };
 
@@ -160,7 +162,7 @@ export function SyncProgressDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             {getStatusIcon()}
-            文件同步
+            {t('title')}
           </DialogTitle>
           <DialogDescription>
             {getStatusText()}
@@ -172,9 +174,9 @@ export function SyncProgressDialog({
           {status && status.status !== 'pending' && (
             <div className="space-y-2">
               <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">进度</span>
+                <span className="text-muted-foreground">{t('progress')}</span>
                 <span className="font-medium">
-                  {status.processedFiles} / {status.totalFiles} 文件
+                  {t('fileCount', { processed: status.processedFiles, total: status.totalFiles })}
                 </span>
               </div>
               <Progress value={progressPercent} className="h-2" />
@@ -191,28 +193,28 @@ export function SyncProgressDialog({
                 <FilePlus className="h-4 w-4 text-green-500" />
                 <div>
                   <div className="text-sm font-medium">{status.addedFiles}</div>
-                  <div className="text-xs text-muted-foreground">新增</div>
+                  <div className="text-xs text-muted-foreground">{t('added')}</div>
                 </div>
               </div>
               <div className="flex items-center gap-2 rounded-lg border p-3">
                 <FileX className="h-4 w-4 text-red-500" />
                 <div>
                   <div className="text-sm font-medium">{status.removedFiles}</div>
-                  <div className="text-xs text-muted-foreground">删除</div>
+                  <div className="text-xs text-muted-foreground">{t('removed')}</div>
                 </div>
               </div>
               <div className="flex items-center gap-2 rounded-lg border p-3">
                 <FileEdit className="h-4 w-4 text-blue-500" />
                 <div>
                   <div className="text-sm font-medium">{status.updatedFiles}</div>
-                  <div className="text-xs text-muted-foreground">更新</div>
+                  <div className="text-xs text-muted-foreground">{t('updated')}</div>
                 </div>
               </div>
               <div className="flex items-center gap-2 rounded-lg border p-3">
                 <FileText className="h-4 w-4 text-muted-foreground" />
                 <div>
                   <div className="text-sm font-medium">{status.totalFiles}</div>
-                  <div className="text-xs text-muted-foreground">总计</div>
+                  <div className="text-xs text-muted-foreground">{t('total')}</div>
                 </div>
               </div>
             </div>
@@ -231,7 +233,7 @@ export function SyncProgressDialog({
             <div className="space-y-2">
               <div className="flex items-center gap-2 text-sm font-medium text-amber-600">
                 <AlertCircle className="h-4 w-4" />
-                同步过程中出现 {status.errors.length} 个错误
+                {t('errorCount', { count: status.errors.length })}
               </div>
               <div className="max-h-32 overflow-y-auto rounded-lg border bg-muted/50 p-2">
                 {status.errors.slice(0, 10).map((err, index) => (
@@ -241,7 +243,7 @@ export function SyncProgressDialog({
                 ))}
                 {status.errors.length > 10 && (
                   <div className="text-xs text-muted-foreground py-0.5 italic">
-                    ... 还有 {status.errors.length - 10} 个错误
+                    {t('moreErrors', { count: status.errors.length - 10 })}
                   </div>
                 )}
               </div>
@@ -252,10 +254,10 @@ export function SyncProgressDialog({
         {/* 操作按钮 */}
         <div className="flex justify-end gap-2">
           {isFinished ? (
-            <Button onClick={onClose}>关闭</Button>
+            <Button onClick={onClose}>{tc('actions.close')}</Button>
           ) : (
             <Button variant="outline" onClick={onClose} disabled>
-              同步中...
+              {t('syncing')}
             </Button>
           )}
         </div>

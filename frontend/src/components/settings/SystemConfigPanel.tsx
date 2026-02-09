@@ -4,14 +4,10 @@
  * 系统配置面板（管理员）
  * 
  * 提供站点设置、注册设置、存储设置的管理界面。
- * 
- * @see 需求 9.1 - 管理员可以配置站点名称
- * @see 需求 9.2 - 管理员可以配置站点描述
- * @see 需求 9.3 - 数值输入必须是正数
- * @see 需求 9.4 - 存储配额和文件大小限制必须在合理范围内
  */
 
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -37,6 +33,7 @@ const FILE_SIZE_RANGE = { min: 0.01, max: 100 }; // 10MB - 100GB
  * 系统配置面板组件
  */
 export function SystemConfigPanel() {
+  const t = useTranslations('settings');
   const { data: settings, isLoading, error } = useSystemSettings();
   const updateSettings = useUpdateSystemSettings();
 
@@ -71,31 +68,29 @@ export function SystemConfigPanel() {
 
   /**
    * 验证存储配额
-   * @see 需求 9.3, 9.4
    */
   const validateQuota = useCallback((value: string): string | undefined => {
     const numResult = validatePositiveNumber(value);
     if (!numResult.valid) return numResult.error;
     
     const rangeResult = validateRange(parseFloat(value), { min: QUOTA_RANGE.min, max: QUOTA_RANGE.max });
-    if (!rangeResult.valid) return `配额必须在 ${QUOTA_RANGE.min}GB 到 ${QUOTA_RANGE.max}GB 之间`;
+    if (!rangeResult.valid) return t('system.storage.quotaRangeError', { min: QUOTA_RANGE.min, max: QUOTA_RANGE.max });
     
     return undefined;
-  }, []);
+  }, [t]);
 
   /**
    * 验证文件大小限制
-   * @see 需求 9.3, 9.4
    */
   const validateFileSize = useCallback((value: string): string | undefined => {
     const numResult = validatePositiveNumber(value);
     if (!numResult.valid) return numResult.error;
     
     const rangeResult = validateRange(parseFloat(value), { min: FILE_SIZE_RANGE.min, max: FILE_SIZE_RANGE.max });
-    if (!rangeResult.valid) return `文件大小限制必须在 ${FILE_SIZE_RANGE.min}GB 到 ${FILE_SIZE_RANGE.max}GB 之间`;
+    if (!rangeResult.valid) return t('system.storage.fileSizeRangeError', { min: FILE_SIZE_RANGE.min, max: FILE_SIZE_RANGE.max });
     
     return undefined;
-  }, []);
+  }, [t]);
 
   /**
    * 处理配额输入变化
@@ -135,7 +130,7 @@ export function SystemConfigPanel() {
    */
   const handleSaveSiteSettings = useCallback(async () => {
     if (!siteName.trim()) {
-      toast.error("站点名称不能为空");
+      toast.error(t('system.site.siteNameRequired'));
       return;
     }
 
@@ -148,11 +143,11 @@ export function SystemConfigPanel() {
 
     try {
       await updateSettings.mutateAsync(request);
-      toast.success("站点设置已保存");
+      toast.success(t('system.toast.siteSaved'));
     } catch {
-      toast.error("保存失败，请重试");
+      toast.error(t('system.toast.saveFailed'));
     }
-  }, [siteName, siteDescription, updateSettings]);
+  }, [siteName, siteDescription, updateSettings, t]);
 
   /**
    * 保存注册设置
@@ -166,18 +161,16 @@ export function SystemConfigPanel() {
 
     try {
       await updateSettings.mutateAsync(request);
-      toast.success("注册设置已保存");
+      toast.success(t('system.toast.registrationSaved'));
     } catch {
-      toast.error("保存失败，请重试");
+      toast.error(t('system.toast.saveFailed'));
     }
-  }, [allowRegistration, updateSettings]);
+  }, [allowRegistration, updateSettings, t]);
 
   /**
    * 保存存储设置
-   * @see 需求 9.3, 9.4
    */
   const handleSaveStorageSettings = useCallback(async () => {
-    // 验证输入
     const quotaError = validateQuota(defaultQuotaGB);
     const fileSizeError = validateFileSize(maxFileSizeGB);
 
@@ -199,11 +192,11 @@ export function SystemConfigPanel() {
 
     try {
       await updateSettings.mutateAsync(request);
-      toast.success("存储设置已保存");
+      toast.success(t('system.toast.storageSaved'));
     } catch {
-      toast.error("保存失败，请重试");
+      toast.error(t('system.toast.saveFailed'));
     }
-  }, [defaultQuotaGB, maxFileSizeGB, validateQuota, validateFileSize, updateSettings]);
+  }, [defaultQuotaGB, maxFileSizeGB, validateQuota, validateFileSize, updateSettings, t]);
 
   /**
    * 保存维护设置
@@ -218,11 +211,11 @@ export function SystemConfigPanel() {
 
     try {
       await updateSettings.mutateAsync(request);
-      toast.success("维护设置已保存");
+      toast.success(t('system.toast.maintenanceSaved'));
     } catch {
-      toast.error("保存失败，请重试");
+      toast.error(t('system.toast.saveFailed'));
     }
-  }, [maintenanceMode, maintenanceMessage, updateSettings]);
+  }, [maintenanceMode, maintenanceMessage, updateSettings, t]);
 
   // 加载状态
   if (isLoading) {
@@ -238,7 +231,7 @@ export function SystemConfigPanel() {
     return (
       <div className="text-center py-8 text-destructive">
         <AlertCircle className="h-8 w-8 mx-auto mb-2" />
-        加载系统设置失败，请确保您有管理员权限
+        {t('system.loadFailed')}
       </div>
     );
   }
@@ -247,27 +240,27 @@ export function SystemConfigPanel() {
     <div className="space-y-6">
       {/* 站点设置 */}
       <Card className="p-4 sm:p-6">
-        <h3 className="text-lg font-semibold mb-4">站点设置</h3>
+        <h3 className="text-lg font-semibold mb-4">{t('system.site.title')}</h3>
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="siteName">
-                站点名称 <span className="text-destructive">*</span>
+                {t('system.site.siteName')} <span className="text-destructive">*</span>
               </Label>
               <Input
                 id="siteName"
                 value={siteName}
                 onChange={(e) => setSiteName(e.target.value)}
-                placeholder="Nexus NAS"
+                placeholder={t('system.site.siteNamePlaceholder')}
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="siteDescription">站点描述</Label>
+              <Label htmlFor="siteDescription">{t('system.site.siteDescription')}</Label>
               <Input
                 id="siteDescription"
                 value={siteDescription}
                 onChange={(e) => setSiteDescription(e.target.value)}
-                placeholder="现代化个人云存储系统"
+                placeholder={t('system.site.siteDescriptionPlaceholder')}
               />
             </div>
           </div>
@@ -276,14 +269,14 @@ export function SystemConfigPanel() {
             disabled={updateSettings.isPending || !siteName.trim()}
             className="w-full sm:w-auto"
           >
-            {updateSettings.isPending ? "保存中..." : "保存站点设置"}
+            {updateSettings.isPending ? t('system.saving') : t('system.site.saveButton')}
           </Button>
         </div>
       </Card>
 
       {/* 注册设置 */}
       <Card className="p-4 sm:p-6">
-        <h3 className="text-lg font-semibold mb-4">注册设置</h3>
+        <h3 className="text-lg font-semibold mb-4">{t('system.registration.title')}</h3>
         <div className="space-y-4">
           <div className="flex items-center space-x-2">
             <Checkbox
@@ -291,29 +284,29 @@ export function SystemConfigPanel() {
               checked={allowRegistration}
               onCheckedChange={(checked) => setAllowRegistration(checked as boolean)}
             />
-            <Label htmlFor="allowRegistration">允许新用户注册</Label>
+            <Label htmlFor="allowRegistration">{t('system.registration.allowRegistration')}</Label>
           </div>
           <p className="text-xs sm:text-sm text-muted-foreground">
-            关闭后，新用户将无法自行注册账号，只能由管理员创建
+            {t('system.registration.description')}
           </p>
           <Button
             onClick={handleSaveRegistrationSettings}
             disabled={updateSettings.isPending}
             className="w-full sm:w-auto"
           >
-            {updateSettings.isPending ? "保存中..." : "保存注册设置"}
+            {updateSettings.isPending ? t('system.saving') : t('system.registration.saveButton')}
           </Button>
         </div>
       </Card>
 
-      {/* 存储设置 - 需求 9.3, 9.4, 15.4 */}
+      {/* 存储设置 */}
       <Card className="p-4 sm:p-6">
-        <h3 className="text-lg font-semibold mb-4">存储设置</h3>
+        <h3 className="text-lg font-semibold mb-4">{t('system.storage.title')}</h3>
         <div className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="defaultQuota">
-                默认存储配额 (GB) <span className="text-destructive">*</span>
+                {t('system.storage.defaultQuota')} <span className="text-destructive">*</span>
               </Label>
               <Input
                 id="defaultQuota"
@@ -332,13 +325,13 @@ export function SystemConfigPanel() {
                 </p>
               ) : (
                 <p className="text-xs sm:text-sm text-muted-foreground">
-                  当前：{formatFileSize(parseFloat(defaultQuotaGB) * 1024 * 1024 * 1024 || 0)}
+                  {t('system.storage.currentValue', { value: formatFileSize(parseFloat(defaultQuotaGB) * 1024 * 1024 * 1024 || 0) })}
                 </p>
               )}
             </div>
             <div className="space-y-2">
               <Label htmlFor="maxFileSize">
-                最大文件大小 (GB) <span className="text-destructive">*</span>
+                {t('system.storage.maxFileSize')} <span className="text-destructive">*</span>
               </Label>
               <Input
                 id="maxFileSize"
@@ -358,7 +351,7 @@ export function SystemConfigPanel() {
                 </p>
               ) : (
                 <p className="text-xs sm:text-sm text-muted-foreground">
-                  当前：{formatFileSize(parseFloat(maxFileSizeGB) * 1024 * 1024 * 1024 || 0)}
+                  {t('system.storage.currentValue', { value: formatFileSize(parseFloat(maxFileSizeGB) * 1024 * 1024 * 1024 || 0) })}
                 </p>
               )}
             </div>
@@ -368,14 +361,14 @@ export function SystemConfigPanel() {
             disabled={updateSettings.isPending || !isStorageValid}
             className="w-full sm:w-auto"
           >
-            {updateSettings.isPending ? "保存中..." : "保存存储设置"}
+            {updateSettings.isPending ? t('system.saving') : t('system.storage.saveButton')}
           </Button>
         </div>
       </Card>
 
       {/* 维护模式 */}
       <Card className="p-4 sm:p-6">
-        <h3 className="text-lg font-semibold mb-4">维护模式</h3>
+        <h3 className="text-lg font-semibold mb-4">{t('system.maintenance.title')}</h3>
         <div className="space-y-4">
           <div className="flex items-center space-x-2">
             <Checkbox
@@ -383,19 +376,19 @@ export function SystemConfigPanel() {
               checked={maintenanceMode}
               onCheckedChange={(checked) => setMaintenanceMode(checked as boolean)}
             />
-            <Label htmlFor="maintenanceMode">启用维护模式</Label>
+            <Label htmlFor="maintenanceMode">{t('system.maintenance.enableMaintenance')}</Label>
           </div>
           <p className="text-xs sm:text-sm text-muted-foreground">
-            启用后，普通用户将无法访问系统，只有管理员可以登录
+            {t('system.maintenance.description')}
           </p>
           {maintenanceMode && (
             <div className="space-y-2">
-              <Label htmlFor="maintenanceMessage">维护消息</Label>
+              <Label htmlFor="maintenanceMessage">{t('system.maintenance.maintenanceMessage')}</Label>
               <Input
                 id="maintenanceMessage"
                 value={maintenanceMessage}
                 onChange={(e) => setMaintenanceMessage(e.target.value)}
-                placeholder="系统正在维护中，请稍后再试..."
+                placeholder={t('system.maintenance.messagePlaceholder')}
               />
             </div>
           )}
@@ -406,10 +399,10 @@ export function SystemConfigPanel() {
             className="w-full sm:w-auto"
           >
             {updateSettings.isPending
-              ? "保存中..."
+              ? t('system.saving')
               : maintenanceMode
-              ? "启用维护模式"
-              : "保存维护设置"}
+              ? t('system.maintenance.enableButton')
+              : t('system.maintenance.saveButton')}
           </Button>
         </div>
       </Card>

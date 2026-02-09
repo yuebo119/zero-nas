@@ -9,6 +9,20 @@ import axios, {
   InternalAxiosRequestConfig,
 } from "axios";
 import { API_BASE_URL, TOKEN_KEYS } from "./constants";
+import { useLocaleStore } from "@/stores/localeStore";
+
+// 导入语言包 JSON 文件（非 React 上下文中使用）
+import zhCNErrors from "../../messages/zh-CN/errors.json";
+import enErrors from "../../messages/en/errors.json";
+
+/**
+ * 获取当前语言的错误消息
+ */
+function getLocalizedErrorMessage(key: 'defaultError' | 'requestFailed' | 'uploadFailed'): string {
+  const locale = useLocaleStore.getState().locale;
+  const messages = locale === 'en' ? enErrors : zhCNErrors;
+  return messages[key];
+}
 
 /**
  * API 响应基础结构
@@ -118,14 +132,23 @@ const api: AxiosInstance = axios.create({
 });
 
 /**
- * 请求拦截器 - 添加 Authorization 头
+ * 请求拦截器 - 添加 Authorization 头和 Accept-Language 头
  */
 api.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
+    // 添加 Authorization 头
     const token = getAccessToken();
     if (token && config.headers) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+
+    // 从 Locale Store 读取当前语言，设置 Accept-Language 头部（需求 7.5）
+    // 使用 getState() 而非 hook，因为这不是 React 组件内部
+    const locale = useLocaleStore.getState().locale;
+    if (config.headers) {
+      config.headers["Accept-Language"] = locale;
+    }
+
     return config;
   },
   (error: AxiosError) => {
@@ -229,7 +252,7 @@ export async function get<T>(
   if (response.data.success && response.data.data !== undefined) {
     return response.data.data;
   }
-  throw response.data.error || new Error("请求失败");
+  throw response.data.error || new Error(getLocalizedErrorMessage('requestFailed'));
 }
 
 /**
@@ -243,7 +266,7 @@ export async function post<T>(
   if (response.data.success && response.data.data !== undefined) {
     return response.data.data;
   }
-  throw response.data.error || new Error("请求失败");
+  throw response.data.error || new Error(getLocalizedErrorMessage('requestFailed'));
 }
 
 /**
@@ -257,7 +280,7 @@ export async function put<T>(
   if (response.data.success && response.data.data !== undefined) {
     return response.data.data;
   }
-  throw response.data.error || new Error("请求失败");
+  throw response.data.error || new Error(getLocalizedErrorMessage('requestFailed'));
 }
 
 /**
@@ -268,7 +291,7 @@ export async function del<T>(url: string): Promise<T> {
   if (response.data.success && response.data.data !== undefined) {
     return response.data.data;
   }
-  throw response.data.error || new Error("请求失败");
+  throw response.data.error || new Error(getLocalizedErrorMessage('requestFailed'));
 }
 
 /**
@@ -299,5 +322,5 @@ export async function uploadFile<T>(
   if (response.data.success && response.data.data !== undefined) {
     return response.data.data;
   }
-  throw response.data.error || new Error("上传失败");
+  throw response.data.error || new Error(getLocalizedErrorMessage('uploadFailed'));
 }

@@ -32,6 +32,7 @@ import {
   FileText,
   RefreshCw,
 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -94,7 +95,7 @@ function getLogLevelConfig(level: ExecutionLogLevel): LogLevelConfig {
         color: 'text-blue-500',
         bgColor: 'bg-blue-500/10',
         borderColor: 'border-blue-500/30',
-        label: '信息',
+        label: '', // 将在组件中使用翻译
       };
     case 'warning':
       return {
@@ -102,7 +103,7 @@ function getLogLevelConfig(level: ExecutionLogLevel): LogLevelConfig {
         color: 'text-yellow-500',
         bgColor: 'bg-yellow-500/10',
         borderColor: 'border-yellow-500/30',
-        label: '警告',
+        label: '',
       };
     case 'error':
       return {
@@ -110,7 +111,7 @@ function getLogLevelConfig(level: ExecutionLogLevel): LogLevelConfig {
         color: 'text-red-500',
         bgColor: 'bg-red-500/10',
         borderColor: 'border-red-500/30',
-        label: '错误',
+        label: '',
       };
     default:
       return {
@@ -249,9 +250,16 @@ interface LogEntryItemProps {
  * 单个日志条目组件
  */
 function LogEntryItem({ log, isLast, index }: LogEntryItemProps) {
+  const t = useTranslations('backup');
   const [isExpanded, setIsExpanded] = useState(false);
   const config = getLogLevelConfig(log.level);
   const Icon = config.icon;
+  
+  // 获取翻译后的级别标签
+  const levelLabel = log.level === 'info' ? t('timeline.info') 
+    : log.level === 'warning' ? t('timeline.warning') 
+    : log.level === 'error' ? t('timeline.error') 
+    : log.level;
   
   // 是否有详细信息
   const hasDetails = log.details && log.details.trim() !== '';
@@ -302,7 +310,7 @@ function LogEntryItem({ log, isLast, index }: LogEntryItemProps) {
               config.borderColor
             )}
           >
-            {config.label}
+            {levelLabel}
           </Badge>
         </div>
 
@@ -323,12 +331,12 @@ function LogEntryItem({ log, isLast, index }: LogEntryItemProps) {
                 {isExpanded ? (
                   <>
                     <ChevronUp className="h-3 w-3 mr-1" />
-                    收起详情
+                    {t('timeline.collapseDetails')}
                   </>
                 ) : (
                   <>
                     <ChevronDown className="h-3 w-3 mr-1" />
-                    查看详情
+                    {t('timeline.expandDetails')}
                   </>
                 )}
               </Button>
@@ -382,11 +390,12 @@ function TimelineSkeleton() {
  * 空状态组件
  */
 function EmptyState({ hasFilter }: { hasFilter: boolean }) {
+  const t = useTranslations('backup');
   return (
     <div className="flex flex-col items-center justify-center py-8 text-center">
       <FileText className="h-12 w-12 text-muted-foreground/50 mb-3" />
       <p className="text-sm text-muted-foreground">
-        {hasFilter ? '没有符合筛选条件的日志' : '暂无执行日志'}
+        {hasFilter ? t('timeline.noFilteredLogs') : t('timeline.noLogs')}
       </p>
     </div>
   );
@@ -429,6 +438,9 @@ export function ExecutionTimeline({
   const [selectedLevels, setSelectedLevels] = useState<Set<ExecutionLogLevel>>(
     new Set(['info', 'warning', 'error'])
   );
+  
+  // 翻译函数
+  const t = useTranslations('backup');
   
   // 获取日志数据
   const {
@@ -498,7 +510,7 @@ export function ExecutionTimeline({
             <div className="flex items-center gap-2">
               <Clock className="h-5 w-5 text-muted-foreground" />
               <CardTitle className="text-base">
-                执行日志
+                {t('timeline.title')}
               </CardTitle>
               {logs.length > 0 && (
                 <Badge variant="secondary" className="text-xs">
@@ -536,7 +548,7 @@ export function ExecutionTimeline({
                     )}
                   >
                     <Filter className="h-4 w-4 mr-1" />
-                    筛选
+                    {t('timeline.filter')}
                     {hasFilter && (
                       <Badge
                         variant="secondary"
@@ -548,7 +560,7 @@ export function ExecutionTimeline({
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-48">
-                  <DropdownMenuLabel>日志级别</DropdownMenuLabel>
+                  <DropdownMenuLabel>{t('timeline.logLevel')}</DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   <DropdownMenuCheckboxItem
                     checked={selectedLevels.has('info')}
@@ -556,7 +568,7 @@ export function ExecutionTimeline({
                   >
                     <div className="flex items-center gap-2">
                       <Info className="h-4 w-4 text-blue-500" />
-                      <span>信息</span>
+                      <span>{t('timeline.info')}</span>
                       <Badge variant="outline" className="ml-auto text-xs">
                         {logStats.info}
                       </Badge>
@@ -568,7 +580,7 @@ export function ExecutionTimeline({
                   >
                     <div className="flex items-center gap-2">
                       <AlertTriangle className="h-4 w-4 text-yellow-500" />
-                      <span>警告</span>
+                      <span>{t('timeline.warning')}</span>
                       <Badge variant="outline" className="ml-auto text-xs">
                         {logStats.warning}
                       </Badge>
@@ -580,7 +592,7 @@ export function ExecutionTimeline({
                   >
                     <div className="flex items-center gap-2">
                       <XCircle className="h-4 w-4 text-red-500" />
-                      <span>错误</span>
+                      <span>{t('timeline.error')}</span>
                       <Badge variant="outline" className="ml-auto text-xs">
                         {logStats.error}
                       </Badge>
@@ -591,7 +603,7 @@ export function ExecutionTimeline({
                     checked={selectedLevels.size === 3}
                     onCheckedChange={toggleAll}
                   >
-                    全部显示
+                    {t('timeline.showAll')}
                   </DropdownMenuCheckboxItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -609,7 +621,7 @@ export function ExecutionTimeline({
                 ) : (
                   <Download className="h-4 w-4 mr-1" />
                 )}
-                导出
+                {t('timeline.export')}
               </Button>
             </div>
           </div>
@@ -624,14 +636,14 @@ export function ExecutionTimeline({
         {isError && (
           <div className="flex flex-col items-center justify-center py-8 text-center">
             <XCircle className="h-12 w-12 text-red-500/50 mb-3" />
-            <p className="text-sm text-muted-foreground">加载日志失败</p>
+            <p className="text-sm text-muted-foreground">{t('timeline.loadFailed')}</p>
             <Button
               variant="outline"
               size="sm"
               onClick={() => refetch()}
               className="mt-2"
             >
-              重试
+              {t('timeline.retry')}
             </Button>
           </div>
         )}

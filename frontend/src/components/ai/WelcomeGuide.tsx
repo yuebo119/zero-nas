@@ -5,6 +5,7 @@ import {
   Sparkles, Upload, Download, Play, Users, Search, Tag, 
   ArrowRight, CheckCircle, Brain
 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -44,27 +45,27 @@ interface FeatureCard {
 }
 
 /**
- * 功能介绍卡片列表
+ * 功能介绍卡片列表（使用翻译键）
  */
-const FEATURE_CARDS: FeatureCard[] = [
+const FEATURE_CARD_KEYS = [
   {
     icon: Users,
-    title: '人脸识别',
-    description: '自动识别照片中的人脸，智能分类整理',
+    titleKey: 'welcome.faceRecognition',
+    descKey: 'welcome.faceRecognitionDesc',
     colorClass: 'text-blue-500',
     bgClass: 'bg-blue-500/10',
   },
   {
     icon: Search,
-    title: '语义搜索',
-    description: '用自然语言描述，快速找到想要的照片',
+    titleKey: 'welcome.semanticSearch',
+    descKey: 'welcome.semanticSearchDesc',
     colorClass: 'text-purple-500',
     bgClass: 'bg-purple-500/10',
   },
   {
     icon: Tag,
-    title: '自动标签',
-    description: '智能识别照片内容，自动添加标签',
+    titleKey: 'welcome.autoTags',
+    descKey: 'welcome.autoTagsDesc',
     colorClass: 'text-green-500',
     bgClass: 'bg-green-500/10',
   },
@@ -132,30 +133,32 @@ export function WelcomeGuide({
   enableAnimation = true,
   variant = 'default',
 }: WelcomeGuideProps) {
+  const t = useTranslations('ai');
+
   // 构建步骤列表
   const steps: Step[] = [
     {
       id: 'upload',
-      title: '上传照片',
-      description: '将您的照片上传到相册中',
+      title: t('welcome.uploadPhotos'),
+      description: t('welcome.uploadPhotosDesc'),
       icon: Upload,
-      action: onUploadPhotos ? { label: '上传照片', onClick: onUploadPhotos } : undefined,
+      action: onUploadPhotos ? { label: t('welcome.uploadPhotos'), onClick: onUploadPhotos } : undefined,
       completed: hasPhotos,
     },
     {
       id: 'models',
-      title: '下载 AI 模型',
-      description: '下载人脸识别和语义搜索所需的模型',
+      title: t('welcome.downloadModels'),
+      description: t('welcome.downloadModelsDesc'),
       icon: Download,
-      action: onDownloadModels ? { label: '下载模型', onClick: onDownloadModels } : undefined,
+      action: onDownloadModels ? { label: t('welcome.downloadModels'), onClick: onDownloadModels } : undefined,
       completed: hasModels,
     },
     {
       id: 'process',
-      title: '开始处理',
-      description: '让 AI 分析您的照片',
+      title: t('welcome.startProcessing'),
+      description: t('welcome.startProcessingDesc'),
       icon: Play,
-      action: onStartProcessing ? { label: '开始处理', onClick: onStartProcessing } : undefined,
+      action: onStartProcessing ? { label: t('welcome.startProcessing'), onClick: onStartProcessing } : undefined,
       completed: hasPersons,
     },
   ];
@@ -173,8 +176,8 @@ export function WelcomeGuide({
             <Sparkles className="w-5 h-5 text-primary" />
           </div>
           <div>
-            <h3 className="font-medium">开始使用 AI 相册</h3>
-            <p className="text-xs text-muted-foreground">完成以下步骤开始体验</p>
+            <h3 className="font-medium">{t('welcome.startUseCompact')}</h3>
+            <p className="text-xs text-muted-foreground">{t('welcome.completeSteps')}</p>
           </div>
         </div>
         <div className="space-y-2">
@@ -221,9 +224,9 @@ export function WelcomeGuide({
         >
           <Brain className="w-10 h-10 text-primary" />
         </motion.div>
-        <h2 className="text-2xl font-bold mb-2">欢迎使用 AI 智能相册</h2>
+        <h2 className="text-2xl font-bold mb-2">{t('welcome.title')}</h2>
         <p className="text-muted-foreground max-w-md mx-auto">
-          利用先进的 AI 技术，自动识别人脸、智能分类照片、支持语义搜索
+          {t('welcome.description')}
         </p>
       </motion.div>
 
@@ -232,9 +235,9 @@ export function WelcomeGuide({
         className="grid grid-cols-1 md:grid-cols-3 gap-4"
         variants={enableAnimation ? itemVariants : undefined}
       >
-        {FEATURE_CARDS.map((card, index) => (
+        {FEATURE_CARD_KEYS.map((card, index) => (
           <motion.div
-            key={card.title}
+            key={card.titleKey}
             className="p-6 rounded-xl border bg-card hover:shadow-md transition-shadow"
             whileHover={enableAnimation ? { y: -4 } : undefined}
             initial={enableAnimation ? { opacity: 0, y: 20 } : undefined}
@@ -244,8 +247,8 @@ export function WelcomeGuide({
             <div className={cn('p-3 rounded-lg w-fit mb-4', card.bgClass)}>
               <card.icon className={cn('w-6 h-6', card.colorClass)} />
             </div>
-            <h3 className="font-semibold mb-2">{card.title}</h3>
-            <p className="text-sm text-muted-foreground">{card.description}</p>
+            <h3 className="font-semibold mb-2">{t(card.titleKey)}</h3>
+            <p className="text-sm text-muted-foreground">{t(card.descKey)}</p>
           </motion.div>
         ))}
       </motion.div>
@@ -257,12 +260,12 @@ export function WelcomeGuide({
       >
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h3 className="font-semibold">开始使用</h3>
-            <p className="text-sm text-muted-foreground">完成以下步骤开始体验 AI 相册</p>
+            <h3 className="font-semibold">{t('welcome.getStarted')}</h3>
+            <p className="text-sm text-muted-foreground">{t('welcome.getStartedDesc')}</p>
           </div>
           <div className="text-right">
             <span className="text-2xl font-bold text-primary">{progress}%</span>
-            <p className="text-xs text-muted-foreground">完成进度</p>
+            <p className="text-xs text-muted-foreground">{t('welcome.progress')}</p>
           </div>
         </div>
 
@@ -325,7 +328,7 @@ export function WelcomeGuide({
 
               {/* 完成标记 */}
               {step.completed && (
-                <span className="text-sm text-green-600 font-medium">已完成</span>
+                <span className="text-sm text-green-600 font-medium">{t('welcome.completed')}</span>
               )}
             </motion.div>
           ))}

@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { AnimatePresence } from 'framer-motion';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -53,6 +54,7 @@ export function UserTable({
   onQuickAction,
   className,
 }: UserTableProps) {
+  const t = useTranslations('users');
   // 计算全选状态
   const isAllSelected = users.length > 0 && users.every((user) => selectedUserIds.has(user.id));
   const isPartialSelected = users.some((user) => selectedUserIds.has(user.id)) && !isAllSelected;
@@ -73,15 +75,15 @@ export function UserTable({
                 // @ts-expect-error - indeterminate 是有效的 HTML 属性
                 indeterminate={isPartialSelected}
                 onCheckedChange={handleSelectAll}
-                aria-label="全选"
+                aria-label={t('table.selectAll')}
               />
             </TableHead>
-            <TableHead>用户</TableHead>
-            <TableHead>角色</TableHead>
-            <TableHead>状态</TableHead>
-            <TableHead>存储使用</TableHead>
-            <TableHead>最后登录</TableHead>
-            <TableHead className="w-[80px]">操作</TableHead>
+            <TableHead>{t('table.user')}</TableHead>
+            <TableHead>{t('table.role')}</TableHead>
+            <TableHead>{t('table.statusCol')}</TableHead>
+            <TableHead>{t('table.storageUsage')}</TableHead>
+            <TableHead>{t('table.lastLogin')}</TableHead>
+            <TableHead className="w-[80px]">{t('table.operations')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>

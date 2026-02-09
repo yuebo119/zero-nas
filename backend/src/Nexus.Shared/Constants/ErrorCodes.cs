@@ -22,8 +22,20 @@ public static class ErrorCodes
     // 存储相关错误码 (STORAGE_*)
     public const string StorageQuotaExceeded = "STORAGE_QUOTA_EXCEEDED";
 
+    // 配额相关错误码 (QUOTA_*)
+    public const string SingleFileLimitExceeded = "QUOTA_SINGLE_FILE_LIMIT_EXCEEDED";
+    public const string InvalidQuotaValue = "QUOTA_INVALID_VALUE";
+    public const string QuotaNotFound = "QUOTA_NOT_FOUND";
+    public const string CannotReduceQuotaBelowUsed = "QUOTA_CANNOT_REDUCE_BELOW_USED";
+
     // 权限相关错误码 (PERMISSION_*)
     public const string PermissionDenied = "PERMISSION_DENIED";
+    public const string ResourcePermissionDenied = "RESOURCE_PERMISSION_DENIED";
+    public const string CannotModifyOwnRole = "CANNOT_MODIFY_OWN_ROLE";
+    public const string CannotRevokeOwnerPermission = "CANNOT_REVOKE_OWNER_PERMISSION";
+    public const string FolderNotFound = "FOLDER_NOT_FOUND";
+    public const string NotFolderOwner = "NOT_FOLDER_OWNER";
+    public const string CannotSetPermissionForSelf = "CANNOT_SET_PERMISSION_FOR_SELF";
 
     // 安全相关错误码 (PATH_*)
     public const string PathTraversalDetected = "PATH_TRAVERSAL_DETECTED";
@@ -39,6 +51,7 @@ public static class ErrorCodes
     public const string UserNotFound = "USER_NOT_FOUND";
     public const string InvalidRole = "USER_INVALID_ROLE";
     public const string InvalidQuota = "USER_INVALID_QUOTA";
+    public const string InvalidLocale = "USER_INVALID_LOCALE";
 
     // 系统错误码 (INTERNAL_*)
     public const string InternalError = "INTERNAL_ERROR";

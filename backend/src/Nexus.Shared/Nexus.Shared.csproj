@@ -6,4 +6,9 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- 本地化支持：用于 .resx 资源文件和 IStringLocalizer -->
+    <PackageReference Include="Microsoft.Extensions.Localization" Version="10.0.2" />
+  </ItemGroup>
+
 </Project>

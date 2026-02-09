@@ -5,9 +5,8 @@
  * 显示审计日志列表，支持筛选和分页
  */
 
-// useState 已移除，未使用
-import { format } from 'date-fns';
-import { zhCN } from 'date-fns/locale';
+import { useTranslations } from 'next-intl';
+import { useFormatter } from 'next-intl';
 import {
   Table,
   TableBody,
@@ -84,6 +83,10 @@ export function AuditLogList({
   onViewDetails,
   isLoading,
 }: AuditLogListProps) {
+  const t = useTranslations('audit.table');
+  const tDetails = useTranslations('audit.details');
+  const format = useFormatter();
+
   return (
     <div className="space-y-4">
       {/* 表格 */}
@@ -91,13 +94,13 @@ export function AuditLogList({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-[180px]">时间</TableHead>
-              <TableHead className="w-[120px]">用户</TableHead>
-              <TableHead className="w-[150px]">操作</TableHead>
-              <TableHead className="w-[100px]">对象类型</TableHead>
-              <TableHead className="w-[120px]">IP 地址</TableHead>
-              <TableHead className="w-[80px]">结果</TableHead>
-              <TableHead className="w-[80px] text-right">操作</TableHead>
+              <TableHead className="w-[180px]">{t('time')}</TableHead>
+              <TableHead className="w-[120px]">{t('user')}</TableHead>
+              <TableHead className="w-[150px]">{t('action')}</TableHead>
+              <TableHead className="w-[100px]">{t('entityType')}</TableHead>
+              <TableHead className="w-[120px]">{t('ipAddress')}</TableHead>
+              <TableHead className="w-[80px]">{t('result')}</TableHead>
+              <TableHead className="w-[80px] text-right">{t('operations')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -106,14 +109,14 @@ export function AuditLogList({
                 <TableCell colSpan={7} className="h-24 text-center">
                   <div className="flex items-center justify-center">
                     <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-                    <span className="ml-2">加载中...</span>
+                    <span className="ml-2">{t('loading')}</span>
                   </div>
                 </TableCell>
               </TableRow>
             ) : logs.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
-                  暂无审计日志
+                  {t('noData')}
                 </TableCell>
               </TableRow>
             ) : (
@@ -122,7 +125,14 @@ export function AuditLogList({
                 return (
                   <TableRow key={log.id}>
                     <TableCell className="font-mono text-sm">
-                      {format(new Date(log.createdAt), 'yyyy-MM-dd HH:mm:ss', { locale: zhCN })}
+                      {format.dateTime(new Date(log.createdAt), {
+                        year: 'numeric',
+                        month: '2-digit',
+                        day: '2-digit',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit',
+                      })}
                     </TableCell>
                     <TableCell>
                       <TooltipProvider>
@@ -133,8 +143,8 @@ export function AuditLogList({
                             </span>
                           </TooltipTrigger>
                           <TooltipContent>
-                            <p>用户 ID: {log.userId}</p>
-                            {log.username && <p>用户名: {log.username}</p>}
+                            <p>{tDetails('userId', { id: log.userId })}</p>
+                            {log.username && <p>{tDetails('username', { name: log.username })}</p>}
                           </TooltipContent>
                         </Tooltip>
                       </TooltipProvider>
@@ -179,7 +189,11 @@ export function AuditLogList({
       {pagination.totalPages > 1 && (
         <div className="flex items-center justify-between">
           <p className="text-sm text-muted-foreground">
-            共 {pagination.total} 条记录，第 {pagination.page} / {pagination.totalPages} 页
+            {t('totalRecords', {
+              total: pagination.total,
+              page: pagination.page,
+              totalPages: pagination.totalPages,
+            })}
           </p>
           <div className="flex items-center gap-2">
             <Button
@@ -189,7 +203,7 @@ export function AuditLogList({
               disabled={pagination.page <= 1}
             >
               <ChevronLeft className="h-4 w-4" />
-              上一页
+              {t('previousPage')}
             </Button>
             <Button
               variant="outline"
@@ -197,7 +211,7 @@ export function AuditLogList({
               onClick={() => onPageChange(pagination.page + 1)}
               disabled={pagination.page >= pagination.totalPages}
             >
-              下一页
+              {t('nextPage')}
               <ChevronRight className="h-4 w-4" />
             </Button>
           </div>
@@ -206,4 +220,3 @@ export function AuditLogList({
     </div>
   );
 }
-

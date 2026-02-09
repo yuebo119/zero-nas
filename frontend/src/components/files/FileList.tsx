@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useMemo } from 'react';
+import { useTranslations } from 'next-intl';
 import { FileListItem } from './FileListItem';
 import { FileGridItem } from './FileGridItem';
 import { EmptyState } from './EmptyState';
@@ -72,6 +73,9 @@ export function FileList({
   onNewFolder,
   onClearSearch,
 }: FileListProps) {
+  const t = useTranslations('files');
+  const tc = useTranslations('common');
+
   // 对文件进行排序
   const sortedFiles = useMemo(() => {
     const sorted = [...files];
@@ -213,7 +217,7 @@ export function FileList({
       <div className="flex items-center justify-center py-16">
         <div className="flex flex-col items-center gap-3">
           <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-          <p className="text-sm text-muted-foreground">加载中...</p>
+          <p className="text-sm text-muted-foreground">{tc('status.loading')}</p>
         </div>
       </div>
     );
@@ -243,7 +247,7 @@ export function FileList({
             <Checkbox
               checked={isAllSelected}
               onCheckedChange={() => onToggleSelectAll?.()}
-              aria-label={isAllSelected ? '取消全选' : '全选'}
+              aria-label={isAllSelected ? t('list.deselectAll') : t('list.selectAll')}
             />
           </div>
           <div className="flex-shrink-0 w-8" />
@@ -251,9 +255,9 @@ export function FileList({
           {/* 选中数量或提示 */}
           <span className="text-sm min-w-[80px]">
             {hasSelection ? (
-              <span className="text-foreground">已选 {selectedIds.size} 项</span>
+              <span className="text-foreground">{t('list.selectedCount', { count: selectedIds.size })}</span>
             ) : (
-              <span className="text-muted-foreground">选择文件</span>
+              <span className="text-muted-foreground">{t('list.selectFiles')}</span>
             )}
           </span>
           
@@ -262,21 +266,21 @@ export function FileList({
             className="flex-1 flex items-center gap-1 hover:text-foreground transition-colors text-left"
             onClick={() => handleHeaderSort('name')}
           >
-            名称
+            {t('list.headerName')}
             {renderSortIcon('name')}
           </button>
           <button
             className="w-24 flex items-center justify-end gap-1 hover:text-foreground transition-colors"
             onClick={() => handleHeaderSort('size')}
           >
-            大小
+            {t('list.headerSize')}
             {renderSortIcon('size')}
           </button>
           <button
             className="hidden md:flex w-36 items-center justify-end gap-1 hover:text-foreground transition-colors"
             onClick={() => handleHeaderSort('updatedAt')}
           >
-            修改时间
+            {t('list.headerModified')}
             {renderSortIcon('updatedAt')}
           </button>
           <div className="w-8" />
@@ -308,10 +312,10 @@ export function FileList({
         <Checkbox
           checked={isAllSelected}
           onCheckedChange={() => onToggleSelectAll?.()}
-          aria-label={isAllSelected ? '取消全选' : '全选'}
+          aria-label={isAllSelected ? t('list.deselectAll') : t('list.selectAll')}
         />
         <span className="text-muted-foreground min-w-[80px]">
-          {hasSelection ? `已选 ${selectedIds.size} 项` : '选择文件'}
+          {hasSelection ? t('list.selectedCount', { count: selectedIds.size }) : t('list.selectFiles')}
         </span>
       </div>
 

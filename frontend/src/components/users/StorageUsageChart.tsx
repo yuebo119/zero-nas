@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { Progress } from '@/components/ui/progress';
 import { cn, formatStorageSize } from '@/lib/utils';
 
@@ -30,6 +31,7 @@ export function StorageUsageChart({
   percent,
   className,
 }: StorageUsageChartProps) {
+  const t = useTranslations('users');
   // 获取进度条颜色
   const getProgressColor = () => {
     if (percent > 90) return '[&>div]:bg-destructive';
@@ -39,9 +41,9 @@ export function StorageUsageChart({
 
   // 获取状态文本
   const getStatusText = () => {
-    if (percent > 90) return '存储空间即将用尽';
-    if (percent > 75) return '存储空间使用较多';
-    return '存储空间充足';
+    if (percent > 90) return t('storageChart.almostFull');
+    if (percent > 75) return t('storageChart.highUsage');
+    return t('storageChart.sufficient');
   };
 
   // 获取状态颜色
@@ -91,7 +93,7 @@ export function StorageUsageChart({
           {/* 中心文字 */}
           <div className="absolute inset-0 flex flex-col items-center justify-center">
             <span className="text-2xl font-bold">{percent.toFixed(0)}%</span>
-            <span className="text-xs text-muted-foreground">已使用</span>
+            <span className="text-xs text-muted-foreground">{t('storageChart.used')}</span>
           </div>
         </div>
       </div>
@@ -99,15 +101,15 @@ export function StorageUsageChart({
       {/* 详细信息 */}
       <div className="space-y-2">
         <div className="flex items-center justify-between text-sm">
-          <span className="text-muted-foreground">已使用</span>
+          <span className="text-muted-foreground">{t('storageChart.used')}</span>
           <span className="font-medium">{formatStorageSize(used)}</span>
         </div>
         <div className="flex items-center justify-between text-sm">
-          <span className="text-muted-foreground">可用空间</span>
+          <span className="text-muted-foreground">{t('storageChart.available')}</span>
           <span className="font-medium">{formatStorageSize(available)}</span>
         </div>
         <div className="flex items-center justify-between text-sm">
-          <span className="text-muted-foreground">总配额</span>
+          <span className="text-muted-foreground">{t('storageChart.total')}</span>
           <span className="font-medium">{formatStorageSize(quota)}</span>
         </div>
       </div>

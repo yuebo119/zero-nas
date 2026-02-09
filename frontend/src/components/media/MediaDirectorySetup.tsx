@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { useTranslations } from 'next-intl';
 import {
   Dialog,
   DialogContent,
@@ -63,15 +64,6 @@ interface MediaDirectorySetupProps {
 type ValidationStatus = 'idle' | 'validating' | 'valid' | 'invalid';
 
 /**
- * 目录类型选项
- */
-const DIRECTORY_TYPE_OPTIONS = [
-  { value: 'all', label: '所有媒体', icon: FolderHeart, description: '照片和视频' },
-  { value: 'photos', label: '仅照片', icon: Image, description: '仅扫描图片文件' },
-  { value: 'videos', label: '仅视频', icon: Film, description: '仅扫描视频文件' },
-] as const;
-
-/**
  * 媒体目录配置对话框组件
  * 用于配置媒体中心的扫描目录
  */
@@ -81,6 +73,9 @@ export function MediaDirectorySetup({
   onSave,
   onClose,
 }: MediaDirectorySetupProps) {
+  const t = useTranslations('media.setup');
+  const tc = useTranslations('common.actions');
+
   // 新目录输入状态
   const [newPath, setNewPath] = useState('');
   const [newType, setNewType] = useState<'photos' | 'videos' | 'all'>('all');
@@ -105,6 +100,13 @@ export function MediaDirectorySetup({
   const directories = directoriesData?.directories || [];
   const isConfigured = directoriesData?.isConfigured || false;
 
+  // 目录类型选项（使用翻译）
+  const DIRECTORY_TYPE_OPTIONS = [
+    { value: 'all', label: t('typeAll'), icon: FolderHeart, description: t('typeAllDesc') },
+    { value: 'photos', label: t('typePhotos'), icon: Image, description: t('typePhotosDesc') },
+    { value: 'videos', label: t('typeVideos'), icon: Film, description: t('typeVideosDesc') },
+  ] as const;
+
   // 当对话框打开时，重置状态
   useEffect(() => {
     if (isOpen) {
@@ -121,7 +123,7 @@ export function MediaDirectorySetup({
   const handleValidate = useCallback(async () => {
     if (!newPath.trim()) {
       setValidationStatus('invalid');
-      setValidationError('请输入目录路径');
+      setValidationError(t('validationEmptyPath'));
       return false;
     }
 
@@ -137,15 +139,15 @@ export function MediaDirectorySetup({
         return true;
       } else {
         setValidationStatus('invalid');
-        setValidationError(result.errorMessage || '路径无效或不可访问');
+        setValidationError(result.errorMessage || t('validationInvalid'));
         return false;
       }
     } catch {
       setValidationStatus('invalid');
-      setValidationError('验证失败，请检查路径是否正确');
+      setValidationError(t('validationFailed'));
       return false;
     }
-  }, [newPath, validatePath]);
+  }, [newPath, validatePath, t]);
 
   // 添加目录
   const handleAddDirectory = useCallback(async () => {
@@ -168,10 +170,10 @@ export function MediaDirectorySetup({
       setValidationError(null);
       setShowAddForm(false);
     } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : '添加失败，请重试';
+      const errorMessage = error instanceof Error ? error.message : t('addFailed');
       setValidationError(errorMessage);
     }
-  }, [validationStatus, handleValidate, addDirectory, newPath, newType]);
+  }, [validationStatus, handleValidate, addDirectory, newPath, newType, t]);
 
   // 删除目录
   const handleDeleteDirectory = useCallback(async (id: string) => {
@@ -234,11 +236,11 @@ export function MediaDirectorySetup({
   const getTypeLabel = (type: string) => {
     switch (type) {
       case 'photos':
-        return '照片';
+        return t('typePhotos');
       case 'videos':
-        return '视频';
+        return t('typeVideos');
       default:
-        return '所有媒体';
+        return t('typeAll');
     }
   };
 
@@ -248,12 +250,10 @@ export function MediaDirectorySetup({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <FolderOpen className="h-5 w-5" />
-            {isWizard ? '配置媒体目录' : '管理媒体目录'}
+            {isWizard ? t('title') : t('manageTitle')}
           </DialogTitle>
           <DialogDescription>
-            {isWizard
-              ? '请添加媒体文件存储目录。系统将扫描这些目录中的照片和视频。'
-              : '管理媒体中心的扫描目录。您可以添加多个目录，并分别配置照片和视频目录。'}
+            {isWizard ? t('description') : t('manageDescription')}
           </DialogDescription>
         </DialogHeader>
 
@@ -265,7 +265,7 @@ export function MediaDirectorySetup({
             </div>
           ) : directories.length > 0 ? (
             <div className="space-y-2">
-              <Label>已配置的目录</Label>
+              <Label>{t('configuredDirs')}</Label>
               <div className="space-y-2 rounded-lg border p-2">
                 {directories.map((dir) => (
                   <DirectoryItem
@@ -283,7 +283,7 @@ export function MediaDirectorySetup({
             <Alert>
               <AlertTriangle className="h-4 w-4" />
               <AlertDescription>
-                尚未配置任何媒体目录。请添加至少一个目录以开始使用媒体中心。
+                {t('noDirsAlert')}
               </AlertDescription>
             </Alert>
           )}
@@ -292,7 +292,7 @@ export function MediaDirectorySetup({
           {showAddForm ? (
             <div className="space-y-4 rounded-lg border p-4 bg-muted/30">
               <div className="flex items-center justify-between">
-                <Label className="text-base font-medium">添加新目录</Label>
+                <Label className="text-base font-medium">{t('addNewDir')}</Label>
                 <Button
                   variant="ghost"
                   size="sm"
@@ -303,18 +303,18 @@ export function MediaDirectorySetup({
                     setValidationError(null);
                   }}
                 >
-                  取消
+                  {tc('cancel')}
                 </Button>
               </div>
 
               {/* 路径输入 */}
               <div className="space-y-2">
-                <Label htmlFor="media-path">目录路径</Label>
+                <Label htmlFor="media-path">{t('dirPath')}</Label>
                 <div className="flex gap-2">
                   <div className="relative flex-1">
                     <Input
                       id="media-path"
-                      placeholder="点击浏览按钮选择目录..."
+                      placeholder={t('dirPathPlaceholder')}
                       value={newPath}
                       onChange={(e) => handlePathChange(e.target.value)}
                       className={cn(
@@ -333,7 +333,7 @@ export function MediaDirectorySetup({
                     type="button"
                   >
                     <Search className="h-4 w-4 mr-1" />
-                    浏览
+                    {t('browse')}
                   </Button>
                   <Button
                     variant="outline"
@@ -343,7 +343,7 @@ export function MediaDirectorySetup({
                     {validatePath.isPending ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
-                      '验证'
+                      t('validate')
                     )}
                   </Button>
                 </div>
@@ -351,7 +351,7 @@ export function MediaDirectorySetup({
 
               {/* 目录类型选择 */}
               <div className="space-y-2">
-                <Label htmlFor="media-type">媒体类型</Label>
+                <Label htmlFor="media-type">{t('mediaType')}</Label>
                 <Select value={newType} onValueChange={(v) => setNewType(v as typeof newType)}>
                   <SelectTrigger id="media-type">
                     <SelectValue />
@@ -377,7 +377,7 @@ export function MediaDirectorySetup({
                 <Alert className="border-green-500 bg-green-50 dark:bg-green-950">
                   <CheckCircle2 className="h-4 w-4 text-green-500" />
                   <AlertDescription className="text-green-700 dark:text-green-300">
-                    路径验证通过！该目录存在且可访问。
+                    {t('validationSuccess')}
                   </AlertDescription>
                 </Alert>
               )}
@@ -398,17 +398,17 @@ export function MediaDirectorySetup({
                 {addDirectory.isPending ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    添加中...
+                    {t('adding')}
                   </>
                 ) : validationStatus === 'idle' ? (
                   <>
                     <Plus className="mr-2 h-4 w-4" />
-                    验证并添加
+                    {t('validateAndAdd')}
                   </>
                 ) : (
                   <>
                     <Plus className="mr-2 h-4 w-4" />
-                    添加目录
+                    {t('addDirectory')}
                   </>
                 )}
               </Button>
@@ -420,7 +420,7 @@ export function MediaDirectorySetup({
               onClick={() => setShowAddForm(true)}
             >
               <Plus className="mr-2 h-4 w-4" />
-              添加媒体目录
+              {t('addMediaDir')}
             </Button>
           )}
 
@@ -429,7 +429,7 @@ export function MediaDirectorySetup({
             <Alert>
               <AlertTriangle className="h-4 w-4" />
               <AlertDescription>
-                首次使用媒体中心需要配置至少一个媒体目录。配置完成后，系统将自动扫描目录中的媒体文件。
+                {t('wizardHint')}
               </AlertDescription>
             </Alert>
           )}
@@ -438,7 +438,7 @@ export function MediaDirectorySetup({
         <DialogFooter>
           {!isWizard && (
             <Button variant="outline" onClick={onClose}>
-              关闭
+              {tc('close')}
             </Button>
           )}
           {isWizard && (
@@ -446,7 +446,7 @@ export function MediaDirectorySetup({
               onClick={handleComplete}
               disabled={directories.length === 0}
             >
-              {directories.length === 0 ? '请先添加目录' : '完成配置'}
+              {directories.length === 0 ? t('pleaseAddDir') : t('completeSetup')}
             </Button>
           )}
         </DialogFooter>
@@ -457,8 +457,8 @@ export function MediaDirectorySetup({
           onOpenChange={setShowDirectoryPicker}
           onSelect={handleDirectorySelect}
           initialPath={newPath}
-          title="选择媒体目录"
-          description="浏览并选择包含照片或视频的目录"
+          title={t('selectMediaDir')}
+          description={t('selectMediaDirDesc')}
         />
       </DialogContent>
     </Dialog>
@@ -483,6 +483,8 @@ function DirectoryItem({
   getTypeIcon,
   getTypeLabel,
 }: DirectoryItemProps) {
+  const t = useTranslations('media.setup');
+
   return (
     <div className="flex items-center justify-between p-3 rounded-md bg-background hover:bg-muted/50 transition-colors">
       <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -497,7 +499,7 @@ function DirectoryItem({
               <>
                 <span>•</span>
                 <span>
-                  上次扫描: {new Date(directory.lastScannedAt).toLocaleDateString('zh-CN')}
+                  {t('lastScanned', { date: new Date(directory.lastScannedAt).toLocaleDateString() })}
                 </span>
               </>
             )}

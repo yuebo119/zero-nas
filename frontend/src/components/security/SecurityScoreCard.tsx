@@ -12,6 +12,7 @@
  */
 
 import { useMemo } from 'react';
+import { useTranslations } from 'next-intl';
 import { Shield, ShieldCheck, ShieldAlert, ShieldX, Check, X } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
@@ -27,20 +28,6 @@ interface SecurityScoreCardProps {
   /** 是否正在加载 */
   isLoading: boolean;
 }
-
-/**
- * 安全设置项配置
- */
-const SECURITY_ITEMS: Array<{
-  key: string;
-  label: string;
-  isCount?: boolean;
-}> = [
-  { key: 'twoFactorEnabled', label: '两步验证' },
-  { key: 'firewallEnabled', label: '防火墙' },
-  { key: 'activeSessions', label: '活跃会话', isCount: true },
-  { key: 'blockedIPs', label: '阻止 IP', isCount: true },
-];
 
 /**
  * 根据分数获取对应的图标组件
@@ -59,6 +46,8 @@ function getScoreIcon(score: number) {
  * 安全评分卡片组件
  */
 export function SecurityScoreCard({ status, isLoading }: SecurityScoreCardProps) {
+  const t = useTranslations('security.scoreCard');
+
   // 使用工具函数计算安全等级信息
   const score = status?.securityScore ?? 0;
   
@@ -76,10 +65,24 @@ export function SecurityScoreCard({ status, isLoading }: SecurityScoreCardProps)
 
   const ScoreIcon = getScoreIcon(score);
 
+  /**
+   * 安全设置项配置
+   */
+  const securityItems: Array<{
+    key: string;
+    labelKey: string;
+    isCount?: boolean;
+  }> = [
+    { key: 'twoFactorEnabled', labelKey: 'twoFactor' },
+    { key: 'firewallEnabled', labelKey: 'firewall' },
+    { key: 'activeSessions', labelKey: 'activeSessions', isCount: true },
+    { key: 'blockedIPs', labelKey: 'blockedIPs', isCount: true },
+  ];
+
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-lg">安全评分</CardTitle>
+        <CardTitle className="text-lg">{t('title')}</CardTitle>
       </CardHeader>
       <CardContent>
         {isLoading ? (
@@ -124,14 +127,14 @@ export function SecurityScoreCard({ status, isLoading }: SecurityScoreCardProps)
 
             {/* 安全设置状态 - 需求 5.4 */}
             <div className="grid grid-cols-2 gap-4 text-sm">
-              {SECURITY_ITEMS.map(({ key, label, isCount }) => {
+              {securityItems.map(({ key, labelKey, isCount }) => {
                 const value = status?.[key as keyof SecurityStatus];
                 const isEnabled = typeof value === 'boolean' ? value : false;
                 const count = typeof value === 'number' ? value : 0;
 
                 return (
                   <div key={key} className="flex justify-between items-center">
-                    <span className="text-muted-foreground">{label}</span>
+                    <span className="text-muted-foreground">{t(labelKey)}</span>
                     {isCount ? (
                       <span className="font-medium">{count}</span>
                     ) : (
@@ -141,12 +144,12 @@ export function SecurityScoreCard({ status, isLoading }: SecurityScoreCardProps)
                         {isEnabled ? (
                           <>
                             <Check className="h-3 w-3" />
-                            已启用
+                            {t('enabled')}
                           </>
                         ) : (
                           <>
                             <X className="h-3 w-3" />
-                            未启用
+                            {t('notEnabled')}
                           </>
                         )}
                       </span>

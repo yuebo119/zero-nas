@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { useTranslations } from 'next-intl';
 import { X, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, RotateCw, Download, Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -21,6 +22,7 @@ interface PhotoViewerProps {
  * 支持缩放、旋转、切换等功能
  */
 export function PhotoViewer({ photos, initialIndex, isOpen, onClose }: PhotoViewerProps) {
+  const t = useTranslations('media.viewer');
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const [scale, setScale] = useState(1);
   const [rotation, setRotation] = useState(0);
@@ -165,31 +167,31 @@ export function PhotoViewer({ photos, initialIndex, isOpen, onClose }: PhotoView
         {/* 信息面板 */}
         {showInfo && (
           <div className="absolute right-0 top-0 bottom-0 w-80 bg-black/80 p-4 text-white overflow-y-auto">
-            <h3 className="font-semibold mb-4">照片信息</h3>
+            <h3 className="font-semibold mb-4">{t('photoInfo')}</h3>
             <dl className="space-y-3 text-sm">
               <div>
-                <dt className="text-white/60">文件名</dt>
+                <dt className="text-white/60">{t('fileName')}</dt>
                 <dd className="mt-1">{currentPhoto.name}</dd>
               </div>
               <div>
-                <dt className="text-white/60">尺寸</dt>
+                <dt className="text-white/60">{t('dimensions')}</dt>
                 <dd className="mt-1">{currentPhoto.width} × {currentPhoto.height}</dd>
               </div>
               {currentPhoto.takenAt && (
                 <div>
-                  <dt className="text-white/60">拍摄时间</dt>
+                  <dt className="text-white/60">{t('takenAt')}</dt>
                   <dd className="mt-1">{new Date(currentPhoto.takenAt).toLocaleString()}</dd>
                 </div>
               )}
               {currentPhoto.location && (
                 <div>
-                  <dt className="text-white/60">位置</dt>
+                  <dt className="text-white/60">{t('location')}</dt>
                   <dd className="mt-1">{currentPhoto.location}</dd>
                 </div>
               )}
               {currentPhoto.tags && currentPhoto.tags.length > 0 && (
                 <div>
-                  <dt className="text-white/60">标签</dt>
+                  <dt className="text-white/60">{t('tags')}</dt>
                   <dd className="mt-1 flex flex-wrap gap-1">
                     {currentPhoto.tags.map((tag) => (
                       <span key={tag} className="px-2 py-0.5 bg-white/20 rounded text-xs">

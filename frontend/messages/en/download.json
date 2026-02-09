@@ -1,0 +1,82 @@
+{
+  "title": "Download Center",
+  "actions": {
+    "newDownload": "New Download",
+    "selectAll": "Select All",
+    "deselectAll": "Deselect All",
+    "pause": "Pause",
+    "resume": "Resume",
+    "delete": "Delete"
+  },
+  "tabs": {
+    "all": "All",
+    "downloading": "Downloading",
+    "paused": "Paused",
+    "completed": "Completed",
+    "failed": "Failed"
+  },
+  "selected": "{count} selected",
+  "batchDelete": {
+    "title": "Batch Delete Downloads",
+    "description": "Are you sure you want to delete {count} selected download tasks?",
+    "taskOnly": "Delete tasks only",
+    "taskAndFile": "Delete tasks and files"
+  },
+  "stats": {
+    "downloading": "Downloading",
+    "completed": "Completed",
+    "paused": "Paused",
+    "currentSpeed": "Current Speed",
+    "totalDownloaded": "Total Downloaded",
+    "totalTasks": "Total Tasks"
+  },
+  "taskList": {
+    "empty": "No download tasks",
+    "emptyHint": "Click \"New Download\" to add a task",
+    "pauseDownload": "Pause Download",
+    "resumeDownload": "Resume Download",
+    "retryDownload": "Retry Download",
+    "cancelDownload": "Cancel Download",
+    "copyLink": "Copy Download Link",
+    "copied": "Copied",
+    "deleteTask": "Delete Task",
+    "deleteTitle": "Delete Download Task",
+    "deleteDescription": "Are you sure you want to delete \"{name}\"?",
+    "taskOnly": "Delete task only",
+    "taskAndFile": "Delete task and file"
+  },
+  "status": {
+    "downloading": "Downloading",
+    "paused": "Paused",
+    "completed": "Completed",
+    "failed": "Failed",
+    "cancelled": "Cancelled",
+    "pending": "Pending"
+  },
+  "time": {
+    "seconds": "{count}s",
+    "minutes": "{count}min",
+    "hoursMinutes": "{hours}h {minutes}min",
+    "days": "{count}d"
+  },
+  "newDownload": {
+    "title": "New Download Task",
+    "description": "Enter a download URL and select a save location to start downloading",
+    "url": "Download URL",
+    "urlPlaceholder": "https://example.com/file.zip",
+    "urlHint": "Supports HTTP/HTTPS direct download",
+    "fileName": "File Name",
+    "fileNamePlaceholder": "Auto-detected from URL",
+    "savePath": "Save Directory",
+    "selectDirectory": "Select Directory",
+    "creating": "Creating...",
+    "startDownload": "Start Download"
+  },
+  "directorySelector": {
+    "title": "Select Download Directory",
+    "description": "Select the save location for downloaded files",
+    "noSubfolders": "No subfolders in this directory",
+    "selectCurrent": "You can select the current directory",
+    "selectThis": "Select This Directory"
+  }
+}

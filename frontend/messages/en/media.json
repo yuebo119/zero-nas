@@ -1,0 +1,110 @@
+{
+  "title": "Media Center",
+  "tabs": {
+    "photos": "Photos",
+    "videos": "Videos",
+    "albums": "Albums"
+  },
+  "searchPlaceholder": "Search photos, videos...",
+  "groupBy": {
+    "title": "Group By",
+    "none": "No Grouping",
+    "date": "Group by Date",
+    "folder": "Group by Folder"
+  },
+  "scan": {
+    "title": "Scan Media Files",
+    "button": "Scan Media Files",
+    "dialogTitle": "Media File Scan",
+    "dialogDescription": "Scan media directories for photos and videos, extracting metadata.",
+    "starting": "Starting scan...",
+    "preparing": "Preparing scan...",
+    "scanning": "Scanning media files...",
+    "completed": "Scan Complete",
+    "failed": "Scan Failed",
+    "ready": "Ready to Scan",
+    "inProgress": "Scanning...",
+    "rescan": "Rescan",
+    "done": "Done",
+    "close": "Close",
+    "files": "{processed} / {total} files",
+    "estimatedTime": "Estimated time remaining: {time}",
+    "calculating": "Calculating...",
+    "almostDone": "Almost done",
+    "seconds": "~{count} seconds",
+    "minutes": "~{count} minutes",
+    "completeSummary": "Scan complete! Found {photos} photos and {videos} videos.",
+    "errorCount": "{count} files failed to process",
+    "moreErrors": "... and {count} more errors"
+  },
+  "directorySettings": "Directory Settings",
+  "items": "{count} items",
+  "empty": {
+    "photos": {
+      "title": "No Photos",
+      "description": "Make sure your media directories contain photo files, or try rescanning"
+    },
+    "videos": {
+      "title": "No Videos",
+      "description": "Make sure your media directories contain video files, or try rescanning"
+    },
+    "manageDirectories": "Manage Media Directories"
+  },
+  "albums": {
+    "comingSoon": "Albums feature coming soon",
+    "stayTuned": "Stay tuned"
+  },
+  "setup": {
+    "title": "Configure Media Directories",
+    "manageTitle": "Manage Media Directories",
+    "description": "Before using the Media Center, please configure the media file storage directories. The system will scan these directories for photos and videos.",
+    "manageDescription": "Manage media center scan directories. You can add multiple directories and configure photo and video directories separately.",
+    "configureButton": "Configure Media Directories",
+    "configuredDirs": "Configured Directories",
+    "noDirsAlert": "No media directories configured. Please add at least one directory to start using the Media Center.",
+    "addNewDir": "Add New Directory",
+    "addMediaDir": "Add Media Directory",
+    "dirPath": "Directory Path",
+    "dirPathPlaceholder": "Click browse to select a directory...",
+    "browse": "Browse",
+    "validate": "Validate",
+    "mediaType": "Media Type",
+    "typeAll": "All Media",
+    "typeAllDesc": "Photos and videos",
+    "typePhotos": "Photos Only",
+    "typePhotosDesc": "Scan image files only",
+    "typeVideos": "Videos Only",
+    "typeVideosDesc": "Scan video files only",
+    "validationSuccess": "Path validated! The directory exists and is accessible.",
+    "validationEmptyPath": "Please enter a directory path",
+    "validationInvalid": "Path is invalid or inaccessible",
+    "validationFailed": "Validation failed, please check the path",
+    "addFailed": "Failed to add, please try again",
+    "adding": "Adding...",
+    "validateAndAdd": "Validate & Add",
+    "addDirectory": "Add Directory",
+    "wizardHint": "First-time setup requires at least one media directory. After configuration, the system will automatically scan for media files.",
+    "pleaseAddDir": "Please add a directory first",
+    "completeSetup": "Complete Setup",
+    "lastScanned": "Last scanned: {date}",
+    "selectMediaDir": "Select Media Directory",
+    "selectMediaDirDesc": "Browse and select a directory containing photos or videos"
+  },
+  "photoGrid": {
+    "noPhotos": "No Photos",
+    "uploadHint": "Upload some photos to start using the Media Center"
+  },
+  "videoGrid": {
+    "noVideos": "No Videos",
+    "uploadHint": "Upload some videos to start using the Media Center"
+  },
+  "viewer": {
+    "photoInfo": "Photo Info",
+    "fileName": "File Name",
+    "dimensions": "Dimensions",
+    "takenAt": "Taken At",
+    "location": "Location",
+    "tags": "Tags"
+  },
+  "loading": "Loading..."
+}

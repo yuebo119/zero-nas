@@ -1,0 +1,144 @@
+{
+  "title": "Security Center",
+  "currentLevel": "Current Security Level:",
+  "loadFailed": "Failed to load security status. Please refresh the page and try again",
+  "tabs": {
+    "overview": {
+      "label": "Overview",
+      "shortLabel": "Overview"
+    },
+    "firewall": {
+      "label": "Firewall",
+      "shortLabel": "Firewall"
+    },
+    "twoFactor": {
+      "label": "Two-Factor Authentication",
+      "shortLabel": "2FA"
+    },
+    "sessions": {
+      "label": "Session Management",
+      "shortLabel": "Sessions"
+    },
+    "events": {
+      "label": "Security Events",
+      "shortLabel": "Events"
+    }
+  },
+  "recommendations": {
+    "title": "Security Recommendations",
+    "noRecommendations": "Great! No security recommendations"
+  },
+  "recentEvents": {
+    "title": "Recent Security Events"
+  },
+  "securityEvents": {
+    "title": "Security Events"
+  },
+  "scoreCard": {
+    "title": "Security Score",
+    "twoFactor": "Two-Factor Auth",
+    "firewall": "Firewall",
+    "activeSessions": "Active Sessions",
+    "blockedIPs": "Blocked IPs",
+    "enabled": "Enabled",
+    "notEnabled": "Not Enabled"
+  },
+  "firewallRules": {
+    "title": "Firewall Rules",
+    "addRule": "Add Rule",
+    "addRuleShort": "Add",
+    "noRules": "No firewall rules",
+    "allow": "Allow",
+    "block": "Block",
+    "hitCount": "Hits: {count}",
+    "hits": "Hit Count",
+    "name": "Name",
+    "type": "Type",
+    "ipAddress": "IP Address",
+    "enabled": "Enabled",
+    "operations": "Actions",
+    "deleteTitle": "Delete Firewall Rule",
+    "deleteConfirm": "Are you sure you want to delete rule \"{name}\"?"
+  },
+  "newRule": {
+    "createTitle": "New Firewall Rule",
+    "editTitle": "Edit Firewall Rule",
+    "description": "Configure IP address access permissions",
+    "ruleName": "Rule Name",
+    "ruleNamePlaceholder": "e.g., Block malicious IP",
+    "ruleNameRequired": "Rule name is required",
+    "ruleType": "Rule Type",
+    "block": "Block",
+    "allow": "Allow",
+    "ipAddress": "IP Address",
+    "ipAddressPlaceholder": "e.g., 192.168.1.100 or *",
+    "ipAddressInvalid": "Invalid IP address format",
+    "ipAddressHint": "Use * to match all IP addresses",
+    "ipRange": "IP Range (Optional)",
+    "ipRangePlaceholder": "e.g., 192.168.1.0/24",
+    "ipRangeInvalid": "Invalid CIDR format",
+    "descriptionLabel": "Description (Optional)",
+    "descriptionPlaceholder": "Rule description",
+    "saving": "Saving...",
+    "save": "Save",
+    "create": "Create"
+  },
+  "events": {
+    "noEvents": "No security events",
+    "eventType": "Event Type",
+    "eventDescription": "Description",
+    "ipAddress": "IP Address",
+    "level": "Level",
+    "time": "Time",
+    "levels": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "critical": "Critical"
+    }
+  },
+  "sessions": {
+    "title": "Session Management",
+    "description": "Manage your login sessions to ensure account security",
+    "terminateAll": "Terminate All Other Sessions",
+    "terminateAllShort": "Terminate Others",
+    "noSessions": "No active sessions",
+    "currentSession": "Current Session",
+    "terminate": "Terminate",
+    "terminateSessionTitle": "Terminate Session",
+    "terminateSessionDesc": "Are you sure you want to terminate this session? The device will need to log in again.",
+    "device": "Device:",
+    "ip": "IP:",
+    "location": "Location:",
+    "terminateSession": "Terminate Session",
+    "terminateAllTitle": "Terminate All Other Sessions",
+    "terminateAllDesc": "Are you sure you want to terminate all {count} other sessions? These devices will need to log in again.",
+    "terminateAllConfirm": "Terminate All Other Sessions",
+    "securityTip": "If you see an unrecognized session, we recommend terminating it immediately and changing your password to ensure account security.",
+    "time": {
+      "justNow": "Just now",
+      "minutesAgo": "{count} minutes ago",
+      "hoursAgo": "{count} hours ago",
+      "daysAgo": "{count} days ago"
+    }
+  },
+  "twoFactor": {
+    "title": "Two-Factor Authentication",
+    "description": "Add an extra layer of security to your account using an authenticator app",
+    "enabled": "Two-factor authentication is enabled",
+    "enabledAt": "Enabled at: {time}",
+    "disable": "Disable",
+    "enableDescription": "Two-factor authentication greatly enhances your account security. Once enabled, you'll need to enter a verification code from your authenticator app in addition to your password when logging in.",
+    "enable": "Enable Two-Factor Auth",
+    "settingUp": "Setting up...",
+    "setupTitle": "Set Up Two-Factor Authentication",
+    "setupDescription": "Scan the QR code with Google Authenticator or another authenticator app",
+    "scanQrCode": "Scan QR code or enter secret key manually",
+    "secret": "Secret Key",
+    "verificationCode": "Verification Code",
+    "verificationCodePlaceholder": "Enter 6-digit code",
+    "backupCodes": "Backup Codes",
+    "backupCodesHint": "Please save these backup codes securely. You can use them to log in when you can't access your authenticator",
+    "verifyAndEnable": "Verify & Enable"
+  }
+}

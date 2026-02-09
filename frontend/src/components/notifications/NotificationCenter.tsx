@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { useNotificationStore, type NotificationItem } from '@/stores/notificationStore';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -18,7 +19,6 @@ import {
   AlertTriangle,
   Wifi,
   WifiOff,
-  // Check 已移除，未使用
 } from 'lucide-react';
 import type {
   SystemNotification,
@@ -31,6 +31,9 @@ import type {
  * 显示实时通知列表和连接状态
  */
 export function NotificationCenter() {
+  const t = useTranslations('common.notifications');
+  const tTime = useTranslations('common.time');
+
   const [isOpen, setIsOpen] = useState(false);
   const {
     connectionState,
@@ -49,10 +52,10 @@ export function NotificationCenter() {
     const minutes = Math.floor(diff / 60000);
     const hours = Math.floor(diff / 3600000);
 
-    if (minutes < 1) return '刚刚';
-    if (minutes < 60) return `${minutes} 分钟前`;
-    if (hours < 24) return `${hours} 小时前`;
-    return date.toLocaleDateString('zh-CN');
+    if (minutes < 1) return tTime('justNow');
+    if (minutes < 60) return tTime('minutesAgo', { count: minutes });
+    if (hours < 24) return tTime('hoursAgo', { count: hours });
+    return date.toLocaleDateString();
   };
 
   // 获取通知图标
@@ -88,17 +91,12 @@ export function NotificationCenter() {
 
     if (notification.type === 'folder') {
       const data = notification.data as FolderChangedNotification;
-      const actions = {
-        created: '新建',
-        updated: '更新',
-        deleted: '删除',
-        moved: '移动',
-        renamed: '重命名',
-      };
-      return `${actions[data.changeType]}${data.file.type === 'folder' ? '文件夹' : '文件'}`;
+      const action = t(`actions.${data.changeType}`);
+      const fileType = data.file.type === 'folder' ? t('fileType.folder') : t('fileType.file');
+      return `${action}${fileType}`;
     }
 
-    return '上传进度';
+    return t('uploadProgress');
   };
 
   // 获取通知内容
@@ -118,10 +116,10 @@ export function NotificationCenter() {
   // 连接状态指示器
   const ConnectionIndicator = () => {
     const states = {
-      connected: { icon: Wifi, color: 'text-green-500', text: '已连接' },
-      connecting: { icon: Wifi, color: 'text-yellow-500 animate-pulse', text: '连接中' },
-      reconnecting: { icon: Wifi, color: 'text-yellow-500 animate-pulse', text: '重连中' },
-      disconnected: { icon: WifiOff, color: 'text-red-500', text: '已断开' },
+      connected: { icon: Wifi, color: 'text-green-500', textKey: 'connectionState.connected' as const },
+      connecting: { icon: Wifi, color: 'text-yellow-500 animate-pulse', textKey: 'connectionState.connecting' as const },
+      reconnecting: { icon: Wifi, color: 'text-yellow-500 animate-pulse', textKey: 'connectionState.reconnecting' as const },
+      disconnected: { icon: WifiOff, color: 'text-red-500', textKey: 'connectionState.disconnected' as const },
     };
 
     const state = states[connectionState];
@@ -130,7 +128,7 @@ export function NotificationCenter() {
     return (
       <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <Icon className={cn('h-3 w-3', state.color)} />
-        <span>{state.text}</span>
+        <span>{t(state.textKey)}</span>
       </div>
     );
   };
@@ -166,7 +164,7 @@ export function NotificationCenter() {
             {/* 头部 */}
             <div className="flex items-center justify-between p-3 border-b">
               <div className="flex items-center gap-2">
-                <h3 className="font-semibold">通知</h3>
+                <h3 className="font-semibold">{t('title')}</h3>
                 <ConnectionIndicator />
               </div>
               <div className="flex items-center gap-1">
@@ -178,7 +176,7 @@ export function NotificationCenter() {
                     onClick={markAllAsRead}
                   >
                     <CheckCheck className="h-3.5 w-3.5 mr-1" />
-                    全部已读
+                    {t('markAllRead')}
                   </Button>
                 )}
                 {notifications.length > 0 && (
@@ -199,7 +197,7 @@ export function NotificationCenter() {
               {notifications.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-12 text-center">
                   <Bell className="h-10 w-10 text-muted-foreground/50 mb-3" />
-                  <p className="text-sm text-muted-foreground">暂无通知</p>
+                  <p className="text-sm text-muted-foreground">{t('noNotifications')}</p>
                 </div>
               ) : (
                 <div className="divide-y">

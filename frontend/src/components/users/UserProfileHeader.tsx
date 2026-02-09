@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { User as UserIcon, Shield, Calendar, Clock } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -29,6 +30,7 @@ export function UserProfileHeader({
   isCurrentUser = false,
   className,
 }: UserProfileHeaderProps) {
+  const t = useTranslations('users');
   // 获取用户头像显示
   const getAvatarContent = () => {
     if (user.avatar) {
@@ -50,7 +52,7 @@ export function UserProfileHeader({
 
   // 格式化日期
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('zh-CN', {
+    return new Date(dateString).toLocaleDateString(undefined, {
       year: 'numeric',
       month: 'long',
       day: 'numeric',
@@ -75,7 +77,7 @@ export function UserProfileHeader({
         <h3 className="text-xl font-semibold">{user.username}</h3>
         {isCurrentUser && (
           <Badge variant="outline" className="text-xs">
-            我
+            {t('profile.me')}
           </Badge>
         )}
       </div>
@@ -94,7 +96,7 @@ export function UserProfileHeader({
           ) : (
             <UserIcon className="mr-1 h-3 w-3" />
           )}
-          {user.role === 'admin' ? '管理员' : '普通用户'}
+          {user.role === 'admin' ? t('profile.admin') : t('profile.user')}
         </Badge>
         <Badge
           variant={user.isActive ? 'default' : 'secondary'}
@@ -105,7 +107,7 @@ export function UserProfileHeader({
               : 'bg-muted text-muted-foreground'
           )}
         >
-          {user.isActive ? '激活' : '禁用'}
+          {user.isActive ? t('profile.active') : t('profile.disabled')}
         </Badge>
       </div>
 
@@ -113,12 +115,12 @@ export function UserProfileHeader({
       <div className="mt-4 space-y-1 text-xs text-muted-foreground">
         <div className="flex items-center justify-center gap-1">
           <Calendar className="h-3 w-3" />
-          <span>创建于 {formatDate(user.createdAt)}</span>
+          <span>{t('profile.createdAt', { date: formatDate(user.createdAt) })}</span>
         </div>
         {user.lastLoginAt && (
           <div className="flex items-center justify-center gap-1">
             <Clock className="h-3 w-3" />
-            <span>最后登录 {formatDate(user.lastLoginAt)}</span>
+            <span>{t('profile.lastLogin', { date: formatDate(user.lastLoginAt) })}</span>
           </div>
         )}
       </div>

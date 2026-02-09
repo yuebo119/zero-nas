@@ -1,6 +1,7 @@
 'use client';
 
 import { memo, useCallback } from 'react';
+import { useTranslations } from 'next-intl';
 import { FileIcon } from './FileIcon';
 import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/lib/utils';
@@ -42,6 +43,8 @@ export const FileListItem = memo(function FileListItem({
   onMoreClick,
   onCheckboxChange,
 }: FileListItemProps) {
+  const t = useTranslations('files');
+
   // 处理复选框点击
   const handleCheckboxClick = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
@@ -73,7 +76,7 @@ export const FileListItem = memo(function FileListItem({
           <Checkbox
             checked={isSelected}
             onCheckedChange={handleCheckboxChange}
-            aria-label={`选择 ${file.name}`}
+            aria-label={t('listItem.select', { name: file.name })}
           />
         </div>
       )}
@@ -116,7 +119,7 @@ export const FileListItem = memo(function FileListItem({
           'hover:bg-accent'
         )}
         onClick={onMoreClick}
-        aria-label="更多操作"
+        aria-label={t('listItem.moreActions')}
       >
         <MoreHorizontal className="h-4 w-4" />
       </button>

@@ -1,0 +1,298 @@
+{
+  "title": "User Management",
+  "description": "Manage system users, roles and permissions",
+  "accessDenied": {
+    "title": "Access Denied",
+    "description": "Only administrators can access the user management page"
+  },
+  "actions": {
+    "createUser": "Create User",
+    "editUser": "Edit User",
+    "resetPassword": "Reset Password",
+    "deleteUser": "Delete User",
+    "batchEnable": "Batch Enable",
+    "batchDisable": "Batch Disable",
+    "batchDelete": "Batch Delete",
+    "batchChangeRole": "Batch Change Role"
+  },
+  "confirm": {
+    "toggleStatus": "Are you sure you want to {action} user \"{username}\"?",
+    "enable": "enable",
+    "disable": "disable",
+    "delete": "Are you sure you want to delete user \"{username}\"? This action cannot be undone."
+  },
+  "status": {
+    "updateFailed": "Failed to update user status",
+    "deleteFailed": "Failed to delete user",
+    "active": "Active",
+    "disabled": "Disabled"
+  },
+  "list": {
+    "loadFailed": "Failed to load user list",
+    "retryLater": "Please try again later",
+    "totalUsers": "{total} users total",
+    "pageInfo": "Page {current} / {total}"
+  },
+  "empty": {
+    "noUsers": "No Users",
+    "noUsersDesc": "No users in the system yet, click the button below to create the first user",
+    "noResults": "No matching users found",
+    "noResultsDesc": "No users match the current filter criteria, please try adjusting the filters",
+    "clearFilters": "Clear Filters"
+  },
+  "stats": {
+    "totalUsers": "Total Users",
+    "activeUsers": "Active Users",
+    "adminCount": "Admins",
+    "disabledCount": "Disabled"
+  },
+  "search": {
+    "placeholder": "Search username or email...",
+    "clearSearch": "Clear search",
+    "suggestions": "Suggestions",
+    "typeUser": "User",
+    "typeEmail": "Email"
+  },
+  "filter": {
+    "allRoles": "All Roles",
+    "admin": "Admin",
+    "user": "User",
+    "allStatus": "All Status",
+    "active": "Active",
+    "disabled": "Disabled",
+    "removeFilter": "Remove filter: {label}",
+    "clearAll": "Clear all"
+  },
+  "table": {
+    "selectAll": "Select all",
+    "selectUser": "Select user {username}",
+    "user": "User",
+    "role": "Role",
+    "statusCol": "Status",
+    "storageUsage": "Storage Usage",
+    "lastLogin": "Last Login",
+    "operations": "Actions",
+    "me": "Me"
+  },
+  "detail": {
+    "title": "User Details",
+    "userRole": "User Role",
+    "recentActivity": "Recent Activity"
+  },
+  "create": {
+    "title": "Create User",
+    "description": "Create a new system user account, set role and storage quota",
+    "basicInfo": "Basic Info",
+    "roleAndQuota": "Role & Quota",
+    "username": "Username",
+    "usernamePlaceholder": "Enter username",
+    "email": "Email",
+    "emailPlaceholder": "Enter email",
+    "password": "Password",
+    "passwordPlaceholder": "Enter password (at least 6 characters)",
+    "userRole": "User Role",
+    "customQuota": "Custom Quota",
+    "customQuotaDesc": "Override default role quota settings",
+    "useCustom": "Use Custom",
+    "useDefault": "Use Default",
+    "creating": "Creating...",
+    "validation": {
+      "usernameRequired": "Please enter a username",
+      "emailRequired": "Please enter an email",
+      "emailInvalid": "Please enter a valid email address",
+      "passwordMinLength": "Password must be at least 6 characters",
+      "createFailed": "Failed to create user"
+    }
+  },
+  "edit": {
+    "title": "Edit User",
+    "description": "Modify user basic info, role and storage quota",
+    "basicInfo": "Basic Info",
+    "roleAndQuota": "Role & Quota",
+    "userId": "User ID",
+    "username": "Username",
+    "usernamePlaceholder": "Enter username",
+    "email": "Email",
+    "emailPlaceholder": "Enter email",
+    "accountStatus": "Account Status",
+    "createdAt": "Created At",
+    "currentRole": "Current Role",
+    "changeRole": "Change Role",
+    "roleChangeNotice": "After role change, user permissions will be updated immediately",
+    "currentQuotaUsage": "Current Quota Usage",
+    "quotaSettings": "Quota Settings",
+    "saving": "Saving...",
+    "validation": {
+      "usernameRequired": "Please enter a username",
+      "emailRequired": "Please enter an email",
+      "emailInvalid": "Please enter a valid email address",
+      "updateFailed": "Failed to update user"
+    }
+  },
+  "resetPwd": {
+    "title": "Reset Password",
+    "description": "Set a new password for user {username}",
+    "newPassword": "New Password",
+    "newPasswordPlaceholder": "Enter new password",
+    "confirmPassword": "Confirm Password",
+    "confirmPasswordPlaceholder": "Enter new password again",
+    "success": "Password reset successfully!",
+    "resetting": "Resetting...",
+    "resetButton": "Reset Password",
+    "validation": {
+      "passwordMinLength": "Password must be at least 6 characters",
+      "passwordMismatch": "Passwords do not match",
+      "resetFailed": "Failed to reset password"
+    }
+  },
+  "viewMode": {
+    "card": "Card View",
+    "table": "Table View"
+  },
+  "skeleton": {
+    "user": "User",
+    "role": "Role",
+    "statusCol": "Status",
+    "storageUsage": "Storage Usage",
+    "lastLogin": "Last Login",
+    "operations": "Actions"
+  },
+  "card": {
+    "selectUser": "Select user {username}",
+    "moreActions": "More actions",
+    "me": "Me",
+    "storageUsage": "Storage Usage",
+    "lastLogin": "Last login: {date}",
+    "quotaWarning": "Storage tight",
+    "quotaLow": "Storage low",
+    "quotaNormal": "Storage sufficient",
+    "usedPercent": "Used {percent}%"
+  },
+  "profile": {
+    "me": "Me",
+    "admin": "Admin",
+    "user": "User",
+    "active": "Active",
+    "disabled": "Disabled",
+    "createdAt": "Created on {date}",
+    "lastLogin": "Last login {date}"
+  },
+  "activity": {
+    "noRecords": "No activity records",
+    "loadMore": "Load More",
+    "login": "Logged in",
+    "logout": "Logged out",
+    "upload": "Uploaded file",
+    "download": "Downloaded file",
+    "delete": "Deleted file",
+    "edit": "Edited file",
+    "share": "Shared file",
+    "failedLogin": "Login failed",
+    "justNow": "Just now",
+    "minutesAgo": "{count} minutes ago",
+    "hoursAgo": "{count} hours ago",
+    "daysAgo": "{count} days ago"
+  },
+  "quota": {
+    "unlimitedStorage": "Unlimited Storage",
+    "unlimitedStorageTooltip": "When enabled, user will not be subject to storage quota limits",
+    "storageQuota": "Storage Quota",
+    "storageUsage": "Storage Usage",
+    "defaultQuota": "Default: {value}",
+    "inputPlaceholder": "Enter quota",
+    "singleFileLimit": "Single File Size Limit",
+    "noLimit": "No limit",
+    "unlimited": "Unlimited",
+    "used": "Used",
+    "available": "Available",
+    "total": "Total Quota",
+    "storageTight": "Storage tight",
+    "storageLow": "Storage low",
+    "storageSufficient": "Storage sufficient",
+    "unlimitedDesc": "You have unlimited storage space",
+    "usedPercent": "Used {percent}% of storage quota",
+    "warningMessage": "Storage space is running low, please clean up unnecessary files or contact admin for expansion",
+    "criticalMessage": "Storage space is critically low, you may not be able to upload new files",
+    "quotaLabel": "Quota",
+    "quotaNote1": "Storage quota limits the total storage space a user can use",
+    "quotaNote2": "Single file limit controls the maximum upload size per file",
+    "quotaNote3": "When set to unlimited, the user is not subject to this limit",
+    "defaultStorageQuota": "Default storage quota:",
+    "defaultSingleFileLimit": "Single file size limit:"
+  },
+  "storageTrend": {
+    "title": "Storage Usage Trend",
+    "description": "Storage usage changes over the last {days} days",
+    "loadFailed": "Failed to load trend data",
+    "noData": "No trend data available",
+    "stable": "Stable"
+  },
+  "storageChart": {
+    "used": "Used",
+    "available": "Available",
+    "total": "Total Quota",
+    "almostFull": "Storage space is almost full",
+    "highUsage": "Storage usage is high",
+    "sufficient": "Storage space is sufficient"
+  },
+  "password": {
+    "strength": "Password Strength",
+    "weak": "Weak",
+    "medium": "Medium",
+    "strong": "Strong",
+    "minChars": "At least 6 characters",
+    "uppercase": "Contains uppercase letter",
+    "lowercase": "Contains lowercase letter",
+    "number": "Contains number",
+    "special": "Contains special character"
+  },
+  "permission": {
+    "selectRole": "Select Role",
+    "permissionList": "Permissions",
+    "authorized": "Authorized",
+    "adminLabel": "Admin",
+    "adminDesc": "Has all system permissions",
+    "userLabel": "User",
+    "userDesc": "Has file management permissions only"
+  },
+  "role": {
+    "admin": "Admin",
+    "power": "Power User",
+    "user": "User",
+    "guest": "Guest",
+    "adminDesc": "Has all system permissions, can manage users and system settings",
+    "powerDesc": "Has advanced feature permissions, can manage files and media",
+    "userDesc": "Has basic file management permissions",
+    "guestDesc": "Has read-only access permissions",
+    "unlimitedStorage": "Unlimited storage"
+  },
+  "page": {
+    "loadFailed": "Failed to load user list",
+    "retryLater": "Please try again later",
+    "totalUsers": "{total} users total",
+    "pageInfo": "Page {current} / {total}"
+  },
+  "batch": {
+    "selected": "{count} users selected",
+    "enable": "Enable",
+    "disable": "Disable",
+    "changeRole": "Change Role",
+    "delete": "Delete",
+    "confirmEnable": "Batch Enable Users",
+    "confirmDisable": "Batch Disable Users",
+    "confirmDelete": "Batch Delete Users",
+    "confirmChangeRole": "Batch Change Role",
+    "enableDesc": "Are you sure you want to enable {count} selected users? {warning}",
+    "disableDesc": "Are you sure you want to disable {count} selected users? {warning}",
+    "deleteDesc": "Are you sure you want to delete {count} selected users? This action cannot be undone. {warning}",
+    "changeRoleDesc": "Are you sure you want to change the role of {count} selected users to {role}? {warning}",
+    "excludeCurrentUser": "(excluding current user)",
+    "currentUserNote": "* Current user will not be affected",
+    "enabledSuccess": "Enabled {count} users",
+    "disabledSuccess": "Disabled {count} users",
+    "deletedSuccess": "Deleted {count} users",
+    "roleChangedSuccess": "Changed role for {count} users",
+    "operationFailed": "Operation failed",
+    "processing": "Processing..."
+  }
+}

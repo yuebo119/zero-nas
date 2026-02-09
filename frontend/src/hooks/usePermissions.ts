@@ -1,0 +1,348 @@
+'use client';
+
+/**
+ * 权限管理 Hook
+ * 提供权限检查、角色验证等功能
+ * 
+ * Requirements: 8.2
+ */
+
+import { useCallback, useMemo } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { usePermissionStore } from '@/stores/permissionStore';
+import { api, ApiResponse } from '@/lib/api';
+import {
+  UserRole,
+  FeaturePermission,
+  UserPermissionInfo,
+} from '@/types/user';
+import {
+  FolderPermission,
+  RoleDefinition,
+  PermissionCheckResult,
+} from '@/types/permission';
+
+// ============================================================================
+// API 函数
+// ============================================================================
+
+/**
+ * 获取当前用户权限信息
+ */
+async function fetchMyPermissions(): Promise<UserPermissionInfo> {
+  const response = await api.get<ApiResponse<UserPermissionInfo>>('/permissions/me');
+  if (response.data.success && response.data.data) {
+    return response.data.data;
+  }
+  throw response.data.error || new Error('获取权限信息失败');
+}
+
+/**
+ * 获取所有角色定义
+ */
+async function fetchRoles(): Promise<RoleDefinition[]> {
+  const response = await api.get<ApiResponse<RoleDefinition[]>>('/roles');
+  if (response.data.success && response.data.data) {
+    return response.data.data;
+  }
+  throw response.data.error || new Error('获取角色定义失败');
+}
+
+/**
+ * 检查功能权限
+ */
+async function checkFeaturePermission(permission: string): Promise<PermissionCheckResult> {
+  const response = await api.get<ApiResponse<PermissionCheckResult>>(
+    `/permissions/check/feature/${permission}`
+  );
+  if (response.data.success && response.data.data) {
+    return response.data.data;
+  }
+  throw response.data.error || new Error('权限检查失败');
+}
+
+// ============================================================================
+// Query Keys
+// ============================================================================
+
+export const permissionKeys = {
+  all: ['permissions'] as const,
+  me: () => [...permissionKeys.all, 'me'] as const,
+  roles: () => [...permissionKeys.all, 'roles'] as const,
+  check: (permission: string) => [...permissionKeys.all, 'check', permission] as const,
+};
+
+// ============================================================================
+// Hooks
+// ============================================================================
+
+/**
+ * 权限管理 Hook
+ * 提供权限检查、角色验证等功能
+ */
+export function usePermissions() {
+  const queryClient = useQueryClient();
+  const store = usePermissionStore();
+
+  // 获取当前用户权限
+  const {
+    data: permissionInfo,
+    isLoading,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: permissionKeys.me(),
+    queryFn: fetchMyPermissions,
+    staleTime: 5 * 60 * 1000, // 5 分钟
+    gcTime: 30 * 60 * 1000, // 30 分钟
+    retry: 1,
+  });
+
+  // 同步权限信息到 store
+  useMemo(() => {
+    if (permissionInfo) {
+      store.setPermissions(permissionInfo);
+    }
+  }, [permissionInfo, store]);
+
+  // 权限检查方法
+  const can = useCallback(
+    (permission: FeaturePermission): boolean => {
+      return store.hasFeaturePermission(permission);
+    },
+    [store]
+  );
+
+  const canAny = useCallback(
+    (permissions: FeaturePermission[]): boolean => {
+      return store.hasAnyPermission(permissions);
+    },
+    [store]
+  );
+
+  const canAll = useCallback(
+    (permissions: FeaturePermission[]): boolean => {
+      return store.hasAllPermissions(permissions);
+    },
+    [store]
+  );
+
+  // 角色检查
+  const isAdmin = useMemo(() => store.role === 'admin', [store.role]);
+  const isPower = useMemo(() => store.role === 'power', [store.role]);
+  const isUser = useMemo(() => store.role === 'user', [store.role]);
+  const isGuest = useMemo(() => store.role === 'guest', [store.role]);
+
+  // 角色层级检查
+  const hasRoleAtLeast = useCallback(
+    (minRole: UserRole): boolean => {
+      return store.hasRoleAtLeast(minRole);
+    },
+    [store]
+  );
+
+  // 刷新权限
+  const refreshPermissions = useCallback(async () => {
+    await refetch();
+  }, [refetch]);
+
+  // 清除权限缓存
+  const invalidatePermissions = useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: permissionKeys.all });
+    store.clearPermissions();
+  }, [queryClient, store]);
+
+  return {
+    // 权限数据
+    permissions: store.featurePermissions,
+    permissionList: store.featurePermissionList,
+    role: store.role,
+    isLoading,
+    error: error?.message || store.error,
+
+    // 权限检查方法
+    can,
+    canAny,
+    canAll,
+
+    // 角色检查
+    isAdmin,
+    isPower,
+    isUser,
+    isGuest,
+    hasRoleAtLeast,
+
+    // 操作方法
+    refreshPermissions,
+    invalidatePermissions,
+  };
+}
+
+/**
+ * 获取所有角色定义 Hook
+ */
+export function useRoles() {
+  return useQuery({
+    queryKey: permissionKeys.roles(),
+    queryFn: fetchRoles,
+    staleTime: 30 * 60 * 1000, // 30 分钟
+    gcTime: 60 * 60 * 1000, // 1 小时
+  });
+}
+
+/**
+ * 权限检查 Hook（服务端验证）
+ */
+export function useCheckPermission(permission: string) {
+  return useQuery({
+    queryKey: permissionKeys.check(permission),
+    queryFn: () => checkFeaturePermission(permission),
+    staleTime: 60 * 1000, // 1 分钟
+    enabled: !!permission,
+  });
+}
+
+// ============================================================================
+// 便捷权限检查 Hooks
+// ============================================================================
+
+/**
+ * 文件管理权限检查
+ */
+export function useFilePermissions() {
+  const { can } = usePermissions();
+
+  return useMemo(
+    () => ({
+      canRead: can(FeaturePermission.FileRead),
+      canWrite: can(FeaturePermission.FileWrite),
+      canDelete: can(FeaturePermission.FileDelete),
+      canShare: can(FeaturePermission.FileShare),
+    }),
+    [can]
+  );
+}
+
+/**
+ * 用户管理权限检查
+ */
+export function useUserManagementPermissions() {
+  const { can } = usePermissions();
+
+  return useMemo(
+    () => ({
+      canView: can(FeaturePermission.UserView),
+      canCreate: can(FeaturePermission.UserCreate),
+      canEdit: can(FeaturePermission.UserEdit),
+      canDelete: can(FeaturePermission.UserDelete),
+    }),
+    [can]
+  );
+}
+
+/**
+ * 系统设置权限检查
+ */
+export function useSettingsPermissions() {
+  const { can } = usePermissions();
+
+  return useMemo(
+    () => ({
+      canView: can(FeaturePermission.SettingsView),
+      canEdit: can(FeaturePermission.SettingsEdit),
+    }),
+    [can]
+  );
+}
+
+/**
+ * 备份恢复权限检查
+ */
+export function useBackupPermissions() {
+  const { can } = usePermissions();
+
+  return useMemo(
+    () => ({
+      canView: can(FeaturePermission.BackupView),
+      canCreate: can(FeaturePermission.BackupCreate),
+      canRestore: can(FeaturePermission.BackupRestore),
+    }),
+    [can]
+  );
+}
+
+/**
+ * 审计日志权限检查
+ */
+export function useAuditPermissions() {
+  const { can } = usePermissions();
+
+  return useMemo(
+    () => ({
+      canView: can(FeaturePermission.AuditView),
+      canExport: can(FeaturePermission.AuditExport),
+    }),
+    [can]
+  );
+}
+
+/**
+ * Docker 管理权限检查
+ */
+export function useDockerPermissions() {
+  const { can } = usePermissions();
+
+  return useMemo(
+    () => ({
+      canView: can(FeaturePermission.DockerView),
+      canManage: can(FeaturePermission.DockerManage),
+    }),
+    [can]
+  );
+}
+
+/**
+ * AI 相册权限检查
+ */
+export function useAIAlbumPermissions() {
+  const { can } = usePermissions();
+
+  return useMemo(
+    () => ({
+      canView: can(FeaturePermission.AIAlbumView),
+      canManage: can(FeaturePermission.AIAlbumManage),
+    }),
+    [can]
+  );
+}
+
+/**
+ * 下载中心权限检查
+ */
+export function useDownloadPermissions() {
+  const { can } = usePermissions();
+
+  return useMemo(
+    () => ({
+      canView: can(FeaturePermission.DownloadView),
+      canCreate: can(FeaturePermission.DownloadCreate),
+      canManage: can(FeaturePermission.DownloadManage),
+    }),
+    [can]
+  );
+}
+
+/**
+ * 分享管理权限检查
+ */
+export function useSharePermissions() {
+  const { can } = usePermissions();
+
+  return useMemo(
+    () => ({
+      canCreate: can(FeaturePermission.ShareCreate),
+      canManage: can(FeaturePermission.ShareManage),
+    }),
+    [can]
+  );
+}

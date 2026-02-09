@@ -66,6 +66,107 @@ public interface IAuditService
     /// <param name="ipAddress">IP 地址</param>
     Task LogUserManagementAsync(string adminUserId, string action, string targetUserId, object? details, string? ipAddress);
 
+    /// <summary>
+    /// 记录角色变更
+    /// </summary>
+    /// <param name="adminUserId">管理员用户 ID</param>
+    /// <param name="targetUserId">目标用户 ID</param>
+    /// <param name="targetUsername">目标用户名</param>
+    /// <param name="oldRole">旧角色</param>
+    /// <param name="newRole">新角色</param>
+    /// <param name="ipAddress">IP 地址</param>
+    Task LogRoleChangeAsync(string adminUserId, string targetUserId, string targetUsername, string oldRole, string newRole, string? ipAddress);
+
+    /// <summary>
+    /// 记录权限拒绝
+    /// </summary>
+    /// <param name="userId">用户 ID</param>
+    /// <param name="attemptedAction">尝试的操作</param>
+    /// <param name="resourceType">资源类型</param>
+    /// <param name="resourceId">资源 ID</param>
+    /// <param name="ipAddress">IP 地址</param>
+    Task LogPermissionDeniedAsync(string userId, string attemptedAction, string? resourceType, string? resourceId, string? ipAddress);
+
+    /// <summary>
+    /// 记录配额变更
+    /// </summary>
+    /// <param name="adminUserId">管理员用户 ID</param>
+    /// <param name="targetUserId">目标用户 ID</param>
+    /// <param name="targetUsername">目标用户名</param>
+    /// <param name="oldStorageLimit">旧存储限制</param>
+    /// <param name="newStorageLimit">新存储限制</param>
+    /// <param name="oldSingleFileLimit">旧单文件限制</param>
+    /// <param name="newSingleFileLimit">新单文件限制</param>
+    /// <param name="oldUnlimitedStorage">旧无限存储标志</param>
+    /// <param name="newUnlimitedStorage">新无限存储标志</param>
+    /// <param name="ipAddress">IP 地址</param>
+    Task LogQuotaChangeAsync(string adminUserId, string targetUserId, string targetUsername, long? oldStorageLimit, long? newStorageLimit, long? oldSingleFileLimit, long? newSingleFileLimit, bool? oldUnlimitedStorage, bool? newUnlimitedStorage, string? ipAddress);
+
+    /// <summary>
+    /// 记录配额超限
+    /// </summary>
+    /// <param name="userId">用户 ID</param>
+    /// <param name="operationType">操作类型</param>
+    /// <param name="requiredSpace">需要的空间</param>
+    /// <param name="availableSpace">可用空间</param>
+    /// <param name="ipAddress">IP 地址</param>
+    Task LogQuotaExceededAsync(string userId, string operationType, long requiredSpace, long availableSpace, string? ipAddress);
+
+    /// <summary>
+    /// 记录配额警告
+    /// </summary>
+    /// <param name="userId">用户 ID</param>
+    /// <param name="usagePercent">使用百分比</param>
+    /// <param name="storageUsed">已用存储</param>
+    /// <param name="storageLimit">存储限制</param>
+    Task LogQuotaWarningAsync(string userId, double usagePercent, long storageUsed, long storageLimit);
+
+    /// <summary>
+    /// 记录文件夹权限授予
+    /// </summary>
+    /// <param name="grantorUserId">授权者用户 ID</param>
+    /// <param name="folderId">文件夹 ID</param>
+    /// <param name="folderName">文件夹名称</param>
+    /// <param name="targetUserId">目标用户 ID</param>
+    /// <param name="targetUsername">目标用户名</param>
+    /// <param name="permission">权限</param>
+    /// <param name="ipAddress">IP 地址</param>
+    Task LogFolderPermissionGrantAsync(string grantorUserId, string folderId, string folderName, string targetUserId, string targetUsername, string permission, string? ipAddress);
+
+    /// <summary>
+    /// 记录文件夹权限撤销
+    /// </summary>
+    /// <param name="revokerUserId">撤销者用户 ID</param>
+    /// <param name="folderId">文件夹 ID</param>
+    /// <param name="folderName">文件夹名称</param>
+    /// <param name="targetUserId">目标用户 ID</param>
+    /// <param name="targetUsername">目标用户名</param>
+    /// <param name="ipAddress">IP 地址</param>
+    Task LogFolderPermissionRevokeAsync(string revokerUserId, string folderId, string folderName, string targetUserId, string targetUsername, string? ipAddress);
+
+    /// <summary>
+    /// 记录文件夹权限更新
+    /// </summary>
+    /// <param name="updaterUserId">更新者用户 ID</param>
+    /// <param name="folderId">文件夹 ID</param>
+    /// <param name="folderName">文件夹名称</param>
+    /// <param name="targetUserId">目标用户 ID</param>
+    /// <param name="targetUsername">目标用户名</param>
+    /// <param name="oldPermission">旧权限</param>
+    /// <param name="newPermission">新权限</param>
+    /// <param name="ipAddress">IP 地址</param>
+    Task LogFolderPermissionUpdateAsync(string updaterUserId, string folderId, string folderName, string targetUserId, string targetUsername, string oldPermission, string newPermission, string? ipAddress);
+
+    /// <summary>
+    /// 记录批量文件夹权限设置
+    /// </summary>
+    /// <param name="operatorUserId">操作者用户 ID</param>
+    /// <param name="totalCount">总数</param>
+    /// <param name="successCount">成功数</param>
+    /// <param name="failedCount">失败数</param>
+    /// <param name="ipAddress">IP 地址</param>
+    Task LogFolderPermissionBatchAsync(string operatorUserId, int totalCount, int successCount, int failedCount, string? ipAddress);
+
     #endregion
 
     #region 日志查询

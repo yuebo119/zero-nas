@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -86,14 +87,6 @@ interface FileToolbarProps {
   className?: string;
 }
 
-// 排序字段选项
-const sortFields: { value: SortOption['field']; label: string }[] = [
-  { value: 'name', label: '名称' },
-  { value: 'size', label: '大小' },
-  { value: 'updatedAt', label: '修改时间' },
-  { value: 'createdAt', label: '创建时间' },
-];
-
 export function FileToolbar({
   viewMode,
   sortOption,
@@ -117,6 +110,16 @@ export function FileToolbar({
   onOpenRecycleBin,
   className,
 }: FileToolbarProps) {
+  const t = useTranslations('files');
+
+  // 排序字段选项（使用翻译键）
+  const sortFields: { value: SortOption['field']; labelKey: string }[] = [
+    { value: 'name', labelKey: 'sort.name' },
+    { value: 'size', labelKey: 'sort.size' },
+    { value: 'updatedAt', labelKey: 'sort.updatedAt' },
+    { value: 'createdAt', labelKey: 'sort.createdAt' },
+  ];
+
   // 切换排序方向
   const toggleSortOrder = () => {
     onSortChange({
@@ -149,11 +152,11 @@ export function FileToolbar({
             <TooltipTrigger asChild>
               <Button size="sm" onClick={onUpload} className="gap-1.5">
                 <Upload className="h-4 w-4" />
-                <span className="hidden sm:inline">上传</span>
+                <span className="hidden sm:inline">{t('toolbar.upload')}</span>
               </Button>
             </TooltipTrigger>
             <TooltipContent>
-              <p>上传文件到当前目录</p>
+              <p>{t('toolbar.uploadTooltip')}</p>
             </TooltipContent>
           </Tooltip>
 
@@ -162,11 +165,11 @@ export function FileToolbar({
             <TooltipTrigger asChild>
               <Button variant="outline" size="sm" onClick={onNewFolder} className="gap-1.5">
                 <FolderPlus className="h-4 w-4" />
-                <span className="hidden sm:inline">新建文件夹</span>
+                <span className="hidden sm:inline">{t('toolbar.newFolder')}</span>
               </Button>
             </TooltipTrigger>
             <TooltipContent>
-              <p>在当前目录创建新文件夹</p>
+              <p>{t('toolbar.newFolderTooltip')}</p>
             </TooltipContent>
           </Tooltip>
 
@@ -179,14 +182,14 @@ export function FileToolbar({
                   size="sm"
                   onClick={onOpenRecycleBin}
                   className="gap-1.5"
-                  aria-label="回收站"
+                  aria-label={t('toolbar.recycleBin')}
                 >
                   <Trash className="h-4 w-4" />
-                  <span className="hidden sm:inline">回收站</span>
+                  <span className="hidden sm:inline">{t('toolbar.recycleBin')}</span>
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
-                <p>打开系统回收站</p>
+                <p>{t('toolbar.recycleBinTooltip')}</p>
               </TooltipContent>
             </Tooltip>
           )}
@@ -204,13 +207,13 @@ export function FileToolbar({
                   className="h-8 w-8"
                   onClick={onCopySelected}
                   disabled={selectedCount === 0}
-                  aria-label="复制"
+                  aria-label={t('toolbar.copy')}
                 >
                   <Copy className="h-4 w-4" />
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
-                <p>复制选中项 (Ctrl+C)</p>
+                <p>{t('toolbar.copyTooltip')}</p>
               </TooltipContent>
             </Tooltip>
           )}
@@ -225,13 +228,13 @@ export function FileToolbar({
                   className="h-8 w-8"
                   onClick={onCutSelected}
                   disabled={selectedCount === 0}
-                  aria-label="剪切"
+                  aria-label={t('toolbar.cut')}
                 >
                   <Scissors className="h-4 w-4" />
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
-                <p>剪切选中项 (Ctrl+X)</p>
+                <p>{t('toolbar.cutTooltip')}</p>
               </TooltipContent>
             </Tooltip>
           )}
@@ -246,13 +249,13 @@ export function FileToolbar({
                   className="h-8 w-8"
                   onClick={onPaste}
                   disabled={!hasClipboard}
-                  aria-label="粘贴"
+                  aria-label={t('toolbar.paste')}
                 >
                   <ClipboardPaste className="h-4 w-4" />
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
-                <p>粘贴 (Ctrl+V)</p>
+                <p>{t('toolbar.pasteTooltip')}</p>
               </TooltipContent>
             </Tooltip>
           )}
@@ -266,13 +269,13 @@ export function FileToolbar({
                 className="h-8 w-8 text-destructive hover:text-destructive"
                 onClick={onDeleteSelected}
                 disabled={selectedCount === 0}
-                aria-label="删除"
+                aria-label={t('toolbar.delete')}
               >
                 <Trash2 className="h-4 w-4" />
               </Button>
             </TooltipTrigger>
             <TooltipContent>
-              <p>删除选中项 (Delete)</p>
+              <p>{t('toolbar.deleteTooltip')}</p>
             </TooltipContent>
           </Tooltip>
 
@@ -288,13 +291,13 @@ export function FileToolbar({
                 className="h-8 w-8"
                 onClick={onDownloadSelected}
                 disabled={selectedCount === 0}
-                aria-label="下载"
+                aria-label={t('toolbar.download')}
               >
                 <Download className="h-4 w-4" />
               </Button>
             </TooltipTrigger>
             <TooltipContent>
-              <p>{selectedCount > 1 ? '打包下载选中项 (ZIP)' : '下载选中项'}</p>
+              <p>{selectedCount > 1 ? t('toolbar.downloadMultiple') : t('toolbar.downloadSingle')}</p>
             </TooltipContent>
           </Tooltip>
 
@@ -313,13 +316,13 @@ export function FileToolbar({
                     onShareSelected();
                   }}
                   disabled={selectedCount === 0}
-                  aria-label="分享"
+                  aria-label={t('toolbar.share')}
                 >
                   <Share2 className="h-4 w-4" />
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
-                <p>分享选中项</p>
+                <p>{t('toolbar.shareTooltip')}</p>
               </TooltipContent>
             </Tooltip>
           )}
@@ -337,7 +340,7 @@ export function FileToolbar({
                 <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   type="text"
-                  placeholder="搜索文件..."
+                  placeholder={t('toolbar.searchPlaceholder')}
                   value={searchQuery}
                   onChange={(e) => onSearchChange(e.target.value)}
                   onKeyDown={(e) => {
@@ -366,14 +369,16 @@ export function FileToolbar({
                       <SortDesc className="h-4 w-4" />
                     )}
                     <span className="hidden sm:inline text-xs">
-                      {sortFields.find((f) => f.value === sortOption.field)?.label}
+                      {sortFields.find((f) => f.value === sortOption.field)
+                        ? t(sortFields.find((f) => f.value === sortOption.field)!.labelKey)
+                        : ''}
                     </span>
                     <ChevronDown className="h-3 w-3" />
                   </Button>
                 </DropdownMenuTrigger>
               </TooltipTrigger>
               <TooltipContent>
-                <p>排序方式</p>
+                <p>{t('toolbar.sortBy')}</p>
               </TooltipContent>
             </Tooltip>
             <DropdownMenuContent align="end">
@@ -383,7 +388,7 @@ export function FileToolbar({
                   onClick={() => handleSortFieldChange(field.value)}
                   className={cn(sortOption.field === field.value && 'bg-accent')}
                 >
-                  {field.label}
+                  {t(field.labelKey)}
                   {sortOption.field === field.value && (
                     <span className="ml-auto text-xs text-muted-foreground">
                       {sortOption.order === 'asc' ? '↑' : '↓'}
@@ -403,13 +408,13 @@ export function FileToolbar({
                   size="icon"
                   className="h-7 w-7"
                   onClick={() => onViewModeChange('list')}
-                  aria-label="列表视图"
+                  aria-label={t('toolbar.listView')}
                 >
                   <LayoutList className="h-4 w-4" />
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
-                <p>列表视图</p>
+                <p>{t('toolbar.listView')}</p>
               </TooltipContent>
             </Tooltip>
             <Tooltip>
@@ -419,13 +424,13 @@ export function FileToolbar({
                   size="icon"
                   className="h-7 w-7"
                   onClick={() => onViewModeChange('grid')}
-                  aria-label="网格视图"
+                  aria-label={t('toolbar.gridView')}
                 >
                   <LayoutGrid className="h-4 w-4" />
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
-                <p>网格视图</p>
+                <p>{t('toolbar.gridView')}</p>
               </TooltipContent>
             </Tooltip>
           </div>
@@ -440,7 +445,7 @@ export function FileToolbar({
                   className="h-8 w-8"
                   onClick={onSync}
                   disabled={isSyncing}
-                  aria-label="同步文件"
+                  aria-label={t('toolbar.syncFiles')}
                 >
                   <FolderSync
                     className={cn('h-4 w-4', isSyncing && 'animate-spin')}
@@ -448,7 +453,7 @@ export function FileToolbar({
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
-                <p>同步物理文件与数据库</p>
+                <p>{t('toolbar.syncTooltip')}</p>
               </TooltipContent>
             </Tooltip>
           )}
@@ -462,13 +467,13 @@ export function FileToolbar({
                   size="icon"
                   className="h-8 w-8"
                   onClick={onSettings}
-                  aria-label="设置"
+                  aria-label={t('toolbar.settings')}
                 >
                   <Settings className="h-4 w-4" />
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
-                <p>根目录设置</p>
+                <p>{t('toolbar.settingsTooltip')}</p>
               </TooltipContent>
             </Tooltip>
           )}

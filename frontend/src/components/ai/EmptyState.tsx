@@ -5,6 +5,7 @@ import {
   ImageOff, Users, Download, SearchX, 
   Upload, ArrowRight, HelpCircle, Sparkles
 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import {
   Tooltip,
@@ -60,41 +61,49 @@ interface EmptyStateConfig {
 }
 
 /**
- * 各类型空状态的默认配置
+ * 各类型空状态的默认配置（使用翻译键）
  */
-const EMPTY_STATE_CONFIGS: Record<EmptyStateType, EmptyStateConfig> = {
+const EMPTY_STATE_CONFIGS: Record<EmptyStateType, {
+  icon: typeof ImageOff;
+  titleKey: string;
+  descKey: string;
+  tooltipKey: string;
+  colorClass: string;
+  bgClass: string;
+  iconBgClass: string;
+}> = {
   'no-photos': {
     icon: ImageOff,
-    title: '还没有照片',
-    description: '上传一些照片，让 AI 帮您智能整理',
-    tooltip: '上传照片后，AI 将自动识别人脸、生成标签，并支持语义搜索',
+    titleKey: 'empty.noPhotosTitle',
+    descKey: 'empty.noPhotosDesc',
+    tooltipKey: 'empty.noPhotosTooltip',
     colorClass: 'text-blue-500',
     bgClass: 'bg-blue-500/5',
     iconBgClass: 'bg-blue-500/10',
   },
   'no-persons': {
     icon: Users,
-    title: '还没有识别到人物',
-    description: '上传包含人脸的照片，AI 将自动识别并分类',
-    tooltip: 'AI 会自动检测照片中的人脸，并将同一个人的照片归类在一起',
+    titleKey: 'empty.noPersonsTitle',
+    descKey: 'empty.noPersonsDesc',
+    tooltipKey: 'empty.noPersonsTooltip',
     colorClass: 'text-purple-500',
     bgClass: 'bg-purple-500/5',
     iconBgClass: 'bg-purple-500/10',
   },
   'no-models': {
     icon: Download,
-    title: 'AI 模型未下载',
-    description: '下载 AI 模型以启用人脸识别和语义搜索功能',
-    tooltip: '需要下载人脸检测模型（YOLO）和特征提取模型（FaceNet）才能使用 AI 功能',
+    titleKey: 'empty.noModelsTitle',
+    descKey: 'empty.noModelsDesc',
+    tooltipKey: 'empty.noModelsTooltip',
     colorClass: 'text-amber-500',
     bgClass: 'bg-amber-500/5',
     iconBgClass: 'bg-amber-500/10',
   },
   'no-results': {
     icon: SearchX,
-    title: '没有找到匹配的结果',
-    description: '尝试使用不同的关键词或调整搜索条件',
-    tooltip: '语义搜索支持自然语言描述，如"海边的照片"、"穿红色衣服的人"等',
+    titleKey: 'empty.noResultsTitle',
+    descKey: 'empty.noResultsDesc',
+    tooltipKey: 'empty.noResultsTooltip',
     colorClass: 'text-slate-500',
     bgClass: 'bg-slate-500/5',
     iconBgClass: 'bg-slate-500/10',
@@ -181,14 +190,16 @@ export function EmptyState({
   enableAnimation = true,
   className,
 }: EmptyStateProps) {
+  const t = useTranslations('ai');
+
   // 获取配置
   const config = EMPTY_STATE_CONFIGS[type];
   const Icon = config.icon;
   const ActionIcon = getActionIcon(type);
   
   // 使用自定义标题/描述或默认值
-  const displayTitle = title || config.title;
-  const displayDescription = description || config.description;
+  const displayTitle = title || t(config.titleKey);
+  const displayDescription = description || t(config.descKey);
 
   return (
     <TooltipProvider>
@@ -235,13 +246,13 @@ export function EmptyState({
             <TooltipTrigger asChild>
               <button 
                 className="text-muted-foreground hover:text-foreground transition-colors"
-                aria-label="帮助信息"
+                aria-label={t('empty.helpInfo')}
               >
                 <HelpCircle className="w-4 h-4" />
               </button>
             </TooltipTrigger>
             <TooltipContent side="top" className="max-w-xs">
-              <p>{config.tooltip}</p>
+              <p>{t(config.tooltipKey)}</p>
             </TooltipContent>
           </Tooltip>
         </motion.div>
@@ -276,19 +287,19 @@ export function EmptyState({
             className="mt-8 p-4 rounded-lg bg-background/50 border max-w-md"
             variants={enableAnimation ? itemVariants : undefined}
           >
-            <h4 className="font-medium text-sm mb-3">AI 模型功能说明</h4>
+            <h4 className="font-medium text-sm mb-3">{t('model.modelFeatures')}</h4>
             <div className="space-y-2 text-left">
               <ModelFeatureItem
-                title="人脸检测模型 (YOLO)"
-                description="检测照片中的人脸位置"
+                title={t('model.faceDetectionModel')}
+                description={t('model.faceDetectionModelDesc')}
               />
               <ModelFeatureItem
-                title="人脸识别模型 (FaceNet)"
-                description="提取人脸特征，识别同一个人"
+                title={t('model.faceRecognitionModel')}
+                description={t('model.faceRecognitionModelDesc')}
               />
               <ModelFeatureItem
-                title="图像理解模型 (CLIP)"
-                description="理解图像内容，支持语义搜索"
+                title={t('model.clipModel')}
+                description={t('model.clipModelDesc')}
               />
             </div>
           </motion.div>

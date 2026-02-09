@@ -3,15 +3,11 @@
 /**
  * 目录配置面板
  * 
- * 提供各模块根目录的配置管理界面：
- * - 文件管理根目录
- * - AI相册根目录（媒体目录）
- * - 存储管理根目录（默认整个系统磁盘）
- * - 下载中心目录
- * - 备份还原目录
+ * 提供各模块根目录的配置管理界面
  */
 
 import { useState, useEffect, useCallback } from "react";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import {
   Folder,
@@ -65,6 +61,9 @@ interface DirectoryConfigItem {
  * 目录配置面板组件
  */
 export function DirectoryConfigPanel() {
+  const t = useTranslations('settings');
+  const tc = useTranslations('common');
+
   // 文件管理根目录
   const { data: rootDirData, isLoading: isLoadingRootDir } = useRootDirectory();
   const setRootDirectory = useSetRootDirectory();
@@ -72,7 +71,7 @@ export function DirectoryConfigPanel() {
   // 媒体目录（AI相册）
   const { data: mediaDirData, isLoading: isLoadingMediaDir } = useMediaDirectories();
   
-  // AI模型状态（获取默认模型路径）
+  // AI模型状态
   const { data: modelStatusData } = useModelStatus();
   
   // 本地状态
@@ -127,7 +126,7 @@ export function DirectoryConfigPanel() {
   const handleValidate = useCallback(async (configId: string, path: string): Promise<boolean> => {
     if (!path.trim()) {
       setValidationStates(prev => ({ ...prev, [configId]: "invalid" }));
-      setValidationErrors(prev => ({ ...prev, [configId]: "请输入目录路径" }));
+      setValidationErrors(prev => ({ ...prev, [configId]: t('directories.enterDirectoryPath') }));
       return false;
     }
 
@@ -148,16 +147,16 @@ export function DirectoryConfigPanel() {
         setValidationStates(prev => ({ ...prev, [configId]: "invalid" }));
         setValidationErrors(prev => ({ 
           ...prev, 
-          [configId]: result.errorMessage || "路径无效或不可访问" 
+          [configId]: result.errorMessage || t('directories.pathInvalidOrInaccessible')
         }));
         return false;
       }
     } catch {
       setValidationStates(prev => ({ ...prev, [configId]: "invalid" }));
-      setValidationErrors(prev => ({ ...prev, [configId]: "验证失败，请检查路径是否正确" }));
+      setValidationErrors(prev => ({ ...prev, [configId]: t('directories.validationFailed') }));
       return false;
     }
-  }, [validatePath]);
+  }, [validatePath, t]);
 
   /**
    * 保存文件管理根目录
@@ -168,11 +167,11 @@ export function DirectoryConfigPanel() {
 
     try {
       await setRootDirectory.mutateAsync({ path: path.trim() });
-      toast.success("文件管理根目录已保存");
+      toast.success(t('directories.toast.fileManagerSaved'));
     } catch {
-      toast.error("保存失败，请重试");
+      toast.error(t('directories.toast.saveFailed'));
     }
-  }, [handleValidate, setRootDirectory]);
+  }, [handleValidate, setRootDirectory, t]);
 
   /**
    * 保存存储管理根目录
@@ -182,8 +181,8 @@ export function DirectoryConfigPanel() {
     if (!isValid) return;
 
     localStorage.setItem("nexus_storage_root", path.trim());
-    toast.success("存储管理根目录已保存");
-  }, [handleValidate]);
+    toast.success(t('directories.toast.storageSaved'));
+  }, [handleValidate, t]);
 
   /**
    * 保存下载中心目录
@@ -193,8 +192,8 @@ export function DirectoryConfigPanel() {
     if (!isValid) return;
 
     localStorage.setItem("nexus_download_dir", path.trim());
-    toast.success("下载中心目录已保存");
-  }, [handleValidate]);
+    toast.success(t('directories.toast.downloadSaved'));
+  }, [handleValidate, t]);
 
   /**
    * 保存备份还原目录
@@ -204,8 +203,8 @@ export function DirectoryConfigPanel() {
     if (!isValid) return;
 
     localStorage.setItem("nexus_backup_dir", path.trim());
-    toast.success("备份还原目录已保存");
-  }, [handleValidate]);
+    toast.success(t('directories.toast.backupSaved'));
+  }, [handleValidate, t]);
 
   /**
    * 保存AI模型目录
@@ -215,8 +214,8 @@ export function DirectoryConfigPanel() {
     if (!isValid) return;
 
     localStorage.setItem("nexus_ai_model_path", path.trim());
-    toast.success("AI模型目录已保存，重启后端服务后生效");
-  }, [handleValidate]);
+    toast.success(t('directories.toast.aiModelSaved'));
+  }, [handleValidate, t]);
 
   /**
    * 打开目录选择器
@@ -289,8 +288,8 @@ export function DirectoryConfigPanel() {
   const directoryConfigs: DirectoryConfigItem[] = [
     {
       id: "fileManager",
-      label: "文件管理根目录",
-      description: "文件管理模块的根目录，所有文件操作都在此目录下进行",
+      label: t('directories.items.fileManager.label'),
+      description: t('directories.items.fileManager.description'),
       icon: Folder,
       iconColor: "text-blue-500",
       path: fileManagerPath,
@@ -300,21 +299,21 @@ export function DirectoryConfigPanel() {
     },
     {
       id: "media",
-      label: "AI相册/媒体目录",
-      description: "AI相册和媒体中心的扫描目录，请在媒体中心页面配置",
+      label: t('directories.items.media.label'),
+      description: t('directories.items.media.description'),
       icon: Image,
       iconColor: "text-purple-500",
       path: mediaDirData?.directories?.[0]?.path || "",
       isConfigured: mediaDirData?.isConfigured || false,
       onSave: async () => {
-        toast.info("请前往媒体中心页面配置媒体目录");
+        toast.info(t('directories.goToMediaCenterToast'));
       },
       isSaving: false,
     },
     {
       id: "storage",
-      label: "存储管理根目录",
-      description: "存储分析模块的扫描根目录，默认为整个系统磁盘",
+      label: t('directories.items.storage.label'),
+      description: t('directories.items.storage.description'),
       icon: HardDrive,
       iconColor: "text-orange-500",
       path: storagePath,
@@ -324,8 +323,8 @@ export function DirectoryConfigPanel() {
     },
     {
       id: "download",
-      label: "下载中心目录",
-      description: "下载任务的默认保存目录",
+      label: t('directories.items.download.label'),
+      description: t('directories.items.download.description'),
       icon: Download,
       iconColor: "text-green-500",
       path: downloadPath,
@@ -335,8 +334,8 @@ export function DirectoryConfigPanel() {
     },
     {
       id: "backup",
-      label: "备份还原目录",
-      description: "备份文件的默认存储目录",
+      label: t('directories.items.backup.label'),
+      description: t('directories.items.backup.description'),
       icon: Archive,
       iconColor: "text-amber-500",
       path: backupPath,
@@ -346,8 +345,8 @@ export function DirectoryConfigPanel() {
     },
     {
       id: "aiModel",
-      label: "AI模型目录",
-      description: "ONNX AI模型文件存储目录，包含人脸检测、人脸识别、CLIP等模型",
+      label: t('directories.items.aiModel.label'),
+      description: t('directories.items.aiModel.description'),
       icon: Brain,
       iconColor: "text-pink-500",
       path: aiModelPath,
@@ -362,7 +361,7 @@ export function DirectoryConfigPanel() {
       <Alert>
         <FolderOpen className="h-4 w-4" />
         <AlertDescription>
-          配置各模块的根目录路径。这些设置将影响对应模块的文件操作范围。
+          {t('directories.alert')}
         </AlertDescription>
       </Alert>
 
@@ -396,6 +395,8 @@ export function DirectoryConfigPanel() {
           onBrowse={() => handleOpenPicker(config.id)}
           onValidate={() => handleValidate(config.id, config.path)}
           isValidating={validatePath.isPending && activeConfigId === config.id}
+          t={t}
+          tc={tc}
         />
       ))}
 
@@ -411,8 +412,8 @@ export function DirectoryConfigPanel() {
           activeConfigId === "backup" ? backupPath :
           activeConfigId === "aiModel" ? aiModelPath : ""
         }
-        title="选择目录"
-        description="浏览并选择目录"
+        title={t('directories.selectDirectory')}
+        description={t('directories.browseDescription')}
       />
     </div>
   );
@@ -430,6 +431,8 @@ interface DirectoryConfigCardProps {
   onBrowse: () => void;
   onValidate: () => void;
   isValidating: boolean;
+  t: ReturnType<typeof useTranslations>;
+  tc: ReturnType<typeof useTranslations>;
 }
 
 function DirectoryConfigCard({
@@ -441,6 +444,8 @@ function DirectoryConfigCard({
   onBrowse,
   onValidate,
   isValidating,
+  t,
+  tc,
 }: DirectoryConfigCardProps) {
   const Icon = config.icon;
   const isMediaConfig = config.id === "media";
@@ -457,7 +462,7 @@ function DirectoryConfigCard({
               {config.label}
               {config.isConfigured && (
                 <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300">
-                  已配置
+                  {t('directories.configured')}
                 </span>
               )}
             </h3>
@@ -467,7 +472,7 @@ function DirectoryConfigCard({
           </div>
 
           {isMediaConfig ? (
-            // 媒体目录特殊处理：显示已配置的目录列表
+            // 媒体目录特殊处理
             <div className="space-y-2">
               {config.path ? (
                 <div className="flex items-center gap-2 p-2 rounded-md bg-muted">
@@ -475,14 +480,14 @@ function DirectoryConfigCard({
                   <span className="text-sm truncate">{config.path}</span>
                 </div>
               ) : (
-                <p className="text-sm text-muted-foreground">尚未配置媒体目录</p>
+                <p className="text-sm text-muted-foreground">{t('directories.notConfiguredMedia')}</p>
               )}
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => config.onSave("")}
               >
-                前往媒体中心配置
+                {t('directories.goToMediaCenter')}
               </Button>
             </div>
           ) : (
@@ -491,7 +496,7 @@ function DirectoryConfigCard({
               <div className="flex gap-2">
                 <div className="relative flex-1">
                   <Input
-                    placeholder="点击浏览按钮选择目录..."
+                    placeholder={t('directories.inputPlaceholder')}
                     value={config.path}
                     onChange={(e) => onPathChange(e.target.value)}
                     className={cn(
@@ -510,7 +515,7 @@ function DirectoryConfigCard({
                   type="button"
                 >
                   <Search className="h-4 w-4 mr-1" />
-                  浏览
+                  {t('directories.browse')}
                 </Button>
               </div>
 
@@ -525,7 +530,7 @@ function DirectoryConfigCard({
                 <Alert className="py-2 border-green-500 bg-green-50 dark:bg-green-950">
                   <CheckCircle2 className="h-4 w-4 text-green-500" />
                   <AlertDescription className="text-green-700 dark:text-green-300">
-                    路径验证通过
+                    {t('directories.pathValid')}
                   </AlertDescription>
                 </Alert>
               )}
@@ -540,7 +545,7 @@ function DirectoryConfigCard({
                   {isValidating ? (
                     <Loader2 className="h-4 w-4 animate-spin mr-1" />
                   ) : null}
-                  验证路径
+                  {t('directories.validatePath')}
                 </Button>
                 <Button
                   size="sm"
@@ -550,7 +555,7 @@ function DirectoryConfigCard({
                   {config.isSaving ? (
                     <Loader2 className="h-4 w-4 animate-spin mr-1" />
                   ) : null}
-                  保存
+                  {tc('actions.save')}
                 </Button>
               </div>
             </div>

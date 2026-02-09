@@ -11,6 +11,8 @@
  * @see 需求 8.4 - 显示事件发生时间和相关 IP 地址
  */
 
+import { useTranslations } from 'next-intl';
+import { useFormatter } from 'next-intl';
 import { AlertTriangle, CheckCircle, XCircle, Info } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -33,16 +35,6 @@ interface SecurityEventListProps {
   /** 是否正在加载 */
   isLoading: boolean;
 }
-
-/**
- * 级别标签配置
- */
-const LEVEL_LABELS: Record<SecurityLevel, string> = {
-  Low: '低',
-  Medium: '中',
-  High: '高',
-  Critical: '严重',
-};
 
 /**
  * 获取级别图标组件
@@ -72,13 +64,12 @@ function getLevelIcon(level: SecurityLevel) {
  * 获取级别徽章
  * 
  * @param level - 安全级别
+ * @param label - 级别标签文本
  * @returns 徽章组件
  * 
  * @see 需求 8.2 - 为不同级别事件显示对应的颜色标识
  */
-function getLevelBadge(level: SecurityLevel) {
-  const label = LEVEL_LABELS[level];
-  
+function getLevelBadge(level: SecurityLevel, label: string) {
   switch (level) {
     case 'Critical':
       return <Badge variant="destructive">{label}</Badge>;
@@ -92,25 +83,22 @@ function getLevelBadge(level: SecurityLevel) {
 }
 
 /**
- * 格式化时间显示
- * 
- * @param dateString - ISO 日期字符串
- * @returns 格式化后的时间字符串
- */
-function formatEventTime(dateString: string): string {
-  return new Date(dateString).toLocaleString('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
-
-/**
  * 安全事件列表组件
  */
 export function SecurityEventList({ events, isLoading }: SecurityEventListProps) {
+  const t = useTranslations('security.events');
+  const format = useFormatter();
+
+  /**
+   * 级别标签映射
+   */
+  const levelLabels: Record<SecurityLevel, string> = {
+    Low: t('levels.low'),
+    Medium: t('levels.medium'),
+    High: t('levels.high'),
+    Critical: t('levels.critical'),
+  };
+
   // 加载状态
   if (isLoading) {
     return (
@@ -127,7 +115,7 @@ export function SecurityEventList({ events, isLoading }: SecurityEventListProps)
     return (
       <div className="text-center py-8 text-muted-foreground">
         <Info className="h-12 w-12 mx-auto mb-4 opacity-50" />
-        <p>暂无安全事件</p>
+        <p>{t('noEvents')}</p>
       </div>
     );
   }
@@ -137,11 +125,11 @@ export function SecurityEventList({ events, isLoading }: SecurityEventListProps)
       <TableHeader>
         <TableRow>
           <TableHead className="w-8"></TableHead>
-          <TableHead>事件类型</TableHead>
-          <TableHead>描述</TableHead>
-          <TableHead>IP 地址</TableHead>
-          <TableHead>级别</TableHead>
-          <TableHead>时间</TableHead>
+          <TableHead>{t('eventType')}</TableHead>
+          <TableHead>{t('eventDescription')}</TableHead>
+          <TableHead>{t('ipAddress')}</TableHead>
+          <TableHead>{t('level')}</TableHead>
+          <TableHead>{t('time')}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -175,11 +163,17 @@ export function SecurityEventList({ events, isLoading }: SecurityEventListProps)
             </TableCell>
             
             {/* 级别徽章 */}
-            <TableCell>{getLevelBadge(event.level)}</TableCell>
+            <TableCell>{getLevelBadge(event.level, levelLabels[event.level])}</TableCell>
             
             {/* 时间 - 需求 8.4 */}
             <TableCell className="text-muted-foreground whitespace-nowrap">
-              {formatEventTime(event.occurredAt)}
+              {format.dateTime(new Date(event.occurredAt), {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+              })}
             </TableCell>
           </TableRow>
         ))}

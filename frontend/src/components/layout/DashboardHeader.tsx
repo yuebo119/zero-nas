@@ -1,9 +1,11 @@
 'use client';
 
 import { memo, useState, useEffect, useCallback } from 'react';
+import { useTranslations } from 'next-intl';
 import { NotificationCenter } from '@/components/notifications';
 import { ThemeSwitcher } from '@/components/theme';
 import { GlobalSearch } from '@/components/common/GlobalSearch';
+import { LanguageSwitcher } from '@/components/common/LanguageSwitcher';
 
 interface DashboardHeaderProps {
   onOpenMobileMenu: () => void;
@@ -12,11 +14,15 @@ interface DashboardHeaderProps {
 /**
  * Dashboard 顶部导航栏
  * 独立组件，减少主布局复杂度
+ * 
+ * 国际化：使用 useTranslations 从 common.search 命名空间获取搜索框占位文本
+ * 集成 LanguageSwitcher 组件，支持用户在导航栏中切换语言
  */
 export const DashboardHeader = memo(function DashboardHeader({
   onOpenMobileMenu,
 }: DashboardHeaderProps) {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const t = useTranslations('common');
 
   // 监听全局搜索快捷键
   useEffect(() => {
@@ -72,7 +78,7 @@ export const DashboardHeader = memo(function DashboardHeader({
             />
           </svg>
           <div className="w-full h-9 pl-9 pr-4 rounded-md border border-input bg-transparent text-sm text-muted-foreground text-left flex items-center hover:bg-accent/50 transition-colors cursor-pointer">
-            搜索文件、设置... (Ctrl+K)
+            {t('search.placeholder')}
           </div>
         </button>
       </div>
@@ -80,8 +86,9 @@ export const DashboardHeader = memo(function DashboardHeader({
       {/* 全局搜索弹窗 */}
       <GlobalSearch isOpen={isSearchOpen} onClose={closeSearch} />
 
-      {/* 右侧操作区 */}
+      {/* 右侧操作区 - 集成 Language Switcher */}
       <div className="flex items-center gap-2">
+        <LanguageSwitcher variant="compact" />
         <NotificationCenter />
         <ThemeSwitcher />
       </div>

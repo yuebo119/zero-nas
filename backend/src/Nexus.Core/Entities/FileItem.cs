@@ -80,9 +80,32 @@ public class FileItem
     /// </summary>
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
-    // 导航属性
+    #region 导航属性
+
+    /// <summary>
+    /// 文件/文件夹所有者
+    /// </summary>
     public User Owner { get; set; } = null!;
+
+    /// <summary>
+    /// 父文件夹
+    /// </summary>
     public FileItem? Parent { get; set; }
+
+    /// <summary>
+    /// 子文件/文件夹集合
+    /// </summary>
     public ICollection<FileItem> Children { get; set; } = new List<FileItem>();
+
+    /// <summary>
+    /// 媒体元数据（仅媒体文件有）
+    /// </summary>
     public MediaMetadata? MediaMetadata { get; set; }
+
+    /// <summary>
+    /// 文件夹的权限设置集合（仅文件夹有）
+    /// </summary>
+    public ICollection<FolderPermission> FolderPermissions { get; set; } = new List<FolderPermission>();
+
+    #endregion
 }

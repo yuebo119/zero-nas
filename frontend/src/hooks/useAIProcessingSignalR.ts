@@ -12,6 +12,7 @@ import {
   LogLevel,
 } from '@microsoft/signalr';
 import { toast } from 'sonner';
+import { useTranslations } from 'next-intl';
 import { useAuthStore } from '@/stores/authStore';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -132,6 +133,7 @@ export function useAIProcessingSignalR(options: UseAIProcessingSignalROptions = 
   const connectionRef = useRef<HubConnection | null>(null);
   const { isAuthenticated, user } = useAuthStore();
   const queryClient = useQueryClient();
+  const t = useTranslations('errors.ai');
   
   const [connectionState, setConnectionState] = useState<ConnectionState>('disconnected');
   const [currentProgress, setCurrentProgress] = useState<AIProcessingProgress | null>(null);
@@ -145,11 +147,11 @@ export function useAIProcessingSignalR(options: UseAIProcessingSignalROptions = 
       
       onProcessingStarted?.(notification);
       
-      toast.info(`开始处理 ${notification.totalPhotos} 张照片`, {
-        description: 'AI 正在分析照片中的人脸...',
+      toast.info(t('processingStarted', { count: notification.totalPhotos }), {
+        description: t('processingStartedDesc'),
       });
     },
-    [onProcessingStarted]
+    [onProcessingStarted, t]
   );
 
   // 处理进度通知
@@ -169,11 +171,11 @@ export function useAIProcessingSignalR(options: UseAIProcessingSignalROptions = 
       // 刷新人物列表
       queryClient.invalidateQueries({ queryKey: ['persons'] });
       
-      toast.success('发现新人物', {
-        description: notification.personName || '未命名',
+      toast.success(t('newPersonDetected'), {
+        description: notification.personName || t('unnamed'),
       });
     },
-    [onNewPersonDetected, queryClient]
+    [onNewPersonDetected, queryClient, t]
   );
 
   // 处理完成通知
@@ -189,11 +191,15 @@ export function useAIProcessingSignalR(options: UseAIProcessingSignalROptions = 
       queryClient.invalidateQueries({ queryKey: ['ai-status'] });
       queryClient.invalidateQueries({ queryKey: ['ai-stats'] });
       
-      toast.success('AI 处理完成', {
-        description: `处理了 ${notification.totalProcessed} 张照片，识别了 ${notification.totalFaces} 个人脸，${notification.newPersons} 个新人物`,
+      toast.success(t('processingCompleted'), {
+        description: t('processingCompletedDesc', {
+          totalProcessed: notification.totalProcessed,
+          totalFaces: notification.totalFaces,
+          newPersons: notification.newPersons,
+        }),
       });
     },
-    [onProcessingCompleted, queryClient]
+    [onProcessingCompleted, queryClient, t]
   );
 
   // 处理错误通知
@@ -201,11 +207,11 @@ export function useAIProcessingSignalR(options: UseAIProcessingSignalROptions = 
     (notification: ProcessingErrorNotification) => {
       onProcessingError?.(notification);
       
-      toast.error(`处理失败: ${notification.photoName}`, {
+      toast.error(t('processingFailed', { photoName: notification.photoName }), {
         description: notification.error,
       });
     },
-    [onProcessingError]
+    [onProcessingError, t]
   );
 
   // 模型状态变更通知
@@ -217,14 +223,14 @@ export function useAIProcessingSignalR(options: UseAIProcessingSignalROptions = 
       queryClient.invalidateQueries({ queryKey: ['ai-models'] });
       
       if (notification.isLoaded) {
-        toast.success(`模型已加载: ${notification.modelName}`);
+        toast.success(t('modelLoaded', { modelName: notification.modelName }));
       } else if (notification.error) {
-        toast.error(`模型加载失败: ${notification.modelName}`, {
+        toast.error(t('modelLoadFailed', { modelName: notification.modelName }), {
           description: notification.error,
         });
       }
     },
-    [onModelStatusChanged, queryClient]
+    [onModelStatusChanged, queryClient, t]
   );
 
   // 建立连接

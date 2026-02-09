@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo, useCallback } from "react";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,10 +23,9 @@ import {
 /**
  * 通知设置面板（管理员）
  * 提供 SMTP 邮件服务器配置
- * 
- * @see 需求 11.1, 11.2, 11.3, 11.4, 11.5
  */
 export function NotificationSettingsPanel() {
+  const t = useTranslations('settings');
   const { data: settings, isLoading, error } = useSystemSettings();
   const updateSettings = useUpdateSystemSettings();
 
@@ -84,7 +84,6 @@ export function NotificationSettingsPanel() {
   const isFormValid = useMemo(() => {
     if (!smtpEnabled) return true;
     
-    // 启用 SMTP 时需要验证必填字段
     if (!smtpHost.trim()) return false;
     
     const portResult = validateSMTPPort(smtpPort);
@@ -101,7 +100,7 @@ export function NotificationSettingsPanel() {
   const handleSaveNotificationSettings = useCallback(async () => {
     if (smtpEnabled) {
       if (!smtpHost.trim()) {
-        toast.error("请输入 SMTP 服务器地址");
+        toast.error(t('notification.smtp.enterSmtpServer'));
         return;
       }
 
@@ -112,7 +111,7 @@ export function NotificationSettingsPanel() {
       }
 
       if (!fromEmail.trim()) {
-        toast.error("请输入发件人邮箱");
+        toast.error(t('notification.smtp.enterFromEmail'));
         return;
       }
 
@@ -137,13 +136,13 @@ export function NotificationSettingsPanel() {
 
     try {
       await updateSettings.mutateAsync(request);
-      toast.success("通知设置已保存");
+      toast.success(t('notification.toast.saved'));
       // 清空密码字段
       setSmtpPassword("");
     } catch {
-      toast.error("保存失败，请重试");
+      toast.error(t('notification.toast.saveFailed'));
     }
-  }, [smtpEnabled, smtpHost, smtpPort, smtpUsername, smtpPassword, fromEmail, fromName, updateSettings]);
+  }, [smtpEnabled, smtpHost, smtpPort, smtpUsername, smtpPassword, fromEmail, fromName, updateSettings, t]);
 
   if (isLoading) {
     return (
@@ -156,7 +155,7 @@ export function NotificationSettingsPanel() {
   if (error) {
     return (
       <div className="text-center py-8 text-destructive">
-        加载通知设置失败，请确保您有管理员权限
+        {t('notification.loadFailed')}
       </div>
     );
   }
@@ -167,7 +166,7 @@ export function NotificationSettingsPanel() {
       <Card className="p-4 sm:p-6">
         <div className="flex items-center gap-2 mb-4">
           <Mail className="h-5 w-5 text-primary" />
-          <h3 className="text-lg font-semibold">邮件服务器 (SMTP)</h3>
+          <h3 className="text-lg font-semibold">{t('notification.smtp.title')}</h3>
         </div>
         <div className="space-y-4">
           <div className="flex items-center space-x-2">
@@ -176,23 +175,23 @@ export function NotificationSettingsPanel() {
               checked={smtpEnabled}
               onCheckedChange={(checked) => setSmtpEnabled(checked as boolean)}
             />
-            <Label htmlFor="smtpEnabled">启用邮件通知</Label>
+            <Label htmlFor="smtpEnabled">{t('notification.smtp.enableEmail')}</Label>
           </div>
           <p className="text-xs sm:text-sm text-muted-foreground">
-            启用后，系统可以发送邮件通知，如密码重置、系统告警等
+            {t('notification.smtp.enableDescription')}
           </p>
 
           {smtpEnabled && (
             <div className="space-y-4 pt-4 border-t">
               <div className="flex items-center gap-2 mb-2">
                 <Server className="h-4 w-4 text-muted-foreground" />
-                <span className="text-sm font-medium">服务器配置</span>
+                <span className="text-sm font-medium">{t('notification.smtp.serverConfig')}</span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="smtpHost">
-                    SMTP 服务器 <span className="text-destructive">*</span>
+                    {t('notification.smtp.smtpServer')} <span className="text-destructive">*</span>
                   </Label>
                   <Input
                     id="smtpHost"
@@ -203,7 +202,7 @@ export function NotificationSettingsPanel() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="smtpPort">
-                    端口 <span className="text-destructive">*</span>
+                    {t('notification.smtp.port')} <span className="text-destructive">*</span>
                   </Label>
                   <Input
                     id="smtpPort"
@@ -226,7 +225,7 @@ export function NotificationSettingsPanel() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="smtpUsername">用户名</Label>
+                  <Label htmlFor="smtpUsername">{t('notification.smtp.username')}</Label>
                   <Input
                     id="smtpUsername"
                     value={smtpUsername}
@@ -235,13 +234,13 @@ export function NotificationSettingsPanel() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="smtpPassword">密码</Label>
+                  <Label htmlFor="smtpPassword">{t('notification.smtp.password')}</Label>
                   <Input
                     id="smtpPassword"
                     type="password"
                     value={smtpPassword}
                     onChange={(e) => setSmtpPassword(e.target.value)}
-                    placeholder="留空则不修改"
+                    placeholder={t('notification.smtp.passwordPlaceholder')}
                   />
                 </div>
               </div>
@@ -249,7 +248,7 @@ export function NotificationSettingsPanel() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="fromEmail">
-                    发件人邮箱 <span className="text-destructive">*</span>
+                    {t('notification.smtp.fromEmail')} <span className="text-destructive">*</span>
                   </Label>
                   <Input
                     id="fromEmail"
@@ -267,7 +266,7 @@ export function NotificationSettingsPanel() {
                   )}
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="fromName">发件人名称</Label>
+                  <Label htmlFor="fromName">{t('notification.smtp.fromName')}</Label>
                   <Input
                     id="fromName"
                     value={fromName}
@@ -288,7 +287,7 @@ export function NotificationSettingsPanel() {
           disabled={updateSettings.isPending || !isFormValid}
           className="w-full sm:w-auto"
         >
-          {updateSettings.isPending ? "保存中..." : "保存通知设置"}
+          {updateSettings.isPending ? t('notification.saving') : t('notification.saveButton')}
         </Button>
       </div>
     </div>

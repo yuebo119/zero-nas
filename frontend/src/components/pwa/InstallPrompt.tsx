@@ -1,14 +1,19 @@
 'use client';
 
-// PWA 安装提示组件
+/**
+ * PWA 安装提示组件
+ */
 
 import { useState, useEffect } from 'react';
+import { useTranslations } from 'next-intl';
 import { Download, X, Smartphone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { usePWA } from '@/hooks/usePWA';
 
 export function InstallPrompt() {
+  const t = useTranslations('common.pwa.install');
+
   const { isInstallable, isInstalled, install } = usePWA();
   const [dismissed, setDismissed] = useState(false);
   const [showPrompt, setShowPrompt] = useState(false);
@@ -59,9 +64,9 @@ export function InstallPrompt() {
             <div className="flex-1 space-y-2">
               <div className="flex items-start justify-between">
                 <div>
-                  <h3 className="font-semibold">安装 Nexus NAS</h3>
+                  <h3 className="font-semibold">{t('title')}</h3>
                   <p className="text-sm text-muted-foreground">
-                    安装到桌面，获得更好的体验
+                    {t('description')}
                   </p>
                 </div>
                 <Button
@@ -76,10 +81,10 @@ export function InstallPrompt() {
               <div className="flex gap-2">
                 <Button size="sm" onClick={handleInstall} className="gap-2">
                   <Download className="h-4 w-4" />
-                  安装
+                  {t('installButton')}
                 </Button>
                 <Button size="sm" variant="outline" onClick={handleDismiss}>
-                  稍后
+                  {t('later')}
                 </Button>
               </div>
             </div>

@@ -1,0 +1,298 @@
+{
+  "title": "用户管理",
+  "description": "管理系统用户、角色和权限",
+  "accessDenied": {
+    "title": "权限不足",
+    "description": "只有管理员可以访问用户管理页面"
+  },
+  "actions": {
+    "createUser": "创建用户",
+    "editUser": "编辑用户",
+    "resetPassword": "重置密码",
+    "deleteUser": "删除用户",
+    "batchEnable": "批量启用",
+    "batchDisable": "批量禁用",
+    "batchDelete": "批量删除",
+    "batchChangeRole": "批量修改角色"
+  },
+  "confirm": {
+    "toggleStatus": "确定要{action}用户 \"{username}\" 吗？",
+    "enable": "启用",
+    "disable": "禁用",
+    "delete": "确定要删除用户 \"{username}\" 吗？此操作不可恢复。"
+  },
+  "status": {
+    "updateFailed": "更新用户状态失败",
+    "deleteFailed": "删除用户失败",
+    "active": "激活",
+    "disabled": "禁用"
+  },
+  "list": {
+    "loadFailed": "加载用户列表失败",
+    "retryLater": "请稍后重试",
+    "totalUsers": "共 {total} 个用户",
+    "pageInfo": "第 {current} / {total} 页"
+  },
+  "empty": {
+    "noUsers": "暂无用户",
+    "noUsersDesc": "系统中还没有用户，点击下方按钮创建第一个用户",
+    "noResults": "未找到匹配的用户",
+    "noResultsDesc": "没有找到符合当前筛选条件的用户，请尝试调整筛选条件",
+    "clearFilters": "清除筛选条件"
+  },
+  "stats": {
+    "totalUsers": "用户总数",
+    "activeUsers": "活跃用户",
+    "adminCount": "管理员",
+    "disabledCount": "已禁用"
+  },
+  "search": {
+    "placeholder": "搜索用户名或邮箱...",
+    "clearSearch": "清除搜索",
+    "suggestions": "搜索建议",
+    "typeUser": "用户",
+    "typeEmail": "邮箱"
+  },
+  "filter": {
+    "allRoles": "全部角色",
+    "admin": "管理员",
+    "user": "普通用户",
+    "allStatus": "全部状态",
+    "active": "激活",
+    "disabled": "禁用",
+    "removeFilter": "移除筛选: {label}",
+    "clearAll": "清除全部"
+  },
+  "table": {
+    "selectAll": "全选",
+    "selectUser": "选择用户 {username}",
+    "user": "用户",
+    "role": "角色",
+    "statusCol": "状态",
+    "storageUsage": "存储使用",
+    "lastLogin": "最后登录",
+    "operations": "操作",
+    "me": "我"
+  },
+  "detail": {
+    "title": "用户详情",
+    "userRole": "用户角色",
+    "recentActivity": "最近活动"
+  },
+  "create": {
+    "title": "创建用户",
+    "description": "创建新的系统用户账号，设置角色和存储配额",
+    "basicInfo": "基本信息",
+    "roleAndQuota": "角色与配额",
+    "username": "用户名",
+    "usernamePlaceholder": "输入用户名",
+    "email": "邮箱",
+    "emailPlaceholder": "输入邮箱",
+    "password": "密码",
+    "passwordPlaceholder": "输入密码（至少 6 位）",
+    "userRole": "用户角色",
+    "customQuota": "自定义配额",
+    "customQuotaDesc": "覆盖角色默认配额设置",
+    "useCustom": "使用自定义",
+    "useDefault": "使用默认",
+    "creating": "创建中...",
+    "validation": {
+      "usernameRequired": "请输入用户名",
+      "emailRequired": "请输入邮箱",
+      "emailInvalid": "请输入有效的邮箱地址",
+      "passwordMinLength": "密码长度至少为 6 位",
+      "createFailed": "创建用户失败"
+    }
+  },
+  "edit": {
+    "title": "编辑用户",
+    "description": "修改用户的基本信息、角色和存储配额",
+    "basicInfo": "基本信息",
+    "roleAndQuota": "角色与配额",
+    "userId": "用户 ID",
+    "username": "用户名",
+    "usernamePlaceholder": "输入用户名",
+    "email": "邮箱",
+    "emailPlaceholder": "输入邮箱",
+    "accountStatus": "账号状态",
+    "createdAt": "创建时间",
+    "currentRole": "当前角色",
+    "changeRole": "变更角色",
+    "roleChangeNotice": "角色变更后，用户的功能权限将立即更新",
+    "currentQuotaUsage": "当前配额使用",
+    "quotaSettings": "配额设置",
+    "saving": "保存中...",
+    "validation": {
+      "usernameRequired": "请输入用户名",
+      "emailRequired": "请输入邮箱",
+      "emailInvalid": "请输入有效的邮箱地址",
+      "updateFailed": "更新用户失败"
+    }
+  },
+  "resetPwd": {
+    "title": "重置密码",
+    "description": "为用户 {username} 设置新密码",
+    "newPassword": "新密码",
+    "newPasswordPlaceholder": "输入新密码",
+    "confirmPassword": "确认密码",
+    "confirmPasswordPlaceholder": "再次输入新密码",
+    "success": "密码重置成功！",
+    "resetting": "重置中...",
+    "resetButton": "重置密码",
+    "validation": {
+      "passwordMinLength": "密码长度至少为 6 位",
+      "passwordMismatch": "两次输入的密码不一致",
+      "resetFailed": "重置密码失败"
+    }
+  },
+  "viewMode": {
+    "card": "卡片视图",
+    "table": "表格视图"
+  },
+  "skeleton": {
+    "user": "用户",
+    "role": "角色",
+    "statusCol": "状态",
+    "storageUsage": "存储使用",
+    "lastLogin": "最后登录",
+    "operations": "操作"
+  },
+  "card": {
+    "selectUser": "选择用户 {username}",
+    "moreActions": "更多操作",
+    "me": "我",
+    "storageUsage": "存储使用",
+    "lastLogin": "最后登录: {date}",
+    "quotaWarning": "存储紧张",
+    "quotaLow": "存储不足",
+    "quotaNormal": "存储充足",
+    "usedPercent": "已使用 {percent}%"
+  },
+  "profile": {
+    "me": "我",
+    "admin": "管理员",
+    "user": "普通用户",
+    "active": "激活",
+    "disabled": "禁用",
+    "createdAt": "创建于 {date}",
+    "lastLogin": "最后登录 {date}"
+  },
+  "activity": {
+    "noRecords": "暂无活动记录",
+    "loadMore": "加载更多",
+    "login": "登录系统",
+    "logout": "退出系统",
+    "upload": "上传文件",
+    "download": "下载文件",
+    "delete": "删除文件",
+    "edit": "编辑文件",
+    "share": "分享文件",
+    "failedLogin": "登录失败",
+    "justNow": "刚刚",
+    "minutesAgo": "{count} 分钟前",
+    "hoursAgo": "{count} 小时前",
+    "daysAgo": "{count} 天前"
+  },
+  "quota": {
+    "unlimitedStorage": "无限存储",
+    "unlimitedStorageTooltip": "启用后用户将不受存储配额限制",
+    "storageQuota": "存储配额",
+    "storageUsage": "存储使用",
+    "defaultQuota": "默认: {value}",
+    "inputPlaceholder": "输入配额",
+    "singleFileLimit": "单文件大小限制",
+    "noLimit": "无限制",
+    "unlimited": "无限",
+    "used": "已使用",
+    "available": "剩余空间",
+    "total": "总配额",
+    "storageTight": "存储空间紧张",
+    "storageLow": "存储空间不足",
+    "storageSufficient": "存储充足",
+    "unlimitedDesc": "您拥有无限存储空间",
+    "usedPercent": "已使用 {percent}% 的存储配额",
+    "warningMessage": "存储空间即将用尽，请清理不需要的文件或联系管理员扩容",
+    "criticalMessage": "存储空间严重不足，可能无法上传新文件",
+    "quotaLabel": "配额",
+    "quotaNote1": "存储配额限制用户可使用的总存储空间",
+    "quotaNote2": "单文件限制控制单个文件的最大上传大小",
+    "quotaNote3": "设置为无限制时，用户不受该限制约束",
+    "defaultStorageQuota": "默认存储配额:",
+    "defaultSingleFileLimit": "单文件大小限制:"
+  },
+  "storageTrend": {
+    "title": "存储使用趋势",
+    "description": "最近 {days} 天的存储使用变化",
+    "loadFailed": "加载趋势数据失败",
+    "noData": "暂无趋势数据",
+    "stable": "持平"
+  },
+  "storageChart": {
+    "used": "已使用",
+    "available": "可用空间",
+    "total": "总配额",
+    "almostFull": "存储空间即将用尽",
+    "highUsage": "存储空间使用较多",
+    "sufficient": "存储空间充足"
+  },
+  "password": {
+    "strength": "密码强度",
+    "weak": "弱",
+    "medium": "中",
+    "strong": "强",
+    "minChars": "至少 6 个字符",
+    "uppercase": "包含大写字母",
+    "lowercase": "包含小写字母",
+    "number": "包含数字",
+    "special": "包含特殊字符"
+  },
+  "permission": {
+    "selectRole": "选择角色",
+    "permissionList": "权限列表",
+    "authorized": "已授权",
+    "adminLabel": "管理员",
+    "adminDesc": "拥有系统所有权限",
+    "userLabel": "普通用户",
+    "userDesc": "仅拥有文件管理权限"
+  },
+  "role": {
+    "admin": "管理员",
+    "power": "高级用户",
+    "user": "普通用户",
+    "guest": "访客",
+    "adminDesc": "拥有系统所有权限，可管理用户和系统设置",
+    "powerDesc": "拥有高级功能权限，可管理文件和媒体",
+    "userDesc": "拥有基本文件管理权限",
+    "guestDesc": "仅拥有只读访问权限",
+    "unlimitedStorage": "无限存储"
+  },
+  "page": {
+    "loadFailed": "加载用户列表失败",
+    "retryLater": "请稍后重试",
+    "totalUsers": "共 {total} 个用户",
+    "pageInfo": "第 {current} / {total} 页"
+  },
+  "batch": {
+    "selected": "已选择 {count} 个用户",
+    "enable": "启用",
+    "disable": "禁用",
+    "changeRole": "修改角色",
+    "delete": "删除",
+    "confirmEnable": "批量启用用户",
+    "confirmDisable": "批量禁用用户",
+    "confirmDelete": "批量删除用户",
+    "confirmChangeRole": "批量修改角色",
+    "enableDesc": "确定要启用选中的 {count} 个用户吗？{warning}",
+    "disableDesc": "确定要禁用选中的 {count} 个用户吗？{warning}",
+    "deleteDesc": "确定要删除选中的 {count} 个用户吗？此操作不可恢复。{warning}",
+    "changeRoleDesc": "确定要将选中的 {count} 个用户的角色修改为 {role} 吗？{warning}",
+    "excludeCurrentUser": "（不包含当前登录用户）",
+    "currentUserNote": "* 当前登录用户不会被操作",
+    "enabledSuccess": "已启用 {count} 个用户",
+    "disabledSuccess": "已禁用 {count} 个用户",
+    "deletedSuccess": "已删除 {count} 个用户",
+    "roleChangedSuccess": "已修改 {count} 个用户的角色",
+    "operationFailed": "操作失败",
+    "processing": "处理中..."
+  }
+}

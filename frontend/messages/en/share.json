@@ -1,0 +1,86 @@
+{
+  "title": "Share Management",
+  "description": "Manage all your file share links",
+  "actions": {
+    "refresh": "Refresh",
+    "createShare": "Create Share",
+    "goToFiles": "Go to Files to create a share",
+    "copyLink": "Copy Link",
+    "copied": "Copied",
+    "openLink": "Open Link",
+    "editSettings": "Edit Settings",
+    "deleteShare": "Delete Share"
+  },
+  "stats": {
+    "totalShares": "Total Shares",
+    "activeShares": "Active Shares",
+    "expired": "Expired",
+    "exhausted": "Exhausted",
+    "totalAccess": "Total Access",
+    "passwordProtected": "Password Protected"
+  },
+  "status": {
+    "active": "Active",
+    "expired": "Expired",
+    "exhausted": "Exhausted"
+  },
+  "filter": {
+    "searchPlaceholder": "Search file name or share link...",
+    "filterStatus": "Filter Status",
+    "all": "All",
+    "active": "Active",
+    "expired": "Expired",
+    "exhausted": "Exhausted",
+    "password": "Password Protected"
+  },
+  "table": {
+    "title": "Share Link List",
+    "count": "{count} items",
+    "fileName": "File Name",
+    "fileSize": "Size",
+    "status": "Status",
+    "properties": "Properties",
+    "accessLimit": "Access / Limit",
+    "expiresAt": "Expires At",
+    "createdAt": "Created At",
+    "operations": "Actions",
+    "unknownFile": "Unknown File",
+    "batch": "Batch",
+    "noLimit": "Unlimited",
+    "neverExpire": "Never Expires",
+    "passwordRequired": "Password required",
+    "noPassword": "No password"
+  },
+  "empty": {
+    "noMatch": "No matching shares found",
+    "noShares": "No Share Links",
+    "adjustFilter": "Try adjusting your search criteria or filters",
+    "noSharesYet": "You haven't created any share links yet"
+  },
+  "edit": {
+    "title": "Edit Share Settings",
+    "description": "Modify the expiration time, download limit and password settings of the share link",
+    "expiresAt": "Expires At",
+    "expiresAtHint": "Leave empty for no expiration",
+    "maxDownloads": "Max Downloads",
+    "maxDownloadsPlaceholder": "Unlimited",
+    "currentDownloads": "Currently downloaded {count} times",
+    "passwordProtection": "Password Protection",
+    "currentHasPassword": "Password is currently set",
+    "removePassword": "Remove Password",
+    "newPasswordPlaceholder": "Enter new password (leave empty to keep current)",
+    "setPasswordPlaceholder": "Set access password (optional)",
+    "saving": "Saving...",
+    "saveChanges": "Save Changes"
+  },
+  "deleteConfirm": {
+    "title": "Confirm Delete Share Link",
+    "description": "Once deleted, this share link will be immediately invalidated. Users who have the link will no longer be able to access it. This action cannot be undone.",
+    "deleting": "Deleting...",
+    "confirm": "Confirm Delete"
+  },
+  "errors": {
+    "deleteFailed": "Failed to delete share link",
+    "updateFailed": "Failed to update share link"
+  }
+}

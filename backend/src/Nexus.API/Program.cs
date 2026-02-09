@@ -8,6 +8,7 @@ using Nexus.API.Endpoints;
 using Nexus.API.Hubs;
 using Nexus.API.Middleware;
 using Nexus.API.Services;
+using Microsoft.AspNetCore.Localization;
 using Nexus.Core.Configuration;
 using Nexus.Core.DTOs;
 using Nexus.Core.Exceptions;
@@ -99,6 +100,24 @@ try
                   .AllowAnyMethod()
                   .AllowCredentials();
         });
+    });
+
+    // ========================================
+    // 国际化本地化配置
+    // ========================================
+    // ResourcesPath 设为空字符串，因为 ErrorMessages 标记类位于 Nexus.Shared.Resources 命名空间，
+    // 嵌入资源的完整名称为 "Nexus.Shared.Resources.ErrorMessages"，
+    // 与标记类的完整类型名完全一致。
+    // 如果设置 ResourcesPath = "Resources"，ResourceManagerStringLocalizerFactory 会在类型名中
+    // 额外插入 "Resources" 前缀，导致查找 "Nexus.Shared.Resources.Resources.ErrorMessages"，
+    // 从而找不到资源文件，回退到异常的原始消息（始终为中文）。
+    builder.Services.AddLocalization(options => options.ResourcesPath = string.Empty);
+    builder.Services.Configure<RequestLocalizationOptions>(options =>
+    {
+        var supportedCultures = new[] { "zh-CN", "en" };
+        options.SetDefaultCulture("zh-CN");
+        options.AddSupportedCultures(supportedCultures);
+        options.AddSupportedUICultures(supportedCultures);
     });
 
     // ========================================
@@ -237,6 +256,14 @@ try
     builder.Services.AddScoped<IUserService, UserService>();
     builder.Services.AddScoped<ISettingsService, SettingsService>();
 
+    // 权限配额服务
+    builder.Services.AddScoped<IRoleRepository, RoleRepository>();
+    builder.Services.AddScoped<IQuotaRepository, QuotaRepository>();
+    builder.Services.AddScoped<IFolderPermissionRepository, FolderPermissionRepository>();
+    builder.Services.AddScoped<IRoleService, RoleService>();
+    builder.Services.AddScoped<IPermissionService, PermissionService>();
+    builder.Services.AddScoped<IQuotaService, QuotaService>();
+
     // 文件同步服务
     builder.Services.AddScoped<IFileSyncService, FileSyncService>();
 
@@ -294,6 +321,9 @@ try
     builder.Services.AddScoped<IAIService, AIService>();
     builder.Services.AddScoped<PhotoProcessingJob>();
     builder.Services.AddScoped<AuditCleanupJob>();
+    builder.Services.AddScoped<QuotaRecalculationJob>();
+    builder.Services.AddScoped<QuotaWarningJob>();
+    builder.Services.AddScoped<StorageUsageHistoryJob>();
 
     // ========================================
     // Hangfire 后台任务配置
@@ -429,6 +459,28 @@ try
             Log.Warning(ex, "检查/创建 DownloadTasks 表时出错");
         }
         
+        // 手动迁移：添加 Users.PreferredLocale 列（如果不存在）
+        try
+        {
+            var connection = dbContext.Database.GetDbConnection();
+            if (connection.State != System.Data.ConnectionState.Open)
+                await connection.OpenAsync();
+            using var checkLocaleCommand = connection.CreateCommand();
+            checkLocaleCommand.CommandText = "SELECT COUNT(*) FROM pragma_table_info('Users') WHERE name='PreferredLocale'";
+            var localeColumnExists = Convert.ToInt32(await checkLocaleCommand.ExecuteScalarAsync()) > 0;
+            if (!localeColumnExists)
+            {
+                using var addLocaleCommand = connection.CreateCommand();
+                addLocaleCommand.CommandText = "ALTER TABLE Users ADD COLUMN PreferredLocale TEXT NOT NULL DEFAULT 'zh-CN'";
+                await addLocaleCommand.ExecuteNonQueryAsync();
+                Log.Information("数据库迁移：添加 Users.PreferredLocale 列");
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "检查/添加 PreferredLocale 列时出错（可能列已存在）");
+        }
+        
         Log.Information("数据库初始化完成");
 
         // 种子数据：创建默认管理员账号
@@ -512,12 +564,18 @@ try
     // 启用 CORS
     app.UseCors();
 
+    // 启用请求本地化（根据 Accept-Language 头部设置请求的 Culture）
+    app.UseRequestLocalization();
+
     // 认证和授权中间件
     app.UseAuthentication();
     app.UseAuthorization();
 
     // 审计日志中间件（在认证之后，记录已认证用户的操作）
     app.UseAuditLogging();
+
+    // 权限验证中间件（在审计之后，检查功能权限）
+    app.UsePermissionValidation();
 
     // Hangfire 仪表盘
     var hangfireDashboardEnabled = builder.Configuration.GetValue<bool>("Hangfire:Dashboard:Enabled");
@@ -545,6 +603,30 @@ try
         "ai-photo-processing",
         job => job.ProcessPendingPhotosAsync(10),
         "*/1 * * * *", // 每分钟执行一次
+        new RecurringJobOptions { TimeZone = TimeZoneInfo.Local }
+    );
+
+    // 配额重新计算任务 - 每小时执行一次
+    RecurringJob.AddOrUpdate<QuotaRecalculationJob>(
+        "quota-recalculation",
+        job => job.ExecuteAsync(),
+        Cron.Hourly(30), // 每小时的第 30 分钟执行
+        new RecurringJobOptions { TimeZone = TimeZoneInfo.Local }
+    );
+
+    // 配额警告检查任务 - 每 6 小时执行一次
+    RecurringJob.AddOrUpdate<QuotaWarningJob>(
+        "quota-warning",
+        job => job.ExecuteAsync(),
+        "0 */6 * * *", // 每 6 小时执行一次
+        new RecurringJobOptions { TimeZone = TimeZoneInfo.Local }
+    );
+
+    // 存储使用历史记录任务 - 每天凌晨 1 点执行
+    RecurringJob.AddOrUpdate<StorageUsageHistoryJob>(
+        "storage-usage-history",
+        job => job.ExecuteAsync(),
+        Cron.Daily(1, 0), // 每天凌晨 1 点执行
         new RecurringJobOptions { TimeZone = TimeZoneInfo.Local }
     );
 
@@ -576,6 +658,12 @@ try
 
     // 用户管理端点
     app.MapUserEndpoints();
+
+    // 权限管理端点
+    app.MapPermissionEndpoints();
+
+    // 配额管理端点
+    app.MapQuotaEndpoints();
 
     // 系统状态端点
     app.MapSystemEndpoints();

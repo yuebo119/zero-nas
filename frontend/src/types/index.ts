@@ -29,6 +29,9 @@ export * from "./settings";
 // 审计日志相关类型
 export * from "./audit";
 
+// 权限相关类型
+export * from "./permission";
+
 /**
  * API 响应基础结构
  */

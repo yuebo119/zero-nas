@@ -14,6 +14,7 @@ import { motion } from 'framer-motion';
 import { User, Edit2, Image as ImageIcon, MoreHorizontal, Trash2, Merge } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useTranslations } from 'next-intl';
 import {
   Dialog,
   DialogContent,
@@ -229,6 +230,7 @@ export function PersonCard({
   const [isEditing, setIsEditing] = useState(false);
   const [newName, setNewName] = useState(person.name || '');
   const [hoveredPhotoIndex, setHoveredPhotoIndex] = useState<number | null>(null);
+  const t = useTranslations('ai');
 
   // 使用懒加载 Hook 处理封面图片
   // @see 需求 10.2 - 图片懒加载
@@ -328,7 +330,7 @@ export function PersonCard({
             {onMerge && (
               <DropdownMenuItem onClick={() => onMerge(person.id)}>
                 <Merge className="h-4 w-4 mr-2" />
-                合并人物
+                {t('personCard.mergePerson')}
               </DropdownMenuItem>
             )}
             {onDelete && (
@@ -337,7 +339,7 @@ export function PersonCard({
                 className="text-destructive focus:text-destructive"
               >
                 <Trash2 className="h-4 w-4 mr-2" />
-                删除人物
+                {t('personCard.deletePerson')}
               </DropdownMenuItem>
             )}
           </DropdownMenuContent>
@@ -362,7 +364,7 @@ export function PersonCard({
           >
             <img
               src={getAuthenticatedThumbnailUrl(photo.thumbnailUrl)}
-              alt={photo.name || `照片 ${index + 1}`}
+              alt={photo.name || t('personCard.photo', { index: index + 1 })}
               className="w-full h-full object-cover"
               loading="lazy"
             />
@@ -418,7 +420,7 @@ export function PersonCard({
               {shouldLoadCover && !coverError ? (
                 <img
                   src={getAuthenticatedThumbnailUrl(person.coverPhotoUrl!)}
-                  alt={person.name || '未命名'}
+                  alt={person.name || t('personCard.unnamed')}
                   className={cn(
                     'w-full h-full object-cover transition-opacity duration-300',
                     coverLoaded ? 'opacity-100' : 'opacity-0'
@@ -438,11 +440,11 @@ export function PersonCard({
             <div className="flex-1 min-w-0">
               <h3 className="font-medium truncate">
                 {person.name || (
-                  <span className="text-muted-foreground italic">未命名</span>
+                  <span className="text-muted-foreground italic">{t('personCard.unnamed')}</span>
                 )}
               </h3>
               <p className="text-xs text-muted-foreground">
-                {person.photoCount} 张照片
+                {t('personCard.photoCount', { count: person.photoCount })}
               </p>
             </div>
 
@@ -487,7 +489,7 @@ export function PersonCard({
               {shouldLoadCover && !coverError ? (
                 <motion.img
                   src={getAuthenticatedThumbnailUrl(person.coverPhotoUrl!)}
-                  alt={person.name || '未命名'}
+                  alt={person.name || t('personCard.unnamed')}
                   className={cn(
                     'w-full h-full object-cover transition-opacity duration-300',
                     coverLoaded ? 'opacity-100' : 'opacity-0'
@@ -518,7 +520,7 @@ export function PersonCard({
               <div className="flex items-center justify-between gap-2">
                 <h3 className="font-medium truncate flex-1">
                   {person.name || (
-                    <span className="text-muted-foreground italic">未命名</span>
+                    <span className="text-muted-foreground italic">{t('personCard.unnamed')}</span>
                   )}
                 </h3>
                 <Button
@@ -535,7 +537,7 @@ export function PersonCard({
                 </Button>
               </div>
               <p className="text-xs text-muted-foreground mt-1">
-                {person.photoCount} 张照片
+                {t('personCard.photoCount', { count: person.photoCount })}
               </p>
 
               {/* 最近照片预览 */}
@@ -570,7 +572,7 @@ export function PersonCard({
               {shouldLoadCover && !coverError ? (
                 <motion.img
                   src={getAuthenticatedThumbnailUrl(person.coverPhotoUrl!)}
-                  alt={person.name || '未命名'}
+                  alt={person.name || t('personCard.unnamed')}
                   className={cn(
                     'w-full h-full object-cover transition-opacity duration-300',
                     coverLoaded ? 'opacity-100' : 'opacity-0'
@@ -598,7 +600,7 @@ export function PersonCard({
               <div className="flex items-center justify-between gap-2">
                 <h3 className="font-medium truncate flex-1">
                   {person.name || (
-                    <span className="text-muted-foreground italic">未命名</span>
+                    <span className="text-muted-foreground italic">{t('personCard.unnamed')}</span>
                   )}
                 </h3>
                 <Button
@@ -615,7 +617,7 @@ export function PersonCard({
                 </Button>
               </div>
               <p className="text-xs text-muted-foreground mt-1">
-                {person.photoCount} 张照片
+                {t('personCard.photoCount', { count: person.photoCount })}
               </p>
             </div>
           </motion.div>
@@ -631,16 +633,16 @@ export function PersonCard({
       <Dialog open={isEditing} onOpenChange={setIsEditing}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>为人物命名</DialogTitle>
+            <DialogTitle>{t('personCard.nameDialogTitle')}</DialogTitle>
             <DialogDescription>
-              为这个人物设置一个名称，方便您以后查找
+              {t('personCard.nameDialogDesc')}
             </DialogDescription>
           </DialogHeader>
           <div className="py-4">
             <Input
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
-              placeholder="输入名称，如：小明、妈妈、同事张三"
+              placeholder={t('personCard.namePlaceholder')}
               autoFocus
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && newName.trim()) {
@@ -651,10 +653,10 @@ export function PersonCard({
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsEditing(false)}>
-              取消
+              {t('actions.cancel')}
             </Button>
             <Button onClick={handleSaveName} disabled={!newName.trim()}>
-              保存
+              {t('actions.save')}
             </Button>
           </DialogFooter>
         </DialogContent>

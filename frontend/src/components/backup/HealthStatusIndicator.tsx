@@ -20,6 +20,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
 import type { HealthStatus, HealthCheck } from '@/types/backup';
 
@@ -92,22 +93,16 @@ const getStatusColorClass = (status: string) => {
 };
 
 /**
- * 获取状态文本
+ * 获取状态文本（使用翻译键）
  */
-const getStatusText = (status: string) => {
+const getStatusTextKey = (status: string): string => {
   switch (status) {
-    case 'healthy':
-      return '健康';
-    case 'warning':
-      return '警告';
-    case 'error':
-      return '错误';
-    case 'pass':
-      return '通过';
-    case 'fail':
-      return '失败';
-    default:
-      return status;
+    case 'healthy': return 'healthIndicator.healthy';
+    case 'warning': return 'healthIndicator.warning';
+    case 'error': return 'healthIndicator.error';
+    case 'pass': return 'healthIndicator.pass';
+    case 'fail': return 'healthIndicator.fail';
+    default: return status;
   }
 };
 
@@ -191,6 +186,15 @@ export function HealthStatusIndicator({
   className
 }: HealthStatusIndicatorProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const t = useTranslations('backup');
+
+  // 辅助函数：获取翻译后的状态文本
+  const getStatusText = (status: string) => {
+    const key = getStatusTextKey(status);
+    // 如果 key 是原始 status（未匹配到翻译键），直接返回
+    if (key === status) return status;
+    return t(key);
+  };
 
   // 处理刷新
   const handleRefresh = useCallback(() => {
@@ -221,7 +225,7 @@ export function HealthStatusIndicator({
         <CardContent className="py-4">
           <div className="flex items-center justify-between">
             <span className="text-sm text-muted-foreground">
-              暂无健康状态数据
+              {t('healthIndicator.noData')}
             </span>
             {onRefresh && (
               <Button
@@ -231,7 +235,7 @@ export function HealthStatusIndicator({
                 disabled={isRefreshing}
               >
                 <RefreshCw size={14} className={cn(isRefreshing && 'animate-spin')} />
-                <span className="ml-1">检查</span>
+                <span className="ml-1">{t('healthIndicator.check')}</span>
               </Button>
             )}
           </div>
@@ -271,14 +275,14 @@ export function HealthStatusIndicator({
           </TooltipTrigger>
           <TooltipContent side="bottom" className="max-w-xs">
             <div className="space-y-1">
-              <p className="font-medium">备份系统健康状态</p>
+              <p className="font-medium">{t('healthIndicator.backupHealth')}</p>
               <p className="text-xs text-muted-foreground">
-                通过: {checks.filter(c => c.status === 'pass').length} | 
-                警告: {checks.filter(c => c.status === 'warning').length} | 
-                失败: {checks.filter(c => c.status === 'fail').length}
+                {t('healthIndicator.passCount', { count: checks.filter(c => c.status === 'pass').length })} | 
+                {t('healthIndicator.warningCount', { count: checks.filter(c => c.status === 'warning').length })} | 
+                {t('healthIndicator.failCount', { count: checks.filter(c => c.status === 'fail').length })}
               </p>
               <p className="text-xs text-muted-foreground">
-                上次检查: {new Date(lastCheckTime).toLocaleString()}
+                {t('healthIndicator.lastCheck', { time: new Date(lastCheckTime).toLocaleString() })}
               </p>
             </div>
           </TooltipContent>
@@ -295,7 +299,7 @@ export function HealthStatusIndicator({
           <div className="flex items-center justify-between">
             <CardTitle className="text-base flex items-center gap-2">
               {getStatusIcon(overall, 20)}
-              <span>系统健康状态</span>
+              <span>{t('healthIndicator.title')}</span>
               <Badge 
                 variant="outline" 
                 className={cn('ml-1', getStatusColorClass(overall))}
@@ -334,18 +338,18 @@ export function HealthStatusIndicator({
           <div className="flex items-center gap-4 text-xs text-muted-foreground mt-1">
             <span className="flex items-center gap-1">
               <CheckCircle2 size={12} className="text-green-500" />
-              {checks.filter(c => c.status === 'pass').length} 通过
+              {t('healthIndicator.passCount', { count: checks.filter(c => c.status === 'pass').length })}
             </span>
             <span className="flex items-center gap-1">
               <AlertTriangle size={12} className="text-yellow-500" />
-              {checks.filter(c => c.status === 'warning').length} 警告
+              {t('healthIndicator.warningCount', { count: checks.filter(c => c.status === 'warning').length })}
             </span>
             <span className="flex items-center gap-1">
               <XCircle size={12} className="text-red-500" />
-              {checks.filter(c => c.status === 'fail').length} 失败
+              {t('healthIndicator.failCount', { count: checks.filter(c => c.status === 'fail').length })}
             </span>
             <span className="ml-auto">
-              上次检查: {new Date(lastCheckTime).toLocaleTimeString()}
+              {t('healthIndicator.lastCheck', { time: new Date(lastCheckTime).toLocaleTimeString() })}
             </span>
           </div>
         </CardHeader>

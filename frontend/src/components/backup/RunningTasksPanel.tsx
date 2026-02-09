@@ -30,6 +30,7 @@ import {
   AlertCircle,
   ListTodo,
 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
@@ -95,7 +96,7 @@ function getTaskTypeConfig(type: TaskType): {
   icon: React.ElementType;
   color: string;
   bgColor: string;
-  text: string;
+  textKey: string;
 } {
   switch (type) {
     case 'backup':
@@ -103,21 +104,21 @@ function getTaskTypeConfig(type: TaskType): {
         icon: Play,
         color: 'text-blue-500',
         bgColor: 'bg-blue-500/10',
-        text: '备份',
+        textKey: 'runningPanel.backup',
       };
     case 'restore':
       return {
         icon: RotateCcw,
         color: 'text-green-500',
         bgColor: 'bg-green-500/10',
-        text: '恢复',
+        textKey: 'runningPanel.restore',
       };
     default:
       return {
         icon: AlertCircle,
         color: 'text-gray-500',
         bgColor: 'bg-gray-500/10',
-        text: type,
+        textKey: type,
       };
   }
 }
@@ -164,6 +165,7 @@ function TaskItem({
   onViewDetails,
   isCancelling,
 }: TaskItemProps) {
+  const t = useTranslations('backup');
   const typeConfig = getTaskTypeConfig(task.type);
   const TypeIcon = typeConfig.icon;
 
@@ -193,7 +195,7 @@ function TaskItem({
                 {task.planName}
               </h4>
               <Badge variant="outline" className="flex-shrink-0">
-                {typeConfig.text}
+                {t(typeConfig.textKey)}
               </Badge>
             </div>
             
@@ -211,7 +213,7 @@ function TaskItem({
                       <ChevronRight className="h-4 w-4" />
                     </Button>
                   </TooltipTrigger>
-                  <TooltipContent>查看详情</TooltipContent>
+                  <TooltipContent>{t('runningPanel.viewDetails')}</TooltipContent>
                 </Tooltip>
               </TooltipProvider>
 
@@ -232,7 +234,7 @@ function TaskItem({
                       )}
                     </Button>
                   </TooltipTrigger>
-                  <TooltipContent>取消任务</TooltipContent>
+                  <TooltipContent>{t('runningPanel.cancelTask')}</TooltipContent>
                 </Tooltip>
               </TooltipProvider>
             </div>
@@ -264,11 +266,12 @@ function TaskItem({
  * 空状态组件
  */
 function EmptyState() {
+  const t = useTranslations('backup');
   return (
     <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
       <ListTodo className="h-10 w-10 mb-3 opacity-50" />
-      <p className="text-sm font-medium">没有正在执行的任务</p>
-      <p className="text-xs mt-1">所有备份和恢复任务已完成</p>
+      <p className="text-sm font-medium">{t('runningPanel.noTasks')}</p>
+      <p className="text-xs mt-1">{t('runningPanel.noTasksDesc')}</p>
     </div>
   );
 }
@@ -277,10 +280,11 @@ function EmptyState() {
  * 加载状态组件
  */
 function LoadingState() {
+  const t = useTranslations('backup');
   return (
     <div className="flex items-center justify-center py-8">
       <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      <span className="ml-2 text-sm text-muted-foreground">加载任务列表...</span>
+      <span className="ml-2 text-sm text-muted-foreground">{t('runningPanel.loading')}</span>
     </div>
   );
 }
@@ -318,6 +322,7 @@ export function RunningTasksPanel({
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
   const [taskToCancel, setTaskToCancel] = useState<RunningTask | null>(null);
   const [cancellingTaskIds, setCancellingTaskIds] = useState<Set<string>>(new Set());
+  const t = useTranslations('backup');
 
   // 打开取消确认对话框
   const handleCancelClick = useCallback((task: RunningTask) => {
@@ -371,18 +376,18 @@ export function RunningTasksPanel({
             <div className="flex items-center justify-between">
               <CardTitle className="text-base flex items-center gap-2">
                 <Loader2 className="h-4 w-4 animate-spin text-blue-500" />
-                运行中的任务
+                {t('runningPanel.title')}
               </CardTitle>
               {tasks.length > 0 && (
                 <div className="flex items-center gap-2">
                   {backupCount > 0 && (
                     <Badge variant="secondary" className="text-xs">
-                      {backupCount} 个备份
+                      {t('runningPanel.backupCount', { count: backupCount })}
                     </Badge>
                   )}
                   {restoreCount > 0 && (
                     <Badge variant="secondary" className="text-xs">
-                      {restoreCount} 个恢复
+                      {t('runningPanel.restoreCount', { count: restoreCount })}
                     </Badge>
                   )}
                 </div>
@@ -418,7 +423,7 @@ export function RunningTasksPanel({
               <div className="mt-3 pt-3 border-t">
                 <p className="text-xs text-muted-foreground flex items-center gap-1">
                   <AlertCircle className="h-3 w-3" />
-                  共 {tasks.length} 个任务正在执行，任务将按队列顺序处理
+                  {t('runningPanel.queueNote', { count: tasks.length })}
                 </p>
               </div>
             )}
@@ -430,29 +435,28 @@ export function RunningTasksPanel({
       <AlertDialog open={cancelDialogOpen} onOpenChange={handleCloseDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>确认取消任务？</AlertDialogTitle>
+            <AlertDialogTitle>{t('runningPanel.confirmCancel')}</AlertDialogTitle>
             <AlertDialogDescription>
               {taskToCancel && (
                 <>
-                  您确定要取消{taskToCancel.type === 'backup' ? '备份' : '恢复'}任务
-                  「{taskToCancel.planName}」吗？
+                  {t('runningPanel.confirmCancelDesc', { type: taskToCancel.type === 'backup' ? t('runningPanel.backup') : t('runningPanel.restore'), name: taskToCancel.planName })}
                   <br />
                   <br />
-                  当前进度：{taskToCancel.progress.toFixed(1)}%
+                  {t('runningPanel.currentProgress', { progress: taskToCancel.progress.toFixed(1) })}
                   <br />
                   <br />
-                  取消后，已处理的数据将被保留，但任务将停止执行。
+                  {t('runningPanel.cancelNote')}
                 </>
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>继续执行</AlertDialogCancel>
+            <AlertDialogCancel>{t('runningPanel.continueExecution')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleConfirmCancel}
               className="bg-red-500 hover:bg-red-600"
             >
-              确认取消
+              {t('runningPanel.confirmCancelBtn')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

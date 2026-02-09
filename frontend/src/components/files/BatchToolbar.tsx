@@ -5,6 +5,7 @@
  * 当选中多个文件时显示，提供批量操作功能
  */
 
+import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -74,6 +75,8 @@ export function BatchToolbar({
   onPaste,
   className,
 }: BatchToolbarProps) {
+  const t = useTranslations('files.batch');
+
   // 如果没有选中任何文件，不显示工具栏
   if (selectedCount === 0 && !hasClipboard) {
     return null;
@@ -94,13 +97,13 @@ export function BatchToolbar({
             id="select-all"
             checked={isAllSelected}
             onCheckedChange={onToggleSelectAll}
-            aria-label={isAllSelected ? '取消全选' : '全选'}
+            aria-label={isAllSelected ? t('deselectAll') : t('selectAll')}
           />
           <label
             htmlFor="select-all"
             className="text-sm font-medium cursor-pointer select-none"
           >
-            {isAllSelected ? '取消全选' : '全选'}
+            {isAllSelected ? t('deselectAll') : t('selectAll')}
           </label>
         </div>
 
@@ -109,7 +112,7 @@ export function BatchToolbar({
 
         {/* 选中数量 */}
         <span className="text-sm text-muted-foreground">
-          已选择 <span className="font-medium text-foreground">{selectedCount}</span> / {totalCount} 项
+          {t('selectedCount', { selected: selectedCount, total: totalCount })}
         </span>
 
         {/* 分隔线 */}
@@ -129,11 +132,11 @@ export function BatchToolbar({
                   className="gap-1.5"
                 >
                   <Download className="h-4 w-4" />
-                  <span className="hidden sm:inline">下载</span>
+                  <span className="hidden sm:inline">{t('download')}</span>
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
-                <p>批量下载（打包为 ZIP）</p>
+                <p>{t('downloadTooltip')}</p>
               </TooltipContent>
             </Tooltip>
 
@@ -148,11 +151,11 @@ export function BatchToolbar({
                   className="gap-1.5"
                 >
                   <Copy className="h-4 w-4" />
-                  <span className="hidden sm:inline">复制</span>
+                  <span className="hidden sm:inline">{t('copy')}</span>
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
-                <p>复制到剪贴板</p>
+                <p>{t('copyTooltip')}</p>
               </TooltipContent>
             </Tooltip>
 
@@ -167,11 +170,11 @@ export function BatchToolbar({
                   className="gap-1.5"
                 >
                   <Scissors className="h-4 w-4" />
-                  <span className="hidden sm:inline">剪切</span>
+                  <span className="hidden sm:inline">{t('cut')}</span>
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
-                <p>剪切到剪贴板</p>
+                <p>{t('cutTooltip')}</p>
               </TooltipContent>
             </Tooltip>
 
@@ -186,11 +189,11 @@ export function BatchToolbar({
                   className="gap-1.5"
                 >
                   <Share2 className="h-4 w-4" />
-                  <span className="hidden sm:inline">分享</span>
+                  <span className="hidden sm:inline">{t('share')}</span>
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
-                <p>{selectedCount > 1 ? '暂不支持批量分享' : '分享文件'}</p>
+                <p>{selectedCount > 1 ? t('shareBatchUnsupported') : t('shareTooltip')}</p>
               </TooltipContent>
             </Tooltip>
 
@@ -205,11 +208,11 @@ export function BatchToolbar({
                   className="gap-1.5 text-destructive hover:text-destructive hover:bg-destructive/10"
                 >
                   <Trash2 className="h-4 w-4" />
-                  <span className="hidden sm:inline">删除</span>
+                  <span className="hidden sm:inline">{t('delete')}</span>
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
-                <p>移动到回收站</p>
+                <p>{t('deleteTooltip')}</p>
               </TooltipContent>
             </Tooltip>
           </div>
@@ -230,12 +233,12 @@ export function BatchToolbar({
                 >
                   <FolderInput className="h-4 w-4" />
                   <span className="hidden sm:inline">
-                    粘贴{clipboardOperation === 'cut' ? '（移动）' : ''}
+                    {clipboardOperation === 'cut' ? t('pasteCut') : t('paste')}
                   </span>
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
-                <p>粘贴到当前目录{clipboardOperation === 'cut' ? '（移动文件）' : '（复制文件）'}</p>
+                <p>{clipboardOperation === 'cut' ? t('pasteTooltipCut') : t('pasteTooltipCopy')}</p>
               </TooltipContent>
             </Tooltip>
           </>
@@ -254,11 +257,11 @@ export function BatchToolbar({
                   className="gap-1.5"
                 >
                   <X className="h-4 w-4" />
-                  <span className="hidden sm:inline">取消</span>
+                  <span className="hidden sm:inline">{t('cancel')}</span>
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
-                <p>清除选择</p>
+                <p>{t('cancelTooltip')}</p>
               </TooltipContent>
             </Tooltip>
           </>

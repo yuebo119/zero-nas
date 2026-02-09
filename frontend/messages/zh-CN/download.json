@@ -1,0 +1,82 @@
+{
+  "title": "下载中心",
+  "actions": {
+    "newDownload": "新建下载",
+    "selectAll": "全选",
+    "deselectAll": "取消全选",
+    "pause": "暂停",
+    "resume": "继续",
+    "delete": "删除"
+  },
+  "tabs": {
+    "all": "全部",
+    "downloading": "下载中",
+    "paused": "已暂停",
+    "completed": "已完成",
+    "failed": "失败"
+  },
+  "selected": "已选 {count} 项",
+  "batchDelete": {
+    "title": "批量删除下载任务",
+    "description": "确定要删除选中的 {count} 个下载任务吗？",
+    "taskOnly": "仅删除任务",
+    "taskAndFile": "删除任务和文件"
+  },
+  "stats": {
+    "downloading": "下载中",
+    "completed": "已完成",
+    "paused": "已暂停",
+    "currentSpeed": "当前速度",
+    "totalDownloaded": "总下载量",
+    "totalTasks": "任务总数"
+  },
+  "taskList": {
+    "empty": "暂无下载任务",
+    "emptyHint": "点击\"新建下载\"开始添加任务",
+    "pauseDownload": "暂停下载",
+    "resumeDownload": "继续下载",
+    "retryDownload": "重试下载",
+    "cancelDownload": "取消下载",
+    "copyLink": "复制下载链接",
+    "copied": "已复制",
+    "deleteTask": "删除任务",
+    "deleteTitle": "删除下载任务",
+    "deleteDescription": "确定要删除 \"{name}\" 吗？",
+    "taskOnly": "仅删除任务",
+    "taskAndFile": "删除任务和文件"
+  },
+  "status": {
+    "downloading": "下载中",
+    "paused": "已暂停",
+    "completed": "已完成",
+    "failed": "失败",
+    "cancelled": "已取消",
+    "pending": "等待中"
+  },
+  "time": {
+    "seconds": "{count}秒",
+    "minutes": "{count}分钟",
+    "hoursMinutes": "{hours}小时{minutes}分",
+    "days": "{count}天"
+  },
+  "newDownload": {
+    "title": "新建下载任务",
+    "description": "输入下载链接，选择保存位置开始下载",
+    "url": "下载链接",
+    "urlPlaceholder": "https://example.com/file.zip",
+    "urlHint": "支持 HTTP/HTTPS 直链下载",
+    "fileName": "文件名",
+    "fileNamePlaceholder": "自动从链接获取",
+    "savePath": "保存目录",
+    "selectDirectory": "选择目录",
+    "creating": "创建中...",
+    "startDownload": "开始下载"
+  },
+  "directorySelector": {
+    "title": "选择下载目录",
+    "description": "选择文件下载后的保存位置",
+    "noSubfolders": "此目录下没有子文件夹",
+    "selectCurrent": "可以直接选择当前目录",
+    "selectThis": "选择此目录"
+  }
+}

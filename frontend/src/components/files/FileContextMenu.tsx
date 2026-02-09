@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
 import {
   Download,
@@ -113,6 +114,7 @@ export function FileContextMenu({
   onShare,
   onViewDetails,
 }: FileContextMenuProps) {
+  const t = useTranslations('files.contextMenu');
   const menuRef = useRef<HTMLDivElement>(null);
 
   // 点击外部关闭菜单
@@ -182,7 +184,7 @@ export function FileContextMenu({
       {isSingleSelection && (
         <MenuItem
           icon={FolderOpen}
-          label={isFolder ? '打开文件夹' : '打开'}
+          label={isFolder ? t('openFolder') : t('open')}
           onClick={onOpen}
           shortcut="Enter"
         />
@@ -192,7 +194,7 @@ export function FileContextMenu({
       {hasSelection && !isFolder && (
         <MenuItem
           icon={Download}
-          label={selectedCount > 1 ? `下载 ${selectedCount} 个文件` : '下载'}
+          label={selectedCount > 1 ? t('downloadCount', { count: selectedCount }) : t('download')}
           onClick={onDownload}
         />
       )}
@@ -203,7 +205,7 @@ export function FileContextMenu({
       {isSingleSelection && (
         <MenuItem
           icon={Pencil}
-          label="重命名"
+          label={t('rename')}
           onClick={onRename}
           shortcut="F2"
         />
@@ -213,7 +215,7 @@ export function FileContextMenu({
       {hasSelection && (
         <MenuItem
           icon={Copy}
-          label={selectedCount > 1 ? `复制 ${selectedCount} 项` : '复制'}
+          label={selectedCount > 1 ? t('copyCount', { count: selectedCount }) : t('copy')}
           onClick={onCopy}
           shortcut="Ctrl+C"
         />
@@ -223,7 +225,7 @@ export function FileContextMenu({
       {hasSelection && (
         <MenuItem
           icon={Scissors}
-          label={selectedCount > 1 ? `剪切 ${selectedCount} 项` : '剪切'}
+          label={selectedCount > 1 ? t('cutCount', { count: selectedCount }) : t('cut')}
           onClick={onCut}
           shortcut="Ctrl+X"
         />
@@ -232,7 +234,7 @@ export function FileContextMenu({
       {/* 粘贴 */}
       <MenuItem
         icon={Clipboard}
-        label="粘贴"
+        label={t('paste')}
         onClick={onPaste}
         disabled={!hasClipboard}
         shortcut="Ctrl+V"
@@ -242,12 +244,12 @@ export function FileContextMenu({
 
       {/* 分享 */}
       {isSingleSelection && !isFolder && (
-        <MenuItem icon={Share2} label="分享" onClick={onShare} />
+        <MenuItem icon={Share2} label={t('share')} onClick={onShare} />
       )}
 
       {/* 查看详情 */}
       {isSingleSelection && (
-        <MenuItem icon={Info} label="详情" onClick={onViewDetails} />
+        <MenuItem icon={Info} label={t('viewDetails')} onClick={onViewDetails} />
       )}
 
       {(isSingleSelection || hasSelection) && <MenuDivider />}
@@ -256,7 +258,7 @@ export function FileContextMenu({
       {hasSelection && (
         <MenuItem
           icon={Trash2}
-          label={selectedCount > 1 ? `删除 ${selectedCount} 项` : '删除'}
+          label={selectedCount > 1 ? t('deleteCount', { count: selectedCount }) : t('delete')}
           onClick={onDelete}
           danger
           shortcut="Delete"

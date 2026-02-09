@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter, usePathname } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { useRouter, usePathname } from "@/i18n/navigation";
 import { useAuthStore } from "@/stores/authStore";
 import { useAuth } from "@/hooks/useAuth";
 import { ROUTES } from "@/lib/constants";
@@ -24,6 +25,8 @@ interface AuthGuardProps {
  * 默认加载组件 - 轻量级骨架屏
  */
 function DefaultLoading() {
+  const t = useTranslations('common.authGuard');
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-background">
       <div className="flex flex-col items-center gap-3">
@@ -31,7 +34,7 @@ function DefaultLoading() {
           <div className="w-10 h-10 border-3 border-primary/20 rounded-full" />
           <div className="absolute top-0 left-0 w-10 h-10 border-3 border-primary border-t-transparent rounded-full animate-spin" />
         </div>
-        <p className="text-sm text-muted-foreground">加载中...</p>
+        <p className="text-sm text-muted-foreground">{t('loading')}</p>
       </div>
     </div>
   );
@@ -41,6 +44,7 @@ function DefaultLoading() {
  * 默认无权限组件
  */
 function DefaultUnauthorized() {
+  const t = useTranslations('common.authGuard');
   const router = useRouter();
   
   return (
@@ -65,9 +69,9 @@ function DefaultUnauthorized() {
         
         {/* 标题和描述 */}
         <div className="space-y-2">
-          <h2 className="text-xl font-semibold">访问受限</h2>
+          <h2 className="text-xl font-semibold">{t('accessDenied')}</h2>
           <p className="text-muted-foreground">
-            您没有权限访问此页面。请联系管理员获取相应权限。
+            {t('accessDeniedDesc')}
           </p>
         </div>
         
@@ -77,13 +81,13 @@ function DefaultUnauthorized() {
             onClick={() => router.back()}
             className="px-4 py-2 text-sm border border-input rounded-md hover:bg-accent transition-colors"
           >
-            返回上一页
+            {t('goBack')}
           </button>
           <button
             onClick={() => router.push(ROUTES.DASHBOARD)}
             className="px-4 py-2 text-sm bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors"
           >
-            返回首页
+            {t('goHome')}
           </button>
         </div>
       </div>

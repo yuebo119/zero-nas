@@ -7,6 +7,7 @@ import {
   Cpu, Download, Play, RefreshCw, RotateCcw, Zap, Sparkles,
   UserPlus
 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -39,23 +40,23 @@ export interface AIStatusCardProps {
 }
 
 /**
- * 模型名称映射表
- * 将英文模型名称映射为中文显示名称
+ * 模型名称翻译键映射表
+ * 将英文模型名称映射为翻译键
  * 支持 PascalCase 和 camelCase 两种键名格式
  */
-const MODEL_NAME_MAP: Record<string, string> = {
+const MODEL_NAME_KEY_MAP: Record<string, string> = {
   // PascalCase（后端 Dictionary 键名）
-  FaceDetection: '人脸检测',
-  FaceRecognition: '人脸识别',
-  ClipImage: '图像编码',
-  ClipText: '文本编码',
-  SemanticSearch: '语义搜索',
+  FaceDetection: 'model.faceDetection',
+  FaceRecognition: 'model.faceRecognition',
+  ClipImage: 'model.clipImage',
+  ClipText: 'model.clipText',
+  SemanticSearch: 'search.aiSemanticSearch',
   // camelCase（兼容）
-  faceDetection: '人脸检测',
-  faceRecognition: '人脸识别',
-  clipImage: '图像编码',
-  clipText: '文本编码',
-  semanticSearch: '语义搜索',
+  faceDetection: 'model.faceDetection',
+  faceRecognition: 'model.faceRecognition',
+  clipImage: 'model.clipImage',
+  clipText: 'model.clipText',
+  semanticSearch: 'search.aiSemanticSearch',
 };
 
 /**
@@ -63,20 +64,20 @@ const MODEL_NAME_MAP: Record<string, string> = {
  */
 interface StatItem {
   key: keyof Pick<AIProcessingStatus, 'totalPhotos' | 'identifiedPersons' | 'detectedFaces' | 'pendingPhotos'>;
-  label: string;
+  labelKey: string;
   icon: typeof Image;
   colorClass: string;
   bgClass: string;
 }
 
 /**
- * 统计项配置列表
+ * 统计项配置列表（使用翻译键）
  */
 const STAT_ITEMS: StatItem[] = [
-  { key: 'totalPhotos', label: '总照片', icon: Image, colorClass: 'text-blue-500', bgClass: 'bg-blue-500/10' },
-  { key: 'identifiedPersons', label: '识别人物', icon: Users, colorClass: 'text-green-500', bgClass: 'bg-green-500/10' },
-  { key: 'detectedFaces', label: '检测人脸', icon: CheckCircle, colorClass: 'text-purple-500', bgClass: 'bg-purple-500/10' },
-  { key: 'pendingPhotos', label: '待处理', icon: Clock, colorClass: 'text-orange-500', bgClass: 'bg-orange-500/10' },
+  { key: 'totalPhotos', labelKey: 'statusCard.totalPhotos', icon: Image, colorClass: 'text-blue-500', bgClass: 'bg-blue-500/10' },
+  { key: 'identifiedPersons', labelKey: 'statusCard.identifiedPersons', icon: Users, colorClass: 'text-green-500', bgClass: 'bg-green-500/10' },
+  { key: 'detectedFaces', labelKey: 'statusCard.detectedFacesLabel', icon: CheckCircle, colorClass: 'text-purple-500', bgClass: 'bg-purple-500/10' },
+  { key: 'pendingPhotos', labelKey: 'statusCard.pendingPhotos', icon: Clock, colorClass: 'text-orange-500', bgClass: 'bg-orange-500/10' },
 ];
 
 /**
@@ -132,6 +133,8 @@ export function AIStatusCard({
   // 批量处理照片的 mutation
   const processBatch = useProcessBatch();
   
+  const t = useTranslations('ai');
+  
   // 新人物通知状态
   const [newPersonNotification, setNewPersonNotification] = useState<string | null>(null);
   
@@ -162,7 +165,7 @@ export function AIStatusCard({
   // 监听新人物通知
   useEffect(() => {
     if (realtimeProgress?.newPersonIds && realtimeProgress.newPersonIds.length > 0) {
-      setNewPersonNotification(`发现 ${realtimeProgress.newPersonIds.length} 个新人物！`);
+      setNewPersonNotification(t('statusCard.newPersons', { count: realtimeProgress.newPersonIds.length }));
       const timer = setTimeout(() => setNewPersonNotification(null), 3000);
       return () => clearTimeout(timer);
     }
@@ -175,25 +178,25 @@ export function AIStatusCard({
       if (result.success) {
         toast.success(result.message);
       } else {
-        toast.error(result.message || '启动 AI 失败');
+        toast.error(result.message || t('messages.startAIFailed'));
       }
     } catch (error) {
       console.error('启动 AI 失败:', error);
-      toast.error('启动 AI 失败，请重试');
+      toast.error(t('messages.startAIRetry'));
     }
   };
 
   // 处理重置照片 AI 状态并自动触发重新处理
   const handleResetPhotosAI = async () => {
     try {
-      toast.info('正在重置 AI 处理状态...');
+      toast.info(t('messages.resetAIStatus'));
       const result = await resetPhotosAI.mutateAsync();
       
       if (result.success) {
         toast.success(result.message);
         // 重置成功后自动触发批量处理
         if (result.data?.resetCount && result.data.resetCount > 0) {
-          toast.info('正在启动 AI 处理...');
+          toast.info(t('messages.startingAI'));
           // 延迟一下再触发处理，确保状态已更新
           setTimeout(async () => {
             try {
@@ -204,18 +207,18 @@ export function AIStatusCard({
               }
             } catch (processError) {
               console.error('[AIStatusCard] 自动处理失败:', processError);
-              toast.error('自动处理失败，请手动点击处理按钮');
+              toast.error(t('messages.autoProcessFailed'));
             }
           }, 500);
         } else {
-          toast.warning('没有需要重置的照片');
+          toast.warning(t('messages.noPhotosToReset'));
         }
       } else {
-        toast.error(result.message || '重置失败');
+        toast.error(result.message || t('messages.resetFailed'));
       }
     } catch (error) {
       console.error('[AIStatusCard] 重置异常:', error);
-      toast.error('重置失败，请重试');
+      toast.error(t('messages.resetRetry'));
     }
   };
 
@@ -229,13 +232,13 @@ export function AIStatusCard({
     try {
       const result = await processBatch.mutateAsync(50);
       if (result.success) {
-        toast.success('AI 处理已启动，请稍候...');
+        toast.success(t('messages.aiProcessStarted'));
       } else {
-        toast.error(result.message || '处理失败');
+        toast.error(result.message || t('messages.processFailed'));
       }
     } catch (error) {
       console.error('处理失败:', error);
-      toast.error('处理失败，请重试');
+      toast.error(t('messages.processFailed'));
     }
   };
 
@@ -255,7 +258,7 @@ export function AIStatusCard({
               <Brain className="w-4 h-4 text-primary" />
             )}
             <span className="text-sm font-medium">
-              {isProcessing ? '处理中...' : 'AI 就绪'}
+              {isProcessing ? t('status.processing') : t('status.ready')}
             </span>
           </div>
           <span className="text-sm font-bold text-primary">{progressPercent}%</span>
@@ -263,7 +266,7 @@ export function AIStatusCard({
         <Progress value={progressPercent} className="h-1.5" />
         {realtimeProgress?.photoName && (
           <p className="text-xs text-muted-foreground mt-2 truncate">
-            正在处理: {realtimeProgress.photoName}
+            {t('statusCard.processingCurrent', { name: realtimeProgress.photoName })}
           </p>
         )}
       </motion.div>
@@ -296,11 +299,11 @@ export function AIStatusCard({
           </motion.div>
           <div>
             <h3 className="font-semibold flex items-center gap-2">
-              AI 处理状态
+              {t('statusCard.title')}
               {isProcessing && (
                 <Badge variant="secondary" className="text-xs animate-pulse">
                   <Sparkles className="w-3 h-3 mr-1" />
-                  处理中
+                  {t('status.processing')}
                 </Badge>
               )}
             </h3>
@@ -308,12 +311,12 @@ export function AIStatusCard({
               {isProcessing ? (
                 <span className="text-primary">
                   {realtimeProgress?.photoName 
-                    ? `正在处理: ${realtimeProgress.photoName}`
-                    : '正在处理中...'
+                    ? t('statusCard.processingCurrent', { name: realtimeProgress.photoName })
+                    : t('statusCard.processingGeneral')
                   }
                 </span>
               ) : (
-                '空闲'
+                t('status.idle')
               )}
             </p>
           </div>
@@ -338,7 +341,7 @@ export function AIStatusCard({
       {/* 处理进度 */}
       <div className="mb-6">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-sm text-muted-foreground">处理进度</span>
+          <span className="text-sm text-muted-foreground">{t('statusCard.processingProgress')}</span>
           <motion.span 
             className="text-sm font-medium"
             key={progressPercent}
@@ -374,11 +377,11 @@ export function AIStatusCard({
         {/* 进度详情 */}
         <div className="flex items-center justify-between mt-2">
           <p className="text-xs text-muted-foreground">
-            已处理 {realtimeProgress?.processedCount ?? status.processedPhotos} / {realtimeProgress?.totalCount ?? status.totalPhotos} 张照片
+            {t('statusCard.processedCount', { processed: realtimeProgress?.processedCount ?? status.processedPhotos, total: realtimeProgress?.totalCount ?? status.totalPhotos })}
           </p>
           {realtimeProgress?.detectedFaces !== undefined && realtimeProgress.detectedFaces > 0 && (
             <p className="text-xs text-green-600">
-              检测到 {realtimeProgress.detectedFaces} 张人脸
+              {t('statusCard.detectedFaces', { count: realtimeProgress.detectedFaces })}
             </p>
           )}
         </div>
@@ -389,14 +392,14 @@ export function AIStatusCard({
           {status.pendingPhotos === 0 && status.processedPhotos > 0 && (
             <div className="flex items-center justify-center gap-2 text-green-600 text-sm">
               <CheckCircle className="w-4 h-4" />
-              所有照片已处理完成
+              {t('statusCard.allProcessed')}
             </div>
           )}
           
           {status.totalPhotos > 0 && status.detectedFaces === 0 && status.identifiedPersons === 0 && status.processedPhotos > 0 && status.pendingPhotos === 0 && (
             <div className="flex items-center justify-center gap-2 text-yellow-600 text-sm">
               <AlertCircle className="w-4 h-4" />
-              未检测到人脸，可能需要重新处理
+              {t('statusCard.noFacesDetected')}
             </div>
           )}
           
@@ -415,8 +418,8 @@ export function AIStatusCard({
                 <Zap className="w-4 h-4 mr-1" />
               )}
               {processBatch.isPending || isProcessing 
-                ? '处理中...' 
-                : `立即处理 (${Math.min(status.pendingPhotos, 50)} 张)`
+                ? t('status.processing') 
+                : t('statusCard.processNow', { count: Math.min(status.pendingPhotos, 50) })
               }
             </Button>
           )}
@@ -438,7 +441,7 @@ export function AIStatusCard({
               ) : (
                 <RotateCcw className="w-4 h-4 mr-1" />
               )}
-              重置并重新处理
+              {t('statusCard.resetAndReprocess')}
             </Button>
           )}
         </div>
@@ -447,7 +450,7 @@ export function AIStatusCard({
       {/* 统计数据 */}
       {variant === 'detailed' && (
         <div className="grid grid-cols-2 gap-4 mb-6">
-          {STAT_ITEMS.map(({ key, label, icon: Icon, colorClass, bgClass }) => (
+          {STAT_ITEMS.map(({ key, labelKey, icon: Icon, colorClass, bgClass }) => (
             <motion.div 
               key={key}
               className="flex items-center gap-3 p-3 rounded-lg bg-muted/50"
@@ -466,7 +469,7 @@ export function AIStatusCard({
                 >
                   {status[key]}
                 </motion.p>
-                <p className="text-xs text-muted-foreground">{label}</p>
+                <p className="text-xs text-muted-foreground">{t(labelKey)}</p>
               </div>
             </motion.div>
           ))}
@@ -478,10 +481,10 @@ export function AIStatusCard({
         <div className="pt-4 border-t">
           <div className="flex items-center gap-2 mb-3">
             <Cpu className="w-4 h-4 text-muted-foreground" />
-            <h4 className="text-sm font-medium">AI 模型状态</h4>
+            <h4 className="text-sm font-medium">{t('statusCard.modelStatus')}</h4>
             {allModelsLoaded && (
               <Badge variant="outline" className="text-xs text-green-600 border-green-200">
-                全部就绪
+                {t('status.allReady')}
               </Badge>
             )}
           </div>
@@ -493,11 +496,11 @@ export function AIStatusCard({
                 {modelEntries.map(([name]) => (
                   <div key={name} className="flex items-center justify-between py-1">
                     <span className="text-sm text-muted-foreground">
-                      {MODEL_NAME_MAP[name] || name}
+                      {MODEL_NAME_KEY_MAP[name] ? t(MODEL_NAME_KEY_MAP[name]) : name}
                     </span>
                     <span className="flex items-center text-xs text-green-500 bg-green-500/10 px-2 py-0.5 rounded-full">
                       <CheckCircle className="w-3 h-3 mr-1" />
-                      已加载
+                      {t('status.loaded')}
                     </span>
                   </div>
                 ))}
@@ -516,7 +519,7 @@ export function AIStatusCard({
                   ) : (
                     <RefreshCw className="w-4 h-4 mr-1" />
                   )}
-                  重新加载模型
+                  {t('statusCard.reloadModels')}
                 </Button>
               </div>
             </>
@@ -526,17 +529,17 @@ export function AIStatusCard({
                 {modelEntries.map(([name, loaded]) => (
                   <div key={name} className="flex items-center justify-between py-1">
                     <span className="text-sm text-muted-foreground">
-                      {MODEL_NAME_MAP[name] || name}
+                      {MODEL_NAME_KEY_MAP[name] ? t(MODEL_NAME_KEY_MAP[name]) : name}
                     </span>
                     {loaded ? (
                       <span className="flex items-center text-xs text-green-500 bg-green-500/10 px-2 py-0.5 rounded-full">
                         <CheckCircle className="w-3 h-3 mr-1" />
-                        已加载
+                        {t('status.loaded')}
                       </span>
                     ) : (
                       <span className="flex items-center text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-full">
                         <AlertCircle className="w-3 h-3 mr-1" />
-                        未加载
+                        {t('status.notLoaded')}
                       </span>
                     )}
                   </div>
@@ -556,12 +559,12 @@ export function AIStatusCard({
                   ) : (
                     <Play className="w-4 h-4 mr-1" />
                   )}
-                  启动 AI
+                  {t('statusCard.startAI')}
                 </Button>
                 {onDownloadModels && (
                   <Button size="sm" variant="outline" className="w-full" onClick={onDownloadModels}>
                     <Download className="w-4 h-4 mr-1" />
-                    下载缺失的模型
+                    {t('statusCard.downloadMissing')}
                   </Button>
                 )}
               </div>
@@ -569,12 +572,12 @@ export function AIStatusCard({
           ) : (
             <div className="text-center py-4 text-sm text-muted-foreground">
               <AlertCircle className="w-8 h-8 mx-auto mb-2 text-yellow-500" />
-              <p>AI 模型未加载</p>
-              <p className="text-xs mt-1 mb-3">请下载模型文件以启用 AI 功能</p>
+              <p>{t('statusCard.modelsNotLoaded')}</p>
+              <p className="text-xs mt-1 mb-3">{t('statusCard.modelsNotLoadedDesc')}</p>
               {onDownloadModels && (
                 <Button size="sm" onClick={onDownloadModels}>
                   <Download className="w-4 h-4 mr-1" />
-                  下载模型
+                  {t('statusCard.downloadModels')}
                 </Button>
               )}
             </div>

@@ -70,14 +70,24 @@ public record AuditLogResponse(
 /// </summary>
 public record GetAuditLogsRequest(
     /// <summary>
-    /// 用户 ID 筛选
+    /// 用户 ID 筛选（操作者）
     /// </summary>
     string? UserId = null,
+    
+    /// <summary>
+    /// 目标用户 ID 筛选（被操作者）
+    /// </summary>
+    string? TargetUserId = null,
     
     /// <summary>
     /// 操作类型筛选
     /// </summary>
     string? Action = null,
+    
+    /// <summary>
+    /// 操作类型分类筛选（如：权限管理、配额管理）
+    /// </summary>
+    string? ActionCategory = null,
     
     /// <summary>
     /// 实体类型筛选
@@ -98,6 +108,11 @@ public record GetAuditLogsRequest(
     /// 搜索关键词（搜索详情）
     /// </summary>
     string? Search = null,
+    
+    /// <summary>
+    /// 操作结果筛选（success, failure, partial）
+    /// </summary>
+    string? Result = null,
     
     /// <summary>
     /// 页码

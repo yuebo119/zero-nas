@@ -1,0 +1,92 @@
+{
+  "title": "审计日志",
+  "description": "查看和管理系统操作日志",
+  "actions": {
+    "exportCsv": "导出 CSV",
+    "exportSuccess": "导出成功",
+    "exportSuccessDesc": "审计日志已导出为 CSV 文件",
+    "exportFailed": "导出失败",
+    "exportFailedDesc": "请稍后重试"
+  },
+  "list": {
+    "title": "日志列表",
+    "description": "查看所有用户操作的审计日志"
+  },
+  "cleanup": {
+    "title": "日志清理设置",
+    "description": "配置审计日志的自动清理策略",
+    "autoCleanup": "自动清理",
+    "autoCleanupDesc": "每天凌晨 3 点自动清理过期日志",
+    "retentionDays": "保留天数",
+    "retentionDaysHint": "超过此天数的日志将被自动清理",
+    "retentionMinError": "保留天数至少为 1 天",
+    "lastCleanup": "上次清理",
+    "lastCleanupTime": "时间: {time}",
+    "lastCleanupCount": "删除: {count} 条日志",
+    "executeCleanup": "立即清理",
+    "confirmCleanup": "确认清理日志？",
+    "confirmCleanupDesc": "此操作将删除 {days} 天前的所有审计日志，此操作不可撤销。",
+    "confirmAction": "确认清理",
+    "cleanupSuccess": "清理完成",
+    "cleanupSuccessDesc": "已删除 {count} 条日志",
+    "cleanupFailed": "清理失败",
+    "cleanupFailedDesc": "请稍后重试",
+    "settingsUpdated": "设置已更新",
+    "settingsUpdateFailed": "更新设置失败",
+    "retentionUpdated": "保留天数已更新"
+  },
+  "details": {
+    "title": "审计日志详情",
+    "logId": "日志 ID: {id}",
+    "actionType": "操作类型",
+    "actionResult": "操作结果",
+    "actionTime": "操作时间",
+    "actionUser": "操作用户",
+    "unknownUser": "未知用户",
+    "userId": "用户 ID: {id}",
+    "username": "用户名: {name}",
+    "targetObject": "操作对象",
+    "objectType": "对象类型",
+    "objectId": "对象 ID",
+    "clientInfo": "客户端信息",
+    "ipAddress": "IP 地址",
+    "userAgent": "User-Agent",
+    "operationDetails": "操作详情"
+  },
+  "filters": {
+    "searchPlaceholder": "搜索日志详情...",
+    "search": "搜索",
+    "actionType": "操作类型",
+    "allActions": "全部操作",
+    "entityType": "对象类型",
+    "allTypes": "全部类型",
+    "startDate": "开始日期",
+    "endDate": "结束日期",
+    "selectDate": "选择日期",
+    "clearFilters": "清除筛选"
+  },
+  "table": {
+    "time": "时间",
+    "user": "用户",
+    "action": "操作",
+    "entityType": "对象类型",
+    "ipAddress": "IP 地址",
+    "result": "结果",
+    "operations": "操作",
+    "loading": "加载中...",
+    "noData": "暂无审计日志",
+    "totalRecords": "共 {total} 条记录，第 {page} / {totalPages} 页",
+    "previousPage": "上一页",
+    "nextPage": "下一页"
+  },
+  "stats": {
+    "totalLogs": "总日志数",
+    "totalLogsDesc": "所有审计日志",
+    "todayLogs": "今日日志",
+    "todayLogsDesc": "今天产生的日志",
+    "weekLogs": "本周日志",
+    "weekLogsDesc": "本周产生的日志",
+    "actionTypes": "操作类型",
+    "actionTypesDesc": "不同的操作类型"
+  }
+}

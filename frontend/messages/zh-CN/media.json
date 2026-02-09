@@ -1,0 +1,110 @@
+{
+  "title": "媒体中心",
+  "tabs": {
+    "photos": "照片",
+    "videos": "视频",
+    "albums": "相册"
+  },
+  "searchPlaceholder": "搜索照片、视频...",
+  "groupBy": {
+    "title": "分组方式",
+    "none": "不分组",
+    "date": "按日期分组",
+    "folder": "按文件夹分组"
+  },
+  "scan": {
+    "title": "扫描媒体文件",
+    "button": "扫描媒体文件",
+    "dialogTitle": "媒体文件扫描",
+    "dialogDescription": "扫描媒体目录中的照片和视频文件，提取元数据信息。",
+    "starting": "正在启动扫描...",
+    "preparing": "准备扫描...",
+    "scanning": "正在扫描媒体文件...",
+    "completed": "扫描完成",
+    "failed": "扫描失败",
+    "ready": "准备扫描",
+    "inProgress": "扫描中...",
+    "rescan": "重新扫描",
+    "done": "完成",
+    "close": "关闭",
+    "files": "{processed} / {total} 文件",
+    "estimatedTime": "预计剩余时间: {time}",
+    "calculating": "计算中...",
+    "almostDone": "即将完成",
+    "seconds": "约 {count} 秒",
+    "minutes": "约 {count} 分钟",
+    "completeSummary": "扫描完成！共发现 {photos} 张照片和 {videos} 个视频。",
+    "errorCount": "{count} 个文件处理出错",
+    "moreErrors": "... 还有 {count} 个错误"
+  },
+  "directorySettings": "目录设置",
+  "items": "{count} 项",
+  "empty": {
+    "photos": {
+      "title": "暂无照片",
+      "description": "请确保媒体目录中包含照片文件，或尝试重新扫描"
+    },
+    "videos": {
+      "title": "暂无视频",
+      "description": "请确保媒体目录中包含视频文件，或尝试重新扫描"
+    },
+    "manageDirectories": "管理媒体目录"
+  },
+  "albums": {
+    "comingSoon": "相册功能开发中",
+    "stayTuned": "敬请期待"
+  },
+  "setup": {
+    "title": "配置媒体目录",
+    "manageTitle": "管理媒体目录",
+    "description": "在开始使用媒体中心之前，请先配置媒体文件存储目录。系统将扫描这些目录中的照片和视频。",
+    "manageDescription": "管理媒体中心的扫描目录。您可以添加多个目录，并分别配置照片和视频目录。",
+    "configureButton": "配置媒体目录",
+    "configuredDirs": "已配置的目录",
+    "noDirsAlert": "尚未配置任何媒体目录。请添加至少一个目录以开始使用媒体中心。",
+    "addNewDir": "添加新目录",
+    "addMediaDir": "添加媒体目录",
+    "dirPath": "目录路径",
+    "dirPathPlaceholder": "点击浏览按钮选择目录...",
+    "browse": "浏览",
+    "validate": "验证",
+    "mediaType": "媒体类型",
+    "typeAll": "所有媒体",
+    "typeAllDesc": "照片和视频",
+    "typePhotos": "仅照片",
+    "typePhotosDesc": "仅扫描图片文件",
+    "typeVideos": "仅视频",
+    "typeVideosDesc": "仅扫描视频文件",
+    "validationSuccess": "路径验证通过！该目录存在且可访问。",
+    "validationEmptyPath": "请输入目录路径",
+    "validationInvalid": "路径无效或不可访问",
+    "validationFailed": "验证失败，请检查路径是否正确",
+    "addFailed": "添加失败，请重试",
+    "adding": "添加中...",
+    "validateAndAdd": "验证并添加",
+    "addDirectory": "添加目录",
+    "wizardHint": "首次使用媒体中心需要配置至少一个媒体目录。配置完成后，系统将自动扫描目录中的媒体文件。",
+    "pleaseAddDir": "请先添加目录",
+    "completeSetup": "完成配置",
+    "lastScanned": "上次扫描: {date}",
+    "selectMediaDir": "选择媒体目录",
+    "selectMediaDirDesc": "浏览并选择包含照片或视频的目录"
+  },
+  "photoGrid": {
+    "noPhotos": "暂无照片",
+    "uploadHint": "上传一些照片开始使用媒体中心"
+  },
+  "videoGrid": {
+    "noVideos": "暂无视频",
+    "uploadHint": "上传一些视频开始使用媒体中心"
+  },
+  "viewer": {
+    "photoInfo": "照片信息",
+    "fileName": "文件名",
+    "dimensions": "尺寸",
+    "takenAt": "拍摄时间",
+    "location": "位置",
+    "tags": "标签"
+  },
+  "loading": "加载中..."
+}

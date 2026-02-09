@@ -71,4 +71,10 @@ public interface IUserRepository
     /// 按角色获取用户数
     /// </summary>
     Task<int> CountByRoleAsync(string role);
+
+    /// <summary>
+    /// 获取所有活跃用户
+    /// </summary>
+    /// <returns>活跃用户列表</returns>
+    Task<IEnumerable<User>> GetAllActiveUsersAsync();
 }

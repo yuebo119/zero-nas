@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo, useCallback } from "react";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,10 +23,9 @@ import {
 /**
  * 安全设置面板（管理员）
  * 提供登录保护、会话管理等安全相关设置
- * 
- * @see 需求 10.1, 10.2, 10.3, 10.4
  */
 export function SecuritySettingsPanel() {
+  const t = useTranslations('settings');
   const { data: settings, isLoading, error } = useSystemSettings();
   const updateSettings = useUpdateSystemSettings();
 
@@ -79,7 +79,6 @@ export function SecuritySettingsPanel() {
 
   // 保存安全设置
   const handleSaveSecuritySettings = useCallback(async () => {
-    // 使用验证工具函数进行验证
     const maxLoginResult = validateField('maxLoginAttempts', maxLoginAttempts);
     if (!maxLoginResult.valid) {
       toast.error(`${getSecuritySettingLabel('maxLoginAttempts')}: ${maxLoginResult.error}`);
@@ -108,11 +107,11 @@ export function SecuritySettingsPanel() {
 
     try {
       await updateSettings.mutateAsync(request);
-      toast.success("安全设置已保存");
+      toast.success(t('security.toast.saved'));
     } catch {
-      toast.error("保存失败，请重试");
+      toast.error(t('security.toast.saveFailed'));
     }
-  }, [maxLoginAttempts, lockoutDuration, sessionTimeout, validateField, updateSettings]);
+  }, [maxLoginAttempts, lockoutDuration, sessionTimeout, validateField, updateSettings, t]);
 
   if (isLoading) {
     return (
@@ -125,7 +124,7 @@ export function SecuritySettingsPanel() {
   if (error) {
     return (
       <div className="text-center py-8 text-destructive">
-        加载安全设置失败，请确保您有管理员权限
+        {t('security.loadFailed')}
       </div>
     );
   }
@@ -136,11 +135,11 @@ export function SecuritySettingsPanel() {
       <Card className="p-6">
         <div className="flex items-center gap-2 mb-4">
           <Shield className="h-5 w-5 text-primary" />
-          <h3 className="text-lg font-semibold">登录保护</h3>
+          <h3 className="text-lg font-semibold">{t('security.loginProtection.title')}</h3>
         </div>
         <div className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="maxLoginAttempts">最大登录尝试次数</Label>
+            <Label htmlFor="maxLoginAttempts">{t('security.loginProtection.maxLoginAttempts')}</Label>
             <Input
               id="maxLoginAttempts"
               type="number"
@@ -158,14 +157,14 @@ export function SecuritySettingsPanel() {
               </p>
             ) : (
               <p className="text-sm text-muted-foreground">
-                连续登录失败超过此次数后，账号将被临时锁定（{VALIDATION_RULES.maxLoginAttempts.min}-{VALIDATION_RULES.maxLoginAttempts.max}）
+                {t('security.loginProtection.maxLoginAttemptsHint', { min: VALIDATION_RULES.maxLoginAttempts.min, max: VALIDATION_RULES.maxLoginAttempts.max })}
               </p>
             )}
           </div>
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <Lock className="h-4 w-4 text-muted-foreground" />
-              <Label htmlFor="lockoutDuration">锁定时长（分钟）</Label>
+              <Label htmlFor="lockoutDuration">{t('security.loginProtection.lockoutDuration')}</Label>
             </div>
             <Input
               id="lockoutDuration"
@@ -184,7 +183,7 @@ export function SecuritySettingsPanel() {
               </p>
             ) : (
               <p className="text-sm text-muted-foreground">
-                账号被锁定后需要等待的时间（{VALIDATION_RULES.lockoutDuration.min}-{VALIDATION_RULES.lockoutDuration.max} 分钟，最长 24 小时）
+                {t('security.loginProtection.lockoutDurationHint', { min: VALIDATION_RULES.lockoutDuration.min, max: VALIDATION_RULES.lockoutDuration.max })}
               </p>
             )}
           </div>
@@ -195,11 +194,11 @@ export function SecuritySettingsPanel() {
       <Card className="p-6">
         <div className="flex items-center gap-2 mb-4">
           <Clock className="h-5 w-5 text-primary" />
-          <h3 className="text-lg font-semibold">会话管理</h3>
+          <h3 className="text-lg font-semibold">{t('security.sessionManagement.title')}</h3>
         </div>
         <div className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="sessionTimeout">会话超时时间（分钟）</Label>
+            <Label htmlFor="sessionTimeout">{t('security.sessionManagement.sessionTimeout')}</Label>
             <Input
               id="sessionTimeout"
               type="number"
@@ -217,7 +216,7 @@ export function SecuritySettingsPanel() {
               </p>
             ) : (
               <p className="text-sm text-muted-foreground">
-                用户无操作超过此时间后需要重新登录（{VALIDATION_RULES.sessionTimeout.min}-{VALIDATION_RULES.sessionTimeout.max} 分钟，最长 7 天）
+                {t('security.sessionManagement.sessionTimeoutHint', { min: VALIDATION_RULES.sessionTimeout.min, max: VALIDATION_RULES.sessionTimeout.max })}
               </p>
             )}
           </div>
@@ -230,7 +229,7 @@ export function SecuritySettingsPanel() {
           onClick={handleSaveSecuritySettings}
           disabled={updateSettings.isPending || !isFormValid}
         >
-          {updateSettings.isPending ? "保存中..." : "保存安全设置"}
+          {updateSettings.isPending ? t('security.saving') : t('security.saveButton')}
         </Button>
       </div>
     </div>

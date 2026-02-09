@@ -1,6 +1,15 @@
 'use client';
 
-import { useState } from 'react';
+/**
+ * 用户卡片组件
+ * 显示用户信息、角色标签、配额状态
+ * 支持四种角色显示和配额警告指示器
+ * 
+ * Requirements: 8.7
+ */
+
+import { useState, useMemo } from 'react';
+import { useTranslations } from 'next-intl';
 import { motion } from 'framer-motion';
 import {
   MoreHorizontal,
@@ -9,8 +18,7 @@ import {
   Lock,
   Unlock,
   Trash2,
-  User as UserIcon,
-  Shield,
+  AlertTriangle,
 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -24,8 +32,16 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { cn, formatStorageSize } from '@/lib/utils';
-import type { UserListItem } from '@/types/user';
+import { RoleBadge } from './RoleSelector';
+import type { UserListItem, UserRole } from '@/types/user';
+import { QUOTA_WARNING_THRESHOLD, QUOTA_CRITICAL_THRESHOLD } from '@/stores/quotaStore';
 
 /**
  * 用户快捷操作类型
@@ -76,13 +92,30 @@ const cardVariants = {
 };
 
 /**
+ * 获取配额状态
+ */
+function getQuotaStatus(usagePercent: number): {
+  level: 'normal' | 'warning' | 'critical';
+  labelKey: string;
+  color: string;
+} {
+  if (usagePercent >= QUOTA_CRITICAL_THRESHOLD) {
+    return { level: 'critical', labelKey: 'card.quotaWarning', color: 'text-red-500' };
+  }
+  if (usagePercent >= QUOTA_WARNING_THRESHOLD) {
+    return { level: 'warning', labelKey: 'card.quotaLow', color: 'text-yellow-500' };
+  }
+  return { level: 'normal', labelKey: 'card.quotaNormal', color: 'text-green-500' };
+}
+
+/**
  * 用户卡片组件
  * 
  * 显示头像、用户名、邮箱、角色标签、状态指示器、存储进度
  * 支持选择、悬停效果、快捷操作
  * 适配三种主题风格
  * 
- * Requirements: 1.4, 1.7, 9.1, 9.2, 9.3
+ * Requirements: 1.4, 1.7, 8.7, 9.1, 9.2, 9.3
  */
 export function UserCard({
   user,
@@ -93,7 +126,15 @@ export function UserCard({
   onQuickAction,
   className,
 }: UserCardProps) {
+  const t = useTranslations('users');
+  const tc = useTranslations('common');
   const [_isHovered, setIsHovered] = useState(false);
+
+  // 配额状态
+  const quotaStatus = useMemo(
+    () => getQuotaStatus(user.storageUsagePercent),
+    [user.storageUsagePercent]
+  );
 
   // 获取用户头像显示
   const getAvatarContent = () => {
@@ -113,16 +154,6 @@ export function UserCard({
         {initial}
       </span>
     );
-  };
-
-  // 获取角色标签样式
-  const getRoleBadgeVariant = () => {
-    return user.role === 'admin' ? 'default' : 'secondary';
-  };
-
-  // 获取角色显示文本
-  const getRoleLabel = () => {
-    return user.role === 'admin' ? '管理员' : '普通用户';
   };
 
   // 处理卡片点击
@@ -160,14 +191,37 @@ export function UserCard({
         onClick={handleCardClick}
       >
         <CardContent className="p-4">
-          {/* 顶部：复选框和操作菜单 */}
+          {/* 顶部：复选框、配额警告和操作菜单 */}
           <div className="flex items-start justify-between mb-3">
-            <div data-no-card-click>
+            <div className="flex items-center gap-2" data-no-card-click>
               <Checkbox
                 checked={isSelected}
                 onCheckedChange={handleCheckboxChange}
-                aria-label={`选择用户 ${user.username}`}
+                aria-label={t('card.selectUser', { username: user.username })}
               />
+              {/* 配额警告指示器 */}
+              {quotaStatus.level !== 'normal' && (
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <AlertTriangle
+                        className={cn(
+                          'h-4 w-4',
+                          quotaStatus.level === 'critical'
+                            ? 'text-red-500'
+                            : 'text-yellow-500'
+                        )}
+                      />
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <p>{t(quotaStatus.labelKey)}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {t('card.usedPercent', { percent: user.storageUsagePercent.toFixed(1) })}
+                      </p>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              )}
             </div>
             <div data-no-card-click>
               <DropdownMenu>
@@ -176,7 +230,7 @@ export function UserCard({
                     variant="ghost"
                     size="icon"
                     className="h-8 w-8"
-                    aria-label="更多操作"
+                    aria-label={t('card.moreActions')}
                   >
                     <MoreHorizontal className="h-4 w-4" />
                   </Button>
@@ -184,11 +238,11 @@ export function UserCard({
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem onClick={() => onQuickAction('edit')}>
                     <Edit className="mr-2 h-4 w-4" />
-                    编辑
+                    {tc('actions.edit')}
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => onQuickAction('resetPassword')}>
                     <Key className="mr-2 h-4 w-4" />
-                    重置密码
+                    {t('actions.resetPassword')}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   {!isCurrentUser && (
@@ -197,12 +251,12 @@ export function UserCard({
                         {user.isActive ? (
                           <>
                             <Lock className="mr-2 h-4 w-4" />
-                            禁用
+                            {tc('actions.disable')}
                           </>
                         ) : (
                           <>
                             <Unlock className="mr-2 h-4 w-4" />
-                            启用
+                            {tc('actions.enable')}
                           </>
                         )}
                       </DropdownMenuItem>
@@ -211,7 +265,7 @@ export function UserCard({
                         className="text-destructive focus:text-destructive"
                       >
                         <Trash2 className="mr-2 h-4 w-4" />
-                        删除
+                        {tc('actions.delete')}
                       </DropdownMenuItem>
                     </>
                   )}
@@ -240,7 +294,7 @@ export function UserCard({
               </h3>
               {isCurrentUser && (
                 <Badge variant="outline" className="text-[10px] px-1 py-0">
-                  我
+                  {t('card.me')}
                 </Badge>
               )}
             </div>
@@ -252,14 +306,8 @@ export function UserCard({
 
             {/* 角色和状态标签 */}
             <div className="flex items-center gap-2 mt-2">
-              <Badge variant={getRoleBadgeVariant()} className="text-xs">
-                {user.role === 'admin' ? (
-                  <Shield className="mr-1 h-3 w-3" />
-                ) : (
-                  <UserIcon className="mr-1 h-3 w-3" />
-                )}
-                {getRoleLabel()}
-              </Badge>
+              {/* 使用新的 RoleBadge 组件显示四种角色 */}
+              <RoleBadge role={user.role} showIcon />
               <Badge
                 variant={user.isActive ? 'default' : 'secondary'}
                 className={cn(
@@ -269,7 +317,7 @@ export function UserCard({
                     : 'bg-muted text-muted-foreground'
                 )}
               >
-                {user.isActive ? '激活' : '禁用'}
+                {user.isActive ? t('status.active') : t('status.disabled')}
               </Badge>
             </div>
           </div>
@@ -277,8 +325,8 @@ export function UserCard({
           {/* 存储使用进度 */}
           <div className="mt-4 space-y-1.5">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-muted-foreground">存储使用</span>
-              <span className="font-medium">
+              <span className="text-muted-foreground">{t('card.storageUsage')}</span>
+              <span className={cn('font-medium', quotaStatus.color)}>
                 {formatStorageSize(user.storageUsed)} / {formatStorageSize(user.storageQuota)}
               </span>
             </div>
@@ -286,8 +334,8 @@ export function UserCard({
               value={user.storageUsagePercent}
               className={cn(
                 'h-1.5',
-                user.storageUsagePercent > 90 && '[&>div]:bg-destructive',
-                user.storageUsagePercent > 75 && user.storageUsagePercent <= 90 && '[&>div]:bg-yellow-500'
+                quotaStatus.level === 'critical' && '[&>div]:bg-destructive',
+                quotaStatus.level === 'warning' && '[&>div]:bg-yellow-500'
               )}
             />
             <p className="text-[10px] text-muted-foreground text-right">
@@ -298,7 +346,7 @@ export function UserCard({
           {/* 最后登录时间 */}
           {user.lastLoginAt && (
             <p className="text-[10px] text-muted-foreground text-center mt-3">
-              最后登录: {new Date(user.lastLoginAt).toLocaleDateString('zh-CN')}
+              {t('card.lastLogin', { date: new Date(user.lastLoginAt).toLocaleDateString() })}
             </p>
           )}
         </CardContent>

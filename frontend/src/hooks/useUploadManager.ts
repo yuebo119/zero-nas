@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { api } from '@/lib/api';
 import { useUploadStore, UploadTask } from '@/stores/uploadStore';
+import { useQuotaStore } from '@/stores/quotaStore';
 import { useQueryClient } from '@tanstack/react-query';
+import { getQuotaErrorMessage } from '@/types/permission';
 
 /**
  * 分片大小（5MB）
@@ -13,10 +15,12 @@ const CHUNK_SIZE = 5 * 1024 * 1024;
 /**
  * 上传管理器 Hook
  * 负责处理文件上传逻辑，包括普通上传和分片上传
+ * 集成配额预检查功能
  */
 export function useUploadManager() {
   const queryClient = useQueryClient();
   const isProcessingRef = useRef(false);
+  const quotaStore = useQuotaStore();
   
   const {
     tasks,
@@ -42,6 +46,64 @@ export function useUploadManager() {
     setPanelOpen,
     togglePanel,
   } = useUploadStore();
+
+  /**
+   * 配额预检查
+   * 在上传前检查存储配额和单文件限制
+   */
+  const preCheckQuota = useCallback((file: File): { allowed: boolean; error?: string } => {
+    const result = quotaStore.canUpload(file.size);
+    
+    if (!result.isAllowed) {
+      const errorMessage = result.errorCode 
+        ? getQuotaErrorMessage(result.errorCode)
+        : result.errorMessage || '配额检查失败';
+      return { allowed: false, error: errorMessage };
+    }
+    
+    return { allowed: true };
+  }, [quotaStore]);
+
+  /**
+   * 批量配额预检查
+   * 检查多个文件的总大小是否超过配额
+   */
+  const preCheckBatchQuota = useCallback((files: File[]): { 
+    allowed: boolean; 
+    error?: string;
+    failedFiles?: Array<{ name: string; error: string }>;
+  } => {
+    const failedFiles: Array<{ name: string; error: string }> = [];
+    let totalSize = 0;
+    
+    // 检查每个文件的单文件限制
+    for (const file of files) {
+      const result = preCheckQuota(file);
+      if (!result.allowed) {
+        failedFiles.push({ name: file.name, error: result.error || '配额不足' });
+      }
+      totalSize += file.size;
+    }
+    
+    // 检查总大小是否超过可用空间
+    const totalResult = quotaStore.canUpload(totalSize);
+    if (!totalResult.isAllowed && failedFiles.length === 0) {
+      return { 
+        allowed: false, 
+        error: totalResult.errorMessage || '存储空间不足，无法上传所有文件' 
+      };
+    }
+    
+    if (failedFiles.length > 0) {
+      return { 
+        allowed: false, 
+        error: `${failedFiles.length} 个文件无法上传`,
+        failedFiles 
+      };
+    }
+    
+    return { allowed: true };
+  }, [preCheckQuota, quotaStore]);
 
   /**
    * 普通上传（小文件）
@@ -78,6 +140,9 @@ export function useUploadManager() {
         completedAt: Date.now(),
         uploadedFileId: response.data.data.id,
       });
+
+      // 更新配额使用量
+      quotaStore.consumeStorage(task.fileSize);
 
       // 刷新文件列表
       queryClient.invalidateQueries({ queryKey: ['files'] });
@@ -161,6 +226,9 @@ export function useUploadManager() {
         uploadedFileId: mergeResponse.data.data.id,
       });
 
+      // 更新配额使用量
+      quotaStore.consumeStorage(task.fileSize);
+
       // 刷新文件列表
       queryClient.invalidateQueries({ queryKey: ['files'] });
     } catch (error: unknown) {
@@ -173,7 +241,7 @@ export function useUploadManager() {
         error: (error as Error).message || '上传失败',
       });
     }
-  }, [updateTask, updateProgress, queryClient]);
+  }, [updateTask, updateProgress, queryClient, quotaStore]);
 
   /**
    * 处理上传队列
@@ -219,9 +287,33 @@ export function useUploadManager() {
 
   /**
    * 添加文件到上传队列
+   * 在添加前进行配额预检查
    */
-  const upload = useCallback((files: File | File[], targetFolderId: string | null = null) => {
+  const upload = useCallback((
+    files: File | File[], 
+    targetFolderId: string | null = null,
+    options?: { skipQuotaCheck?: boolean }
+  ): { success: boolean; error?: string; failedFiles?: Array<{ name: string; error: string }> } => {
     const fileArray = Array.isArray(files) ? files : [files];
+    
+    // 配额预检查（除非明确跳过）
+    if (!options?.skipQuotaCheck) {
+      if (fileArray.length === 1) {
+        const checkResult = preCheckQuota(fileArray[0]);
+        if (!checkResult.allowed) {
+          return { success: false, error: checkResult.error };
+        }
+      } else {
+        const checkResult = preCheckBatchQuota(fileArray);
+        if (!checkResult.allowed) {
+          return { 
+            success: false, 
+            error: checkResult.error,
+            failedFiles: checkResult.failedFiles 
+          };
+        }
+      }
+    }
     
     if (fileArray.length === 1) {
       addTask(fileArray[0], targetFolderId);
@@ -231,7 +323,9 @@ export function useUploadManager() {
 
     // 触发队列处理
     setTimeout(processQueue, 0);
-  }, [addTask, addTasks, processQueue]);
+    
+    return { success: true };
+  }, [addTask, addTasks, processQueue, preCheckQuota, preCheckBatchQuota]);
 
   return {
     // 上传操作
@@ -245,6 +339,10 @@ export function useUploadManager() {
     clearAll,
     pauseAll,
     resumeAll,
+    
+    // 配额检查
+    preCheckQuota,
+    preCheckBatchQuota,
     
     // 状态
     tasks: getAllTasks(),

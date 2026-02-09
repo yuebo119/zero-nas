@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { motion } from 'framer-motion';
 import { Users, UserPlus, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -58,6 +59,7 @@ export function EmptyState({
   onClearFilters,
   className,
 }: EmptyStateProps) {
+  const t = useTranslations('users');
   const isNoUsers = type === 'no-users';
 
   return (
@@ -87,14 +89,14 @@ export function EmptyState({
 
       {/* 标题 */}
       <h3 className="text-lg font-semibold text-foreground mb-2">
-        {isNoUsers ? '暂无用户' : '未找到匹配的用户'}
+        {isNoUsers ? t('empty.noUsers') : t('empty.noResults')}
       </h3>
 
       {/* 描述 */}
       <p className="text-sm text-muted-foreground text-center max-w-sm mb-6">
         {isNoUsers
-          ? '系统中还没有用户，点击下方按钮创建第一个用户'
-          : '没有找到符合当前筛选条件的用户，请尝试调整筛选条件'}
+          ? t('empty.noUsersDesc')
+          : t('empty.noResultsDesc')}
       </p>
 
       {/* 操作按钮 */}
@@ -102,13 +104,13 @@ export function EmptyState({
         onCreateUser && (
           <Button onClick={onCreateUser}>
             <UserPlus className="mr-2 h-4 w-4" />
-            创建用户
+            {t('actions.createUser')}
           </Button>
         )
       ) : (
         onClearFilters && (
           <Button variant="outline" onClick={onClearFilters}>
-            清除筛选条件
+            {t('empty.clearFilters')}
           </Button>
         )
       )}

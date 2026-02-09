@@ -29,6 +29,7 @@ import {
   FileEdit,
   ChevronRight,
 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -67,30 +68,30 @@ export interface EnhancedRestoreDialogProps {
 }
 
 /**
- * 冲突解决选项配置
+ * 冲突解决选项配置（使用翻译键）
  */
 const conflictResolutionOptions: {
   value: ConflictResolution;
-  label: string;
-  description: string;
+  labelKey: string;
+  descriptionKey: string;
   icon: React.ReactNode;
 }[] = [
   {
     value: 'overwrite',
-    label: '覆盖',
-    description: '用备份文件覆盖已存在的文件',
+    labelKey: 'enhancedRestore.overwrite',
+    descriptionKey: 'enhancedRestore.overwriteDesc',
     icon: <RefreshCw className="h-4 w-4" />,
   },
   {
     value: 'skip',
-    label: '跳过',
-    description: '保留已存在的文件，跳过恢复',
+    labelKey: 'enhancedRestore.skip',
+    descriptionKey: 'enhancedRestore.skipDesc',
     icon: <SkipForward className="h-4 w-4" />,
   },
   {
     value: 'rename',
-    label: '重命名',
-    description: '为恢复的文件添加后缀以避免冲突',
+    labelKey: 'enhancedRestore.rename',
+    descriptionKey: 'enhancedRestore.renameDesc',
     icon: <FileEdit className="h-4 w-4" />,
   },
 ];
@@ -159,6 +160,7 @@ interface RestoreProgressDetailProps {
 }
 
 function RestoreProgressDetail({ progress, onCancel }: RestoreProgressDetailProps) {
+  const t = useTranslations('backup');
   const isRunning = progress.status === 'Running';
   const isCompleted = progress.status === 'Completed';
   const isFailed = progress.status === 'Failed';
@@ -206,10 +208,10 @@ function RestoreProgressDetail({ progress, onCancel }: RestoreProgressDetailProp
         )}
         
         <h3 className="text-lg font-medium">
-          {isRunning && '正在恢复...'}
-          {isCompleted && '恢复完成'}
-          {isFailed && '恢复失败'}
-          {isCancelled && '恢复已取消'}
+          {isRunning && t('enhancedRestore.restoring')}
+          {isCompleted && t('enhancedRestore.restoreCompleted')}
+          {isFailed && t('enhancedRestore.restoreFailed')}
+          {isCancelled && t('enhancedRestore.restoreCancelled')}
         </h3>
       </div>
 
@@ -217,7 +219,7 @@ function RestoreProgressDetail({ progress, onCancel }: RestoreProgressDetailProp
       {isRunning && (
         <div className="space-y-2">
           <div className="flex justify-between text-sm">
-            <span>恢复进度</span>
+            <span>{t('enhancedRestore.restoreProgress')}</span>
             <span className="font-medium">{progress.progress.toFixed(1)}%</span>
           </div>
           <Progress value={progress.progress} className="h-2" />
@@ -229,7 +231,7 @@ function RestoreProgressDetail({ progress, onCancel }: RestoreProgressDetailProp
         <div className="flex items-center gap-2">
           <FileText className="h-4 w-4 text-muted-foreground" />
           <div>
-            <p className="text-xs text-muted-foreground">文件进度</p>
+            <p className="text-xs text-muted-foreground">{t('enhancedRestore.fileProgress')}</p>
             <p className="font-medium">
               {progress.processedFiles} / {progress.totalFiles}
             </p>
@@ -238,7 +240,7 @@ function RestoreProgressDetail({ progress, onCancel }: RestoreProgressDetailProp
         <div className="flex items-center gap-2">
           <HardDrive className="h-4 w-4 text-muted-foreground" />
           <div>
-            <p className="text-xs text-muted-foreground">数据进度</p>
+            <p className="text-xs text-muted-foreground">{t('enhancedRestore.dataProgress')}</p>
             <p className="font-medium">
               {formatStorageSize(progress.processedSize)} / {formatStorageSize(progress.totalSize)}
             </p>
@@ -249,7 +251,7 @@ function RestoreProgressDetail({ progress, onCancel }: RestoreProgressDetailProp
       {/* 当前文件 */}
       {isRunning && progress.currentFile && (
         <div className="p-3 bg-muted/30 rounded-lg">
-          <p className="text-xs text-muted-foreground mb-1">当前文件</p>
+          <p className="text-xs text-muted-foreground mb-1">{t('progress.currentFile')}</p>
           <p className="text-sm font-mono truncate">{progress.currentFile}</p>
         </div>
       )}
@@ -267,7 +269,7 @@ function RestoreProgressDetail({ progress, onCancel }: RestoreProgressDetailProp
       {isRunning && (
         <div className="flex justify-center">
           <Button variant="outline" onClick={onCancel}>
-            取消恢复
+            {t('enhancedRestore.cancelRestore')}
           </Button>
         </div>
       )}
@@ -301,6 +303,9 @@ export function EnhancedRestoreDialog({
   // 恢复任务 ID
   const [taskId, setTaskId] = useState<string | null>(null);
   
+  // 翻译函数
+  const t = useTranslations('backup');
+  
   // 获取文件树数据
   const { data: fileTree, isLoading: isLoadingFileTree } = useVersionFiles(versionId || backupId);
   
@@ -310,7 +315,7 @@ export function EnhancedRestoreDialog({
   const { data: progress } = useRestoreProgress(taskId ?? '', !!taskId);
   
   // 步骤名称
-  const steps = ['选择文件', '配置选项', '恢复进度'];
+  const steps = [t('enhancedRestore.stepSelectFiles'), t('enhancedRestore.stepConfigOptions'), t('enhancedRestore.stepProgress')];
   
   // 构建路径到节点的映射
   const pathToNodeMap = useMemo(() => {
@@ -418,9 +423,9 @@ export function EnhancedRestoreDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-hidden flex flex-col">
         <DialogHeader>
-          <DialogTitle>恢复备份</DialogTitle>
+          <DialogTitle>{t('enhancedRestore.title')}</DialogTitle>
           <DialogDescription>
-            选择要恢复的文件并配置恢复选项
+            {t('enhancedRestore.description')}
           </DialogDescription>
         </DialogHeader>
         
@@ -442,7 +447,7 @@ export function EnhancedRestoreDialog({
                 {isLoadingFileTree ? (
                   <div className="flex items-center justify-center h-64">
                     <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-                    <span className="ml-3 text-muted-foreground">加载文件列表...</span>
+                    <span className="ml-3 text-muted-foreground">{t('enhancedRestore.loadingFiles')}</span>
                   </div>
                 ) : fileTree ? (
                   <FileTreePreview
@@ -452,7 +457,7 @@ export function EnhancedRestoreDialog({
                   />
                 ) : (
                   <div className="flex items-center justify-center h-64 text-muted-foreground">
-                    无法加载文件列表
+                    {t('enhancedRestore.loadFailed')}
                   </div>
                 )}
               </motion.div>
@@ -469,26 +474,26 @@ export function EnhancedRestoreDialog({
               >
                 {/* 恢复摘要 */}
                 <div className="p-4 bg-muted/50 rounded-lg">
-                  <h4 className="font-medium mb-3">恢复摘要</h4>
+                  <h4 className="font-medium mb-3">{t('enhancedRestore.restoreSummary')}</h4>
                   <div className="grid grid-cols-2 gap-4 text-sm">
                     <div className="flex items-center gap-2">
                       <FileText className="h-4 w-4 text-muted-foreground" />
-                      <span>选中文件：{selectedFileCount} 个</span>
+                      <span>{t('enhancedRestore.selectedFiles', { count: selectedFileCount })}</span>
                     </div>
                     <div className="flex items-center gap-2">
                       <HardDrive className="h-4 w-4 text-muted-foreground" />
-                      <span>总大小：{formatStorageSize(selectedSize)}</span>
+                      <span>{t('enhancedRestore.totalSize', { size: formatStorageSize(selectedSize) })}</span>
                     </div>
                   </div>
                 </div>
                 
                 {/* 目标路径 */}
                 <div className="space-y-2">
-                  <Label htmlFor="targetPath">目标路径（可选）</Label>
+                  <Label htmlFor="targetPath">{t('enhancedRestore.targetPath')}</Label>
                   <div className="flex gap-2">
                     <Input
                       id="targetPath"
-                      placeholder="留空则恢复到原位置"
+                      placeholder={t('enhancedRestore.targetPathPlaceholder')}
                       value={targetPath}
                       onChange={(e) => setTargetPath(e.target.value)}
                     />
@@ -498,17 +503,17 @@ export function EnhancedRestoreDialog({
                           <FolderOpen className="h-4 w-4" />
                         </Button>
                       </TooltipTrigger>
-                      <TooltipContent>选择目标文件夹</TooltipContent>
+                      <TooltipContent>{t('enhancedRestore.selectTargetFolder')}</TooltipContent>
                     </Tooltip>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    指定恢复文件的目标位置，留空将恢复到原始位置
+                    {t('enhancedRestore.targetPathHint')}
                   </p>
                 </div>
                 
                 {/* 冲突解决策略 */}
                 <div className="space-y-3">
-                  <Label>文件冲突处理</Label>
+                  <Label>{t('enhancedRestore.conflictResolution')}</Label>
                   <div className="grid gap-3">
                     {conflictResolutionOptions.map((option) => (
                       <div
@@ -532,9 +537,9 @@ export function EnhancedRestoreDialog({
                           {option.icon}
                         </div>
                         <div className="flex-1">
-                          <p className="font-medium">{option.label}</p>
+                          <p className="font-medium">{t(option.labelKey)}</p>
                           <p className="text-sm text-muted-foreground">
-                            {option.description}
+                            {t(option.descriptionKey)}
                           </p>
                         </div>
                         {conflictResolution === option.value && (
@@ -550,8 +555,8 @@ export function EnhancedRestoreDialog({
                   <div className="flex items-start gap-2 p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg">
                     <AlertTriangle className="h-5 w-5 text-yellow-600 flex-shrink-0 mt-0.5" />
                     <div className="text-sm text-yellow-700 dark:text-yellow-400">
-                      <p className="font-medium">注意</p>
-                      <p>选择&quot;覆盖&quot;选项将替换目标位置的同名文件，此操作不可撤销。</p>
+                      <p className="font-medium">{t('enhancedRestore.overwriteWarning')}</p>
+                      <p>{t('enhancedRestore.overwriteWarningDesc')}</p>
                     </div>
                   </div>
                 )}
@@ -583,13 +588,13 @@ export function EnhancedRestoreDialog({
                 variant="outline"
                 onClick={() => onOpenChange(false)}
               >
-                取消
+                {t('actions.cancel')}
               </Button>
               <Button
                 onClick={handleNext}
                 disabled={!canProceed}
               >
-                下一步
+                {t('enhancedRestore.nextStep')}
                 <ChevronRight className="h-4 w-4 ml-1" />
               </Button>
             </>
@@ -601,7 +606,7 @@ export function EnhancedRestoreDialog({
                 variant="outline"
                 onClick={handleBack}
               >
-                上一步
+                {t('enhancedRestore.prevStep')}
               </Button>
               <Button
                 onClick={handleStartRestore}
@@ -610,10 +615,10 @@ export function EnhancedRestoreDialog({
                 {restoreBackup.isPending ? (
                   <>
                     <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    启动中...
+                    {t('enhancedRestore.starting')}
                   </>
                 ) : (
-                  '开始恢复'
+                  t('enhancedRestore.startRestore')
                 )}
               </Button>
             </>
@@ -621,7 +626,7 @@ export function EnhancedRestoreDialog({
           
           {currentStep === 2 && isFinished && (
             <Button onClick={() => onOpenChange(false)}>
-              关闭
+              {t('actions.close')}
             </Button>
           )}
         </DialogFooter>

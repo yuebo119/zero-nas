@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useMemo } from 'react';
 import { Tag, Image as ImageIcon, ChevronRight, Loader2, AlertCircle } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -22,32 +23,32 @@ interface TagCategory {
  */
 const TAG_CATEGORIES: TagCategory[] = [
   {
-    name: '场景',
+    name: 'scene',
     icon: '🏞️',
     tags: ['海边', '山景', '城市', '室内', '户外', '夜景', '日落', '日出'],
   },
   {
-    name: '活动',
+    name: 'activity',
     icon: '🎉',
     tags: ['聚会', '旅行', '运动', '工作', '学习', '购物', '美食', '休闲'],
   },
   {
-    name: '人物',
+    name: 'people',
     icon: '👥',
     tags: ['自拍', '合影', '家庭', '朋友', '同事', '儿童', '宠物'],
   },
   {
-    name: '物品',
+    name: 'objects',
     icon: '📦',
     tags: ['美食', '花卉', '建筑', '交通工具', '电子产品', '服装', '艺术品'],
   },
   {
-    name: '季节',
+    name: 'season',
     icon: '🌸',
     tags: ['春天', '夏天', '秋天', '冬天', '雪景', '花开'],
   },
   {
-    name: '情绪',
+    name: 'mood',
     icon: '😊',
     tags: ['开心', '温馨', '浪漫', '壮观', '宁静', '热闹'],
   },
@@ -97,6 +98,7 @@ interface TagsViewState {
  * @see 需求 3.4 - 标签为空时显示友好提示
  */
 export function TagsView({ onTagClick, onResultClick }: TagsViewProps) {
+  const t = useTranslations('ai');
   // 组件状态管理
   const [state, setState] = useState<TagsViewState>({
     selectedTag: null,
@@ -139,7 +141,7 @@ export function TagsView({ onTagClick, onResultClick }: TagsViewProps) {
       });
     } catch (err) {
       console.error('标签搜索失败:', err);
-      const errorMessage = err instanceof Error ? err.message : '搜索失败，请稍后重试';
+      const errorMessage = err instanceof Error ? err.message : t('messages.searchFailed');
       updateState({
         isLoading: false,
         error: errorMessage,
@@ -203,7 +205,7 @@ export function TagsView({ onTagClick, onResultClick }: TagsViewProps) {
         <div key={category.name}>
           <h3 className="text-sm font-medium mb-3 flex items-center gap-2">
             <span>{category.icon}</span>
-            {category.name}
+            {t(`tags.${category.name}`)}
           </h3>
           <div className="flex flex-wrap gap-2">
             {category.tags.map((tag) => (
@@ -211,7 +213,7 @@ export function TagsView({ onTagClick, onResultClick }: TagsViewProps) {
                 key={tag}
                 onClick={() => handleTagClick(tag)}
                 className="px-3 py-1.5 rounded-full bg-muted text-sm hover:bg-primary/10 hover:text-primary transition-colors flex items-center gap-1"
-                aria-label={`搜索标签: ${tag}`}
+                aria-label={t('tags.searchTag', { tag })}
               >
                 <Tag className="h-3 w-3" />
                 {tag}
@@ -232,13 +234,13 @@ export function TagsView({ onTagClick, onResultClick }: TagsViewProps) {
       {selectedTag && (
         <div>
           {/* 面包屑导航 - 需求 3.3: 支持面包屑导航返回标签列表 */}
-          <nav className="flex items-center gap-2 mb-4 text-sm" aria-label="面包屑导航">
+          <nav className="flex items-center gap-2 mb-4 text-sm" aria-label={t('tags.breadcrumb')}>
             <button
               onClick={clearSelection}
               className="text-muted-foreground hover:text-foreground transition-colors"
-              aria-label="返回标签分类"
+              aria-label={t('tags.backToTags')}
             >
-              标签分类
+              {t('tags.tagCategory')}
             </button>
             <ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
             <span className="font-medium flex items-center gap-1" aria-current="page">
@@ -259,7 +261,7 @@ export function TagsView({ onTagClick, onResultClick }: TagsViewProps) {
                   onClick={retrySearch}
                   className="ml-4"
                 >
-                  重试
+                  {t('actions.retry')}
                 </Button>
               </AlertDescription>
             </Alert>
@@ -267,9 +269,9 @@ export function TagsView({ onTagClick, onResultClick }: TagsViewProps) {
 
           {/* 加载状态 */}
           {isLoading && (
-            <div className="flex items-center justify-center py-12" role="status" aria-label="加载中">
+            <div className="flex items-center justify-center py-12" role="status" aria-label={t('tags.loading')}>
               <Loader2 className="h-8 w-8 animate-spin text-primary" />
-              <span className="sr-only">正在搜索...</span>
+              <span className="sr-only">{t('tags.loading')}</span>
             </div>
           )}
 
@@ -277,11 +279,9 @@ export function TagsView({ onTagClick, onResultClick }: TagsViewProps) {
           {!isLoading && !error && (
             <p className="text-sm text-muted-foreground mb-4">
               {results.length > 0 ? (
-                <>
-                  找到 <span className="font-medium text-foreground">{results.length}</span> 张相关照片
-                </>
+                t('tags.foundPhotos', { count: results.length })
               ) : (
-                '未找到相关照片'
+                t('tags.noResults')
               )}
             </p>
           )}
@@ -291,7 +291,7 @@ export function TagsView({ onTagClick, onResultClick }: TagsViewProps) {
             <div 
               className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2"
               role="list"
-              aria-label="搜索结果"
+              aria-label={t('tags.searchResults')}
             >
               {results.map((result) => (
                 <div
@@ -304,7 +304,7 @@ export function TagsView({ onTagClick, onResultClick }: TagsViewProps) {
                   role="listitem"
                   tabIndex={0}
                   onKeyDown={(e) => handleResultKeyDown(e, result.id)}
-                  aria-label={`查看照片 ${result.name}`}
+                  aria-label={t('tags.viewPhoto', { name: result.name })}
                 >
                   {/* 加载占位符 */}
                   {!loadedImages.has(result.id) && (
@@ -343,11 +343,11 @@ export function TagsView({ onTagClick, onResultClick }: TagsViewProps) {
               <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mx-auto mb-4">
                 <ImageIcon className="w-8 h-8 text-muted-foreground" />
               </div>
-              <h3 className="text-lg font-medium mb-2">未找到相关照片</h3>
+              <h3 className="text-lg font-medium mb-2">{t('tags.noResultsTitle')}</h3>
               <p className="text-muted-foreground text-sm max-w-md mx-auto">
-                尝试其他标签，或确保照片已经过 AI 处理。
+                {t('tags.noResultsDesc')}
                 <br />
-                AI 处理完成后，照片会自动添加相关标签。
+                {t('tags.noResultsHint')}
               </p>
             </div>
           )}

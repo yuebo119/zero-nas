@@ -12,6 +12,7 @@
  */
 
 import { useState, useCallback, useMemo } from 'react';
+import { useTranslations } from 'next-intl';
 import { 
   Monitor, 
   Smartphone, 
@@ -106,27 +107,12 @@ function getDeviceIcon(deviceType: Session['deviceType']) {
 }
 
 /**
- * 格式化最后活跃时间
- */
-function formatLastActive(dateString: string): string {
-  const date = new Date(dateString);
-  const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
-  const diffMins = Math.floor(diffMs / 60000);
-  const diffHours = Math.floor(diffMs / 3600000);
-  const diffDays = Math.floor(diffMs / 86400000);
-
-  if (diffMins < 1) return '刚刚';
-  if (diffMins < 60) return `${diffMins} 分钟前`;
-  if (diffHours < 24) return `${diffHours} 小时前`;
-  if (diffDays < 7) return `${diffDays} 天前`;
-  return date.toLocaleDateString('zh-CN');
-}
-
-/**
  * 会话管理组件
  */
 export function SessionManager() {
+  const t = useTranslations('security.sessions');
+  const tCommon = useTranslations('common.actions');
+
   // 状态管理
   const [sessions, setSessions] = useState<Session[]>(mockSessions);
   const [isLoading, setIsLoading] = useState(false);
@@ -138,6 +124,24 @@ export function SessionManager() {
   const otherSessionsCount = useMemo(() => {
     return sessions.filter(s => !s.isCurrent).length;
   }, [sessions]);
+
+  /**
+   * 格式化最后活跃时间
+   */
+  const formatLastActive = useCallback((dateString: string): string => {
+    const date = new Date(dateString);
+    const now = new Date();
+    const diffMs = now.getTime() - date.getTime();
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMs / 3600000);
+    const diffDays = Math.floor(diffMs / 86400000);
+
+    if (diffMins < 1) return t('time.justNow');
+    if (diffMins < 60) return t('time.minutesAgo', { count: diffMins });
+    if (diffHours < 24) return t('time.hoursAgo', { count: diffHours });
+    if (diffDays < 7) return t('time.daysAgo', { count: diffDays });
+    return date.toLocaleDateString();
+  }, [t]);
 
   /**
    * 终止单个会话
@@ -179,10 +183,10 @@ export function SessionManager() {
             <div>
               <CardTitle className="flex items-center gap-2">
                 <Shield className="h-5 w-5" />
-                会话管理
+                {t('title')}
               </CardTitle>
               <CardDescription>
-                管理您的登录会话，确保账户安全
+                {t('description')}
               </CardDescription>
             </div>
             {otherSessionsCount > 0 && (
@@ -198,8 +202,8 @@ export function SessionManager() {
                 ) : (
                   <LogOut className="h-4 w-4 sm:mr-2" />
                 )}
-                <span className="hidden sm:inline">终止所有其他会话</span>
-                <span className="sm:hidden">终止其他</span>
+                <span className="hidden sm:inline">{t('terminateAll')}</span>
+                <span className="sm:hidden">{t('terminateAllShort')}</span>
               </Button>
             )}
           </div>
@@ -208,7 +212,7 @@ export function SessionManager() {
           {sessions.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
               <Globe className="h-12 w-12 mx-auto mb-4 opacity-50" />
-              <p>暂无活跃会话</p>
+              <p>{t('noSessions')}</p>
             </div>
           ) : (
             <div className="space-y-3 sm:space-y-4">
@@ -241,7 +245,7 @@ export function SessionManager() {
                           {/* 需求 13.2 - 当前会话应有明显标识 */}
                           {session.isCurrent && (
                             <Badge variant="default" className="text-xs shrink-0">
-                              当前会话
+                              {t('currentSession')}
                             </Badge>
                           )}
                         </div>
@@ -271,14 +275,14 @@ export function SessionManager() {
                         onClick={() => setTerminateSingleOpen(session)}
                         disabled={isTerminating}
                         className="text-destructive hover:text-destructive hover:bg-destructive/10 self-end sm:self-auto"
-                        aria-label="终止会话"
+                        aria-label={t('terminateSession')}
                       >
                         {isTerminating ? (
                           <Loader2 className="h-4 w-4 animate-spin" />
                         ) : (
                           <>
                             <Trash2 className="h-4 w-4 sm:mr-2" />
-                            <span className="hidden sm:inline">终止</span>
+                            <span className="hidden sm:inline">{t('terminate')}</span>
                           </>
                         )}
                       </Button>
@@ -293,7 +297,7 @@ export function SessionManager() {
           <Alert className="mt-6">
             <Shield className="h-4 w-4" />
             <AlertDescription>
-              如果您发现不认识的会话，建议立即终止并修改密码以确保账户安全。
+              {t('securityTip')}
             </AlertDescription>
           </Alert>
         </CardContent>
@@ -306,27 +310,27 @@ export function SessionManager() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>终止会话</AlertDialogTitle>
+            <AlertDialogTitle>{t('terminateSessionTitle')}</AlertDialogTitle>
             <AlertDialogDescription asChild>
               <div>
-                <span>确定要终止此会话吗？该设备将需要重新登录。</span>
+                <span>{t('terminateSessionDesc')}</span>
                 <div className="mt-2 p-3 bg-muted rounded-lg text-sm space-y-1">
-                  <div><strong>设备：</strong>{terminateSingleOpen?.browser} · {terminateSingleOpen?.os}</div>
-                  <div><strong>IP：</strong>{terminateSingleOpen?.ipAddress}</div>
+                  <div><strong>{t('device')}</strong>{terminateSingleOpen?.browser} · {terminateSingleOpen?.os}</div>
+                  <div><strong>{t('ip')}</strong>{terminateSingleOpen?.ipAddress}</div>
                   {terminateSingleOpen?.location && (
-                    <div><strong>位置：</strong>{terminateSingleOpen.location}</div>
+                    <div><strong>{t('location')}</strong>{terminateSingleOpen.location}</div>
                   )}
                 </div>
               </div>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogCancel>{tCommon('cancel')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => terminateSingleOpen && handleTerminateSession(terminateSingleOpen.id)}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              终止会话
+              {t('terminateSession')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -336,19 +340,18 @@ export function SessionManager() {
       <AlertDialog open={terminateAllOpen} onOpenChange={setTerminateAllOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>终止所有其他会话</AlertDialogTitle>
+            <AlertDialogTitle>{t('terminateAllTitle')}</AlertDialogTitle>
             <AlertDialogDescription>
-              确定要终止除当前会话外的所有 {otherSessionsCount} 个会话吗？
-              这些设备将需要重新登录。
+              {t('terminateAllDesc', { count: otherSessionsCount })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogCancel>{tCommon('cancel')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleTerminateAllOthers}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              终止所有其他会话
+              {t('terminateAllConfirm')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

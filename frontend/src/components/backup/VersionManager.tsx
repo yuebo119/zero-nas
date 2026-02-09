@@ -33,6 +33,7 @@ import {
   Minus,
   Edit,
 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -127,7 +128,7 @@ function formatDateTime(dateStr: string): string {
  * @param dateStr - ISO 日期字符串
  * @returns 相对时间字符串
  */
-function getRelativeTime(dateStr: string): string {
+function getRelativeTime(dateStr: string, t?: ReturnType<typeof useTranslations>): string {
   try {
     const date = new Date(dateStr);
     const now = new Date();
@@ -136,6 +137,17 @@ function getRelativeTime(dateStr: string): string {
     const minutes = Math.floor(diffMs / (1000 * 60));
     const hours = Math.floor(minutes / 60);
     const days = Math.floor(hours / 24);
+    
+    if (t) {
+      if (days > 30) {
+        const months = Math.floor(days / 30);
+        return t('time.monthsAgo', { count: months });
+      }
+      if (days > 0) return t('time.daysAgo', { count: days });
+      if (hours > 0) return t('time.hoursAgo', { count: hours });
+      if (minutes > 0) return t('time.minutesAgo', { count: minutes });
+      return t('time.justNow');
+    }
     
     if (days > 30) {
       const months = Math.floor(days / 30);
@@ -187,6 +199,7 @@ function VersionItem({
   index,
 }: VersionItemProps) {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const t = useTranslations('backup');
 
   return (
     <>
@@ -215,7 +228,7 @@ function VersionItem({
                 </div>
               </TooltipTrigger>
               <TooltipContent>
-                <p>此版本超出保留限制，将在下次备份后被自动清理</p>
+                <p>{t('versionManager.cleanupTooltip')}</p>
               </TooltipContent>
             </Tooltip>
           </div>
@@ -228,7 +241,7 @@ function VersionItem({
               checked={isSelected}
               onCheckedChange={onSelectChange}
               disabled={!canSelect && !isSelected}
-              aria-label={`选择版本 ${version.versionNumber} 进行比较`}
+              aria-label={t('versionManager.selectForCompare', { version: version.versionNumber })}
             />
           </div>
 
@@ -247,11 +260,11 @@ function VersionItem({
                     : 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
                 )}
               >
-                {version.isIncremental ? '增量' : '完整'}
+                {version.isIncremental ? t('versionManager.incremental') : t('versionManager.full')}
               </Badge>
               {willBeCleanedUp && (
                 <Badge variant="outline" className="text-yellow-600 border-yellow-400">
-                  即将清理
+                  {t('versionManager.willBeCleanedUp')}
                 </Badge>
               )}
             </div>
@@ -276,7 +289,7 @@ function VersionItem({
               {/* 文件数量 */}
               <div className="flex items-center gap-2 text-muted-foreground">
                 <FileText className="h-4 w-4 flex-shrink-0" />
-                <span>{version.fileCount.toLocaleString()} 个文件</span>
+                <span>{t('versionManager.files', { count: version.fileCount.toLocaleString() })}</span>
               </div>
 
               {/* 变更摘要 */}
@@ -320,7 +333,7 @@ function VersionItem({
                   <RotateCcw className="h-4 w-4" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>恢复此版本</TooltipContent>
+              <TooltipContent>{t('versionManager.restoreVersion')}</TooltipContent>
             </Tooltip>
 
             <Tooltip>
@@ -334,7 +347,7 @@ function VersionItem({
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>删除此版本</TooltipContent>
+              <TooltipContent>{t('versionManager.deleteVersion')}</TooltipContent>
             </Tooltip>
           </div>
         </div>
@@ -344,13 +357,13 @@ function VersionItem({
       <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>确认删除版本</AlertDialogTitle>
+            <AlertDialogTitle>{t('versionManager.confirmDelete')}</AlertDialogTitle>
             <AlertDialogDescription>
-              您确定要删除版本 v{version.versionNumber} 吗？此操作将永久删除该版本的所有备份文件，无法恢复。
+              {t('versionManager.confirmDeleteDesc', { version: version.versionNumber })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
                 onDelete();
@@ -358,7 +371,7 @@ function VersionItem({
               }}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              删除
+              {t('actions.delete')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -371,11 +384,12 @@ function VersionItem({
  * 空状态组件
  */
 function EmptyState() {
+  const t = useTranslations('backup');
   return (
     <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
       <Archive className="h-12 w-12 mb-4 opacity-50" />
-      <p className="text-lg font-medium">暂无备份版本</p>
-      <p className="text-sm mt-1">该计划尚未创建任何备份版本</p>
+      <p className="text-lg font-medium">{t('versionManager.noVersions')}</p>
+      <p className="text-sm mt-1">{t('versionManager.noVersionsDesc')}</p>
     </div>
   );
 }
@@ -384,10 +398,11 @@ function EmptyState() {
  * 加载状态组件
  */
 function LoadingState() {
+  const t = useTranslations('backup');
   return (
     <div className="flex items-center justify-center py-12">
       <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-      <span className="ml-3 text-muted-foreground">加载版本列表...</span>
+      <span className="ml-3 text-muted-foreground">{t('versionManager.loading')}</span>
     </div>
   );
 }
@@ -505,7 +520,7 @@ export function VersionManager({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Layers className="h-5 w-5 text-muted-foreground" />
-            <h3 className="text-lg font-medium">备份版本</h3>
+            <h3 className="text-lg font-medium">{t('versionManager.title')}</h3>
             <Badge variant="secondary" className="ml-2">
               {processedVersions.length} / {maxVersions}
             </Badge>
@@ -519,7 +534,7 @@ export function VersionManager({
                 size="sm"
                 onClick={handleClearSelection}
               >
-                清除选择
+                {t('versionManager.clearSelection')}
               </Button>
             )}
             <Button
@@ -530,7 +545,7 @@ export function VersionManager({
               className="gap-2"
             >
               <GitCompare className="h-4 w-4" />
-              比较版本
+              {t('versionManager.compareVersions')}
               {selectedVersionIds.length > 0 && (
                 <Badge variant="secondary" className="ml-1">
                   {selectedVersionIds.length}/2
@@ -545,8 +560,7 @@ export function VersionManager({
           <div className="flex items-center gap-2 p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg">
             <AlertTriangle className="h-4 w-4 text-yellow-600" />
             <p className="text-sm text-yellow-700 dark:text-yellow-400">
-              当前版本数（{processedVersions.length}）超过保留限制（{maxVersions}），
-              标记为黄色的版本将在下次备份后被自动清理。
+              {t('versionManager.cleanupWarning', { current: processedVersions.length, max: maxVersions })}
             </p>
           </div>
         )}
@@ -586,22 +600,22 @@ export function VersionManager({
           <div className="flex items-center gap-4">
             <span className="flex items-center gap-1">
               <HardDrive className="h-4 w-4" />
-              总大小：{formatStorageSize(
+              {t('versionManager.totalSize', { size: formatStorageSize(
                 processedVersions.reduce((sum, v) => sum + v.size, 0)
-              )}
+              ) })}
             </span>
             <span className="flex items-center gap-1">
               <FileText className="h-4 w-4" />
-              总文件：{processedVersions
+              {t('versionManager.totalFiles', { count: processedVersions
                 .reduce((sum, v) => sum + v.fileCount, 0)
-                .toLocaleString()} 个
+                .toLocaleString() })}
             </span>
           </div>
           <span className="flex items-center gap-1">
             <Clock className="h-4 w-4" />
-            最新版本：{processedVersions.length > 0
-              ? getRelativeTime(processedVersions[0].createdAt)
-              : '-'}
+            {t('versionManager.latestVersion', { time: processedVersions.length > 0
+              ? getRelativeTime(processedVersions[0].createdAt, t)
+              : '-' })}
           </span>
         </div>
       </div>

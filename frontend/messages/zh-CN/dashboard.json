@@ -1,0 +1,101 @@
+{
+  "title": "仪表盘",
+  "welcome": "欢迎回来！这是您的系统概览。",
+  "stats": {
+    "cpuUsage": "CPU 使用率",
+    "cpuCores": "{count} 核心",
+    "memoryUsage": "内存使用",
+    "memoryTotal": "共 {total}",
+    "diskUsage": "磁盘使用",
+    "diskTotal": "共 {total}",
+    "networkSpeed": "网络速度",
+    "networkUpload": "上传 {speed}",
+    "loading": "加载中..."
+  },
+  "quickActions": {
+    "title": "快捷操作",
+    "description": "常用功能入口",
+    "uploadFile": "上传文件",
+    "newFolder": "新建文件夹",
+    "searchFile": "搜索文件",
+    "myShares": "我的分享",
+    "storageManagement": "存储管理",
+    "userManagement": "用户管理",
+    "securityCenter": "安全中心",
+    "systemSettings": "系统设置",
+    "uploadFileDesc": "上传新文件",
+    "newFolderDesc": "创建文件夹",
+    "searchFileDesc": "全局搜索",
+    "mySharesDesc": "管理分享",
+    "storageManagementDesc": "查看存储",
+    "userManagementDesc": "管理用户",
+    "securityCenterDesc": "安全设置",
+    "systemSettingsDesc": "系统配置"
+  },
+  "activityFeed": {
+    "title": "最近活动",
+    "description": "系统操作记录",
+    "noActivities": "暂无活动记录",
+    "types": {
+      "upload": "上传文件",
+      "download": "下载文件",
+      "delete": "删除文件",
+      "share": "分享文件",
+      "login": "用户登录",
+      "logout": "用户登出",
+      "createFolder": "创建文件夹",
+      "rename": "重命名"
+    },
+    "time": {
+      "justNow": "刚刚",
+      "minutesAgo": "{count} 分钟前",
+      "hoursAgo": "{count} 小时前",
+      "daysAgo": "{count} 天前"
+    }
+  },
+  "systemHealth": {
+    "title": "系统健康",
+    "description": "组件运行状态",
+    "healthy": "运行正常",
+    "warning": "需要注意",
+    "error": "存在问题",
+    "version": "版本 {version}",
+    "uptime": "运行 {time}",
+    "unknown": "未知",
+    "database": "数据库",
+    "storageService": "存储服务",
+    "aiService": "AI 服务",
+    "connected": "已连接",
+    "disconnected": "未连接",
+    "available": "可用",
+    "unavailable": "不可用",
+    "running": "运行中",
+    "stopped": "已停止",
+    "loadFailed": "加载失败",
+    "cannotGetStatus": "无法获取系统状态",
+    "noData": "暂无数据",
+    "statusNotLoaded": "系统状态数据尚未加载"
+  },
+  "storageChart": {
+    "title": "存储使用情况",
+    "description": "文件类型分布",
+    "used": "已使用",
+    "loadFailed": "加载失败",
+    "cannotGetData": "无法获取存储分布数据",
+    "noDistribution": "暂无文件类型分布数据"
+  },
+  "resourceAlerts": {
+    "cpu": "CPU",
+    "memory": "内存",
+    "disk": "磁盘",
+    "alert": "告警",
+    "warning": "警告",
+    "closeAlert": "关闭告警",
+    "cpuDanger": "CPU 使用率过高 ({value}%)，可能影响系统性能",
+    "cpuWarning": "CPU 使用率较高 ({value}%)，请关注系统负载",
+    "memoryDanger": "内存使用率过高 ({value}%)，可能导致系统不稳定",
+    "memoryWarning": "内存使用率较高 ({value}%)，建议清理内存",
+    "diskDanger": "磁盘空间严重不足 ({value}%)，请立即清理",
+    "diskWarning": "磁盘空间不足 ({value}%)，建议清理文件"
+  }
+}

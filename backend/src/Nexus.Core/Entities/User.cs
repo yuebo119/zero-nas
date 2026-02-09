@@ -85,9 +85,45 @@ public class User
     /// </summary>
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
-    // 导航属性
+    /// <summary>
+    /// 用户语言偏好，默认 zh-CN
+    /// 支持的值：zh-CN（简体中文）、en（英文）
+    /// </summary>
+    public string PreferredLocale { get; set; } = "zh-CN";
+
+    #region 导航属性
+
+    /// <summary>
+    /// 用户拥有的文件集合
+    /// </summary>
     public ICollection<FileItem> Files { get; set; } = new List<FileItem>();
+
+    /// <summary>
+    /// 用户的审计日志集合
+    /// </summary>
     public ICollection<AuditLog> AuditLogs { get; set; } = new List<AuditLog>();
+
+    /// <summary>
+    /// 用户的配额信息
+    /// </summary>
+    public UserQuota? Quota { get; set; }
+
+    /// <summary>
+    /// 用户被授予的文件夹权限集合
+    /// </summary>
+    public ICollection<FolderPermission> FolderPermissions { get; set; } = new List<FolderPermission>();
+
+    /// <summary>
+    /// 用户授予他人的文件夹权限集合
+    /// </summary>
+    public ICollection<FolderPermission> GrantedPermissions { get; set; } = new List<FolderPermission>();
+
+    /// <summary>
+    /// 用户的存储使用历史记录
+    /// </summary>
+    public ICollection<StorageUsageHistory> StorageUsageHistories { get; set; } = new List<StorageUsageHistory>();
+
+    #endregion
 
     /// <summary>
     /// 检查账号是否被锁定
@@ -104,16 +140,27 @@ public class User
 
 /// <summary>
 /// 用户角色枚举
+/// 定义系统中的四级角色层级
 /// </summary>
 public enum UserRole
 {
     /// <summary>
-    /// 管理员
+    /// 管理员 - 拥有所有权限，无存储限制
     /// </summary>
     Admin = 0,
 
     /// <summary>
-    /// 普通用户
+    /// 高级用户 - 拥有大部分功能权限，500GB 存储
     /// </summary>
-    User = 1
+    Power = 1,
+
+    /// <summary>
+    /// 普通用户 - 基本功能权限，100GB 存储
+    /// </summary>
+    User = 2,
+
+    /// <summary>
+    /// 访客 - 只读权限，1GB 存储
+    /// </summary>
+    Guest = 3
 }

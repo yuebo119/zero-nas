@@ -1,0 +1,101 @@
+{
+  "title": "Dashboard",
+  "welcome": "Welcome back! Here is your system overview.",
+  "stats": {
+    "cpuUsage": "CPU Usage",
+    "cpuCores": "{count} cores",
+    "memoryUsage": "Memory Usage",
+    "memoryTotal": "{total} total",
+    "diskUsage": "Disk Usage",
+    "diskTotal": "{total} total",
+    "networkSpeed": "Network Speed",
+    "networkUpload": "Upload {speed}",
+    "loading": "Loading..."
+  },
+  "quickActions": {
+    "title": "Quick Actions",
+    "description": "Common feature shortcuts",
+    "uploadFile": "Upload File",
+    "newFolder": "New Folder",
+    "searchFile": "Search Files",
+    "myShares": "My Shares",
+    "storageManagement": "Storage",
+    "userManagement": "Users",
+    "securityCenter": "Security",
+    "systemSettings": "Settings",
+    "uploadFileDesc": "Upload new files",
+    "newFolderDesc": "Create folder",
+    "searchFileDesc": "Global search",
+    "mySharesDesc": "Manage shares",
+    "storageManagementDesc": "View storage",
+    "userManagementDesc": "Manage users",
+    "securityCenterDesc": "Security settings",
+    "systemSettingsDesc": "System config"
+  },
+  "activityFeed": {
+    "title": "Recent Activity",
+    "description": "System operation records",
+    "noActivities": "No activity records",
+    "types": {
+      "upload": "Upload file",
+      "download": "Download file",
+      "delete": "Delete file",
+      "share": "Share file",
+      "login": "User login",
+      "logout": "User logout",
+      "createFolder": "Create folder",
+      "rename": "Rename"
+    },
+    "time": {
+      "justNow": "Just now",
+      "minutesAgo": "{count} min ago",
+      "hoursAgo": "{count} hr ago",
+      "daysAgo": "{count} days ago"
+    }
+  },
+  "systemHealth": {
+    "title": "System Health",
+    "description": "Component status",
+    "healthy": "Running Normally",
+    "warning": "Needs Attention",
+    "error": "Issues Detected",
+    "version": "Version {version}",
+    "uptime": "Uptime {time}",
+    "unknown": "Unknown",
+    "database": "Database",
+    "storageService": "Storage Service",
+    "aiService": "AI Service",
+    "connected": "Connected",
+    "disconnected": "Disconnected",
+    "available": "Available",
+    "unavailable": "Unavailable",
+    "running": "Running",
+    "stopped": "Stopped",
+    "loadFailed": "Load Failed",
+    "cannotGetStatus": "Unable to get system status",
+    "noData": "No Data",
+    "statusNotLoaded": "System status data not loaded yet"
+  },
+  "storageChart": {
+    "title": "Storage Usage",
+    "description": "File type distribution",
+    "used": "Used",
+    "loadFailed": "Load Failed",
+    "cannotGetData": "Unable to get storage distribution data",
+    "noDistribution": "No file type distribution data"
+  },
+  "resourceAlerts": {
+    "cpu": "CPU",
+    "memory": "Memory",
+    "disk": "Disk",
+    "alert": "Alert",
+    "warning": "Warning",
+    "closeAlert": "Close alert",
+    "cpuDanger": "CPU usage is critically high ({value}%), may affect system performance",
+    "cpuWarning": "CPU usage is high ({value}%), please monitor system load",
+    "memoryDanger": "Memory usage is critically high ({value}%), may cause system instability",
+    "memoryWarning": "Memory usage is high ({value}%), consider freeing memory",
+    "diskDanger": "Disk space is critically low ({value}%), please clean up immediately",
+    "diskWarning": "Disk space is low ({value}%), consider cleaning up files"
+  }
+}

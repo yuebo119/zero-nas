@@ -1,0 +1,86 @@
+{
+  "title": "分享管理",
+  "description": "管理您创建的所有文件分享链接",
+  "actions": {
+    "refresh": "刷新",
+    "createShare": "创建分享",
+    "goToFiles": "去文件管理创建分享",
+    "copyLink": "复制链接",
+    "copied": "已复制",
+    "openLink": "打开链接",
+    "editSettings": "编辑设置",
+    "deleteShare": "删除分享"
+  },
+  "stats": {
+    "totalShares": "总分享数",
+    "activeShares": "有效分享",
+    "expired": "已过期",
+    "exhausted": "已用尽",
+    "totalAccess": "总访问量",
+    "passwordProtected": "密码保护"
+  },
+  "status": {
+    "active": "有效",
+    "expired": "已过期",
+    "exhausted": "已用尽"
+  },
+  "filter": {
+    "searchPlaceholder": "搜索文件名或分享链接...",
+    "filterStatus": "筛选状态",
+    "all": "全部状态",
+    "active": "有效",
+    "expired": "已过期",
+    "exhausted": "已用尽",
+    "password": "密码保护"
+  },
+  "table": {
+    "title": "分享链接列表",
+    "count": "{count} 个",
+    "fileName": "文件名",
+    "fileSize": "大小",
+    "status": "状态",
+    "properties": "属性",
+    "accessLimit": "访问/限制",
+    "expiresAt": "过期时间",
+    "createdAt": "创建时间",
+    "operations": "操作",
+    "unknownFile": "未知文件",
+    "batch": "批量",
+    "noLimit": "无限制",
+    "neverExpire": "永不过期",
+    "passwordRequired": "需要密码访问",
+    "noPassword": "无密码保护"
+  },
+  "empty": {
+    "noMatch": "没有找到匹配的分享",
+    "noShares": "暂无分享链接",
+    "adjustFilter": "尝试调整搜索条件或筛选器",
+    "noSharesYet": "您还没有创建任何分享链接"
+  },
+  "edit": {
+    "title": "编辑分享设置",
+    "description": "修改分享链接的过期时间、下载限制和密码设置",
+    "expiresAt": "过期时间",
+    "expiresAtHint": "留空表示永不过期",
+    "maxDownloads": "最大下载次数",
+    "maxDownloadsPlaceholder": "不限制",
+    "currentDownloads": "当前已下载 {count} 次",
+    "passwordProtection": "密码保护",
+    "currentHasPassword": "当前已设置密码",
+    "removePassword": "移除密码",
+    "newPasswordPlaceholder": "输入新密码（留空保持不变）",
+    "setPasswordPlaceholder": "设置访问密码（可选）",
+    "saving": "保存中...",
+    "saveChanges": "保存更改"
+  },
+  "deleteConfirm": {
+    "title": "确认删除分享链接",
+    "description": "删除后，此分享链接将立即失效，已获得链接的用户将无法再访问。此操作无法撤销。",
+    "deleting": "删除中...",
+    "confirm": "确认删除"
+  },
+  "errors": {
+    "deleteFailed": "删除分享链接失败",
+    "updateFailed": "更新分享链接失败"
+  }
+}

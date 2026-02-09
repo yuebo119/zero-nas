@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
 
 /**
@@ -73,10 +74,11 @@ export function Loading({
 /**
  * 全屏加载组件
  */
-export function FullPageLoading({ text = '加载中...' }: { text?: string }) {
+export function FullPageLoading({ text }: { text?: string }) {
+  const t = useTranslations('common.status');
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-background">
-      <Loading size="lg" text={text} />
+      <Loading size="lg" text={text || t('loading')} />
     </div>
   );
 }

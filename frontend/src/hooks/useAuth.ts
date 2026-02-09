@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@/i18n/navigation';
 import { useAuthStore } from '@/stores/authStore';
 import { api, ApiResponse, getRefreshToken, saveTokens } from '@/lib/api';
 import { ROUTES, TOKEN_KEYS } from '@/lib/constants';

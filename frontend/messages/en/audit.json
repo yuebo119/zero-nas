@@ -1,0 +1,92 @@
+{
+  "title": "Audit Log",
+  "description": "View and manage system operation logs",
+  "actions": {
+    "exportCsv": "Export CSV",
+    "exportSuccess": "Export Successful",
+    "exportSuccessDesc": "Audit log has been exported as a CSV file",
+    "exportFailed": "Export Failed",
+    "exportFailedDesc": "Please try again later"
+  },
+  "list": {
+    "title": "Log List",
+    "description": "View audit logs of all user operations"
+  },
+  "cleanup": {
+    "title": "Log Cleanup Settings",
+    "description": "Configure automatic cleanup policy for audit logs",
+    "autoCleanup": "Auto Cleanup",
+    "autoCleanupDesc": "Automatically clean up expired logs daily at 3:00 AM",
+    "retentionDays": "Retention Days",
+    "retentionDaysHint": "Logs older than this will be automatically cleaned up",
+    "retentionMinError": "Retention period must be at least 1 day",
+    "lastCleanup": "Last Cleanup",
+    "lastCleanupTime": "Time: {time}",
+    "lastCleanupCount": "Deleted: {count} logs",
+    "executeCleanup": "Clean Up Now",
+    "confirmCleanup": "Confirm log cleanup?",
+    "confirmCleanupDesc": "This will delete all audit logs older than {days} days. This action cannot be undone.",
+    "confirmAction": "Confirm Cleanup",
+    "cleanupSuccess": "Cleanup Complete",
+    "cleanupSuccessDesc": "Deleted {count} logs",
+    "cleanupFailed": "Cleanup Failed",
+    "cleanupFailedDesc": "Please try again later",
+    "settingsUpdated": "Settings Updated",
+    "settingsUpdateFailed": "Failed to update settings",
+    "retentionUpdated": "Retention period updated"
+  },
+  "details": {
+    "title": "Audit Log Details",
+    "logId": "Log ID: {id}",
+    "actionType": "Action Type",
+    "actionResult": "Result",
+    "actionTime": "Time",
+    "actionUser": "User",
+    "unknownUser": "Unknown User",
+    "userId": "User ID: {id}",
+    "username": "Username: {name}",
+    "targetObject": "Target Object",
+    "objectType": "Object Type",
+    "objectId": "Object ID",
+    "clientInfo": "Client Info",
+    "ipAddress": "IP Address",
+    "userAgent": "User-Agent",
+    "operationDetails": "Operation Details"
+  },
+  "filters": {
+    "searchPlaceholder": "Search log details...",
+    "search": "Search",
+    "actionType": "Action Type",
+    "allActions": "All Actions",
+    "entityType": "Entity Type",
+    "allTypes": "All Types",
+    "startDate": "Start Date",
+    "endDate": "End Date",
+    "selectDate": "Select Date",
+    "clearFilters": "Clear Filters"
+  },
+  "table": {
+    "time": "Time",
+    "user": "User",
+    "action": "Action",
+    "entityType": "Entity Type",
+    "ipAddress": "IP Address",
+    "result": "Result",
+    "operations": "Actions",
+    "loading": "Loading...",
+    "noData": "No audit logs",
+    "totalRecords": "{total} records, page {page} / {totalPages}",
+    "previousPage": "Previous",
+    "nextPage": "Next"
+  },
+  "stats": {
+    "totalLogs": "Total Logs",
+    "totalLogsDesc": "All audit logs",
+    "todayLogs": "Today",
+    "todayLogsDesc": "Logs generated today",
+    "weekLogs": "This Week",
+    "weekLogsDesc": "Logs generated this week",
+    "actionTypes": "Action Types",
+    "actionTypesDesc": "Different action types"
+  }
+}

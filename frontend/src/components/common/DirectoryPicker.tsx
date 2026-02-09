@@ -6,6 +6,7 @@
  */
 
 import { useState, useCallback, useEffect } from 'react';
+import { useTranslations } from 'next-intl';
 import {
   Dialog,
   DialogContent,
@@ -62,9 +63,9 @@ interface DirectoryPickerProps {
   onSelect: (path: string) => void;
   /** 初始路径 */
   initialPath?: string;
-  /** 对话框标题 */
+  /** 对话框标题（可选，默认使用翻译） */
   title?: string;
-  /** 对话框描述 */
+  /** 对话框描述（可选，默认使用翻译） */
   description?: string;
 }
 
@@ -76,9 +77,12 @@ export function DirectoryPicker({
   onOpenChange,
   onSelect,
   initialPath = '',
-  title = '选择目录',
-  description = '浏览并选择一个目录',
+  title,
+  description,
 }: DirectoryPickerProps) {
+  const t = useTranslations('common.directoryPicker');
+  const tActions = useTranslations('common.actions');
+
   const [currentPath, setCurrentPath] = useState(initialPath);
   const [directories, setDirectories] = useState<DirectoryItem[]>([]);
   const [parentPath, setParentPath] = useState<string | null>(null);
@@ -106,11 +110,11 @@ export function DirectoryPicker({
       setManualPath(data.currentPath);
     } catch (err) {
       console.error('浏览目录失败:', err);
-      setError('无法访问该目录');
+      setError(t('cannotAccess'));
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [t]);
 
   // 初始化加载
   useEffect(() => {
@@ -159,16 +163,16 @@ export function DirectoryPicker({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <FolderOpen className="h-5 w-5" />
-            {title}
+            {title || t('title')}
           </DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
+          <DialogDescription>{description || t('description')}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-4">
           {/* 路径输入框 */}
           <div className="flex gap-2">
             <Input
-              placeholder="输入路径或浏览选择..."
+              placeholder={t('inputPlaceholder')}
               value={manualPath}
               onChange={(e) => setManualPath(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleManualPathSubmit()}
@@ -194,7 +198,7 @@ export function DirectoryPicker({
               className="h-8 px-2"
             >
               <Home className="h-4 w-4 mr-1" />
-              根目录
+              {t('rootDirectory')}
             </Button>
             {!isRoot && (
               <>
@@ -207,7 +211,7 @@ export function DirectoryPicker({
                   className="h-8 px-2"
                 >
                   <ChevronUp className="h-4 w-4 mr-1" />
-                  上级目录
+                  {t('parentDirectory')}
                 </Button>
               </>
             )}
@@ -232,13 +236,13 @@ export function DirectoryPicker({
                 <AlertCircle className="h-8 w-8" />
                 <p>{error}</p>
                 <Button variant="outline" size="sm" onClick={() => browseDirectory('')}>
-                  返回根目录
+                  {t('backToRoot')}
                 </Button>
               </div>
             ) : directories.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-full gap-2 text-muted-foreground">
                 <Folder className="h-8 w-8" />
-                <p>此目录为空</p>
+                <p>{t('emptyDirectory')}</p>
               </div>
             ) : (
               <div className="p-2 space-y-1">
@@ -275,10 +279,10 @@ export function DirectoryPicker({
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            取消
+            {tActions('cancel')}
           </Button>
           <Button onClick={handleConfirm} disabled={!currentPath || isRoot}>
-            选择此目录
+            {t('selectDirectory')}
           </Button>
         </DialogFooter>
       </DialogContent>

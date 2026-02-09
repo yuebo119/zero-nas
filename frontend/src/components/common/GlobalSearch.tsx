@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import { useRouter } from '@/i18n/navigation';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import {
@@ -49,16 +50,6 @@ const typeIcons: Record<SearchResultType, React.ComponentType<{ className?: stri
   setting: Settings,
 };
 
-// 类型标签映射
-const typeLabels: Record<SearchResultType, string> = {
-  file: '文件',
-  folder: '文件夹',
-  image: '图片',
-  video: '视频',
-  audio: '音频',
-  setting: '设置',
-};
-
 /**
  * 格式化文件大小
  */
@@ -91,6 +82,8 @@ function HighlightText({ html }: { html?: string }) {
 
 export function GlobalSearch({ className, isOpen: externalIsOpen, onClose: externalOnClose }: GlobalSearchProps) {
   const router = useRouter();
+  const t = useTranslations('common.search');
+  const tTypes = useTranslations('common.searchTypes');
   const [internalIsOpen, setInternalIsOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
@@ -256,7 +249,7 @@ export function GlobalSearch({ className, isOpen: externalIsOpen, onClose: exter
           <Search className="h-5 w-5 text-muted-foreground shrink-0" />
           <Input
             type="text"
-            placeholder="搜索文件、文件夹、设置..."
+            placeholder={t('searchPlaceholder')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
@@ -281,21 +274,23 @@ export function GlobalSearch({ className, isOpen: externalIsOpen, onClose: exter
             isSearching ? (
               <div className="flex items-center justify-center py-12">
                 <Loader2 className="h-6 w-6 animate-spin text-primary" />
-                <span className="ml-2 text-muted-foreground">搜索中...</span>
+                <span className="ml-2 text-muted-foreground">{t('searching')}</span>
               </div>
             ) : displayItems.length > 0 ? (
               <div className="p-2">
                 {/* 搜索统计 */}
                 <div className="px-3 py-2 text-xs text-muted-foreground">
-                  找到 {searchResult?.pagination.total || 0} 个结果，
-                  耗时 {searchResult?.elapsedMs || 0}ms
+                  {t('results', {
+                    total: searchResult?.pagination.total || 0,
+                    time: searchResult?.elapsedMs || 0,
+                  })}
                 </div>
 
                 {/* 分组显示结果 */}
                 {Object.entries(groupedResults).map(([type, items]) => (
                   <div key={type} className="mb-2">
                     <div className="px-3 py-1.5 text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                      {typeLabels[type as SearchResultType] || type}
+                      {tTypes(type as SearchResultType)}
                     </div>
                     <div className="space-y-0.5">
                       {items.map((result) => {
@@ -344,7 +339,7 @@ export function GlobalSearch({ className, isOpen: externalIsOpen, onClose: exter
 
                             {/* 类型标签 */}
                             <span className="text-xs text-muted-foreground px-2 py-0.5 rounded bg-muted">
-                              {typeLabels[result.type]}
+                              {tTypes(result.type)}
                             </span>
                           </button>
                         );
@@ -357,10 +352,10 @@ export function GlobalSearch({ className, isOpen: externalIsOpen, onClose: exter
               <div className="py-12 text-center">
                 <Search className="h-12 w-12 mx-auto text-muted-foreground/50 mb-3" />
                 <p className="text-muted-foreground">
-                  未找到 &quot;{debouncedQuery}&quot; 相关结果
+                  {t('noResults', { query: debouncedQuery })}
                 </p>
                 <p className="text-sm text-muted-foreground/70 mt-1">
-                  尝试使用其他关键词搜索
+                  {t('tryOtherKeywords')}
                 </p>
               </div>
             )
@@ -372,7 +367,7 @@ export function GlobalSearch({ className, isOpen: externalIsOpen, onClose: exter
                 <div className="mb-4">
                   <div className="px-3 py-2 text-xs font-medium text-muted-foreground flex items-center gap-1.5">
                     <TrendingUp className="h-3.5 w-3.5" />
-                    搜索建议
+                    {t('suggestions')}
                   </div>
                   <div className="space-y-0.5">
                     {suggestionsData.suggestions.slice(0, 5).map((suggestion, index) => (
@@ -384,8 +379,8 @@ export function GlobalSearch({ className, isOpen: externalIsOpen, onClose: exter
                         <Search className="h-4 w-4 text-muted-foreground" />
                         <span className="flex-1">{suggestion.text}</span>
                         <span className="text-xs text-muted-foreground">
-                          {suggestion.type === 'recent' ? '最近' : 
-                           suggestion.type === 'popular' ? '热门' : ''}
+                          {suggestion.type === 'recent' ? t('recent') : 
+                           suggestion.type === 'popular' ? t('popular') : ''}
                         </span>
                       </button>
                     ))}
@@ -399,13 +394,13 @@ export function GlobalSearch({ className, isOpen: externalIsOpen, onClose: exter
                   <div className="px-3 py-2 text-xs font-medium text-muted-foreground flex items-center justify-between">
                     <span className="flex items-center gap-1.5">
                       <Clock className="h-3.5 w-3.5" />
-                      最近搜索
+                      {t('recentSearches')}
                     </span>
                     <button
                       onClick={() => clearHistory()}
                       className="text-xs text-muted-foreground hover:text-foreground transition-colors"
                     >
-                      清除全部
+                      {t('clearAll')}
                     </button>
                   </div>
                   <div className="space-y-0.5">
@@ -421,7 +416,7 @@ export function GlobalSearch({ className, isOpen: externalIsOpen, onClose: exter
                           <Clock className="h-4 w-4 text-muted-foreground" />
                           <span>{history.query}</span>
                           <span className="text-xs text-muted-foreground">
-                            {history.resultCount} 个结果
+                            {t('resultCount', { count: history.resultCount })}
                           </span>
                         </button>
                         <button
@@ -444,9 +439,9 @@ export function GlobalSearch({ className, isOpen: externalIsOpen, onClose: exter
                (!historyData?.items || historyData.items.length === 0) && (
                 <div className="py-12 text-center text-muted-foreground">
                   <Search className="h-12 w-12 mx-auto text-muted-foreground/50 mb-3" />
-                  <p>输入关键词开始搜索</p>
+                  <p>{t('startSearch')}</p>
                   <p className="text-sm text-muted-foreground/70 mt-1">
-                    支持搜索文件、文件夹、设置等
+                    {t('supportSearch')}
                   </p>
                 </div>
               )}
@@ -459,16 +454,16 @@ export function GlobalSearch({ className, isOpen: externalIsOpen, onClose: exter
           <div className="flex items-center gap-4">
             <span className="flex items-center gap-1">
               <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono">↑↓</kbd>
-              <span>导航</span>
+              <span>{t('navigate')}</span>
             </span>
             <span className="flex items-center gap-1">
               <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono">Enter</kbd>
-              <span>选择</span>
+              <span>{t('select')}</span>
             </span>
           </div>
           <span className="flex items-center gap-1">
             <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono">Esc</kbd>
-            <span>关闭</span>
+            <span>{t('closeSearch')}</span>
           </span>
         </div>
       </div>

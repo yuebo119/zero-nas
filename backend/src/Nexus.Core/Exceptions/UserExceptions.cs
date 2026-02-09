@@ -99,3 +99,17 @@ public class InvalidQuotaException : UserException
     {
     }
 }
+
+/// <summary>
+/// 无效语言偏好异常
+/// </summary>
+public class InvalidLocaleException : UserException
+{
+    public InvalidLocaleException(string locale, string[] supportedLocales)
+        : base(ErrorCodes.InvalidLocale,
+            $"不支持的语言: {locale}，支持的语言: {string.Join(", ", supportedLocales)}",
+            400,
+            new { Locale = locale, SupportedLocales = supportedLocales })
+    {
+    }
+}

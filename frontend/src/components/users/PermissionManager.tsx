@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { Check, Shield, User as UserIcon } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -25,50 +26,42 @@ interface PermissionManagerProps {
   className?: string;
 }
 
-/**
- * 角色选项
- */
-const ROLE_OPTIONS: Array<{
-  value: UserRole;
-  label: string;
-  description: string;
-  icon: React.ReactNode;
-}> = [
-  {
-    value: 'admin',
-    label: '管理员',
-    description: '拥有系统所有权限',
-    icon: <Shield className="h-5 w-5" />,
-  },
-  {
-    value: 'user',
-    label: '普通用户',
-    description: '仅拥有文件管理权限',
-    icon: <UserIcon className="h-5 w-5" />,
-  },
-];
-
-/**
- * 权限管理组件
- * 
- * 可视化展示角色选项和对应的权限列表
- * 
- * Requirements: 4.1, 4.2, 4.5
- */
 export function PermissionManager({
   role,
   onRoleChange,
   readonly = false,
   className,
 }: PermissionManagerProps) {
+  const t = useTranslations('users');
   const permissionsByCategory = getPermissionsByCategory(role);
+
+  // 角色选项（使用翻译）
+  const ROLE_OPTIONS: Array<{
+    value: UserRole;
+    label: string;
+    description: string;
+    icon: React.ReactNode;
+  }> = [
+    {
+      value: 'admin',
+      label: t('permission.adminLabel'),
+      description: t('permission.adminDesc'),
+      icon: <Shield className="h-5 w-5" />,
+    },
+    {
+      value: 'user',
+      label: t('permission.userLabel'),
+      description: t('permission.userDesc'),
+      icon: <UserIcon className="h-5 w-5" />,
+    },
+  ];
 
   return (
     <div className={cn('space-y-4', className)}>
       {/* 角色选择 */}
       {!readonly && onRoleChange && (
         <div className="space-y-2">
-          <h4 className="text-sm font-medium">选择角色</h4>
+          <h4 className="text-sm font-medium">{t('permission.selectRole')}</h4>
           <div className="grid grid-cols-2 gap-3">
             {ROLE_OPTIONS.map((option) => (
               <button
@@ -106,7 +99,7 @@ export function PermissionManager({
 
       {/* 权限列表 */}
       <div className="space-y-3">
-        <h4 className="text-sm font-medium">权限列表</h4>
+        <h4 className="text-sm font-medium">{t('permission.permissionList')}</h4>
         {Object.entries(permissionsByCategory).map(([category, permissions]) => (
           <Card key={category} className="overflow-hidden">
             <CardHeader className="py-2 px-3 bg-muted/50">
@@ -129,7 +122,7 @@ export function PermissionManager({
                     </div>
                     <Badge variant="secondary" className="text-xs">
                       <Check className="mr-1 h-3 w-3" />
-                      已授权
+                      {t('permission.authorized')}
                     </Badge>
                   </div>
                 ))}

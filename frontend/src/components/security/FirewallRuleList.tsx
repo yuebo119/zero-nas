@@ -12,6 +12,7 @@
  */
 
 import { useState, useMemo } from 'react';
+import { useTranslations } from 'next-intl';
 import { Plus, Trash2, Edit, Shield, MoreVertical } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -66,6 +67,9 @@ function MobileRuleCard({
   onEdit: (rule: FirewallRule) => void;
   onDelete: (id: string) => void;
 }) {
+  const t = useTranslations('security.firewallRules');
+  const tCommon = useTranslations('common.actions');
+
   return (
     <div className="p-4 border rounded-lg space-y-3">
       <div className="flex items-start justify-between">
@@ -73,7 +77,7 @@ function MobileRuleCard({
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-medium truncate">{rule.name}</span>
             <Badge variant={rule.type === 'Allow' ? 'default' : 'destructive'} className="text-xs">
-              {rule.type === 'Allow' ? '允许' : '阻止'}
+              {rule.type === 'Allow' ? t('allow') : t('block')}
             </Badge>
           </div>
           {rule.description && (
@@ -89,14 +93,14 @@ function MobileRuleCard({
           <DropdownMenuContent align="end">
             <DropdownMenuItem onClick={() => onEdit(rule)}>
               <Edit className="h-4 w-4 mr-2" />
-              编辑
+              {tCommon('edit')}
             </DropdownMenuItem>
             <DropdownMenuItem 
               onClick={() => onDelete(rule.id)}
               className="text-destructive focus:text-destructive"
             >
               <Trash2 className="h-4 w-4 mr-2" />
-              删除
+              {tCommon('delete')}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -106,7 +110,7 @@ function MobileRuleCard({
           {rule.ipAddress}
         </code>
         <div className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground">命中: {rule.hitCount}</span>
+          <span className="text-xs text-muted-foreground">{t('hitCount', { count: rule.hitCount })}</span>
           <Switch
             checked={rule.isEnabled}
             onCheckedChange={(checked) => onToggle(rule.id, checked)}
@@ -125,6 +129,9 @@ export function FirewallRuleList({
   onDelete,
   onAdd,
 }: FirewallRuleListProps) {
+  const t = useTranslations('security.firewallRules');
+  const tCommon = useTranslations('common.actions');
+
   const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; id: string; name: string }>({
     open: false,
     id: '',
@@ -152,18 +159,18 @@ export function FirewallRuleList({
   return (
     <>
       <div className="flex justify-between items-center mb-4">
-        <h3 className="text-lg font-medium">防火墙规则</h3>
+        <h3 className="text-lg font-medium">{t('title')}</h3>
         <Button size="sm" onClick={onAdd}>
           <Plus className="h-4 w-4 mr-2" />
-          <span className="hidden sm:inline">添加规则</span>
-          <span className="sm:hidden">添加</span>
+          <span className="hidden sm:inline">{t('addRule')}</span>
+          <span className="sm:hidden">{t('addRuleShort')}</span>
         </Button>
       </div>
 
       {rules.length === 0 ? (
         <div className="text-center py-8 text-muted-foreground">
           <Shield className="h-12 w-12 mx-auto mb-4 opacity-50" />
-          <p>暂无防火墙规则</p>
+          <p>{t('noRules')}</p>
         </div>
       ) : (
         <>
@@ -185,12 +192,12 @@ export function FirewallRuleList({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>名称</TableHead>
-                  <TableHead>类型</TableHead>
-                  <TableHead>IP 地址</TableHead>
-                  <TableHead>命中次数</TableHead>
-                  <TableHead>启用</TableHead>
-                  <TableHead className="text-right">操作</TableHead>
+                  <TableHead>{t('name')}</TableHead>
+                  <TableHead>{t('type')}</TableHead>
+                  <TableHead>{t('ipAddress')}</TableHead>
+                  <TableHead>{t('hits')}</TableHead>
+                  <TableHead>{t('enabled')}</TableHead>
+                  <TableHead className="text-right">{t('operations')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -206,7 +213,7 @@ export function FirewallRuleList({
                     </TableCell>
                     <TableCell>
                       <Badge variant={rule.type === 'Allow' ? 'default' : 'destructive'}>
-                        {rule.type === 'Allow' ? '允许' : '阻止'}
+                        {rule.type === 'Allow' ? t('allow') : t('block')}
                       </Badge>
                     </TableCell>
                     <TableCell>
@@ -251,18 +258,18 @@ export function FirewallRuleList({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>删除防火墙规则</AlertDialogTitle>
+            <AlertDialogTitle>{t('deleteTitle')}</AlertDialogTitle>
             <AlertDialogDescription>
-              确定要删除规则 &ldquo;{deleteDialog.name}&rdquo; 吗？
+              {t('deleteConfirm', { name: deleteDialog.name })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogCancel>{tCommon('cancel')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleConfirmDelete}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              删除
+              {tCommon('delete')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
