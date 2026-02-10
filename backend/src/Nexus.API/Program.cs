@@ -302,6 +302,23 @@ try
     
     // 备份通知服务（用于 SignalR 推送）
     builder.Services.AddScoped<IBackupNotificationService, BackupNotificationService>();
+
+    // Compose 通知服务（用于 SignalR 推送部署进度和实时日志）
+    builder.Services.AddScoped<IComposeNotificationService, ComposeNotificationService>();
+
+    // ========================================
+    // Docker Compose 服务注册
+    // ========================================
+    // Compose 文件验证器（YAML 语法和 Docker Compose 规范验证）
+    builder.Services.AddScoped<IComposeFileValidator, ComposeFileValidator>();
+    // 环境变量管理器（.env 文件解析、生成和环境变量 CRUD）
+    builder.Services.AddScoped<IEnvironmentManager, EnvironmentManager>();
+    // Compose CLI 执行器（封装 docker compose 命令行调用）
+    builder.Services.AddScoped<IComposeExecutor, ComposeExecutor>();
+    // Compose 项目管理服务（项目 CRUD、部署、停止、重启、扩缩容、版本管理）
+    builder.Services.AddScoped<IComposeService, ComposeService>();
+    // Compose 模板服务（预置模板查询和部署）
+    builder.Services.AddScoped<ITemplateService, TemplateService>();
     
     // 执行日志服务（用于记录备份/恢复操作的详细日志）
     // 需求: 4.1
@@ -636,6 +653,7 @@ try
     app.MapHub<NotificationHub>("/hubs/notification");
     app.MapHub<BackupHub>("/hubs/backup");
     app.MapHub<AIProcessingHub>("/hubs/ai-processing");
+    app.MapHub<ComposeHub>("/hubs/compose");
 
     // ========================================
     // API 端点
@@ -682,6 +700,9 @@ try
 
     // Docker 管理端点
     app.MapDockerEndpoints();
+
+    // Docker Compose 管理端点
+    app.MapComposeEndpoints();
 
     // 下载中心端点
     app.MapDownloadEndpoints();

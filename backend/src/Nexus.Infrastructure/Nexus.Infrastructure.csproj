@@ -37,6 +37,9 @@
     
     <!-- Docker 管理 -->
     <PackageReference Include="Docker.DotNet" Version="3.125.15" />
+    
+    <!-- YAML 解析（用于 Docker Compose 文件验证） -->
+    <PackageReference Include="YamlDotNet" Version="16.3.0" />
   </ItemGroup>
 
 </Project>

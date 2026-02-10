@@ -32,6 +32,9 @@ export * from "./audit";
 // 权限相关类型
 export * from "./permission";
 
+// Docker Compose 相关类型
+export * from "./compose";
+
 /**
  * API 响应基础结构
  */

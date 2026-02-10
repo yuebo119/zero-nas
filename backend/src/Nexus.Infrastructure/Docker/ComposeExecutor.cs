@@ -1,0 +1,310 @@
+// Nexus.Infrastructure/Docker/ComposeExecutor.cs
+// Docker Compose CLI 执行器实现
+
+using System.Diagnostics;
+using System.Text;
+using Microsoft.Extensions.Logging;
+using Nexus.Core.DTOs;
+using Nexus.Core.Interfaces;
+
+namespace Nexus.Infrastructure.Docker;
+
+/// <summary>
+/// Docker Compose CLI 执行器实现
+/// 封装 docker compose 命令行调用
+/// </summary>
+public class ComposeExecutor : IComposeExecutor
+{
+    private readonly ILogger<ComposeExecutor> _logger;
+    
+    // docker compose 命令（新版 Docker 使用 docker compose，旧版使用 docker-compose）
+    private const string DockerComposeCommand = "docker";
+    private static readonly string[] ComposeSubCommand = ["compose"];
+
+    public ComposeExecutor(ILogger<ComposeExecutor> logger)
+    {
+        _logger = logger;
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> IsAvailableAsync()
+    {
+        try
+        {
+            var result = await ExecuteAsync(".", ["version"], cancellationToken: default);
+            return result.Success && result.Output.Contains("Docker Compose");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "检查 docker compose 可用性失败");
+            return false;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<string> GetVersionAsync()
+    {
+        var result = await ExecuteAsync(".", ["version", "--short"], cancellationToken: default);
+        return result.Success ? result.Output.Trim() : "unknown";
+    }
+
+    /// <inheritdoc />
+    public async Task<ComposeExecutionResult> UpAsync(
+        string workingDirectory,
+        string projectName,
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
+    {
+        var args = new List<string> { "-p", projectName, "up", "-d", "--remove-orphans" };
+        return await ExecuteAsync(workingDirectory, args.ToArray(), onOutput, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<ComposeExecutionResult> DownAsync(
+        string workingDirectory,
+        string projectName,
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
+    {
+        var args = new List<string> { "-p", projectName, "down", "--remove-orphans" };
+        return await ExecuteAsync(workingDirectory, args.ToArray(), onOutput, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<ComposeExecutionResult> PsAsync(string workingDirectory, string projectName)
+    {
+        var args = new List<string> { "-p", projectName, "ps", "--format", "json" };
+        return await ExecuteAsync(workingDirectory, args.ToArray());
+    }
+
+    /// <inheritdoc />
+    public async Task<ComposeExecutionResult> LogsAsync(
+        string workingDirectory,
+        string projectName,
+        string serviceName,
+        int tail = 100)
+    {
+        var args = new List<string> { "-p", projectName, "logs", "--tail", tail.ToString(), serviceName };
+        return await ExecuteAsync(workingDirectory, args.ToArray());
+    }
+
+    /// <inheritdoc />
+    public async Task<ComposeExecutionResult> ScaleAsync(
+        string workingDirectory,
+        string projectName,
+        string serviceName,
+        int replicas,
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
+    {
+        var args = new List<string> { "-p", projectName, "up", "-d", "--scale", $"{serviceName}={replicas}" };
+        return await ExecuteAsync(workingDirectory, args.ToArray(), onOutput, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<ComposeExecutionResult> ConfigAsync(string workingDirectory)
+    {
+        var args = new List<string> { "config", "--quiet" };
+        return await ExecuteAsync(workingDirectory, args.ToArray());
+    }
+
+    /// <inheritdoc />
+    public async Task<ComposeExecutionResult> ExecuteAsync(
+        string workingDirectory,
+        string[] arguments,
+        Action<string>? onOutput = null,
+        CancellationToken cancellationToken = default)
+    {
+        var stopwatch = Stopwatch.StartNew();
+        var outputBuilder = new StringBuilder();
+        var errorBuilder = new StringBuilder();
+
+        // 构建完整的命令参数：docker compose [arguments]
+        var fullArgs = ComposeSubCommand.Concat(arguments).ToArray();
+        var argsString = string.Join(" ", fullArgs);
+
+        _logger.LogDebug("执行命令: {Command} {Args} 在目录: {WorkingDirectory}", 
+            DockerComposeCommand, argsString, workingDirectory);
+
+        try
+        {
+            using var process = new Process
+            {
+                StartInfo = new ProcessStartInfo
+                {
+                    FileName = DockerComposeCommand,
+                    Arguments = argsString,
+                    WorkingDirectory = workingDirectory,
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    CreateNoWindow = true,
+                    // 设置环境变量以确保输出不使用颜色代码
+                    Environment =
+                    {
+                        ["DOCKER_CLI_HINTS"] = "false",
+                        ["COMPOSE_ANSI"] = "never"
+                    }
+                },
+                EnableRaisingEvents = true
+            };
+
+            // 异步读取输出
+            process.OutputDataReceived += (sender, e) =>
+            {
+                if (e.Data != null)
+                {
+                    outputBuilder.AppendLine(e.Data);
+                    onOutput?.Invoke(e.Data);
+                }
+            };
+
+            process.ErrorDataReceived += (sender, e) =>
+            {
+                if (e.Data != null)
+                {
+                    errorBuilder.AppendLine(e.Data);
+                    // 某些 docker compose 输出会写入 stderr，也通过回调传递
+                    onOutput?.Invoke(e.Data);
+                }
+            };
+
+            process.Start();
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+
+            // 等待进程完成或取消
+            try
+            {
+                await process.WaitForExitAsync(cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                // 取消时尝试终止进程
+                try
+                {
+                    process.Kill(entireProcessTree: true);
+                }
+                catch
+                {
+                    // 忽略终止进程时的错误
+                }
+                throw;
+            }
+
+            stopwatch.Stop();
+
+            var exitCode = process.ExitCode;
+            var output = outputBuilder.ToString();
+            var error = errorBuilder.ToString();
+            var success = exitCode == 0;
+
+            if (!success)
+            {
+                _logger.LogWarning("命令执行失败: {Command} {Args}, 退出码: {ExitCode}, 错误: {Error}",
+                    DockerComposeCommand, argsString, exitCode, error);
+            }
+            else
+            {
+                _logger.LogDebug("命令执行成功: {Command} {Args}, 耗时: {Duration}ms",
+                    DockerComposeCommand, argsString, stopwatch.ElapsedMilliseconds);
+            }
+
+            return new ComposeExecutionResult(
+                Success: success,
+                ExitCode: exitCode,
+                Output: output,
+                Error: error,
+                Duration: stopwatch.Elapsed
+            );
+        }
+        catch (OperationCanceledException)
+        {
+            stopwatch.Stop();
+            _logger.LogInformation("命令被取消: {Command} {Args}", DockerComposeCommand, argsString);
+            
+            return new ComposeExecutionResult(
+                Success: false,
+                ExitCode: -1,
+                Output: outputBuilder.ToString(),
+                Error: "操作被取消",
+                Duration: stopwatch.Elapsed
+            );
+        }
+        catch (Exception ex)
+        {
+            stopwatch.Stop();
+            _logger.LogError(ex, "执行命令时发生异常: {Command} {Args}", DockerComposeCommand, argsString);
+            
+            return new ComposeExecutionResult(
+                Success: false,
+                ExitCode: -1,
+                Output: outputBuilder.ToString(),
+                Error: ex.Message,
+                Duration: stopwatch.Elapsed
+            );
+        }
+    }
+
+    #region 辅助方法
+
+    /// <summary>
+    /// 构建项目特定的命令参数
+    /// </summary>
+    /// <param name="projectName">项目名称</param>
+    /// <param name="command">子命令</param>
+    /// <param name="additionalArgs">额外参数</param>
+    /// <returns>完整的参数数组</returns>
+    public static string[] BuildProjectArgs(string projectName, string command, params string[] additionalArgs)
+    {
+        var args = new List<string> { "-p", projectName, command };
+        args.AddRange(additionalArgs);
+        return args.ToArray();
+    }
+
+    /// <summary>
+    /// 验证项目名称是否有效
+    /// </summary>
+    /// <param name="projectName">项目名称</param>
+    /// <returns>是否有效</returns>
+    public static bool IsValidProjectName(string projectName)
+    {
+        if (string.IsNullOrWhiteSpace(projectName))
+            return false;
+
+        // Docker Compose 项目名称只能包含小写字母、数字和连字符
+        return projectName.All(c => char.IsLetterOrDigit(c) || c == '-' || c == '_');
+    }
+
+    /// <summary>
+    /// 规范化项目名称
+    /// </summary>
+    /// <param name="name">原始名称</param>
+    /// <returns>规范化后的名称</returns>
+    public static string NormalizeProjectName(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            return "project";
+
+        // 转换为小写，替换空格和特殊字符为连字符
+        var normalized = name.ToLowerInvariant()
+            .Replace(' ', '-')
+            .Replace('_', '-');
+
+        // 移除非法字符
+        normalized = new string(normalized.Where(c => char.IsLetterOrDigit(c) || c == '-').ToArray());
+
+        // 移除连续的连字符
+        while (normalized.Contains("--"))
+        {
+            normalized = normalized.Replace("--", "-");
+        }
+
+        // 移除首尾的连字符
+        normalized = normalized.Trim('-');
+
+        return string.IsNullOrEmpty(normalized) ? "project" : normalized;
+    }
+
+    #endregion
+}

@@ -249,3 +249,49 @@ export {
   permissionLevelOptions,
   folderPermissionKeys,
 } from './useFolderPermissions';
+
+// Docker Compose 项目管理相关 Hooks
+export {
+  COMPOSE_KEYS,
+  useComposeProjects,
+  useComposeProject,
+  useCreateComposeProject,
+  useUpdateComposeProject,
+  useDeleteComposeProject,
+  useDeployComposeProject,
+  useStopComposeProject,
+  useRestartComposeProject,
+  useComposeServices,
+  useComposeServiceLogs as useComposeServiceLogsHistory,
+  useScaleComposeService,
+  useValidateComposeFile,
+  useComposeEnvironment,
+  useUpdateComposeEnvironment,
+  useImportComposeEnvironment,
+  useExportComposeEnvironment,
+  useComposeVersions,
+  useRollbackComposeVersion,
+} from './useCompose';
+
+// Docker Compose 模板相关 Hooks
+export {
+  useComposeTemplates,
+  useDeployFromTemplate,
+} from './useComposeTemplates';
+
+// Docker Compose SignalR 实时日志相关 Hooks
+export {
+  useComposeHub,
+  useComposeDeployProgress,
+  useComposeServiceLogs,
+  useComposeServiceStatus,
+} from './useComposeLogs';
+export type {
+  ComposeConnectionState,
+  ComposeDeployError,
+  UseComposeHubOptions,
+  UseComposeHubReturn,
+  UseComposeDeployProgressOptions,
+  UseComposeServiceLogsOptions,
+  UseComposeServiceStatusOptions,
+} from './useComposeLogs';
