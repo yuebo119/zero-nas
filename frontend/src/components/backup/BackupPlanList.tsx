@@ -78,7 +78,7 @@ function PlanRow({ plan, isExpanded, onToggleExpand, onToggle, onRun, onEdit, on
 
   return (
     <>
-      <TableRow className={cn('cursor-pointer transition-colors hover:bg-muted/50', isExpanded && 'bg-muted/30')} onClick={onToggleExpand}>
+      <TableRow data-testid={`plan-row-${plan.id}`} className={cn('cursor-pointer transition-colors hover:bg-muted/50', isExpanded && 'bg-muted/30')} onClick={onToggleExpand}>
         <TableCell className="w-8 px-2">
           <div className="flex items-center justify-center">
             {isExpanded ? <ChevronDown className="h-4 w-4 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 text-muted-foreground" />}
@@ -109,7 +109,7 @@ function PlanRow({ plan, isExpanded, onToggleExpand, onToggle, onRun, onEdit, on
         </TableCell>
       </TableRow>
       {isExpanded && (
-        <TableRow>
+        <TableRow data-testid={`plan-detail-row-${plan.id}`}>
           <TableCell colSpan={8} className="p-0 border-b-0">
             <div className="bg-muted/20 border-t">
               <BackupPlanDetailPanel plan={plan} isExpanded={isExpanded} onToggle={onToggleExpand} history={planHistory} isHistoryLoading={isHistoryLoading} className="px-4" />

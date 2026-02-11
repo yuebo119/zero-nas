@@ -226,6 +226,38 @@
   </data>
 
   <!-- ========================================
+       终端相关错误消息 (TERM_*)
+       ======================================== -->
+  <data name="TERM_001" xml:space="preserve">
+    <value>容器未运行，无法创建终端会话</value>
+    <comment>终端操作失败：容器未处于运行状态</comment>
+  </data>
+  <data name="TERM_002" xml:space="preserve">
+    <value>Docker 服务不可用</value>
+    <comment>终端操作失败：Docker Engine 无法连接</comment>
+  </data>
+  <data name="TERM_003" xml:space="preserve">
+    <value>终端会话不存在</value>
+    <comment>终端操作失败：会话未找到或已过期</comment>
+  </data>
+  <data name="TERM_004" xml:space="preserve">
+    <value>终端会话已关闭</value>
+    <comment>终端操作失败：会话已终止</comment>
+  </data>
+  <data name="TERM_005" xml:space="preserve">
+    <value>指定的 Shell 在容器中不可用</value>
+    <comment>终端操作失败：容器中未安装指定的 Shell</comment>
+  </data>
+  <data name="TERM_006" xml:space="preserve">
+    <value>权限不足，仅管理员可使用终端</value>
+    <comment>终端操作失败：非管理员用户</comment>
+  </data>
+  <data name="TERM_007" xml:space="preserve">
+    <value>会话因空闲超时被关闭</value>
+    <comment>终端操作失败：会话超过空闲时间限制</comment>
+  </data>
+
+  <!-- ========================================
        系统错误消息 (INTERNAL_*)
        ======================================== -->
   <data name="INTERNAL_ERROR" xml:space="preserve">

@@ -126,7 +126,7 @@ describe('BackupPlanList 组件', () => {
       );
       
       expect(screen.getByText('暂无备份计划')).toBeInTheDocument();
-      expect(screen.getByText(/点击.*新建计划.*创建您的第一个备份计划/)).toBeInTheDocument();
+      expect(screen.getByText(/创建.*备份计划.*保护/)).toBeInTheDocument();
     });
   });
 
@@ -154,12 +154,12 @@ describe('BackupPlanList 组件', () => {
         { wrapper: createWrapper() }
       );
       
-      expect(screen.getByText('名称')).toBeInTheDocument();
+      expect(screen.getByText('计划名称')).toBeInTheDocument();
       expect(screen.getByText('类型')).toBeInTheDocument();
       expect(screen.getByText('调度')).toBeInTheDocument();
-      expect(screen.getByText('上次运行')).toBeInTheDocument();
+      expect(screen.getByText('上次执行')).toBeInTheDocument();
       expect(screen.getByText('状态')).toBeInTheDocument();
-      expect(screen.getByText('启用')).toBeInTheDocument();
+      expect(screen.getByText('已启用')).toBeInTheDocument();
       expect(screen.getByText('操作')).toBeInTheDocument();
     });
 

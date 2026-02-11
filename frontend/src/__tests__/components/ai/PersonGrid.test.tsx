@@ -124,8 +124,8 @@ describe('PersonGrid 组件', () => {
         />
       );
 
-      // 检查包含 "3" 的统计信息
-      expect(screen.getByText('3')).toBeInTheDocument();
+      // 检查包含人物数量的统计信息
+      expect(screen.getByText(/共 3 个/)).toBeInTheDocument();
     });
   });
 
@@ -176,8 +176,8 @@ describe('PersonGrid 组件', () => {
         />
       );
 
-      // 验证统计信息 - 检查包含 "3" 的元素
-      expect(screen.getByText('3')).toBeInTheDocument();
+      // 验证统计信息 - 检查包含人物数量的文本
+      expect(screen.getByText(/共 3 个/)).toBeInTheDocument();
     });
   });
 

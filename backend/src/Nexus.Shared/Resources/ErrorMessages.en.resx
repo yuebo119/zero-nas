@@ -226,6 +226,38 @@
   </data>
 
   <!-- ========================================
+       Terminal Error Messages (TERM_*)
+       ======================================== -->
+  <data name="TERM_001" xml:space="preserve">
+    <value>Container is not running, unable to create terminal session</value>
+    <comment>Terminal operation failed: container is not in running state</comment>
+  </data>
+  <data name="TERM_002" xml:space="preserve">
+    <value>Docker service is unavailable</value>
+    <comment>Terminal operation failed: cannot connect to Docker Engine</comment>
+  </data>
+  <data name="TERM_003" xml:space="preserve">
+    <value>Terminal session not found</value>
+    <comment>Terminal operation failed: session not found or expired</comment>
+  </data>
+  <data name="TERM_004" xml:space="preserve">
+    <value>Terminal session has been closed</value>
+    <comment>Terminal operation failed: session terminated</comment>
+  </data>
+  <data name="TERM_005" xml:space="preserve">
+    <value>Specified shell is not available in the container</value>
+    <comment>Terminal operation failed: shell not installed in container</comment>
+  </data>
+  <data name="TERM_006" xml:space="preserve">
+    <value>Permission denied, only administrators can use the terminal</value>
+    <comment>Terminal operation failed: non-admin user</comment>
+  </data>
+  <data name="TERM_007" xml:space="preserve">
+    <value>Session closed due to idle timeout</value>
+    <comment>Terminal operation failed: session exceeded idle time limit</comment>
+  </data>
+
+  <!-- ========================================
        System Error Messages (INTERNAL_*)
        ======================================== -->
   <data name="INTERNAL_ERROR" xml:space="preserve">

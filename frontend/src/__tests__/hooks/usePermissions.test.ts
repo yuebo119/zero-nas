@@ -120,6 +120,8 @@ describe('usePermissions Hook', () => {
      */
     it('加载失败应设置错误', async () => {
       const mockApi = getMockApi();
+      // hook 内部 retry: 1，需要 reject 两次（初始 + 1 次重试）
+      mockApi.get.mockRejectedValueOnce(new Error('Network error'));
       mockApi.get.mockRejectedValueOnce(new Error('Network error'));
 
       const { result } = renderHook(() => usePermissions(), {
@@ -128,7 +130,7 @@ describe('usePermissions Hook', () => {
 
       await waitFor(() => {
         expect(result.current.isLoading).toBe(false);
-      });
+      }, { timeout: 5000 });
 
       expect(result.current.error).toBeTruthy();
     });

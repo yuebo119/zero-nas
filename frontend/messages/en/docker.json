@@ -19,7 +19,8 @@
     "add": "Add",
     "cancel": "Cancel",
     "expand": "Expand Details",
-    "collapse": "Collapse Details"
+    "collapse": "Collapse Details",
+    "terminal": "Terminal"
   },
   "tabs": {
     "containers": "Containers",

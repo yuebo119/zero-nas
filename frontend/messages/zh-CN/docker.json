@@ -19,7 +19,8 @@
     "add": "添加",
     "cancel": "取消",
     "expand": "展开详情",
-    "collapse": "收起详情"
+    "collapse": "收起详情",
+    "terminal": "终端"
   },
   "tabs": {
     "containers": "容器",

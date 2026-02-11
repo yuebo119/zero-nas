@@ -77,6 +77,14 @@ public class ErrorMessagesLocalizationTests : IDisposable
         ["USER_INVALID_ROLE"] = "无效的用户角色",
         ["USER_INVALID_QUOTA"] = "无效的存储配额",
         ["USER_INVALID_LOCALE"] = "不支持的语言设置",
+        // 终端相关
+        ["TERM_001"] = "容器未运行，无法创建终端会话",
+        ["TERM_002"] = "Docker 服务不可用",
+        ["TERM_003"] = "终端会话不存在",
+        ["TERM_004"] = "终端会话已关闭",
+        ["TERM_005"] = "指定的 Shell 在容器中不可用",
+        ["TERM_006"] = "权限不足，仅管理员可使用终端",
+        ["TERM_007"] = "会话因空闲超时被关闭",
         // 系统错误
         ["INTERNAL_ERROR"] = "服务器内部错误，请稍后重试",
     };
@@ -127,6 +135,14 @@ public class ErrorMessagesLocalizationTests : IDisposable
         ["USER_INVALID_ROLE"] = "Invalid user role",
         ["USER_INVALID_QUOTA"] = "Invalid storage quota",
         ["USER_INVALID_LOCALE"] = "Unsupported language setting",
+        // 终端相关
+        ["TERM_001"] = "Container is not running, unable to create terminal session",
+        ["TERM_002"] = "Docker service is unavailable",
+        ["TERM_003"] = "Terminal session not found",
+        ["TERM_004"] = "Terminal session has been closed",
+        ["TERM_005"] = "Specified shell is not available in the container",
+        ["TERM_006"] = "Permission denied, only administrators can use the terminal",
+        ["TERM_007"] = "Session closed due to idle timeout",
         // 系统错误
         ["INTERNAL_ERROR"] = "Internal server error, please try again later",
     };

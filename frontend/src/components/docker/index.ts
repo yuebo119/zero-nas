@@ -11,3 +11,9 @@ export { NetworkList } from './NetworkList';
 export { CreateNetworkDialog } from './CreateNetworkDialog';
 export { VolumeList } from './VolumeList';
 export { CreateVolumeDialog } from './CreateVolumeDialog';
+
+// 终端相关组件
+export { ContainerTerminalPanel } from './terminal/ContainerTerminalPanel';
+export { TerminalToolbar } from './terminal/TerminalToolbar';
+export { TerminalStatusBar } from './terminal/TerminalStatusBar';
+export { TerminalView } from './terminal/TerminalView';

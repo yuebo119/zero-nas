@@ -228,7 +228,7 @@ describe('QuotaDisplay', () => {
     );
 
     expect(screen.getByText('存储配额')).toBeInTheDocument();
-    expect(screen.getByText('单文件限制')).toBeInTheDocument();
+    expect(screen.getByText('单文件大小限制')).toBeInTheDocument();
   });
 
   it('无限存储应该显示无限标签', () => {

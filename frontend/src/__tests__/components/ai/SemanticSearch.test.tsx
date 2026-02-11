@@ -160,8 +160,8 @@ describe('SemanticSearch 组件', () => {
       });
 
       await waitFor(() => {
-        // 使用更灵活的文本匹配 - 检查包含 "3" 的 span 元素
-        expect(screen.getByText('3')).toBeInTheDocument();
+        // 使用更灵活的文本匹配 - 检查包含结果数量的文本
+        expect(screen.getByText(/找到 3 张/)).toBeInTheDocument();
       });
     });
 
@@ -297,7 +297,7 @@ describe('SemanticSearch 组件', () => {
 
       await waitFor(() => {
         // 检查结果数量
-        expect(screen.getByText('3')).toBeInTheDocument();
+        expect(screen.getByText(/找到 3 张/)).toBeInTheDocument();
       });
 
       // 点击第一个结果

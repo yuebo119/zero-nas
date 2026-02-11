@@ -7,7 +7,7 @@
  * Requirements: 6.1, 6.2, 6.3
  */
 
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   useQuotaStore,
@@ -161,9 +161,11 @@ export function useQuota() {
     retry: 1,
   });
 
-  // 同步配额信息到 store
-  useMemo(() => {
-    if (quota) {
+  // 同步配额信息到 store（使用 useEffect 避免无限循环）
+  const prevQuotaRef = useRef<UserQuota | undefined>(undefined);
+  useEffect(() => {
+    if (quota && quota !== prevQuotaRef.current) {
+      prevQuotaRef.current = quota;
       store.setQuota(quota);
     }
   }, [quota, store]);

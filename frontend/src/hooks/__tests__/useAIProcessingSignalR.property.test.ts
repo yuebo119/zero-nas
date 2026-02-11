@@ -444,9 +444,15 @@ describe('Feature: ai-album-redesign, Property 10: 实时更新机制', () => {
    * **Validates: Requirements 8.1, 8.2, 8.3, 8.5**
    */
   test('所有通知应包含有效的时间戳', () => {
+    // 使用 integer 生成有效时间戳，避免 fc.date() 生成 NaN 日期
+    const validDateArb = fc.integer({
+      min: new Date('2000-01-01T00:00:00Z').getTime(),
+      max: new Date('2099-12-31T23:59:59Z').getTime(),
+    }).map(ts => new Date(ts));
+
     fc.assert(
       fc.property(
-        fc.date(),
+        validDateArb,
         (date) => {
           const timestamp = date.toISOString();
           

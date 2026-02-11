@@ -3,7 +3,7 @@
 // 容器详情面板组件
 
 import { useState } from 'react';
-import { ChevronDown, ChevronUp, Network, HardDrive, Settings, Cpu, MemoryStick } from 'lucide-react';
+import { ChevronDown, ChevronUp, Network, HardDrive, Settings, Cpu, MemoryStick, Terminal } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/collapsible';
 import { useContainerDetail } from '@/hooks/useDocker';
 import type { ContainerDetail } from '@/types/docker';
+import { ContainerTerminalPanel } from '@/components/docker/terminal/ContainerTerminalPanel';
 
 interface ContainerDetailPanelProps {
   containerId: string;
@@ -56,6 +57,8 @@ function KeyValue({ label, value }: { label: string; value: React.ReactNode }) {
 export function ContainerDetailPanel({ containerId, isExpanded, onToggle }: ContainerDetailPanelProps) {
   const t = useTranslations('docker');
   const { data: detail, isLoading, error } = useContainerDetail(containerId);
+  // 终端面板的打开/关闭状态
+  const [isTerminalOpen, setIsTerminalOpen] = useState(false);
 
   // 格式化 CPU 核心数
   function formatCpu(nanoCpus: number): string {
@@ -216,6 +219,32 @@ export function ContainerDetailPanel({ containerId, isExpanded, onToggle }: Cont
             </DetailSection>
           )}
         </div>
+
+          {/* 终端入口按钮 - 仅对运行中的容器显示 */}
+          {detail.state === 'running' && (
+            <div className="mt-4 pt-4 border-t">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsTerminalOpen(true)}
+                disabled={isTerminalOpen}
+                className="gap-2"
+              >
+                <Terminal className="h-4 w-4" />
+                {t('actions.terminal')}
+              </Button>
+            </div>
+          )}
+
+          {/* 终端面板 - 条件渲染 */}
+          {detail.state === 'running' && (
+            <ContainerTerminalPanel
+              containerId={containerId}
+              containerName={detail.name}
+              isOpen={isTerminalOpen}
+              onClose={() => setIsTerminalOpen(false)}
+            />
+          )}
       </CollapsibleContent>
     </Collapsible>
   );

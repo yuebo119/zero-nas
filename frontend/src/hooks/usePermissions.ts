@@ -7,7 +7,7 @@
  * Requirements: 8.2
  */
 
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { usePermissionStore } from '@/stores/permissionStore';
 import { api, ApiResponse } from '@/lib/api';
@@ -98,9 +98,11 @@ export function usePermissions() {
     retry: 1,
   });
 
-  // 同步权限信息到 store
-  useMemo(() => {
-    if (permissionInfo) {
+  // 同步权限信息到 store（使用 useEffect 避免无限循环）
+  const prevPermissionInfoRef = useRef<UserPermissionInfo | undefined>(undefined);
+  useEffect(() => {
+    if (permissionInfo && permissionInfo !== prevPermissionInfoRef.current) {
+      prevPermissionInfoRef.current = permissionInfo;
       store.setPermissions(permissionInfo);
     }
   }, [permissionInfo, store]);

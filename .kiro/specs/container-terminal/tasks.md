@@ -6,74 +6,74 @@
 
 ## 任务
 
-- [ ] 1. 实现环形缓冲区 (RingBuffer)
-  - [ ] 1.1 创建 `backend/src/Nexus.Infrastructure/Docker/Terminal/RingBuffer.cs`
+- [x] 1. 实现环形缓冲区 (RingBuffer)
+  - [x] 1.1 创建 `backend/src/Nexus.Infrastructure/Docker/Terminal/RingBuffer.cs`
     - 实现固定容量的环形缓冲区，支持 Write(ReadOnlySpan<byte>)、ToArray()、Clear()
     - 使用 lock 保证线程安全
     - 当写入数据超过容量时，覆盖最旧的数据，保留最近写入的尾部数据
     - _Requirements: 7.1, 7.4_
-  - [ ] 1.2 编写 RingBuffer 属性测试
+  - [x] 1.2 编写 RingBuffer 属性测试
     - **Property 8: 环形缓冲区不变量**
     - 使用 FsCheck 生成随机字节序列，验证 Count <= Capacity 且 ToArray 返回最近写入的数据尾部
     - 创建 `backend/tests/Nexus.Infrastructure.Tests/Docker/Terminal/RingBufferPropertyTests.cs`
     - **Validates: Requirements 7.1, 7.4**
-  - [ ] 1.3 编写 RingBuffer 单元测试
+  - [x] 1.3 编写 RingBuffer 单元测试
     - 测试边界条件：空缓冲区读取、单字节写入、恰好满容量、超容量覆盖、Clear 后状态
     - 创建 `backend/tests/Nexus.Infrastructure.Tests/Docker/Terminal/RingBufferTests.cs`
     - _Requirements: 7.1, 7.4_
 
-- [ ] 2. 实现终端会话模型和 DTO
-  - [ ] 2.1 创建终端相关 DTO
+- [x] 2. 实现终端会话模型和 DTO
+  - [x] 2.1 创建终端相关 DTO
     - 在 `backend/src/Nexus.Core/DTOs/` 中创建 `TerminalDTOs.cs`
     - 包含 CreateTerminalSessionRequest、TerminalSessionDto 记录类型
     - 定义终端错误码常量（TERM_001 ~ TERM_007）
     - _Requirements: 1.1, 1.4, 1.5_
-  - [ ] 2.2 创建终端会话内部模型
+  - [x] 2.2 创建终端会话内部模型
     - 在 `backend/src/Nexus.Infrastructure/Docker/Terminal/TerminalSession.cs` 中创建 TerminalSession 类
     - 包含 SessionId、ContainerId、ContainerName、ExecId、Shell、UserId、ConnectionId、CreatedAt、LastActivityAt、Cols、Rows、Stream 引用、CancellationTokenSource、RingBuffer
     - _Requirements: 1.1, 7.1_
 
-- [ ] 3. 实现终端会话管理器 (SessionManager)
-  - [ ] 3.1 创建 ITerminalSessionManager 接口
+- [x] 3. 实现终端会话管理器 (SessionManager)
+  - [x] 3.1 创建 ITerminalSessionManager 接口
     - 在 `backend/src/Nexus.Core/Interfaces/ITerminalSessionManager.cs` 中定义接口
     - 包含 RegisterSession、UnregisterSession、GetSession、GetAllSessions、GetUserSessions、RecordActivity、AppendToHistory、GetHistory、CleanupUserSessionsAsync、CleanupAllSessionsAsync
     - _Requirements: 4.1, 4.2, 4.4, 4.5, 7.1, 9.1_
-  - [ ] 3.2 实现 TerminalSessionManager
+  - [x] 3.2 实现 TerminalSessionManager
     - 在 `backend/src/Nexus.Infrastructure/Docker/Terminal/TerminalSessionManager.cs` 中实现
     - 使用 ConcurrentDictionary 存储活跃会话
     - 实现空闲检测逻辑（30 分钟空闲标记 + 5 分钟警告期后自动关闭）
     - 实现断开连接后 60 秒清理逻辑
     - 实现 IDisposable，在 Dispose 时清理所有会话
     - _Requirements: 4.1, 4.2, 4.4, 4.5, 7.3, 9.1, 9.3, 9.4, 9.5_
-  - [ ] 3.3 编写 SessionManager 多会话注册与查询属性测试
+  - [x] 3.3 编写 SessionManager 多会话注册与查询属性测试
     - **Property 6: 多会话注册与查询一致性**
     - 使用 FsCheck 生成随机注册/注销操作序列，验证 GetAllSessions 返回数量和内容正确
     - 创建 `backend/tests/Nexus.Infrastructure.Tests/Docker/Terminal/SessionManagerPropertyTests.cs`
     - **Validates: Requirements 4.1, 4.2**
-  - [ ] 3.4 编写 SessionManager 会话关闭清理属性测试
+  - [x] 3.4 编写 SessionManager 会话关闭清理属性测试
     - **Property 7: 会话关闭完整清理**
     - 使用 FsCheck 生成随机会话，注册后关闭，验证活跃列表不包含该会话且历史缓冲区为空
     - 在 `backend/tests/Nexus.Infrastructure.Tests/Docker/Terminal/SessionManagerPropertyTests.cs` 中追加
     - **Validates: Requirements 4.4, 4.5, 7.3**
-  - [ ] 3.5 编写 SessionManager 空闲超时属性测试
+  - [x] 3.5 编写 SessionManager 空闲超时属性测试
     - **Property 12: 空闲超时管理**
     - 使用 FsCheck 生成随机时间间隔，验证空闲检测和超时关闭逻辑
     - 在 `backend/tests/Nexus.Infrastructure.Tests/Docker/Terminal/SessionManagerPropertyTests.cs` 中追加
     - **Validates: Requirements 9.1, 9.3**
-  - [ ] 3.6 编写 SessionManager 单元测试
+  - [x] 3.6 编写 SessionManager 单元测试
     - 测试：注册/注销会话、获取用户会话、RecordActivity 重置计时器、CleanupUserSessions、CleanupAllSessions
     - 创建 `backend/tests/Nexus.Infrastructure.Tests/Docker/Terminal/SessionManagerTests.cs`
     - _Requirements: 4.1, 4.2, 4.4, 4.5, 9.4, 9.5_
 
-- [ ] 4. Checkpoint - 确保所有后端基础组件测试通过
+- [x] 4. Checkpoint - 确保所有后端基础组件测试通过
   - 确保所有测试通过，如有问题请向用户确认。
 
-- [ ] 5. 实现终端服务 (TerminalService)
-  - [ ] 5.1 创建 ITerminalService 接口
+- [x] 5. 实现终端服务 (TerminalService)
+  - [x] 5.1 创建 ITerminalService 接口
     - 在 `backend/src/Nexus.Core/Interfaces/ITerminalService.cs` 中定义接口
     - 包含 CreateSessionAsync、WriteInputAsync、ResizeAsync、CloseSessionAsync、GetActiveSessionsAsync、GetSessionAsync、IsSessionAliveAsync、GetSessionHistory、DetectShellAsync
     - _Requirements: 1.1, 1.2, 1.3, 2.1, 2.2, 3.3, 4.4_
-  - [ ] 5.2 实现 TerminalService
+  - [x] 5.2 实现 TerminalService
     - 在 `backend/src/Nexus.Infrastructure/Docker/Terminal/TerminalService.cs` 中实现
     - 使用 Docker.DotNet 的 ExecCreateContainerAsync、StartAndAttachContainerExecAsync、ExecResizeContainerAsync
     - CreateSessionAsync：验证容器运行状态 → 检测/使用指定 shell → 创建 exec → attach 流 → 启动输出读取循环 → 注册会话 → 记录审计日志
@@ -82,29 +82,29 @@
     - CloseSessionAsync：取消 CancellationToken → 关闭流 → 注销会话 → 记录审计日志
     - DetectShellAsync：依次尝试 exec /bin/bash、/bin/sh，返回第一个成功的
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 2.1, 2.2, 3.3, 4.4, 6.3, 6.4_
-  - [ ] 5.3 编写 Shell 自动检测属性测试
+  - [x] 5.3 编写 Shell 自动检测属性测试
     - **Property 3: Shell 自动检测优先级**
     - 使用 FsCheck 生成随机 shell 可用集合，验证 DetectShell 返回优先级最高的可用 shell
     - 创建 `backend/tests/Nexus.Infrastructure.Tests/Docker/Terminal/TerminalServicePropertyTests.cs`
     - **Validates: Requirements 1.3**
-  - [ ] 5.4 编写数据编码 Round-Trip 属性测试
+  - [x] 5.4 编写数据编码 Round-Trip 属性测试
     - **Property 4: 终端数据编码 Round-Trip**
     - 使用 FsCheck 生成随机字节数组，验证 Base64 编码后解码得到原始数据
     - 在 `backend/tests/Nexus.Infrastructure.Tests/Docker/Terminal/TerminalServicePropertyTests.cs` 中追加
     - **Validates: Requirements 2.3**
-  - [ ] 5.5 编写审计日志完整性属性测试
+  - [x] 5.5 编写审计日志完整性属性测试
     - **Property 11: 终端操作审计完整性**
     - 使用 FsCheck 生成随机会话参数，验证创建和关闭时审计日志包含所有必需字段
     - 在 `backend/tests/Nexus.Infrastructure.Tests/Docker/Terminal/TerminalServicePropertyTests.cs` 中追加
     - **Validates: Requirements 6.3, 6.4**
-  - [ ] 5.6 编写 TerminalService 单元测试
+  - [x] 5.6 编写 TerminalService 单元测试
     - 测试：容器未运行时返回 TERM_001、Docker 不可用时返回 TERM_002、Shell 不可用时返回 TERM_005、会话不存在时返回 TERM_003
     - 使用 NSubstitute mock DockerClient
     - 创建 `backend/tests/Nexus.Infrastructure.Tests/Docker/Terminal/TerminalServiceTests.cs`
     - _Requirements: 1.4, 1.5, 4.4_
 
-- [ ] 6. 实现终端 SignalR Hub
-  - [ ] 6.1 创建 ITerminalHubClient 接口和 TerminalHub
+- [x] 6. 实现终端 SignalR Hub
+  - [x] 6.1 创建 ITerminalHubClient 接口和 TerminalHub
     - 在 `backend/src/Nexus.API/Hubs/TerminalHub.cs` 中实现
     - ITerminalHubClient：SessionCreated、ReceiveOutput、SessionClosed、SessionError、IdleWarning、ReceiveHistory
     - TerminalHub 方法：CreateSession、SendInput、ResizeTerminal、CloseSession、GetSessions
@@ -113,57 +113,57 @@
     - SendInput 中使用 Base64 解码将字符串转为字节数组
     - ReceiveOutput 中使用 Base64 编码将字节数组转为字符串
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 3.2, 5.1, 5.4, 5.5, 5.6, 6.1, 6.2, 7.2, 9.2, 9.4_
-  - [ ] 6.2 在 Program.cs 中注册终端服务和 Hub
+  - [x] 6.2 在 Program.cs 中注册终端服务和 Hub
     - 注册 ITerminalSessionManager 为 Singleton
     - 注册 ITerminalService 为 Singleton
     - 映射 TerminalHub 到 `/hubs/terminal`
     - 在权限中间件中添加终端 Hub 路径的权限配置
     - _Requirements: 6.1_
-  - [ ] 6.3 编写会话创建注册一致性集成测试
+  - [x] 6.3 编写会话创建注册一致性集成测试
     - **Property 1: 会话创建注册一致性**
     - Mock DockerClient，验证创建会话后 SessionManager 包含该会话且信息一致
     - 创建 `backend/tests/Nexus.API.Tests/Hubs/TerminalHubIntegrationTests.cs`
     - **Validates: Requirements 1.1, 1.6**
-  - [ ] 6.4 编写 Shell 选择正确性集成测试
+  - [x] 6.4 编写 Shell 选择正确性集成测试
     - **Property 2: Shell 选择正确性**
     - Mock DockerClient，验证指定 shell 时 exec 命令使用该 shell
     - 在 `backend/tests/Nexus.API.Tests/Hubs/TerminalHubIntegrationTests.cs` 中追加
     - **Validates: Requirements 1.2**
-  - [ ] 6.5 编写会话数据隔离集成测试
+  - [x] 6.5 编写会话数据隔离集成测试
     - **Property 5: 会话数据隔离**
     - 创建两个会话，向会话 A 写入数据，验证会话 B 不会收到该数据
     - 在 `backend/tests/Nexus.API.Tests/Hubs/TerminalHubIntegrationTests.cs` 中追加
     - **Validates: Requirements 2.4**
-  - [ ] 6.6 编写管理员权限验证集成测试
+  - [x] 6.6 编写管理员权限验证集成测试
     - **Property 10: 管理员权限验证**
     - 测试非管理员用户连接被拒绝，管理员用户连接成功
     - 在 `backend/tests/Nexus.API.Tests/Hubs/TerminalHubIntegrationTests.cs` 中追加
     - **Validates: Requirements 6.1**
-  - [ ] 6.7 编写 TerminalHub 单元测试
+  - [x] 6.7 编写 TerminalHub 单元测试
     - 测试：连接/断开事件处理、会话创建/关闭流程、Resize 消息转发、历史数据发送
     - 创建 `backend/tests/Nexus.API.Tests/Hubs/TerminalHubTests.cs`
     - _Requirements: 2.1, 2.2, 3.2, 5.7, 7.2_
 
-- [ ] 7. Checkpoint - 确保所有后端测试通过
+- [x] 7. Checkpoint - 确保所有后端测试通过
   - 确保所有测试通过，如有问题请向用户确认。
 
-- [ ] 8. 实现前端终端类型和状态管理
-  - [ ] 8.1 创建终端相关 TypeScript 类型
+- [x] 8. 实现前端终端类型和状态管理
+  - [x] 8.1 创建终端相关 TypeScript 类型
     - 在 `frontend/src/types/terminal.ts` 中定义
     - 包含 TerminalSessionInfo、CreateTerminalSessionRequest、TerminalTheme 等类型
     - _Requirements: 1.1, 8.5_
-  - [ ] 8.2 创建 Terminal_Store (Zustand)
+  - [x] 8.2 创建 Terminal_Store (Zustand)
     - 在 `frontend/src/stores/terminalStore.ts` 中实现
     - 状态：sessions、activeSessionId
     - 操作：addSession、removeSession、setActiveSession、updateSessionStatus
     - _Requirements: 4.1, 4.2, 4.3, 5.1_
-  - [ ] 8.3 编写 Terminal_Store 单元测试
+  - [x] 8.3 编写 Terminal_Store 单元测试
     - 测试：添加/移除会话、切换活跃会话、更新连接状态、边界情况（移除不存在的会话）
     - 创建 `frontend/src/__tests__/stores/terminalStore.test.ts`
     - _Requirements: 4.1, 4.2, 5.1_
 
-- [ ] 9. 实现前端 SignalR Hook
-  - [ ] 9.1 创建 useTerminalHub Hook
+- [x] 9. 实现前端 SignalR Hook
+  - [x] 9.1 创建 useTerminalHub Hook
     - 在 `frontend/src/hooks/useTerminalHub.ts` 中实现
     - 参照 useBackupHub 的模式，使用 @microsoft/signalr
     - 连接到 `/hubs/terminal`，JWT Token 认证
@@ -172,18 +172,18 @@
     - 暴露方法：createSession、sendInput、resizeTerminal、closeSession、connect、disconnect
     - Base64 编解码处理：sendInput 将 Uint8Array 编码为 Base64，onOutput 将 Base64 解码为 Uint8Array
     - _Requirements: 2.1, 2.2, 2.3, 5.1, 5.2, 5.3, 5.7_
-  - [ ] 9.2 编写指数退避算法属性测试
+  - [x] 9.2 编写指数退避算法属性测试
     - **Property 9: 指数退避算法正确性**
     - 使用 fast-check 生成随机重试次数，验证延迟计算正确且在 [3000, 30000] 范围内
     - 创建 `frontend/src/__tests__/hooks/useTerminalHub.property.test.ts`
     - **Validates: Requirements 5.3**
-  - [ ] 9.3 编写 useTerminalHub 单元测试
+  - [x] 9.3 编写 useTerminalHub 单元测试
     - 测试：连接状态管理、事件回调触发、Base64 编解码、断开重连逻辑
     - 创建 `frontend/src/__tests__/hooks/useTerminalHub.test.ts`
     - _Requirements: 2.3, 5.1, 5.2, 5.3_
 
-- [ ] 10. 实现前端终端 UI 组件
-  - [ ] 10.1 创建 TerminalView 组件
+- [x] 10. 实现前端终端 UI 组件
+  - [x] 10.1 创建 TerminalView 组件
     - 在 `frontend/src/components/docker/terminal/TerminalView.tsx` 中实现
     - 集成 xterm.js 5.x + FitAddon + WebLinksAddon + Unicode11Addon
     - 支持 256 色和 TrueColor
@@ -192,20 +192,20 @@
     - 接收 onData（用户输入）和 onResize（尺寸变化）回调
     - 支持写入输出数据（write 方法）
     - _Requirements: 3.1, 3.4, 8.1, 8.2, 8.6_
-  - [ ] 10.2 创建 TerminalToolbar 组件
+  - [x] 10.2 创建 TerminalToolbar 组件
     - 在 `frontend/src/components/docker/terminal/TerminalToolbar.tsx` 中实现
     - 会话标签页列表（可切换活跃会话）
     - Shell 类型选择下拉框（/bin/bash、/bin/sh、/bin/zsh）
     - 新建终端按钮、关闭按钮
     - 连接状态指示器（绿色/黄色/红色圆点）
     - _Requirements: 8.3_
-  - [ ] 10.3 创建 TerminalStatusBar 组件
+  - [x] 10.3 创建 TerminalStatusBar 组件
     - 在 `frontend/src/components/docker/terminal/TerminalStatusBar.tsx` 中实现
     - 显示连接状态、容器名称、shell 类型
     - 断开时显示重连提示和手动重连按钮
     - 空闲警告倒计时显示
     - _Requirements: 5.2, 5.7, 8.3, 9.2_
-  - [ ] 10.4 创建 ContainerTerminalPanel 主面板组件
+  - [x] 10.4 创建 ContainerTerminalPanel 主面板组件
     - 在 `frontend/src/components/docker/terminal/ContainerTerminalPanel.tsx` 中实现
     - 整合 TerminalToolbar + TerminalView + TerminalStatusBar
     - 可拖拽调整高度的面板（使用 CSS resize 或自定义拖拽逻辑）
@@ -213,36 +213,36 @@
     - 切换会话时保留终端缓冲区内容（隐藏/显示 Terminal 实例）
     - 连接 useTerminalHub Hook 和 Terminal_Store
     - _Requirements: 4.3, 8.4_
-  - [ ] 10.5 实现终端主题适配
+  - [x] 10.5 实现终端主题适配
     - 在 `frontend/src/components/docker/terminal/terminalThemes.ts` 中定义三套主题
     - SpaceOS 主题：深色背景 + 流体渐变色调
     - Apple 主题：macOS Terminal 风格配色
     - Minimal 主题：极简黑白配色
     - 根据 themeStore 的当前主题自动切换
     - _Requirements: 8.5_
-  - [ ] 10.6 编写终端 UI 组件单元测试
+  - [x] 10.6 编写终端 UI 组件单元测试
     - 测试 TerminalToolbar 渲染和交互
     - 测试 TerminalStatusBar 状态显示
     - 测试 ContainerTerminalPanel 会话管理逻辑
     - 创建 `frontend/src/__tests__/components/docker/terminal/` 目录下的测试文件
     - _Requirements: 8.3, 8.4_
 
-- [ ] 11. 集成终端到容器详情页
-  - [ ] 11.1 在 ContainerDetailPanel 中添加终端入口
+- [x] 11. 集成终端到容器详情页
+  - [x] 11.1 在 ContainerDetailPanel 中添加终端入口
     - 修改 `frontend/src/components/docker/ContainerDetailPanel.tsx`
     - 添加"终端"按钮（仅对运行中的容器显示）
     - 点击后在面板底部展开 ContainerTerminalPanel
     - _Requirements: 8.4_
-  - [ ] 11.2 更新 Docker 组件导出
+  - [x] 11.2 更新 Docker 组件导出
     - 在 `frontend/src/components/docker/index.ts` 中导出终端相关组件
     - _Requirements: 8.4_
-  - [ ] 11.3 编写集成测试
+  - [x] 11.3 编写集成测试
     - 测试终端按钮在容器运行时显示、停止时隐藏
     - 测试点击终端按钮后面板展开
     - 创建 `frontend/src/__tests__/components/docker/terminal/ContainerTerminalIntegration.test.tsx`
     - _Requirements: 8.4_
 
-- [ ] 12. 最终 Checkpoint - 确保所有测试通过
+- [x] 12. 最终 Checkpoint - 确保所有测试通过
   - 确保所有前后端测试通过，如有问题请向用户确认。
 
 ## 备注

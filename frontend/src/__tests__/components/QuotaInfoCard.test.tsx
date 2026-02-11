@@ -85,7 +85,7 @@ describe('QuotaInfoCard', () => {
       expect(screen.getByText('总配额')).toBeInTheDocument();
       expect(screen.getByText('已使用')).toBeInTheDocument();
       expect(screen.getByText('剩余空间')).toBeInTheDocument();
-      expect(screen.getByText('单文件限制')).toBeInTheDocument();
+      expect(screen.getByText('单文件大小限制')).toBeInTheDocument();
     });
 
     it('不应该显示详细信息当 showDetails 为 false', () => {

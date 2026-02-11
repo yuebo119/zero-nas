@@ -17,6 +17,7 @@ using Nexus.Core.Services;
 using Nexus.Infrastructure.AI;
 using Nexus.Infrastructure.Data;
 using Nexus.Infrastructure.Docker;
+using Nexus.Infrastructure.Docker.Terminal;
 using Nexus.Infrastructure.Jobs;
 using Nexus.Infrastructure.Storage;
 using Scalar.AspNetCore;
@@ -288,6 +289,10 @@ try
 
     // Docker 管理服务
     builder.Services.AddSingleton<IDockerService, DockerService>();
+
+    // 容器终端服务
+    builder.Services.AddSingleton<ITerminalSessionManager, TerminalSessionManager>();
+    builder.Services.AddSingleton<ITerminalService, TerminalService>();
 
     // 下载服务
     builder.Services.AddHttpClient("DownloadClient");
@@ -654,6 +659,7 @@ try
     app.MapHub<BackupHub>("/hubs/backup");
     app.MapHub<AIProcessingHub>("/hubs/ai-processing");
     app.MapHub<ComposeHub>("/hubs/compose");
+    app.MapHub<TerminalHub>("/hubs/terminal");
 
     // ========================================
     // API 端点

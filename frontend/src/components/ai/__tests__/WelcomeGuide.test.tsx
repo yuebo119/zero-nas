@@ -143,7 +143,7 @@ describe('WelcomeGuide 组件', () => {
       const onDownloadModels = jest.fn();
       render(<WelcomeGuide {...defaultProps} onDownloadModels={onDownloadModels} />);
       
-      const downloadButton = screen.getByRole('button', { name: /下载模型/i });
+      const downloadButton = screen.getByRole('button', { name: /下载.*模型/i });
       fireEvent.click(downloadButton);
       
       expect(onDownloadModels).toHaveBeenCalledTimes(1);

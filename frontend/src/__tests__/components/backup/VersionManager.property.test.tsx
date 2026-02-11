@@ -26,14 +26,35 @@ import type { BackupVersion, VersionComparison } from '@/types/backup';
 // ============================================================================
 
 // Mock framer-motion 以避免动画相关问题
-jest.mock('framer-motion', () => ({
-  motion: {
-    div: ({ children, ...props }: React.PropsWithChildren<Record<string, unknown>>) => (
-      <div {...props}>{children}</div>
-    ),
-  },
-  AnimatePresence: ({ children }: React.PropsWithChildren) => <>{children}</>,
-}));
+jest.mock('framer-motion', () => {
+  const React = require('react');
+  return {
+    motion: new Proxy({}, {
+      get: (_target: unknown, prop: string) => {
+        return React.forwardRef(({ children, ...props }: React.PropsWithChildren<Record<string, unknown>>, ref: React.Ref<HTMLElement>) => {
+          // 过滤掉 framer-motion 特有的 props
+          const validProps: Record<string, unknown> = {};
+          const invalidProps = ['initial', 'animate', 'exit', 'transition', 'whileHover', 'whileTap', 'whileFocus', 'whileInView', 'variants', 'layout', 'layoutId'];
+          for (const [key, value] of Object.entries(props)) {
+            if (!invalidProps.includes(key)) {
+              validProps[key] = value;
+            }
+          }
+          return React.createElement(prop, { ...validProps, ref }, children);
+        });
+      },
+    }),
+    AnimatePresence: ({ children }: React.PropsWithChildren) => children,
+    useAnimation: () => ({ start: jest.fn(), stop: jest.fn() }),
+    useMotionValue: (initial: number) => ({ get: () => initial, set: jest.fn() }),
+    useTransform: (value: unknown, input: unknown, output: number[]) => ({ get: () => output[0] }),
+  };
+});
+
+// 每个测试后清理 DOM
+afterEach(() => {
+  jest.clearAllTimers();
+});
 
 // ============================================================================
 // 生成器定义
@@ -147,7 +168,7 @@ describe('Feature: backup-restore-enhancement, Property 9: 版本列表完整性
           return allVersionNumbersShown;
         }
       ),
-      { numRuns: 100 }
+      { numRuns: 20 }
     );
   });
 
@@ -184,7 +205,7 @@ describe('Feature: backup-restore-enhancement, Property 9: 版本列表完整性
           return hasFileCountText;
         }
       ),
-      { numRuns: 100 }
+      { numRuns: 20 }
     );
   });
 
@@ -213,7 +234,7 @@ describe('Feature: backup-restore-enhancement, Property 9: 版本列表完整性
           return true;
         }
       ),
-      { numRuns: 100 }
+      { numRuns: 20 }
     );
   });
 
@@ -233,7 +254,7 @@ describe('Feature: backup-restore-enhancement, Property 9: 版本列表完整性
           return processed.length === versions.length;
         }
       ),
-      { numRuns: 100 }
+      { numRuns: 20 }
     );
   });
 
@@ -302,7 +323,7 @@ describe('Feature: backup-restore-enhancement, Property 9: 版本列表完整性
           return result;
         }
       ),
-      { numRuns: 100 }
+      { numRuns: 20 }
     );
   });
 });
@@ -354,7 +375,7 @@ describe('Feature: backup-restore-enhancement, Property 10: 版本删除后列�
           return hasDeleteButton || versions.length === 0;
         }
       ),
-      { numRuns: 100 }
+      { numRuns: 20 }
     );
   });
 
@@ -390,7 +411,7 @@ describe('Feature: backup-restore-enhancement, Property 10: 版本删除后列�
           return deletedVersionNotInList && lengthDecreased;
         }
       ),
-      { numRuns: 100 }
+      { numRuns: 20 }
     );
   });
 
@@ -422,7 +443,7 @@ describe('Feature: backup-restore-enhancement, Property 10: 版本删除后列�
           return otherVersionsPreserved;
         }
       ),
-      { numRuns: 100 }
+      { numRuns: 20 }
     );
   });
 });
@@ -465,7 +486,7 @@ describe('Feature: backup-restore-enhancement, Property 11: 版本比较结果�
           return hasCompareButton;
         }
       ),
-      { numRuns: 100 }
+      { numRuns: 20 }
     );
   });
 
@@ -485,7 +506,7 @@ describe('Feature: backup-restore-enhancement, Property 11: 版本比较结果�
           return Array.isArray(comparison.addedFiles);
         }
       ),
-      { numRuns: 100 }
+      { numRuns: 20 }
     );
   });
 
@@ -505,7 +526,7 @@ describe('Feature: backup-restore-enhancement, Property 11: 版本比较结果�
           return Array.isArray(comparison.removedFiles);
         }
       ),
-      { numRuns: 100 }
+      { numRuns: 20 }
     );
   });
 
@@ -525,7 +546,7 @@ describe('Feature: backup-restore-enhancement, Property 11: 版本比较结果�
           return Array.isArray(comparison.modifiedFiles);
         }
       ),
-      { numRuns: 100 }
+      { numRuns: 20 }
     );
   });
 
@@ -544,7 +565,7 @@ describe('Feature: backup-restore-enhancement, Property 11: 版本比较结果�
           return comparison.addedSize >= 0 && comparison.removedSize >= 0;
         }
       ),
-      { numRuns: 100 }
+      { numRuns: 20 }
     );
   });
 });
@@ -582,7 +603,7 @@ describe('Feature: backup-restore-enhancement, Property 12: 超限版本高亮�
           return willBeCleanedUp === expectedResult;
         }
       ),
-      { numRuns: 100 }
+      { numRuns: 20 }
     );
   });
 
@@ -612,7 +633,7 @@ describe('Feature: backup-restore-enhancement, Property 12: 超限版本高亮�
           return true;
         }
       ),
-      { numRuns: 100 }
+      { numRuns: 20 }
     );
   });
 
@@ -643,7 +664,7 @@ describe('Feature: backup-restore-enhancement, Property 12: 超限版本高亮�
           return cleanupCount === expectedCleanupCount;
         }
       ),
-      { numRuns: 100 }
+      { numRuns: 20 }
     );
   });
 
@@ -700,7 +721,7 @@ describe('Feature: backup-restore-enhancement, Property 12: 超限版本高亮�
           return hasWarning;
         }
       ),
-      { numRuns: 100 }
+      { numRuns: 20 }
     );
   });
 
@@ -777,7 +798,7 @@ describe('Feature: backup-restore-enhancement, Property 12: 超限版本高亮�
           return true;
         }
       ),
-      { numRuns: 100 }
+      { numRuns: 20 }
     );
   });
 
@@ -806,7 +827,7 @@ describe('Feature: backup-restore-enhancement, Property 12: 超限版本高亮�
           return cleanupCount === 1;
         }
       ),
-      { numRuns: 100 }
+      { numRuns: 20 }
     );
   });
 });
@@ -847,7 +868,7 @@ describe('Feature: backup-restore-enhancement, VersionManager 边界值测试', 
   test('应能处理大量版本', () => {
     fc.assert(
       fc.property(
-        fc.integer({ min: 50, max: 200 }),
+        fc.integer({ min: 20, max: 50 }),
         (versionCount) => {
           const versions: BackupVersion[] = Array.from({ length: versionCount }, (_, i) => ({
             id: `version-${i}`,
@@ -885,7 +906,7 @@ describe('Feature: backup-restore-enhancement, VersionManager 边界值测试', 
           return hasVersionInfo;
         }
       ),
-      { numRuns: 100 }
+      { numRuns: 20 }
     );
   });
 

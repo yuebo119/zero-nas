@@ -132,6 +132,8 @@ describe('useQuota Hook', () => {
      */
     it('加载失败应设置错误', async () => {
       const mockApi = getMockApi();
+      // hook 内部 retry: 1，需要 reject 两次（初始 + 1 次重试）
+      mockApi.get.mockRejectedValueOnce(new Error('Network error'));
       mockApi.get.mockRejectedValueOnce(new Error('Network error'));
 
       const { result } = renderHook(() => useQuota(), {
@@ -140,7 +142,7 @@ describe('useQuota Hook', () => {
 
       await waitFor(() => {
         expect(result.current.isLoading).toBe(false);
-      });
+      }, { timeout: 5000 });
 
       expect(result.current.error).toBeTruthy();
     });
@@ -278,11 +280,19 @@ describe('useQuota Hook', () => {
      * Validates: Requirements 5.1
      */
     it('存储配额不足时应拒绝上传', async () => {
+      // 使用可用空间很小的配额，确保文件大小超过可用空间但不超过单文件限制
+      const lowSpaceQuota: UserQuota = {
+        ...normalQuota,
+        storageUsed: 99.5 * 1024 * 1024 * 1024, // 99.5GB
+        storageAvailable: 0.5 * 1024 * 1024 * 1024, // 0.5GB
+        usagePercent: 99.5,
+      };
+
       const mockApi = getMockApi();
       mockApi.get.mockResolvedValueOnce({
         data: {
           success: true,
-          data: normalQuota,
+          data: lowSpaceQuota,
         },
       });
 
@@ -294,7 +304,8 @@ describe('useQuota Hook', () => {
         expect(result.current.isLoading).toBe(false);
       });
 
-      const checkResult = result.current.canUpload(100 * 1024 * 1024 * 1024); // 100GB
+      // 1GB 文件：小于 2GB 单文件限制，但大于 0.5GB 可用空间
+      const checkResult = result.current.canUpload(1 * 1024 * 1024 * 1024); // 1GB
       expect(checkResult.isAllowed).toBe(false);
       expect(checkResult.errorCode).toBe('QUOTA_001');
     });

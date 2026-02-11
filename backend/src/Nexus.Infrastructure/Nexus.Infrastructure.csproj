@@ -11,6 +11,11 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <!-- 允许测试项目访问 internal 成员 -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Nexus.Tests.Unit" />
+  </ItemGroup>
+
   <ItemGroup>
     <!-- EF Core 10 + SQLite -->
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.2" />

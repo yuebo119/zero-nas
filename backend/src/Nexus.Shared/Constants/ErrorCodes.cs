@@ -53,6 +53,22 @@ public static class ErrorCodes
     public const string InvalidQuota = "USER_INVALID_QUOTA";
     public const string InvalidLocale = "USER_INVALID_LOCALE";
 
+    // 终端相关错误码 (TERM_*)
+    /// <summary>容器未运行，无法创建终端会话 (400)</summary>
+    public const string TermContainerNotRunning = "TERM_001";
+    /// <summary>Docker 服务不可用 (503)</summary>
+    public const string TermDockerUnavailable = "TERM_002";
+    /// <summary>终端会话不存在 (404)</summary>
+    public const string TermSessionNotFound = "TERM_003";
+    /// <summary>终端会话已关闭 (410)</summary>
+    public const string TermSessionClosed = "TERM_004";
+    /// <summary>指定的 shell 在容器中不可用 (400)</summary>
+    public const string TermShellUnavailable = "TERM_005";
+    /// <summary>权限不足，仅管理员可使用终端 (403)</summary>
+    public const string TermPermissionDenied = "TERM_006";
+    /// <summary>会话因空闲超时被关闭 (408)</summary>
+    public const string TermIdleTimeout = "TERM_007";
+
     // 系统错误码 (INTERNAL_*)
     public const string InternalError = "INTERNAL_ERROR";
 }

@@ -465,6 +465,7 @@ export function VersionManager({
   isLoading = false,
   className,
 }: VersionManagerProps) {
+  const t = useTranslations('backup');
   // 选中的版本 ID（用于比较，最多 2 个）
   const [selectedVersionIds, setSelectedVersionIds] = useState<string[]>([]);
 
