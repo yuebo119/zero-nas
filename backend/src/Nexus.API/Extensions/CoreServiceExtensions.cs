@@ -1,0 +1,87 @@
+using Nexus.API.Hubs;
+using Nexus.API.Services;
+using Nexus.Core.Interfaces;
+using Nexus.Core.Services;
+using Nexus.Infrastructure.AI;
+using Nexus.Infrastructure.Data;
+using Nexus.Infrastructure.Storage;
+
+namespace Nexus.API.Extensions;
+
+/// <summary>
+/// 核心业务服务的 DI 注册扩展方法
+/// </summary>
+public static class CoreServiceExtensions
+{
+    /// <summary>
+    /// 注册所有核心业务服务
+    /// </summary>
+    public static IServiceCollection AddNexusCoreServices(this IServiceCollection services)
+    {
+        // 认证服务
+        services.AddScoped<IAuthService, AuthService>();
+
+        // 文件服务
+        services.AddScoped<IFileService, FileService>();
+
+        // 分享服务
+        services.AddScoped<IShareService, ShareService>();
+
+        // 媒体服务
+        services.AddScoped<MediaMetadataExtractor>();
+        services.AddScoped<IMediaService, MediaService>();
+
+        // 系统服务（需要特殊工厂方法）
+        services.AddScoped<ISystemService>(sp =>
+        {
+            var fileRepository = sp.GetRequiredService<IFileRepository>();
+            var userRepository = sp.GetRequiredService<IUserRepository>();
+            var logger = sp.GetRequiredService<ILogger<SystemService>>();
+            var dbContext = sp.GetRequiredService<AppDbContext>();
+            var modelManager = sp.GetRequiredService<OnnxModelManager>();
+
+            Func<Task<bool>> checkDatabaseConnection = async () => await dbContext.Database.CanConnectAsync();
+            Func<bool> checkAiServiceStatus = () => modelManager.IsInitialized;
+
+            return new SystemService(fileRepository, userRepository, logger, checkDatabaseConnection, checkAiServiceStatus);
+        });
+
+        // 搜索服务
+        services.AddScoped<ISearchService, SearchService>();
+
+        // 用户服务
+        services.AddScoped<IUserService, UserService>();
+
+        // 设置服务
+        services.AddScoped<ISettingsService, SettingsService>();
+
+        // 权限配额服务
+        services.AddScoped<IRoleService, RoleService>();
+        services.AddScoped<IPermissionService, PermissionService>();
+        services.AddScoped<IQuotaService, QuotaService>();
+
+        // 文件同步服务
+        services.AddScoped<IFileSyncService, FileSyncService>();
+
+        // 内存缓存
+        services.AddMemoryCache();
+
+        // 通知服务
+        services.AddScoped<INotificationService, NotificationService>();
+
+        // AI 处理通知服务
+        services.AddScoped<IAIProcessingNotificationService, AIProcessingNotificationService>();
+        services.AddScoped<IAIProcessingNotifier, AIProcessingNotifier>();
+
+        // 存储分析服务
+        services.AddScoped<IStorageAnalyzerService, StorageAnalyzerService>();
+
+        // 审计日志服务
+        services.AddScoped<IAuditService, AuditService>();
+
+        // 安全服务
+        services.AddScoped<ISecurityService, SecurityService>();
+
+        return services;
+    }
+}

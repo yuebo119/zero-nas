@@ -286,10 +286,13 @@ export async function put<T>(
 /**
  * 封装 DELETE 请求
  */
-export async function del<T>(url: string): Promise<T> {
-  const response = await api.delete<ApiResponse<T>>(url);
-  if (response.data.success && response.data.data !== undefined) {
-    return response.data.data;
+export async function del<T = void>(
+  url: string,
+  params?: Record<string, unknown>
+): Promise<T> {
+  const response = await api.delete<ApiResponse<T>>(url, { params });
+  if (response.data.success) {
+    return response.data.data as T;
   }
   throw response.data.error || new Error(getLocalizedErrorMessage('requestFailed'));
 }
@@ -306,9 +309,6 @@ export async function uploadFile<T>(
   formData.append("file", file);
 
   const response = await api.post<ApiResponse<T>>(url, formData, {
-    headers: {
-      "Content-Type": "multipart/form-data",
-    },
     onUploadProgress: (progressEvent) => {
       if (progressEvent.total && onProgress) {
         const percent = Math.round(

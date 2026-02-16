@@ -7,21 +7,12 @@ using Microsoft.IdentityModel.Tokens;
 using Nexus.API.Endpoints;
 using Nexus.API.Hubs;
 using Nexus.API.Middleware;
-using Nexus.API.Services;
-using Microsoft.AspNetCore.Localization;
 using Nexus.Core.Configuration;
 using Nexus.Core.DTOs;
 using Nexus.Core.Exceptions;
-using Nexus.Core.Interfaces;
-using Nexus.Core.Services;
-using Nexus.Infrastructure.AI;
 using Nexus.Infrastructure.Data;
-using Nexus.Infrastructure.Docker;
-using Nexus.Infrastructure.Docker.Terminal;
-using Nexus.Infrastructure.Jobs;
-using Nexus.API.Extensions;
 using Nexus.Infrastructure.Health;
-using Nexus.Infrastructure.Storage;
+using Nexus.API.Extensions;
 using Scalar.AspNetCore;
 using Serilog;
 
@@ -242,8 +233,8 @@ try
             options.EnableDetailedErrors();
         }
         
-        // 性能优化：禁用跟踪（只读查询更快）
-        options.UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking);
+        // 注意：不再全局禁用跟踪，改为在各 Repository 只读查询中显式 .AsNoTracking()
+        // 全局 NoTracking 会导致写操作（Add/Update/Remove）需要手动 Attach，容易出错
     });
     
     // 注册 DbContext 基类，供 DownloadService 等服务使用
@@ -318,134 +309,11 @@ try
     builder.Services.AddHttpContextAccessor();
 
     // ========================================
-    // 业务服务注册
+    // 业务服务注册（详见 Extensions/ 目录）
     // ========================================
-    builder.Services.AddScoped<IUserRepository, UserRepository>();
-    builder.Services.AddScoped<IFileRepository, FileRepository>();
-    builder.Services.AddScoped<IShareRepository, ShareRepository>();
-    builder.Services.AddScoped<IMediaRepository, MediaRepository>();
-    builder.Services.AddScoped<ISearchRepository, SearchRepository>();
-    builder.Services.AddScoped<ISettingsRepository, SettingsRepository>();
-    builder.Services.AddScoped<IStorageProvider, LocalStorageProvider>();
-
-    // 回收站服务（根据操作系统自动选择实现）
-    builder.Services.AddRecycleBin();
-    builder.Services.AddScoped<IAuthService, AuthService>();
-    builder.Services.AddScoped<IFileService, FileService>();
-    builder.Services.AddScoped<IShareService, ShareService>();
-    
-    // 媒体元数据提取器
-    builder.Services.AddScoped<MediaMetadataExtractor>();
-    builder.Services.AddScoped<IMediaService, MediaService>();
-    builder.Services.AddScoped<ISystemService>(sp =>
-    {
-        var fileRepository = sp.GetRequiredService<IFileRepository>();
-        var userRepository = sp.GetRequiredService<IUserRepository>();
-        var logger = sp.GetRequiredService<ILogger<SystemService>>();
-        var dbContext = sp.GetRequiredService<AppDbContext>();
-        var modelManager = sp.GetRequiredService<OnnxModelManager>();
-        
-        // 数据库连接检查函数
-        Func<Task<bool>> checkDatabaseConnection = async () => await dbContext.Database.CanConnectAsync();
-        
-        // AI 服务状态检查函数
-        Func<bool> checkAiServiceStatus = () => modelManager.IsInitialized;
-        
-        return new SystemService(fileRepository, userRepository, logger, checkDatabaseConnection, checkAiServiceStatus);
-    });
-    builder.Services.AddScoped<ISearchService, SearchService>();
-    builder.Services.AddScoped<IUserService, UserService>();
-    builder.Services.AddScoped<ISettingsService, SettingsService>();
-
-    // 权限配额服务
-    builder.Services.AddScoped<IRoleRepository, RoleRepository>();
-    builder.Services.AddScoped<IQuotaRepository, QuotaRepository>();
-    builder.Services.AddScoped<IFolderPermissionRepository, FolderPermissionRepository>();
-    builder.Services.AddScoped<IRoleService, RoleService>();
-    builder.Services.AddScoped<IPermissionService, PermissionService>();
-    builder.Services.AddScoped<IQuotaService, QuotaService>();
-
-    // 文件同步服务
-    builder.Services.AddScoped<IFileSyncService, FileSyncService>();
-
-    // 内存缓存（用于设置服务）
-    builder.Services.AddMemoryCache();
-
-    // 通知服务
-    builder.Services.AddScoped<INotificationService, NotificationService>();
-
-    // AI 处理通知服务
-    builder.Services.AddScoped<IAIProcessingNotificationService, AIProcessingNotificationService>();
-
-    // AI 处理通知器（桥接 Core 层接口到 SignalR）
-    builder.Services.AddScoped<IAIProcessingNotifier, AIProcessingNotifier>();
-
-    // 存储分析服务
-    builder.Services.AddScoped<IStorageAnalyzerService, StorageAnalyzerService>();
-
-    // 审计日志服务
-    builder.Services.AddScoped<IAuditRepository, AuditRepository>();
-    builder.Services.AddScoped<IAuditService, AuditService>();
-
-    // Docker 管理服务
-    builder.Services.AddSingleton<IDockerService, DockerService>();
-
-    // 容器终端服务
-    builder.Services.AddSingleton<ITerminalSessionManager, TerminalSessionManager>();
-    builder.Services.AddSingleton<ITerminalService, TerminalService>();
-
-    // 下载服务
-    builder.Services.AddHttpClient("DownloadClient");
-    builder.Services.AddSingleton<IDownloadService, DownloadService>();
-
-    // 备份服务
-    builder.Services.AddScoped<IBackupRepository, BackupRepository>();
-    builder.Services.AddScoped<IBackupService, BackupService>();
-    
-    // 备份进度服务（单例，用于跨请求跟踪进度）
-    builder.Services.AddSingleton<IBackupProgressService, BackupProgressService>();
-    
-    // 备份通知服务（用于 SignalR 推送）
-    builder.Services.AddScoped<IBackupNotificationService, BackupNotificationService>();
-
-    // Compose 通知服务（用于 SignalR 推送部署进度和实时日志）
-    builder.Services.AddScoped<IComposeNotificationService, ComposeNotificationService>();
-
-    // ========================================
-    // Docker Compose 服务注册
-    // ========================================
-    // Compose 文件验证器（YAML 语法和 Docker Compose 规范验证）
-    builder.Services.AddScoped<IComposeFileValidator, ComposeFileValidator>();
-    // 环境变量管理器（.env 文件解析、生成和环境变量 CRUD）
-    builder.Services.AddScoped<IEnvironmentManager, EnvironmentManager>();
-    // Compose CLI 执行器（封装 docker compose 命令行调用）
-    builder.Services.AddScoped<IComposeExecutor, ComposeExecutor>();
-    // Compose 项目管理服务（项目 CRUD、部署、停止、重启、扩缩容、版本管理）
-    builder.Services.AddScoped<IComposeService, ComposeService>();
-    // Compose 模板服务（预置模板查询和部署）
-    builder.Services.AddScoped<ITemplateService, TemplateService>();
-    
-    // 执行日志服务（用于记录备份/恢复操作的详细日志）
-    // 需求: 4.1
-    builder.Services.AddScoped<IExecutionLogService, ExecutionLogService>();
-    
-    // 备份健康检查服务（用于监控备份系统健康状态）
-    // 需求: 7.1, 7.2, 7.3, 7.4, 7.6
-    builder.Services.AddScoped<IBackupHealthService, BackupHealthService>();
-
-    // 安全服务
-    builder.Services.AddScoped<ISecurityService, SecurityService>();
-
-    // ========================================
-    // AI 服务配置
-    // ========================================
-    builder.Services.AddSingleton<OnnxModelManager>();
-    builder.Services.AddScoped<IAIService, AIService>();
-    builder.Services.AddScoped<PhotoProcessingJob>();
-    builder.Services.AddScoped<AuditCleanupJob>();
-    builder.Services.AddScoped<QuotaRecalculationJob>();
-    builder.Services.AddScoped<QuotaWarningJob>();
-    builder.Services.AddScoped<StorageUsageHistoryJob>();
+    builder.Services.AddNexusRepositories();
+    builder.Services.AddNexusCoreServices();
+    builder.Services.AddNexusInfraServices();
 
     // ========================================
     // Hangfire 后台任务配置
@@ -479,169 +347,9 @@ try
     var app = builder.Build();
 
     // ========================================
-    // 数据库初始化
+    // 数据库初始化（详见 DatabaseMigrationExtensions）
     // ========================================
-    using (var scope = app.Services.CreateScope())
-    {
-        var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        
-        // 确保数据库已创建
-        await dbContext.Database.EnsureCreatedAsync();
-        
-        // SQLite 性能优化 PRAGMA 设置（合并为单条命令，减少往返）
-        try
-        {
-            var connection = dbContext.Database.GetDbConnection();
-            await connection.OpenAsync();
-            
-            using var pragmaCmd = connection.CreateCommand();
-            pragmaCmd.CommandText = @"
-                PRAGMA journal_mode=WAL;
-                PRAGMA synchronous=NORMAL;
-                PRAGMA cache_size=-8000;
-                PRAGMA mmap_size=268435456;
-                PRAGMA temp_store=MEMORY;
-                PRAGMA busy_timeout=5000;
-            ";
-            await pragmaCmd.ExecuteNonQueryAsync();
-            
-            Log.Information("SQLite 性能优化 PRAGMA 设置完成");
-        }
-        catch (Exception ex)
-        {
-            Log.Warning(ex, "设置 SQLite PRAGMA 时出错");
-        }
-        
-        // 手动迁移：添加 ShareLinks.IsBatch 列（如果不存在）
-        try
-        {
-            var connection = dbContext.Database.GetDbConnection();
-            if (connection.State != System.Data.ConnectionState.Open)
-                await connection.OpenAsync();
-            using var command = connection.CreateCommand();
-            command.CommandText = "SELECT COUNT(*) FROM pragma_table_info('ShareLinks') WHERE name='IsBatch'";
-            var result = await command.ExecuteScalarAsync();
-            if (Convert.ToInt32(result) == 0)
-            {
-                using var alterCommand = connection.CreateCommand();
-                alterCommand.CommandText = "ALTER TABLE ShareLinks ADD COLUMN IsBatch INTEGER NOT NULL DEFAULT 0";
-                await alterCommand.ExecuteNonQueryAsync();
-                Log.Information("数据库迁移：添加 ShareLinks.IsBatch 列");
-            }
-        }
-        catch (Exception ex)
-        {
-            Log.Warning(ex, "检查/添加 IsBatch 列时出错（可能列已存在）");
-        }
-        
-        // 手动迁移：创建 DownloadTasks 表（如果不存在）
-        try
-        {
-            var connection = dbContext.Database.GetDbConnection();
-            if (connection.State != System.Data.ConnectionState.Open)
-                await connection.OpenAsync();
-            
-            using var checkCommand = connection.CreateCommand();
-            checkCommand.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='DownloadTasks'";
-            var tableExists = Convert.ToInt32(await checkCommand.ExecuteScalarAsync()) > 0;
-            
-            if (!tableExists)
-            {
-                using var createCommand = connection.CreateCommand();
-                createCommand.CommandText = @"
-                    CREATE TABLE DownloadTasks (
-                        Id TEXT PRIMARY KEY NOT NULL,
-                        Name TEXT NOT NULL,
-                        Url TEXT NOT NULL,
-                        Type INTEGER NOT NULL DEFAULT 0,
-                        Status INTEGER NOT NULL DEFAULT 0,
-                        TotalSize INTEGER NOT NULL DEFAULT 0,
-                        DownloadedSize INTEGER NOT NULL DEFAULT 0,
-                        SavePath TEXT NOT NULL,
-                        ErrorMessage TEXT,
-                        Seeds INTEGER,
-                        Peers INTEGER,
-                        Ratio REAL,
-                        OwnerId TEXT NOT NULL,
-                        CreatedAt TEXT NOT NULL,
-                        CompletedAt TEXT,
-                        UpdatedAt TEXT NOT NULL,
-                        FOREIGN KEY (OwnerId) REFERENCES Users(Id) ON DELETE CASCADE
-                    );
-                    CREATE INDEX IX_DownloadTasks_OwnerId ON DownloadTasks(OwnerId);
-                    CREATE INDEX IX_DownloadTasks_Status ON DownloadTasks(Status);
-                    CREATE INDEX IX_DownloadTasks_CreatedAt ON DownloadTasks(CreatedAt);
-                ";
-                await createCommand.ExecuteNonQueryAsync();
-                Log.Information("数据库迁移：创建 DownloadTasks 表");
-            }
-        }
-        catch (Exception ex)
-        {
-            Log.Warning(ex, "检查/创建 DownloadTasks 表时出错");
-        }
-        
-        // 手动迁移：添加 Users.PreferredLocale 列（如果不存在）
-        try
-        {
-            var connection = dbContext.Database.GetDbConnection();
-            if (connection.State != System.Data.ConnectionState.Open)
-                await connection.OpenAsync();
-            using var checkLocaleCommand = connection.CreateCommand();
-            checkLocaleCommand.CommandText = "SELECT COUNT(*) FROM pragma_table_info('Users') WHERE name='PreferredLocale'";
-            var localeColumnExists = Convert.ToInt32(await checkLocaleCommand.ExecuteScalarAsync()) > 0;
-            if (!localeColumnExists)
-            {
-                using var addLocaleCommand = connection.CreateCommand();
-                addLocaleCommand.CommandText = "ALTER TABLE Users ADD COLUMN PreferredLocale TEXT NOT NULL DEFAULT 'zh-CN'";
-                await addLocaleCommand.ExecuteNonQueryAsync();
-                Log.Information("数据库迁移：添加 Users.PreferredLocale 列");
-            }
-        }
-        catch (Exception ex)
-        {
-            Log.Warning(ex, "检查/添加 PreferredLocale 列时出错（可能列已存在）");
-        }
-        
-        Log.Information("数据库初始化完成");
-
-        // 种子数据：创建默认管理员账号
-        if (!await dbContext.Users.AnyAsync())
-        {
-            var adminUser = new Nexus.Core.Entities.User
-            {
-                Id = "usr_admin_001",
-                Username = "admin",
-                Email = "admin@nexus.local",
-                PasswordHash = BCrypt.Net.BCrypt.HashPassword("admin123"),
-                Role = Nexus.Core.Entities.UserRole.Admin,
-                StorageQuota = 1099511627776, // 1TB
-                StorageUsed = 0,
-                IsActive = true,
-                CreatedAt = DateTime.UtcNow,
-                UpdatedAt = DateTime.UtcNow
-            };
-            dbContext.Users.Add(adminUser);
-            await dbContext.SaveChangesAsync();
-            Log.Information("默认管理员账号已创建: admin / admin123");
-        }
-
-        // AI 模型初始化改为后台异步执行，不阻塞启动
-        // 这样可以让应用快速启动，AI 功能在后台准备就绪后自动可用
-        var modelManager = scope.ServiceProvider.GetRequiredService<OnnxModelManager>();
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                await modelManager.InitializeAsync();
-                Log.Information("AI 模型初始化完成（后台）");
-            }
-            catch (Exception ex)
-            {
-                Log.Warning(ex, "AI 模型初始化失败，AI 功能将不可用");
-            }
-        });
-    }
+    await app.InitializeDatabaseAsync(builder);
 
     // ========================================
     // 中间件管道配置
@@ -713,50 +421,12 @@ try
         app.UseHangfireDashboard(hangfirePath, new DashboardOptions
         {
             DashboardTitle = "Nexus NAS 后台任务",
-            // TODO: 添加认证授权
-            // Authorization = new[] { new HangfireAuthorizationFilter() }
+            Authorization = new[] { new Nexus.API.Filters.HangfireAuthorizationFilter() }
         });
     }
 
-    // 注册定时任务
-    RecurringJob.AddOrUpdate<AuditCleanupJob>(
-        "audit-cleanup",
-        job => job.ExecuteAsync(),
-        Cron.Daily(3, 0), // 每天凌晨 3 点执行
-        new RecurringJobOptions { TimeZone = TimeZoneInfo.Local }
-    );
-
-    // AI 照片处理任务 - 每分钟检查并处理未处理的照片
-    RecurringJob.AddOrUpdate<PhotoProcessingJob>(
-        "ai-photo-processing",
-        job => job.ProcessPendingPhotosAsync(10),
-        "*/1 * * * *", // 每分钟执行一次
-        new RecurringJobOptions { TimeZone = TimeZoneInfo.Local }
-    );
-
-    // 配额重新计算任务 - 每小时执行一次
-    RecurringJob.AddOrUpdate<QuotaRecalculationJob>(
-        "quota-recalculation",
-        job => job.ExecuteAsync(),
-        Cron.Hourly(30), // 每小时的第 30 分钟执行
-        new RecurringJobOptions { TimeZone = TimeZoneInfo.Local }
-    );
-
-    // 配额警告检查任务 - 每 6 小时执行一次
-    RecurringJob.AddOrUpdate<QuotaWarningJob>(
-        "quota-warning",
-        job => job.ExecuteAsync(),
-        "0 */6 * * *", // 每 6 小时执行一次
-        new RecurringJobOptions { TimeZone = TimeZoneInfo.Local }
-    );
-
-    // 存储使用历史记录任务 - 每天凌晨 1 点执行
-    RecurringJob.AddOrUpdate<StorageUsageHistoryJob>(
-        "storage-usage-history",
-        job => job.ExecuteAsync(),
-        Cron.Daily(1, 0), // 每天凌晨 1 点执行
-        new RecurringJobOptions { TimeZone = TimeZoneInfo.Local }
-    );
+    // 注册定时任务（详见 HangfireJobExtensions）
+    app.RegisterHangfireJobs();
 
     // ========================================
     // SignalR Hub 端点

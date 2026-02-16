@@ -1,0 +1,67 @@
+using Nexus.API.Hubs;
+using Nexus.Core.Interfaces;
+using Nexus.Core.Services;
+using Nexus.Infrastructure.AI;
+using Nexus.Infrastructure.Docker;
+using Nexus.Infrastructure.Docker.Terminal;
+using Nexus.Infrastructure.Jobs;
+using Nexus.Infrastructure.Storage;
+
+namespace Nexus.API.Extensions;
+
+/// <summary>
+/// 基础设施服务（Docker、备份、AI、下载等）的 DI 注册扩展方法
+/// </summary>
+public static class InfraServiceExtensions
+{
+    /// <summary>
+    /// 注册所有基础设施服务
+    /// </summary>
+    public static IServiceCollection AddNexusInfraServices(this IServiceCollection services)
+    {
+        // Docker 管理服务
+        services.AddSingleton<IDockerService, DockerService>();
+
+        // 容器终端服务
+        services.AddSingleton<ITerminalSessionManager, TerminalSessionManager>();
+        services.AddSingleton<ITerminalService, TerminalService>();
+
+        // 下载服务
+        services.AddHttpClient("DownloadClient");
+        services.AddSingleton<IDownloadService, DownloadService>();
+
+        // 备份服务
+        services.AddScoped<IBackupService, BackupService>();
+        services.AddSingleton<IBackupProgressService, BackupProgressService>();
+        services.AddScoped<IBackupNotificationService, BackupNotificationService>();
+
+        // Compose 通知服务
+        services.AddScoped<IComposeNotificationService, ComposeNotificationService>();
+
+        // Docker Compose 服务
+        services.AddScoped<IComposeFileValidator, ComposeFileValidator>();
+        services.AddScoped<IEnvironmentManager, EnvironmentManager>();
+        services.AddScoped<IComposeExecutor, ComposeExecutor>();
+        services.AddScoped<IComposeService, ComposeService>();
+        services.AddScoped<ITemplateService, TemplateService>();
+
+        // 执行日志服务
+        services.AddScoped<IExecutionLogService, ExecutionLogService>();
+
+        // 备份健康检查服务
+        services.AddScoped<IBackupHealthService, BackupHealthService>();
+
+        // AI 服务
+        services.AddSingleton<OnnxModelManager>();
+        services.AddScoped<IAIService, AIService>();
+
+        // 后台任务
+        services.AddScoped<PhotoProcessingJob>();
+        services.AddScoped<AuditCleanupJob>();
+        services.AddScoped<QuotaRecalculationJob>();
+        services.AddScoped<QuotaWarningJob>();
+        services.AddScoped<StorageUsageHistoryJob>();
+
+        return services;
+    }
+}

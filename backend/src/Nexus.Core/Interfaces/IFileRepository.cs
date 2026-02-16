@@ -19,6 +19,11 @@ public interface IFileRepository
     Task<FileItem?> GetByIdWithDetailsAsync(string id);
 
     /// <summary>
+    /// 根据多个 ID 批量获取文件
+    /// </summary>
+    Task<List<FileItem>> GetByIdsAsync(IEnumerable<string> ids);
+
+    /// <summary>
     /// 根据路径获取文件
     /// </summary>
     Task<FileItem?> GetByPathAsync(string path, string ownerId);

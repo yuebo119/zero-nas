@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.DTOs;
 using Nexus.Core.Interfaces;
@@ -14,6 +15,7 @@ public class BackupHealthService : IBackupHealthService
     private readonly ILogger<BackupHealthService> _logger;
     private readonly IBackupRepository _backupRepository;
     private readonly IStorageProvider _storageProvider;
+    private readonly IMemoryCache _cache;
     
     /// <summary>
     /// 存储空间警告阈值（10GB）
@@ -36,14 +38,9 @@ public class BackupHealthService : IBackupHealthService
     private const int FailedTaskCheckCount = 5;
     
     /// <summary>
-    /// 缓存的健康状态
+    /// 缓存键
     /// </summary>
-    private HealthStatusDto? _cachedHealthStatus;
-    
-    /// <summary>
-    /// 缓存过期时间（5分钟）
-    /// </summary>
-    private DateTime _cacheExpiry = DateTime.MinValue;
+    private const string HealthStatusCacheKey = "backup-health-status";
     
     /// <summary>
     /// 缓存有效期（秒）
@@ -53,20 +50,22 @@ public class BackupHealthService : IBackupHealthService
     public BackupHealthService(
         ILogger<BackupHealthService> logger,
         IBackupRepository backupRepository,
-        IStorageProvider storageProvider)
+        IStorageProvider storageProvider,
+        IMemoryCache cache)
     {
         _logger = logger;
         _backupRepository = backupRepository;
         _storageProvider = storageProvider;
+        _cache = cache;
     }
 
     /// <inheritdoc />
     public async Task<HealthStatusDto> GetHealthStatusAsync(CancellationToken cancellationToken = default)
     {
-        // 检查缓存是否有效
-        if (_cachedHealthStatus != null && DateTime.UtcNow < _cacheExpiry)
+        // 使用 IMemoryCache 缓存（Scoped 服务每次请求新实例，实例字段无法跨请求缓存）
+        if (_cache.TryGetValue(HealthStatusCacheKey, out HealthStatusDto? cached) && cached != null)
         {
-            return _cachedHealthStatus;
+            return cached;
         }
         
         // 执行健康检查
@@ -128,9 +127,8 @@ public class BackupHealthService : IBackupHealthService
             Summary = summary
         };
         
-        // 更新缓存
-        _cachedHealthStatus = healthStatus;
-        _cacheExpiry = DateTime.UtcNow.AddSeconds(CacheDurationSeconds);
+        // 更新缓存（使用 IMemoryCache，跨请求生效）
+        _cache.Set(HealthStatusCacheKey, healthStatus, TimeSpan.FromSeconds(CacheDurationSeconds));
         
         _logger.LogInformation(
             "健康检查完成: Overall={Overall}, Pass={Pass}, Warning={Warning}, Fail={Fail}",

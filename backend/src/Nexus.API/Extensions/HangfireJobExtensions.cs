@@ -1,0 +1,56 @@
+using Hangfire;
+using Nexus.Infrastructure.Jobs;
+
+namespace Nexus.API.Extensions;
+
+/// <summary>
+/// Hangfire 定时任务注册扩展方法
+/// </summary>
+public static class HangfireJobExtensions
+{
+    /// <summary>
+    /// 注册所有 Hangfire 定时任务
+    /// </summary>
+    public static void RegisterHangfireJobs(this WebApplication app)
+    {
+        // 审计日志清理 - 每天凌晨 3 点执行
+        RecurringJob.AddOrUpdate<AuditCleanupJob>(
+            "audit-cleanup",
+            job => job.ExecuteAsync(),
+            Cron.Daily(3, 0),
+            new RecurringJobOptions { TimeZone = TimeZoneInfo.Local }
+        );
+
+        // AI 照片处理 - 每分钟检查并处理未处理的照片
+        RecurringJob.AddOrUpdate<PhotoProcessingJob>(
+            "ai-photo-processing",
+            job => job.ProcessPendingPhotosAsync(10),
+            "*/1 * * * *",
+            new RecurringJobOptions { TimeZone = TimeZoneInfo.Local }
+        );
+
+        // 配额重新计算 - 每小时的第 30 分钟执行
+        RecurringJob.AddOrUpdate<QuotaRecalculationJob>(
+            "quota-recalculation",
+            job => job.ExecuteAsync(),
+            Cron.Hourly(30),
+            new RecurringJobOptions { TimeZone = TimeZoneInfo.Local }
+        );
+
+        // 配额警告检查 - 每 6 小时执行一次
+        RecurringJob.AddOrUpdate<QuotaWarningJob>(
+            "quota-warning",
+            job => job.ExecuteAsync(),
+            "0 */6 * * *",
+            new RecurringJobOptions { TimeZone = TimeZoneInfo.Local }
+        );
+
+        // 存储使用历史记录 - 每天凌晨 1 点执行
+        RecurringJob.AddOrUpdate<StorageUsageHistoryJob>(
+            "storage-usage-history",
+            job => job.ExecuteAsync(),
+            Cron.Daily(1, 0),
+            new RecurringJobOptions { TimeZone = TimeZoneInfo.Local }
+        );
+    }
+}

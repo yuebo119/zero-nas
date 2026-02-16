@@ -643,10 +643,13 @@ public class FileService : IFileService
             targetPath = targetFolder.Path;
         }
 
+        // 批量获取所有文件，避免 N+1 查询
+        var allItems = await _fileRepository.GetByIdsAsync(itemIds);
+        var itemMap = allItems.ToDictionary(i => i.Id);
+
         foreach (var itemId in itemIds)
         {
-            var item = await _fileRepository.GetByIdAsync(itemId);
-            if (item == null || item.OwnerId != currentUser.Id)
+            if (!itemMap.TryGetValue(itemId, out var item) || item.OwnerId != currentUser.Id)
             {
                 _logger.LogWarning("跳过无效或无权限的文件: {ItemId}", itemId);
                 continue;
@@ -717,16 +720,16 @@ public class FileService : IFileService
         // 验证目标文件夹
         await ValidateParentFolderAsync(targetFolderId, currentUser.Id);
 
+        // 批量获取所有文件，避免 N+1 查询
+        var allItems = await _fileRepository.GetByIdsAsync(itemIds);
+        var validItems = allItems.Where(i => i.OwnerId == currentUser.Id).ToList();
+
         // 计算总大小（用于进度报告）
         long totalSize = 0;
         long copiedSize = 0;
-        foreach (var itemId in itemIds)
+        foreach (var item in validItems)
         {
-            var item = await _fileRepository.GetByIdAsync(itemId);
-            if (item != null && item.OwnerId == currentUser.Id)
-            {
-                totalSize += await CalculateItemSizeAsync(item);
-            }
+            totalSize += await CalculateItemSizeAsync(item);
         }
 
         // 检查存储配额
@@ -743,13 +746,8 @@ public class FileService : IFileService
             }
         }
 
-        foreach (var itemId in itemIds)
+        foreach (var item in validItems)
         {
-            var item = await _fileRepository.GetByIdAsync(itemId);
-            if (item == null || item.OwnerId != currentUser.Id)
-            {
-                continue;
-            }
 
             // 复制单个项目
             var itemProgress = new Progress<double>(p =>
@@ -861,10 +859,13 @@ public class FileService : IFileService
         _logger.LogDebug("删除文件: FileIds={FileIds}, Permanent={Permanent}", 
             string.Join(",", fileIds), permanent);
 
+        // 批量获取所有文件，避免 N+1 查询
+        var allFiles = await _fileRepository.GetByIdsAsync(fileIds);
+        var fileMap = allFiles.ToDictionary(f => f.Id);
+
         foreach (var fileId in fileIds)
         {
-            var file = await _fileRepository.GetByIdAsync(fileId);
-            if (file == null || file.OwnerId != currentUser.Id)
+            if (!fileMap.TryGetValue(fileId, out var file) || file.OwnerId != currentUser.Id)
             {
                 _logger.LogWarning("跳过无效或无权限的文件: {FileId}", fileId);
                 continue;

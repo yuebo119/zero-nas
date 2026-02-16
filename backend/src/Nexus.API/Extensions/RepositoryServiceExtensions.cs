@@ -1,0 +1,38 @@
+using Nexus.Core.Interfaces;
+using Nexus.Infrastructure.Data;
+using Nexus.Infrastructure.Storage;
+
+namespace Nexus.API.Extensions;
+
+/// <summary>
+/// Repository 和基础设施服务的 DI 注册扩展方法
+/// </summary>
+public static class RepositoryServiceExtensions
+{
+    /// <summary>
+    /// 注册所有 Repository 和基础存储服务
+    /// </summary>
+    public static IServiceCollection AddNexusRepositories(this IServiceCollection services)
+    {
+        // 数据仓储
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IFileRepository, FileRepository>();
+        services.AddScoped<IShareRepository, ShareRepository>();
+        services.AddScoped<IMediaRepository, MediaRepository>();
+        services.AddScoped<ISearchRepository, SearchRepository>();
+        services.AddScoped<ISettingsRepository, SettingsRepository>();
+        services.AddScoped<IAuditRepository, AuditRepository>();
+        services.AddScoped<IBackupRepository, BackupRepository>();
+        services.AddScoped<IRoleRepository, RoleRepository>();
+        services.AddScoped<IQuotaRepository, QuotaRepository>();
+        services.AddScoped<IFolderPermissionRepository, FolderPermissionRepository>();
+
+        // 存储提供者
+        services.AddScoped<IStorageProvider, LocalStorageProvider>();
+
+        // 回收站服务（根据操作系统自动选择实现）
+        services.AddRecycleBin();
+
+        return services;
+    }
+}
