@@ -194,4 +194,5 @@ export const ROUTES = {
   AUDIT: "/audit",
   SECURITY: "/security",
   SETTINGS: "/settings",
+  HEALTH: "/health",
 } as const;

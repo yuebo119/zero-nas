@@ -286,7 +286,8 @@ public static class FileEndpoints
     /// </remarks>
     private static async Task<IResult> UploadFileAsync(
         HttpRequest request,
-        IFileService fileService)
+        IFileService fileService,
+        IMetricsService? metricsService = null)
     {
         // 检查是否有文件
         if (!request.HasFormContentType || request.Form.Files.Count == 0)
@@ -306,6 +307,9 @@ public static class FileEndpoints
         // 上传文件
         await using var stream = file.OpenReadStream();
         var result = await fileService.UploadAsync(stream, file.FileName, folderId);
+
+        // 记录文件上传指标
+        metricsService?.IncrementFileOperation("upload");
 
         return Results.Ok(ApiResponse<FileItemDto>.Ok(result, "文件上传成功"));
     }
@@ -407,12 +411,16 @@ public static class FileEndpoints
     /// </remarks>
     private static async Task<IResult> DownloadFileAsync(
         string id,
-        IFileService fileService)
+        IFileService fileService,
+        IMetricsService? metricsService = null)
     {
         var result = await fileService.DownloadAsync(id);
         
         // 设置 Content-Disposition 头，支持中文文件名
         var encodedFileName = Uri.EscapeDataString(result.FileName);
+
+        // 记录文件下载指标
+        metricsService?.IncrementFileOperation("download");
         
         return Results.File(
             result.Stream,
@@ -615,9 +623,14 @@ public static class FileEndpoints
     private static async Task<IResult> DeleteFileAsync(
         string id,
         [FromQuery] bool permanent = false,
-        IFileService fileService = null!)
+        IFileService fileService = null!,
+        IMetricsService? metricsService = null)
     {
         await fileService.DeleteAsync(id, permanent);
+
+        // 记录文件删除指标
+        metricsService?.IncrementFileOperation("delete");
+
         var message = permanent ? "文件已永久删除" : "文件已移动到回收站";
         return Results.Ok(ApiResponse<object>.Ok(new { }, message));
     }

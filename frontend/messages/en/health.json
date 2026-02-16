@@ -1,0 +1,45 @@
+{
+  "title": "Health Check",
+  "description": "System component health status and key performance metrics monitoring",
+  "loading": "Loading health status...",
+  "loadFailed": "Failed to load health status: {message}",
+  "lastChecked": "Last checked",
+  "totalDuration": "Total duration",
+  "autoRefresh": "Auto-refresh every 30 seconds",
+  "status": {
+    "healthy": "Healthy",
+    "degraded": "Degraded",
+    "unhealthy": "Unhealthy",
+    "overall": "Overall Status"
+  },
+  "components": {
+    "title": "Component Status",
+    "sqlite": "SQLite Database",
+    "hangfire": "Hangfire Background Tasks",
+    "signalr": "SignalR Real-time",
+    "disk_space": "Disk Storage",
+    "ai_model": "AI Model Service",
+    "duration": "Check duration",
+    "description": "Description"
+  },
+  "metrics": {
+    "title": "Performance Metrics Trend",
+    "cpu": "CPU Usage",
+    "memory": "Memory Usage",
+    "requestLatency": "Request Latency",
+    "noData": "No metrics data available",
+    "cpuUnit": "%",
+    "memoryUnit": "MB",
+    "latencyUnit": "ms"
+  },
+  "notifications": {
+    "statusDegraded": "{component} status degraded",
+    "statusUnhealthy": "{component} status unhealthy",
+    "degradedDesc": "Changed from {from} to {to}",
+    "unhealthyDesc": "Changed from {from} to {to}, please check immediately"
+  },
+  "actions": {
+    "refresh": "Refresh",
+    "retry": "Retry"
+  }
+}

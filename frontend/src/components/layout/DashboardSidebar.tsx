@@ -97,6 +97,13 @@ const mainNavItems: NavItemConfig[] = [
  */
 const systemNavItems: NavItemConfig[] = [
   { 
+    href: ROUTES.HEALTH, 
+    icon: '🩺', 
+    labelKey: 'health', 
+    adminOnly: true,
+    permissions: [FeaturePermission.SettingsView],
+  },
+  { 
     href: ROUTES.USERS, 
     icon: '👥', 
     labelKey: 'users', 

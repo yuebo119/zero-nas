@@ -13,20 +13,20 @@ public class SystemEndpointsTests : IntegrationTestBase
     #region 健康检查测试
 
     [Fact]
-    public async Task HealthCheck_ShouldReturnOk()
+    public async Task HealthCheck_Live_ShouldReturnOk()
     {
-        // Act
-        var response = await Client.GetAsync("/api/health");
+        // Act - /health/live 端点允许匿名访问
+        var response = await Client.GetAsync("/health/live");
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Fact]
-    public async Task DatabaseHealthCheck_ShouldReturnOk()
+    public async Task HealthCheck_Startup_ShouldReturnOk()
     {
-        // Act
-        var response = await Client.GetAsync("/api/health/db");
+        // Act - /health/startup 端点允许匿名访问，包含 SQLite 和 AI 模型检查
+        var response = await Client.GetAsync("/health/startup");
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);

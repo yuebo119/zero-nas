@@ -19,6 +19,8 @@ using Nexus.Infrastructure.Data;
 using Nexus.Infrastructure.Docker;
 using Nexus.Infrastructure.Docker.Terminal;
 using Nexus.Infrastructure.Jobs;
+using Nexus.API.Extensions;
+using Nexus.Infrastructure.Health;
 using Nexus.Infrastructure.Storage;
 using Scalar.AspNetCore;
 using Serilog;
@@ -41,12 +43,38 @@ try
     // ========================================
     if (!builder.Environment.IsEnvironment("Testing"))
     {
-        builder.Host.UseSerilog((context, services, configuration) => configuration
-            .ReadFrom.Configuration(context.Configuration)
-            .ReadFrom.Services(services)
-            .Enrich.FromLogContext()
-            .Enrich.WithMachineName()
-            .Enrich.WithThreadId());
+        builder.Host.UseSerilog((context, services, configuration) =>
+        {
+            configuration
+                .ReadFrom.Configuration(context.Configuration)
+                .ReadFrom.Services(services)
+                .Enrich.FromLogContext()
+                .Enrich.WithMachineName()
+                .Enrich.WithThreadId()
+                // 添加 TraceId 和 SpanId 关联（从 Activity.Current 读取）
+                .Enrich.With(new Nexus.API.Observability.ActivityEnricher());
+
+            // 配置 Serilog OpenTelemetry Sink（当 OtlpEndpoint 配置时启用）
+            var observabilityOptions = context.Configuration
+                .GetSection(Nexus.Core.Configuration.ObservabilityOptions.SectionName)
+                .Get<Nexus.Core.Configuration.ObservabilityOptions>();
+
+            if (!string.IsNullOrWhiteSpace(observabilityOptions?.OtlpEndpoint))
+            {
+                configuration.WriteTo.OpenTelemetry(opts =>
+                {
+                    opts.Endpoint = observabilityOptions.OtlpEndpoint;
+                    opts.Protocol = observabilityOptions.OtlpProtocol.Equals("http", StringComparison.OrdinalIgnoreCase)
+                        ? Serilog.Sinks.OpenTelemetry.OtlpProtocol.HttpProtobuf
+                        : Serilog.Sinks.OpenTelemetry.OtlpProtocol.Grpc;
+                    opts.ResourceAttributes = new Dictionary<string, object>
+                    {
+                        ["service.name"] = observabilityOptions.ServiceName,
+                        ["service.version"] = observabilityOptions.ServiceVersion
+                    };
+                });
+            }
+        });
     }
 
     // ========================================
@@ -54,7 +82,17 @@ try
     // ========================================
 
     // 添加 OpenAPI 支持
-    builder.Services.AddOpenApi();
+    builder.Services.AddOpenApi(options =>
+    {
+        // 注册健康检查与可观测性端点的 OpenAPI 文档转换器
+        // 为 MapHealthChecks/MapPrometheusScrapingEndpoint 端点补充响应 Schema 和示例
+        // 使用 delegate 方式避免跨程序集类型引用问题
+        options.AddDocumentTransformer((document, context, cancellationToken) =>
+        {
+            Nexus.API.OpenApi.HealthCheckOpenApiEnricher.EnrichDocument(document);
+            return Task.CompletedTask;
+        });
+    });
 
     // 配置 JSON 序列化选项（确保使用 camelCase，枚举序列化为字符串）
     builder.Services.ConfigureHttpJsonOptions(options =>
@@ -120,6 +158,68 @@ try
         options.AddSupportedCultures(supportedCultures);
         options.AddSupportedUICultures(supportedCultures);
     });
+
+    // ========================================
+    // 健康检查配置
+    // ========================================
+    builder.Services.Configure<HealthCheckOptions>(
+        builder.Configuration.GetSection(HealthCheckOptions.SectionName));
+
+    // 注册磁盘空间信息提供者（Singleton，无状态）
+    builder.Services.AddSingleton<IDiskSpaceInfoProvider, DriveInfoDiskSpaceProvider>();
+
+    // 注册健康检查服务
+    // 从配置中读取全局超时时间
+    var healthCheckConfig = builder.Configuration
+        .GetSection(HealthCheckOptions.SectionName)
+        .Get<HealthCheckOptions>() ?? new HealthCheckOptions();
+    var globalTimeout = TimeSpan.FromSeconds(healthCheckConfig.DefaultTimeoutSeconds);
+
+    builder.Services.AddHealthChecks()
+        // SQLite 数据库：tags = ["ready", "startup"]
+        .AddCheck<SqliteHealthCheck>(
+            "sqlite",
+            tags: ["ready", "startup"],
+            timeout: globalTimeout)
+        // Hangfire 后台任务：tags = ["ready"]
+        .AddCheck<HangfireHealthCheck>(
+            "hangfire",
+            tags: ["ready"],
+            timeout: globalTimeout)
+        // SignalR 实时通信：tags = []（仅在 /health 聚合中）
+        .AddCheck<SignalRHealthCheck>(
+            "signalr",
+            tags: [],
+            timeout: globalTimeout)
+        // 磁盘空间：tags = ["ready"]
+        .AddCheck<DiskSpaceHealthCheck>(
+            "disk-space",
+            tags: ["ready"],
+            timeout: globalTimeout)
+        // AI 模型：tags = ["startup"]
+        .AddCheck<AiModelHealthCheck>(
+            "ai-model",
+            tags: ["startup"],
+            timeout: globalTimeout)
+        // 存活检查：tags = ["live"]（使用内置的简单检查）
+        .AddCheck("liveness", () =>
+            Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult.Healthy("进程存活"),
+            tags: ["live"]);
+
+    // 注册 SignalRHealthCheck 所需的 Hub 类型列表
+    builder.Services.AddSingleton<IEnumerable<Type>>(new Type[]
+    {
+        typeof(AIProcessingHub),
+        typeof(BackupHub),
+        typeof(ComposeHub),
+        typeof(NotificationHub),
+        typeof(TerminalHub)
+    });
+
+    // ========================================
+    // OpenTelemetry 可观测性配置
+    // ========================================
+    builder.Services.AddNexusOpenTelemetry(builder.Configuration);
 
     // ========================================
     // SQLite + EF Core 10 配置
@@ -589,9 +689,15 @@ try
     // 启用请求本地化（根据 Accept-Language 头部设置请求的 Culture）
     app.UseRequestLocalization();
 
+    // 指标收集中间件（在认证之前，记录所有请求包括未认证的）
+    app.UseMetricsCollection();
+
     // 认证和授权中间件
     app.UseAuthentication();
     app.UseAuthorization();
+
+    // Metrics 端点 API Key 认证（在认证之后，保护 /metrics 端点）
+    app.UseMetricsApiKeyAuth();
 
     // 审计日志中间件（在认证之后，记录已认证用户的操作）
     app.UseAuditLogging();
@@ -719,17 +825,11 @@ try
     // 安全中心端点
     app.MapSecurityEndpoints();
 
-    // 健康检查端点（带缓存）
-    app.MapGet("/api/health", () => ApiResponse<object>.Ok(new
-    {
-        Status = "Healthy",
-        Timestamp = DateTime.UtcNow,
-        Version = "1.0.0"
-    }))
-    .WithName("HealthCheck")
-    .WithTags("System")
-    .WithDescription("系统健康检查端点")
-    .CacheOutput(policy => policy.Expire(TimeSpan.FromSeconds(10)));
+    // 健康检查端点（基于 ASP.NET Core 健康检查框架）
+    app.MapHealthCheckEndpoints();
+
+    // OpenTelemetry Prometheus 端点（/metrics）
+    app.MapNexusOpenTelemetryEndpoints();
 
     // API 版本信息（带缓存）
     app.MapGet("/api/v1", () => ApiResponse<object>.Ok(new
@@ -742,29 +842,6 @@ try
     .WithTags("System")
     .WithDescription("API 版本信息")
     .CacheOutput(policy => policy.Expire(TimeSpan.FromMinutes(5)));
-
-    // 数据库状态检查
-    app.MapGet("/api/health/db", async (AppDbContext dbContext) =>
-    {
-        try
-        {
-            var canConnect = await dbContext.Database.CanConnectAsync();
-            return ApiResponse<object>.Ok(new
-            {
-                Status = canConnect ? "Connected" : "Disconnected",
-                Provider = "SQLite",
-                Timestamp = DateTime.UtcNow
-            });
-        }
-        catch (Exception ex)
-        {
-            Log.Error(ex, "数据库连接检查失败");
-            return ApiResponse<object>.Fail("DB_CONNECTION_ERROR", "数据库连接失败");
-        }
-    })
-    .WithName("DatabaseHealthCheck")
-    .WithTags("System")
-    .WithDescription("数据库连接状态检查");
 
     // TODO: 后续任务将添加以下端点组
     // - /api/v1/media - 媒体中心端点

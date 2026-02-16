@@ -29,6 +29,7 @@ import { routing } from './routing';
  * - audit: 审计日志页面文本
  * - security: 安全中心页面文本
  * - recycleBin: 回收站页面文本
+ * - health: 健康检查页面文本
  */
 export default getRequestConfig(async ({ requestLocale }) => {
   // 获取请求中检测到的 locale（由 middleware 或路由参数提供）
@@ -58,6 +59,7 @@ export default getRequestConfig(async ({ requestLocale }) => {
     audit,
     security,
     recycleBin,
+    health,
   ] = await Promise.all([
     import(`../../messages/${locale}/common.json`),
     import(`../../messages/${locale}/auth.json`),
@@ -76,6 +78,7 @@ export default getRequestConfig(async ({ requestLocale }) => {
     import(`../../messages/${locale}/audit.json`),
     import(`../../messages/${locale}/security.json`),
     import(`../../messages/${locale}/recycleBin.json`),
+    import(`../../messages/${locale}/health.json`),
   ]);
 
   return {
@@ -98,6 +101,7 @@ export default getRequestConfig(async ({ requestLocale }) => {
       audit: audit.default,
       security: security.default,
       recycleBin: recycleBin.default,
+      health: health.default,
     },
   };
 });

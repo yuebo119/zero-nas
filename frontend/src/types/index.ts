@@ -35,6 +35,9 @@ export * from "./permission";
 // Docker Compose 相关类型
 export * from "./compose";
 
+// 健康检查相关类型
+export * from "./health";
+
 /**
  * API 响应基础结构
  */

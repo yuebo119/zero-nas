@@ -11,6 +11,11 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <!-- SignalR 健康检查需要访问 IHubContext<T> 类型 -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
   <!-- 允许测试项目访问 internal 成员 -->
   <ItemGroup>
     <InternalsVisibleTo Include="Nexus.Tests.Unit" />
@@ -45,6 +50,15 @@
     
     <!-- YAML 解析（用于 Docker Compose 文件验证） -->
     <PackageReference Include="YamlDotNet" Version="16.3.0" />
+    
+    <!-- Hangfire 核心（用于健康检查访问 JobStorage） -->
+    <PackageReference Include="Hangfire.Core" Version="1.8.22" />
+    
+    <!-- 健康检查抽象（IHealthCheck 接口） -->
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions" Version="10.0.2" />
+    
+    <!-- OpenTelemetry 核心（BaseProcessor<Activity> 用于慢请求标记处理器） -->
+    <PackageReference Include="OpenTelemetry" Version="1.15.0" />
   </ItemGroup>
 
 </Project>

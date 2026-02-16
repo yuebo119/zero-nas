@@ -32,7 +32,7 @@ public class OnnxModelManager : IDisposable
     /// <summary>
     /// 是否已初始化
     /// </summary>
-    public bool IsInitialized => _isInitialized;
+    public virtual bool IsInitialized => _isInitialized;
 
     /// <summary>
     /// 模型目录路径
@@ -180,7 +180,7 @@ public class OnnxModelManager : IDisposable
     /// <summary>
     /// 获取模型状态信息
     /// </summary>
-    public Dictionary<string, bool> GetModelStatus()
+    public virtual Dictionary<string, bool> GetModelStatus()
     {
         return new Dictionary<string, bool>
         {

@@ -19,6 +19,7 @@
     "audit": "Audit Log",
     "security": "Security",
     "settings": "Settings",
+    "health": "Health Check",
     "recycleBin": "Recycle Bin",
     "personalSettings": "Personal Settings"
   },

@@ -19,6 +19,7 @@
     "audit": "审计日志",
     "security": "安全中心",
     "settings": "系统设置",
+    "health": "健康检查",
     "recycleBin": "回收站",
     "personalSettings": "个人设置"
   },

@@ -295,3 +295,11 @@ export type {
   UseComposeServiceLogsOptions,
   UseComposeServiceStatusOptions,
 } from './useComposeLogs';
+
+// 健康检查相关 Hooks
+export {
+  useHealth,
+  getStatusColor,
+  detectStatusChanges,
+} from './useHealth';
+export type { UseHealthOptions } from './useHealth';

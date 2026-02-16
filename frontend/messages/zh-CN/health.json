@@ -1,0 +1,45 @@
+{
+  "title": "健康检查",
+  "description": "系统组件健康状态与关键性能指标监控",
+  "loading": "加载健康状态中...",
+  "loadFailed": "加载健康状态失败：{message}",
+  "lastChecked": "上次检查",
+  "totalDuration": "总耗时",
+  "autoRefresh": "每 30 秒自动刷新",
+  "status": {
+    "healthy": "健康",
+    "degraded": "降级",
+    "unhealthy": "异常",
+    "overall": "整体状态"
+  },
+  "components": {
+    "title": "组件状态",
+    "sqlite": "SQLite 数据库",
+    "hangfire": "Hangfire 后台任务",
+    "signalr": "SignalR 实时通信",
+    "disk_space": "磁盘存储空间",
+    "ai_model": "AI 模型服务",
+    "duration": "检查耗时",
+    "description": "描述"
+  },
+  "metrics": {
+    "title": "性能指标趋势",
+    "cpu": "CPU 使用率",
+    "memory": "内存使用量",
+    "requestLatency": "请求延迟",
+    "noData": "暂无指标数据",
+    "cpuUnit": "%",
+    "memoryUnit": "MB",
+    "latencyUnit": "ms"
+  },
+  "notifications": {
+    "statusDegraded": "{component} 状态降级",
+    "statusUnhealthy": "{component} 状态异常",
+    "degradedDesc": "从 {from} 变为 {to}",
+    "unhealthyDesc": "从 {from} 变为 {to}，请立即检查"
+  },
+  "actions": {
+    "refresh": "刷新",
+    "retry": "重试"
+  }
+}

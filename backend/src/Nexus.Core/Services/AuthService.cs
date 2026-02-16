@@ -28,6 +28,10 @@ public class AuthService : IAuthService
     private readonly AuthSettings _authSettings;
     private readonly ILogger<AuthService> _logger;
     private readonly IHttpContextAccessor _httpContextAccessor;
+    private readonly IMetricsService? _metricsService;
+
+    // 活跃会话计数器（线程安全）
+    private static int _activeSessionCount;
 
     // 密码强度正则：至少8字符，包含大小写字母和数字
     private static readonly Regex PasswordRegex = new(
@@ -41,7 +45,8 @@ public class AuthService : IAuthService
         ILogger<AuthService> logger,
         IHttpContextAccessor httpContextAccessor,
         IPermissionService? permissionService = null,
-        IQuotaService? quotaService = null)
+        IQuotaService? quotaService = null,
+        IMetricsService? metricsService = null)
     {
         _userRepository = userRepository;
         _jwtSettings = jwtSettings.Value;
@@ -50,6 +55,7 @@ public class AuthService : IAuthService
         _httpContextAccessor = httpContextAccessor;
         _permissionService = permissionService;
         _quotaService = quotaService;
+        _metricsService = metricsService;
     }
 
     /// <summary>
@@ -104,6 +110,10 @@ public class AuthService : IAuthService
         await _userRepository.UpdateAsync(user);
 
         _logger.LogInformation("用户登录成功: {Username}", request.Username);
+
+        // 更新活跃会话指标
+        var sessionCount = Interlocked.Increment(ref _activeSessionCount);
+        _metricsService?.SetActiveUserSessions(sessionCount);
 
         // 获取完整权限信息
         UserPermissionInfoDto? permissions = null;
@@ -281,6 +291,10 @@ public class AuthService : IAuthService
             user.UpdatedAt = DateTime.UtcNow;
             await _userRepository.UpdateAsync(user);
         }
+
+        // 更新活跃会话指标（递减，最小为 0）
+        var sessionCount = Interlocked.Decrement(ref _activeSessionCount);
+        _metricsService?.SetActiveUserSessions(Math.Max(0, sessionCount));
     }
 
     /// <summary>

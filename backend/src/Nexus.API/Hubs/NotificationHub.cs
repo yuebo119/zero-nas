@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using Nexus.Core.Interfaces;
 
 namespace Nexus.API.Hubs;
 
@@ -13,14 +14,16 @@ namespace Nexus.API.Hubs;
 public class NotificationHub : Hub
 {
     private readonly ILogger<NotificationHub> _logger;
+    private readonly IMetricsService? _metricsService;
 
     // 连接 ID 到用户 ID 的映射
     private static readonly Dictionary<string, string> ConnectionUserMap = new();
     private static readonly object LockObj = new();
 
-    public NotificationHub(ILogger<NotificationHub> logger)
+    public NotificationHub(ILogger<NotificationHub> logger, IMetricsService? metricsService = null)
     {
         _logger = logger;
+        _metricsService = metricsService;
     }
 
     /// <summary>
@@ -53,6 +56,14 @@ public class NotificationHub : Hub
             }
         }
 
+        // 更新 SignalR 连接数指标
+        int connectionCount;
+        lock (LockObj)
+        {
+            connectionCount = ConnectionUserMap.Count;
+        }
+        _metricsService?.SetSignalRConnections("notification", connectionCount);
+
         await base.OnConnectedAsync();
     }
 
@@ -79,6 +90,14 @@ public class NotificationHub : Hub
         {
             ConnectionUserMap.Remove(Context.ConnectionId);
         }
+
+        // 更新 SignalR 连接数指标
+        int connectionCount;
+        lock (LockObj)
+        {
+            connectionCount = ConnectionUserMap.Count;
+        }
+        _metricsService?.SetSignalRConnections("notification", connectionCount);
 
         await base.OnDisconnectedAsync(exception);
     }
