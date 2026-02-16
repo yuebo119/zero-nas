@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Nexus.Core.Interfaces;
 
+// INotificationService, FileChangeType, NotificationLevel are defined in Nexus.Core.Interfaces
+
 namespace Nexus.API.Hubs;
 
 /// <summary>
@@ -255,51 +257,6 @@ public class NotificationHub : Hub
 }
 
 /// <summary>
-/// 通知服务接口
-/// 用于从服务层发送实时通知
-/// </summary>
-public interface INotificationService
-{
-    /// <summary>
-    /// 通知文件夹内容变更
-    /// Requirements: 12.2 - 文件被创建、修改或删除时向订阅者推送变更事件
-    /// </summary>
-    Task NotifyFolderChangedAsync(string? folderId, FileChangeType changeType, object fileInfo);
-
-    /// <summary>
-    /// 通知上传进度
-    /// Requirements: 12.3 - 文件上传进行中时推送上传进度更新
-    /// </summary>
-    Task NotifyUploadProgressAsync(string userId, string uploadId, string fileName, double progress, long uploadedBytes, long totalBytes);
-
-    /// <summary>
-    /// 通知上传完成
-    /// </summary>
-    Task NotifyUploadCompletedAsync(string userId, string uploadId, string fileName, object fileInfo);
-
-    /// <summary>
-    /// 通知上传失败
-    /// </summary>
-    Task NotifyUploadFailedAsync(string userId, string uploadId, string fileName, string error);
-
-    /// <summary>
-    /// 发送系统通知给指定用户
-    /// </summary>
-    Task NotifyUserAsync(string userId, string title, string message, NotificationLevel level = NotificationLevel.Info);
-
-    /// <summary>
-    /// 广播系统通知给所有管理员
-    /// Requirements: 12.4 - 系统资源告警时向管理员推送系统通知
-    /// </summary>
-    Task NotifyAdminsAsync(string title, string message, NotificationLevel level = NotificationLevel.Warning);
-
-    /// <summary>
-    /// 广播系统通知给所有用户
-    /// </summary>
-    Task BroadcastAsync(string title, string message, NotificationLevel level = NotificationLevel.Info);
-}
-
-/// <summary>
 /// 通知服务实现
 /// </summary>
 public class NotificationService : INotificationService
@@ -511,25 +468,3 @@ public static class NotificationHubExtensions
     }
 }
 
-/// <summary>
-/// 文件变更类型
-/// </summary>
-public enum FileChangeType
-{
-    Created,
-    Updated,
-    Deleted,
-    Moved,
-    Renamed
-}
-
-/// <summary>
-/// 通知级别
-/// </summary>
-public enum NotificationLevel
-{
-    Info,
-    Success,
-    Warning,
-    Error
-}

@@ -11,7 +11,7 @@ public interface IFileRepository
     /// <summary>
     /// 根据 ID 获取文件
     /// </summary>
-    Task<FileItem?> GetByIdAsync(string id);
+    Task<FileItem?> GetByIdAsync(string id, CancellationToken ct = default);
 
     /// <summary>
     /// 根据 ID 获取文件（包含导航属性）
@@ -40,7 +40,8 @@ public interface IFileRepository
         string sortOrder,
         int page,
         int pageSize,
-        bool includeDeleted = false);
+        bool includeDeleted = false,
+        CancellationToken ct = default);
 
     /// <summary>
     /// 获取文件夹的子项数量

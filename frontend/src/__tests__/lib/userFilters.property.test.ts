@@ -845,7 +845,7 @@ describe('Property 21: 筛选条件过滤正确性', () => {
 // Property 22: 筛选标签生成正确性
 // ============================================================================
 
-import { generateFilterTags, type FilterOptions } from '@/lib/userFilters';
+import { generateFilterTags } from '@/lib/userFilters';
 import type { FilterCondition } from '@/types/user';
 
 /**
@@ -1225,7 +1225,9 @@ describe('Property 22: 筛选标签生成正确性', () => {
   test('角色标签应该包含正确的角色显示名称', () => {
     const roleLabels: Record<UserRole, string> = {
       admin: '管理员',
+      power: '高级用户',
       user: '普通用户',
+      guest: '访客',
     };
     
     fc.assert(

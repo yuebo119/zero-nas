@@ -62,6 +62,37 @@ interface RefreshTokenResponse {
 }
 
 /**
+ * 网络重试配置
+ * 仅对幂等 GET 请求自动重试，避免网络瞬断导致用户体验下降
+ */
+const RETRY_CONFIG = {
+  maxRetries: 2,
+  baseDelayMs: 1000,
+  retryableStatuses: new Set([502, 503, 504]),
+};
+
+/**
+ * 判断请求是否可以重试
+ */
+function isRetryable(error: AxiosError): boolean {
+  const method = error.config?.method?.toUpperCase();
+  if (method !== 'GET') return false;
+
+  // 网络错误（无响应）
+  if (!error.response) return true;
+
+  // 服务器瞭时不可用
+  return RETRY_CONFIG.retryableStatuses.has(error.response.status);
+}
+
+/**
+ * 延迟指定毫秒数
+ */
+function delay(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+/**
  * 是否正在刷新 Token
  */
 let isRefreshing = false;
@@ -261,6 +292,17 @@ api.interceptors.response.use(
         return Promise.reject(refreshError);
       } finally {
         isRefreshing = false;
+      }
+    }
+
+    // 自动重试：幂等 GET 请求在网络错误/超时/502-504 时自动重试
+    if (isRetryable(error) && originalRequest) {
+      const retryCount = (originalRequest as unknown as { _retryCount?: number })._retryCount ?? 0;
+      if (retryCount < RETRY_CONFIG.maxRetries) {
+        (originalRequest as unknown as { _retryCount: number })._retryCount = retryCount + 1;
+        const delayMs = RETRY_CONFIG.baseDelayMs * Math.pow(2, retryCount);
+        await delay(delayMs);
+        return api(originalRequest);
       }
     }
 

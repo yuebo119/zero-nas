@@ -17,6 +17,64 @@ namespace Nexus.Infrastructure.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.2");
 
+            modelBuilder.Entity("Nexus.Core.Entities.Album", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(36)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CoverPhotoId")
+                        .HasMaxLength(36)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OwnerId")
+                        .IsRequired()
+                        .HasMaxLength(36)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CoverPhotoId");
+
+                    b.HasIndex("OwnerId");
+
+                    b.ToTable("Albums", (string)null);
+                });
+
+            modelBuilder.Entity("Nexus.Core.Entities.AlbumPhoto", b =>
+                {
+                    b.Property<string>("AlbumId")
+                        .HasMaxLength(36)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PhotoId")
+                        .HasMaxLength(36)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("AddedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("AlbumId", "PhotoId");
+
+                    b.HasIndex("PhotoId");
+
+                    b.ToTable("AlbumPhotos", (string)null);
+                });
+
             modelBuilder.Entity("Nexus.Core.Entities.AuditLog", b =>
                 {
                     b.Property<string>("Id")
@@ -1342,6 +1400,43 @@ namespace Nexus.Infrastructure.Migrations
                     b.ToTable("UserQuotas", (string)null);
                 });
 
+            modelBuilder.Entity("Nexus.Core.Entities.Album", b =>
+                {
+                    b.HasOne("Nexus.Core.Entities.FileItem", "CoverPhoto")
+                        .WithMany()
+                        .HasForeignKey("CoverPhotoId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Nexus.Core.Entities.User", "Owner")
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CoverPhoto");
+
+                    b.Navigation("Owner");
+                });
+
+            modelBuilder.Entity("Nexus.Core.Entities.AlbumPhoto", b =>
+                {
+                    b.HasOne("Nexus.Core.Entities.Album", "Album")
+                        .WithMany("Photos")
+                        .HasForeignKey("AlbumId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Nexus.Core.Entities.FileItem", "Photo")
+                        .WithMany()
+                        .HasForeignKey("PhotoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Album");
+
+                    b.Navigation("Photo");
+                });
+
             modelBuilder.Entity("Nexus.Core.Entities.AuditLog", b =>
                 {
                     b.HasOne("Nexus.Core.Entities.User", "User")
@@ -1546,6 +1641,11 @@ namespace Nexus.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Nexus.Core.Entities.Album", b =>
+                {
+                    b.Navigation("Photos");
                 });
 
             modelBuilder.Entity("Nexus.Core.Entities.BackupPlan", b =>

@@ -389,8 +389,7 @@ function AddPermissionDialog({
     try {
       await setFolderPermission.mutateAsync({
         folderId,
-        userId: selectedUserId,
-        permission,
+        request: { userId: selectedUserId, permission },
       });
       onSuccess();
     } catch (err) {
@@ -555,8 +554,7 @@ function EditPermissionDialog({
     try {
       await setFolderPermission.mutateAsync({
         folderId,
-        userId: currentPermission.userId,
-        permission,
+        request: { userId: currentPermission.userId, permission },
       });
       onSuccess();
     } catch (err) {

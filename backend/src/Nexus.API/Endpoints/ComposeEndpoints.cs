@@ -2,6 +2,7 @@
 // Docker Compose 管理 API 端点
 
 using Microsoft.AspNetCore.Mvc;
+using Nexus.API.Filters;
 using Nexus.Core.DTOs;
 using Nexus.Core.Interfaces;
 
@@ -27,7 +28,8 @@ public static class ComposeEndpoints
     {
         var group = app.MapGroup("/api/v1/docker/compose")
             .WithTags("Docker Compose")
-            .RequireAuthorization("AdminOnly");
+            .RequireAuthorization("AdminOnly")
+            .AddEndpointFilter<GlobalExceptionFilter>();
 
         // ============================================
         // 项目 CRUD 端点
@@ -150,27 +152,18 @@ public static class ComposeEndpoints
         IComposeService composeService,
         [FromQuery] string? search = null)
     {
-        try
-        {
-            var projects = await composeService.GetProjectsAsync();
+        var projects = await composeService.GetProjectsAsync();
 
-            // 按名称模糊搜索过滤
-            if (!string.IsNullOrWhiteSpace(search))
-            {
-                projects = projects
-                    .Where(p => p.Name.Contains(search, StringComparison.OrdinalIgnoreCase))
-                    .ToList()
-                    .AsReadOnly();
-            }
-
-            return Results.Ok(projects);
-        }
-        catch (Exception ex)
+        // 按名称模糊搜索过滤
+        if (!string.IsNullOrWhiteSpace(search))
         {
-            return Results.Problem(
-                detail: $"获取 Compose 项目列表失败: {ex.Message}",
-                statusCode: StatusCodes.Status500InternalServerError);
+            projects = projects
+                .Where(p => p.Name.Contains(search, StringComparison.OrdinalIgnoreCase))
+                .ToList()
+                .AsReadOnly();
         }
+
+        return Results.Ok(projects);
     }
 
     /// <summary>
@@ -180,31 +173,14 @@ public static class ComposeEndpoints
         CreateComposeProjectRequest request,
         IComposeService composeService)
     {
-        try
+        // 验证请求参数：Compose 文件内容不能为空
+        if (string.IsNullOrWhiteSpace(request.ComposeContent))
         {
-            // 验证请求参数：Compose 文件内容不能为空
-            if (string.IsNullOrWhiteSpace(request.ComposeContent))
-            {
-                return Results.BadRequest(new { error = "COMPOSE_INVALID_YAML", message = "Compose 文件内容不能为空" });
-            }
+            return Results.BadRequest(new { error = "COMPOSE_INVALID_YAML", message = "Compose 文件内容不能为空" });
+        }
 
-            var project = await composeService.CreateProjectAsync(request);
-            return Results.Created($"/api/v1/docker/compose/projects/{project.Id}", project);
-        }
-        catch (InvalidOperationException ex) when (ex.Message.Contains("名称已存在") || ex.Message.Contains("duplicate", StringComparison.OrdinalIgnoreCase))
-        {
-            return Results.Conflict(new { error = "COMPOSE_NAME_DUPLICATE", message = ex.Message });
-        }
-        catch (ArgumentException ex)
-        {
-            return Results.BadRequest(new { error = "COMPOSE_INVALID_YAML", message = ex.Message });
-        }
-        catch (Exception ex)
-        {
-            return Results.Problem(
-                detail: $"创建 Compose 项目失败: {ex.Message}",
-                statusCode: StatusCodes.Status500InternalServerError);
-        }
+        var project = await composeService.CreateProjectAsync(request);
+        return Results.Created($"/api/v1/docker/compose/projects/{project.Id}", project);
     }
 
     /// <summary>
@@ -214,19 +190,10 @@ public static class ComposeEndpoints
         string id,
         IComposeService composeService)
     {
-        try
-        {
-            var project = await composeService.GetProjectAsync(id);
-            return project is not null
-                ? Results.Ok(project)
-                : Results.NotFound(new { error = "COMPOSE_PROJECT_NOT_FOUND", message = $"Compose 项目 '{id}' 不存在" });
-        }
-        catch (Exception ex)
-        {
-            return Results.Problem(
-                detail: $"获取 Compose 项目详情失败: {ex.Message}",
-                statusCode: StatusCodes.Status500InternalServerError);
-        }
+        var project = await composeService.GetProjectAsync(id);
+        return project is not null
+            ? Results.Ok(project)
+            : Results.NotFound(new { error = "COMPOSE_PROJECT_NOT_FOUND", message = $"Compose 项目 '{id}' 不存在" });
     }
 
     /// <summary>
@@ -237,29 +204,8 @@ public static class ComposeEndpoints
         UpdateComposeProjectRequest request,
         IComposeService composeService)
     {
-        try
-        {
-            var project = await composeService.UpdateProjectAsync(id, request);
-            return Results.Ok(project);
-        }
-        catch (KeyNotFoundException)
-        {
-            return Results.NotFound(new { error = "COMPOSE_PROJECT_NOT_FOUND", message = $"Compose 项目 '{id}' 不存在" });
-        }
-        catch (InvalidOperationException ex) when (ex.Message.Contains("名称已存在") || ex.Message.Contains("duplicate", StringComparison.OrdinalIgnoreCase))
-        {
-            return Results.Conflict(new { error = "COMPOSE_NAME_DUPLICATE", message = ex.Message });
-        }
-        catch (ArgumentException ex)
-        {
-            return Results.BadRequest(new { error = "COMPOSE_INVALID_YAML", message = ex.Message });
-        }
-        catch (Exception ex)
-        {
-            return Results.Problem(
-                detail: $"更新 Compose 项目失败: {ex.Message}",
-                statusCode: StatusCodes.Status500InternalServerError);
-        }
+        var project = await composeService.UpdateProjectAsync(id, request);
+        return Results.Ok(project);
     }
 
     /// <summary>
@@ -270,30 +216,21 @@ public static class ComposeEndpoints
         string id,
         IComposeService composeService)
     {
-        try
+        var result = await composeService.DeleteProjectAsync(id);
+
+        if (!result.Success)
         {
-            var result = await composeService.DeleteProjectAsync(id);
-
-            if (!result.Success)
+            // 判断失败原因：项目不存在 vs 项目运行中
+            if (result.Message?.Contains("不存在") == true || result.Message?.Contains("not found", StringComparison.OrdinalIgnoreCase) == true)
             {
-                // 判断失败原因：项目不存在 vs 项目运行中
-                if (result.Message?.Contains("不存在") == true || result.Message?.Contains("not found", StringComparison.OrdinalIgnoreCase) == true)
-                {
-                    return Results.NotFound(new { error = "COMPOSE_PROJECT_NOT_FOUND", message = result.Message });
-                }
-
-                // 项目正在运行，拒绝删除（HTTP 409 Conflict）
-                return Results.Conflict(new { error = "COMPOSE_PROJECT_RUNNING", message = result.Message ?? "无法删除运行中的项目，请先停止项目" });
+                return Results.NotFound(new { error = "COMPOSE_PROJECT_NOT_FOUND", message = result.Message });
             }
 
-            return Results.Ok(result);
+            // 项目正在运行，拒绝删除（HTTP 409 Conflict）
+            return Results.Conflict(new { error = "COMPOSE_PROJECT_RUNNING", message = result.Message ?? "无法删除运行中的项目，请先停止项目" });
         }
-        catch (Exception ex)
-        {
-            return Results.Problem(
-                detail: $"删除 Compose 项目失败: {ex.Message}",
-                statusCode: StatusCodes.Status500InternalServerError);
-        }
+
+        return Results.Ok(result);
     }
 
     // ============================================
@@ -308,27 +245,10 @@ public static class ComposeEndpoints
         IComposeService composeService,
         CancellationToken cancellationToken)
     {
-        try
-        {
-            var result = await composeService.DeployProjectAsync(id, cancellationToken: cancellationToken);
-            return result.Success
-                ? Results.Ok(result)
-                : Results.BadRequest(new { error = "COMPOSE_DEPLOY_FAILED", message = result.Message });
-        }
-        catch (KeyNotFoundException)
-        {
-            return Results.NotFound(new { error = "COMPOSE_PROJECT_NOT_FOUND", message = $"Compose 项目 '{id}' 不存在" });
-        }
-        catch (OperationCanceledException)
-        {
-            return Results.StatusCode(StatusCodes.Status499ClientClosedRequest);
-        }
-        catch (Exception ex)
-        {
-            return Results.Problem(
-                detail: $"部署 Compose 项目失败: {ex.Message}",
-                statusCode: StatusCodes.Status500InternalServerError);
-        }
+        var result = await composeService.DeployProjectAsync(id, cancellationToken: cancellationToken);
+        return result.Success
+            ? Results.Ok(result)
+            : Results.BadRequest(new { error = "COMPOSE_DEPLOY_FAILED", message = result.Message });
     }
 
     /// <summary>
@@ -338,23 +258,10 @@ public static class ComposeEndpoints
         string id,
         IComposeService composeService)
     {
-        try
-        {
-            var result = await composeService.StopProjectAsync(id);
-            return result.Success
-                ? Results.Ok(result)
-                : Results.BadRequest(new { error = "COMPOSE_DEPLOY_FAILED", message = result.Message });
-        }
-        catch (KeyNotFoundException)
-        {
-            return Results.NotFound(new { error = "COMPOSE_PROJECT_NOT_FOUND", message = $"Compose 项目 '{id}' 不存在" });
-        }
-        catch (Exception ex)
-        {
-            return Results.Problem(
-                detail: $"停止 Compose 项目失败: {ex.Message}",
-                statusCode: StatusCodes.Status500InternalServerError);
-        }
+        var result = await composeService.StopProjectAsync(id);
+        return result.Success
+            ? Results.Ok(result)
+            : Results.BadRequest(new { error = "COMPOSE_DEPLOY_FAILED", message = result.Message });
     }
 
     /// <summary>
@@ -365,27 +272,10 @@ public static class ComposeEndpoints
         IComposeService composeService,
         CancellationToken cancellationToken)
     {
-        try
-        {
-            var result = await composeService.RestartProjectAsync(id, cancellationToken: cancellationToken);
-            return result.Success
-                ? Results.Ok(result)
-                : Results.BadRequest(new { error = "COMPOSE_DEPLOY_FAILED", message = result.Message });
-        }
-        catch (KeyNotFoundException)
-        {
-            return Results.NotFound(new { error = "COMPOSE_PROJECT_NOT_FOUND", message = $"Compose 项目 '{id}' 不存在" });
-        }
-        catch (OperationCanceledException)
-        {
-            return Results.StatusCode(StatusCodes.Status499ClientClosedRequest);
-        }
-        catch (Exception ex)
-        {
-            return Results.Problem(
-                detail: $"重启 Compose 项目失败: {ex.Message}",
-                statusCode: StatusCodes.Status500InternalServerError);
-        }
+        var result = await composeService.RestartProjectAsync(id, cancellationToken: cancellationToken);
+        return result.Success
+            ? Results.Ok(result)
+            : Results.BadRequest(new { error = "COMPOSE_DEPLOY_FAILED", message = result.Message });
     }
 
     // ============================================
@@ -399,21 +289,8 @@ public static class ComposeEndpoints
         string id,
         IComposeService composeService)
     {
-        try
-        {
-            var services = await composeService.GetServicesAsync(id);
-            return Results.Ok(services);
-        }
-        catch (KeyNotFoundException)
-        {
-            return Results.NotFound(new { error = "COMPOSE_PROJECT_NOT_FOUND", message = $"Compose 项目 '{id}' 不存在" });
-        }
-        catch (Exception ex)
-        {
-            return Results.Problem(
-                detail: $"获取服务列表失败: {ex.Message}",
-                statusCode: StatusCodes.Status500InternalServerError);
-        }
+        var services = await composeService.GetServicesAsync(id);
+        return Results.Ok(services);
     }
 
     /// <summary>
@@ -425,21 +302,8 @@ public static class ComposeEndpoints
         IComposeService composeService,
         [FromQuery] int tail = 100)
     {
-        try
-        {
-            var logs = await composeService.GetServiceLogsAsync(id, name, tail);
-            return Results.Ok(logs);
-        }
-        catch (KeyNotFoundException)
-        {
-            return Results.NotFound(new { error = "COMPOSE_PROJECT_NOT_FOUND", message = $"Compose 项目 '{id}' 或服务 '{name}' 不存在" });
-        }
-        catch (Exception ex)
-        {
-            return Results.Problem(
-                detail: $"获取服务日志失败: {ex.Message}",
-                statusCode: StatusCodes.Status500InternalServerError);
-        }
+        var logs = await composeService.GetServiceLogsAsync(id, name, tail);
+        return Results.Ok(logs);
     }
 
     /// <summary>
@@ -451,33 +315,20 @@ public static class ComposeEndpoints
         ScaleServiceRequest request,
         IComposeService composeService)
     {
-        try
+        // 参数范围验证
+        if (request.Replicas < 0 || request.Replicas > 10)
         {
-            // 参数范围验证
-            if (request.Replicas < 0 || request.Replicas > 10)
+            return Results.BadRequest(new
             {
-                return Results.BadRequest(new
-                {
-                    error = "COMPOSE_SCALE_OUT_OF_RANGE",
-                    message = $"副本数量必须在 0-10 之间，当前值: {request.Replicas}"
-                });
-            }
+                error = "COMPOSE_SCALE_OUT_OF_RANGE",
+                message = $"副本数量必须在 0-10 之间，当前值: {request.Replicas}"
+            });
+        }
 
-            var result = await composeService.ScaleServiceAsync(id, name, request.Replicas);
-            return result.Success
-                ? Results.Ok(result)
-                : Results.BadRequest(new { error = "COMPOSE_SCALE_OUT_OF_RANGE", message = result.Message });
-        }
-        catch (KeyNotFoundException)
-        {
-            return Results.NotFound(new { error = "COMPOSE_PROJECT_NOT_FOUND", message = $"Compose 项目 '{id}' 或服务 '{name}' 不存在" });
-        }
-        catch (Exception ex)
-        {
-            return Results.Problem(
-                detail: $"扩缩容服务失败: {ex.Message}",
-                statusCode: StatusCodes.Status500InternalServerError);
-        }
+        var result = await composeService.ScaleServiceAsync(id, name, request.Replicas);
+        return result.Success
+            ? Results.Ok(result)
+            : Results.BadRequest(new { error = "COMPOSE_SCALE_OUT_OF_RANGE", message = result.Message });
     }
 
     // ============================================
@@ -491,24 +342,14 @@ public static class ComposeEndpoints
         string id,
         IComposeService composeService)
     {
-        try
+        var project = await composeService.GetProjectAsync(id);
+        if (project is null)
         {
-            // 先获取项目以获取 Compose 文件内容
-            var project = await composeService.GetProjectAsync(id);
-            if (project is null)
-            {
-                return Results.NotFound(new { error = "COMPOSE_PROJECT_NOT_FOUND", message = $"Compose 项目 '{id}' 不存在" });
-            }
+            return Results.NotFound(new { error = "COMPOSE_PROJECT_NOT_FOUND", message = $"Compose 项目 '{id}' 不存在" });
+        }
 
-            var validationResult = await composeService.ValidateAsync(project.ComposeContent);
-            return Results.Ok(validationResult);
-        }
-        catch (Exception ex)
-        {
-            return Results.Problem(
-                detail: $"验证 Compose 文件失败: {ex.Message}",
-                statusCode: StatusCodes.Status500InternalServerError);
-        }
+        var validationResult = await composeService.ValidateAsync(project.ComposeContent);
+        return Results.Ok(validationResult);
     }
 
     // ============================================
@@ -522,21 +363,8 @@ public static class ComposeEndpoints
         string id,
         IComposeService composeService)
     {
-        try
-        {
-            var envVars = await composeService.GetEnvironmentAsync(id);
-            return Results.Ok(envVars);
-        }
-        catch (KeyNotFoundException)
-        {
-            return Results.NotFound(new { error = "COMPOSE_PROJECT_NOT_FOUND", message = $"Compose 项目 '{id}' 不存在" });
-        }
-        catch (Exception ex)
-        {
-            return Results.Problem(
-                detail: $"获取环境变量失败: {ex.Message}",
-                statusCode: StatusCodes.Status500InternalServerError);
-        }
+        var envVars = await composeService.GetEnvironmentAsync(id);
+        return Results.Ok(envVars);
     }
 
     /// <summary>
@@ -547,21 +375,8 @@ public static class ComposeEndpoints
         List<ComposeEnvVarDto> variables,
         IComposeService composeService)
     {
-        try
-        {
-            await composeService.UpdateEnvironmentAsync(id, variables.AsReadOnly());
-            return Results.Ok(new { message = "环境变量更新成功" });
-        }
-        catch (KeyNotFoundException)
-        {
-            return Results.NotFound(new { error = "COMPOSE_PROJECT_NOT_FOUND", message = $"Compose 项目 '{id}' 不存在" });
-        }
-        catch (Exception ex)
-        {
-            return Results.Problem(
-                detail: $"更新环境变量失败: {ex.Message}",
-                statusCode: StatusCodes.Status500InternalServerError);
-        }
+        await composeService.UpdateEnvironmentAsync(id, variables.AsReadOnly());
+        return Results.Ok(new { message = "环境变量更新成功" });
     }
 
     /// <summary>
@@ -572,26 +387,13 @@ public static class ComposeEndpoints
         ImportEnvRequest request,
         IComposeService composeService)
     {
-        try
+        if (string.IsNullOrWhiteSpace(request.Content))
         {
-            if (string.IsNullOrWhiteSpace(request.Content))
-            {
-                return Results.BadRequest(new { error = "COMPOSE_INVALID_YAML", message = ".env 文件内容不能为空" });
-            }
+            return Results.BadRequest(new { error = "COMPOSE_INVALID_YAML", message = ".env 文件内容不能为空" });
+        }
 
-            await composeService.ImportEnvironmentAsync(id, request.Content);
-            return Results.Ok(new { message = ".env 文件导入成功" });
-        }
-        catch (KeyNotFoundException)
-        {
-            return Results.NotFound(new { error = "COMPOSE_PROJECT_NOT_FOUND", message = $"Compose 项目 '{id}' 不存在" });
-        }
-        catch (Exception ex)
-        {
-            return Results.Problem(
-                detail: $"导入 .env 文件失败: {ex.Message}",
-                statusCode: StatusCodes.Status500InternalServerError);
-        }
+        await composeService.ImportEnvironmentAsync(id, request.Content);
+        return Results.Ok(new { message = ".env 文件导入成功" });
     }
 
     /// <summary>
@@ -601,21 +403,8 @@ public static class ComposeEndpoints
         string id,
         IComposeService composeService)
     {
-        try
-        {
-            var envContent = await composeService.ExportEnvironmentAsync(id);
-            return Results.Text(envContent, "text/plain");
-        }
-        catch (KeyNotFoundException)
-        {
-            return Results.NotFound(new { error = "COMPOSE_PROJECT_NOT_FOUND", message = $"Compose 项目 '{id}' 不存在" });
-        }
-        catch (Exception ex)
-        {
-            return Results.Problem(
-                detail: $"导出环境变量失败: {ex.Message}",
-                statusCode: StatusCodes.Status500InternalServerError);
-        }
+        var envContent = await composeService.ExportEnvironmentAsync(id);
+        return Results.Text(envContent, "text/plain");
     }
 
     // ============================================
@@ -629,21 +418,8 @@ public static class ComposeEndpoints
         string id,
         IComposeService composeService)
     {
-        try
-        {
-            var versions = await composeService.GetVersionsAsync(id);
-            return Results.Ok(versions);
-        }
-        catch (KeyNotFoundException)
-        {
-            return Results.NotFound(new { error = "COMPOSE_PROJECT_NOT_FOUND", message = $"Compose 项目 '{id}' 不存在" });
-        }
-        catch (Exception ex)
-        {
-            return Results.Problem(
-                detail: $"获取版本历史失败: {ex.Message}",
-                statusCode: StatusCodes.Status500InternalServerError);
-        }
+        var versions = await composeService.GetVersionsAsync(id);
+        return Results.Ok(versions);
     }
 
     /// <summary>
@@ -656,39 +432,19 @@ public static class ComposeEndpoints
         IComposeService composeService,
         CancellationToken cancellationToken)
     {
-        try
+        var result = await composeService.RollbackAsync(id, versionId, cancellationToken: cancellationToken);
+
+        if (!result.Success)
         {
-            var result = await composeService.RollbackAsync(id, versionId, cancellationToken: cancellationToken);
-
-            if (!result.Success)
+            if (result.Message?.Contains("版本") == true && result.Message?.Contains("不存在") == true)
             {
-                // 判断失败原因：版本不存在 vs 回滚部署失败
-                if (result.Message?.Contains("版本") == true && result.Message?.Contains("不存在") == true)
-                {
-                    return Results.NotFound(new { error = "COMPOSE_VERSION_NOT_FOUND", message = result.Message });
-                }
-
-                return Results.BadRequest(new { error = "COMPOSE_ROLLBACK_FAILED", message = result.Message });
+                return Results.NotFound(new { error = "COMPOSE_VERSION_NOT_FOUND", message = result.Message });
             }
 
-            return Results.Ok(result);
+            return Results.BadRequest(new { error = "COMPOSE_ROLLBACK_FAILED", message = result.Message });
         }
-        catch (KeyNotFoundException ex)
-        {
-            // 区分项目不存在和版本不存在
-            var errorCode = ex.Message.Contains("版本") ? "COMPOSE_VERSION_NOT_FOUND" : "COMPOSE_PROJECT_NOT_FOUND";
-            return Results.NotFound(new { error = errorCode, message = ex.Message });
-        }
-        catch (OperationCanceledException)
-        {
-            return Results.StatusCode(StatusCodes.Status499ClientClosedRequest);
-        }
-        catch (Exception ex)
-        {
-            return Results.Problem(
-                detail: $"回滚版本失败: {ex.Message}",
-                statusCode: StatusCodes.Status500InternalServerError);
-        }
+
+        return Results.Ok(result);
     }
 
     // ============================================
@@ -703,27 +459,18 @@ public static class ComposeEndpoints
         ITemplateService templateService,
         [FromQuery] string? category = null)
     {
-        try
-        {
-            IReadOnlyList<ComposeTemplateDto> templates;
+        IReadOnlyList<ComposeTemplateDto> templates;
 
-            if (!string.IsNullOrWhiteSpace(category))
-            {
-                templates = await templateService.GetTemplatesByCategoryAsync(category);
-            }
-            else
-            {
-                templates = await templateService.GetTemplatesAsync();
-            }
-
-            return Results.Ok(templates);
-        }
-        catch (Exception ex)
+        if (!string.IsNullOrWhiteSpace(category))
         {
-            return Results.Problem(
-                detail: $"获取模板列表失败: {ex.Message}",
-                statusCode: StatusCodes.Status500InternalServerError);
+            templates = await templateService.GetTemplatesByCategoryAsync(category);
         }
+        else
+        {
+            templates = await templateService.GetTemplatesAsync();
+        }
+
+        return Results.Ok(templates);
     }
 
     /// <summary>
@@ -734,31 +481,13 @@ public static class ComposeEndpoints
         DeployFromTemplateRequest request,
         ITemplateService templateService)
     {
-        try
+        if (string.IsNullOrWhiteSpace(request.ProjectName))
         {
-            // 验证请求参数
-            if (string.IsNullOrWhiteSpace(request.ProjectName))
-            {
-                return Results.BadRequest(new { error = "COMPOSE_INVALID_YAML", message = "项目名称不能为空" });
-            }
+            return Results.BadRequest(new { error = "COMPOSE_INVALID_YAML", message = "项目名称不能为空" });
+        }
 
-            var project = await templateService.DeployFromTemplateAsync(id, request);
-            return Results.Created($"/api/v1/docker/compose/projects/{project.Id}", project);
-        }
-        catch (KeyNotFoundException)
-        {
-            return Results.NotFound(new { error = "COMPOSE_TEMPLATE_NOT_FOUND", message = $"模板 '{id}' 不存在" });
-        }
-        catch (InvalidOperationException ex) when (ex.Message.Contains("名称已存在") || ex.Message.Contains("duplicate", StringComparison.OrdinalIgnoreCase))
-        {
-            return Results.Conflict(new { error = "COMPOSE_NAME_DUPLICATE", message = ex.Message });
-        }
-        catch (Exception ex)
-        {
-            return Results.Problem(
-                detail: $"从模板部署失败: {ex.Message}",
-                statusCode: StatusCodes.Status500InternalServerError);
-        }
+        var project = await templateService.DeployFromTemplateAsync(id, request);
+        return Results.Created($"/api/v1/docker/compose/projects/{project.Id}", project);
     }
 }
 

@@ -241,7 +241,8 @@ public static class FileEndpoints
     /// </remarks>
     private static async Task<IResult> GetFilesAsync(
         [AsParameters] GetFilesQueryParams queryParams,
-        IFileService fileService)
+        IFileService fileService,
+        CancellationToken ct)
     {
         var request = new GetFilesRequest(
             queryParams.FolderId,
@@ -253,7 +254,7 @@ public static class FileEndpoints
             queryParams.PageSize ?? 20
         );
 
-        var result = await fileService.GetFilesAsync(request);
+        var result = await fileService.GetFilesAsync(request, ct);
         return Results.Ok(ApiResponse<FileListResponse>.Ok(result, "获取文件列表成功"));
     }
 
@@ -262,9 +263,10 @@ public static class FileEndpoints
     /// </summary>
     private static async Task<IResult> GetFileByIdAsync(
         string id,
-        IFileService fileService)
+        IFileService fileService,
+        CancellationToken ct)
     {
-        var file = await fileService.GetFileByIdAsync(id);
+        var file = await fileService.GetFileByIdAsync(id, ct);
         if (file == null)
         {
             return Results.NotFound(ApiResponse<object>.Fail("FILE_NOT_FOUND", "文件不存在"));

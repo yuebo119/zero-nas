@@ -212,7 +212,7 @@ function UploadTaskItem({
       {/* 分片进度 */}
       {task.isChunked && task.status === 'uploading' && (
         <p className="text-xs text-muted-foreground mt-1">
-          {t('chunk', { current: task.currentChunk, total: task.totalChunks })}
+          {t('chunk', { current: task.currentChunk ?? 0, total: task.totalChunks ?? 0 })}
         </p>
       )}
     </div>

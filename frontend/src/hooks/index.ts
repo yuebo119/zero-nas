@@ -26,7 +26,7 @@ export {
   useCreateUser,
   useUpdateUser,
   useUpdateCurrentUser,
-  useUpdateUserQuota,
+  useUpdateUserQuota as useUpdateUserQuotaFromUsers,
   useUpdateUserStatus,
   useUpdateUserRole,
   useUnlockUser,

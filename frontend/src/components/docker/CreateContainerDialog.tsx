@@ -155,7 +155,7 @@ export function CreateContainerDialog({ open, onOpenChange }: CreateContainerDia
     try {
       const result = await createContainer.mutateAsync(formData);
       if (result.success) {
-        toast.success(t('createContainer.success'), { description: t('createContainer.successDesc', { id: result.containerId }) });
+        toast.success(t('createContainer.success'), { description: t('createContainer.successDesc', { id: result.containerId ?? '' }) });
         onOpenChange(false);
         setFormData({ name: '', image: '', ports: [], environment: {}, volumes: [], autoStart: true });
       } else {

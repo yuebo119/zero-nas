@@ -58,7 +58,7 @@ public class FileService : IFileService
     /// <summary>
     /// 获取文件列表（支持分页、排序、筛选）
     /// </summary>
-    public async Task<FileListResponse> GetFilesAsync(GetFilesRequest request)
+    public async Task<FileListResponse> GetFilesAsync(GetFilesRequest request, CancellationToken ct = default)
     {
         var currentUser = await GetCurrentUserOrThrowAsync();
         
@@ -81,7 +81,8 @@ public class FileService : IFileService
             sortBy,
             sortOrder,
             request.Page,
-            request.PageSize);
+            request.PageSize,
+            ct: ct);
 
         // 获取面包屑
         var breadcrumbs = await _fileRepository.GetBreadcrumbsAsync(request.FolderId);
@@ -99,7 +100,7 @@ public class FileService : IFileService
     /// <summary>
     /// 根据 ID 获取文件
     /// </summary>
-    public async Task<FileItemDto?> GetFileByIdAsync(string fileId)
+    public async Task<FileItemDto?> GetFileByIdAsync(string fileId, CancellationToken ct = default)
     {
         var currentUser = await GetCurrentUserOrThrowAsync();
         

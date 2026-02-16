@@ -8,8 +8,23 @@ export * from "./file";
 // 用户相关类型
 export * from "./user";
 
-// 系统相关类型
-export * from "./system";
+// 系统相关类型（排除 HealthStatus，避免与 health.ts 冲突）
+export {
+  type HealthStatus as SystemHealthStatus,
+  type ConnectionStatus,
+  type ServiceStatus,
+  type CpuInfo,
+  type MemoryInfo,
+  type DiskInfo,
+  type NetworkInfo,
+  type SystemResources,
+  type SystemComponents,
+  type SystemStatus,
+  type SystemStats,
+  type ActivityItem,
+  type SystemSettings,
+  type Notification,
+} from "./system";
 
 // 搜索相关类型
 export * from "./search";

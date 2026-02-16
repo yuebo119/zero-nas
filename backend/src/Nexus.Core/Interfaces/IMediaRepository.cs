@@ -69,6 +69,40 @@ public partial interface IMediaRepository
     /// 标记为已处理
     /// </summary>
     Task MarkAsProcessedAsync(string id);
+
+    // ============ 相册 ============
+
+    /// <summary>
+    /// 获取用户的相册列表
+    /// </summary>
+    Task<List<Album>> GetAlbumsByOwnerAsync(string ownerId);
+
+    /// <summary>
+    /// 根据 ID 获取相册
+    /// </summary>
+    Task<Album?> GetAlbumByIdAsync(string albumId);
+
+    /// <summary>
+    /// 创建相册
+    /// </summary>
+    Task<Album> CreateAlbumAsync(Album album);
+
+    /// <summary>
+    /// 添加照片到相册
+    /// </summary>
+    Task AddPhotosToAlbumAsync(string albumId, IEnumerable<AlbumPhoto> photos);
+
+    /// <summary>
+    /// 获取相册照片数量
+    /// </summary>
+    Task<int> GetAlbumPhotoCountAsync(string albumId);
+
+    // ============ 语义搜索 ============
+
+    /// <summary>
+    /// 根据标签关键词搜索照片
+    /// </summary>
+    Task<List<MediaMetadata>> GetPhotosWithTagAsync(string ownerId, string keyword, int limit);
 }
 
 

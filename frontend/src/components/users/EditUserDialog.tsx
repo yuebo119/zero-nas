@@ -34,7 +34,8 @@ import {
 import { useUpdateUser, useUpdateUserRole, useUpdateUserQuota } from '@/hooks/useUsers';
 import { RoleSelector, RoleBadge } from './RoleSelector';
 import { QuotaSettings, QuotaSettingsValue, QuotaDisplay } from './QuotaSettings';
-import type { UserListItem, UserRole, DefaultRoleQuotas } from '@/types/user';
+import type { UserListItem, UserRole } from '@/types/user';
+import { DefaultRoleQuotas } from '@/types/user';
 
 interface EditUserDialogProps {
   isOpen: boolean;

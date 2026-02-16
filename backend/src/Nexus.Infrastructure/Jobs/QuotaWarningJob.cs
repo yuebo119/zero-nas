@@ -12,6 +12,7 @@ public class QuotaWarningJob
     private readonly IQuotaService _quotaService;
     private readonly IUserRepository _userRepository;
     private readonly IAuditService _auditService;
+    private readonly INotificationService _notificationService;
     private readonly ILogger<QuotaWarningJob> _logger;
 
     // 警告阈值
@@ -22,11 +23,13 @@ public class QuotaWarningJob
         IQuotaService quotaService,
         IUserRepository userRepository,
         IAuditService auditService,
+        INotificationService notificationService,
         ILogger<QuotaWarningJob> logger)
     {
         _quotaService = quotaService;
         _userRepository = userRepository;
         _auditService = auditService;
+        _notificationService = notificationService;
         _logger = logger;
     }
 
@@ -105,8 +108,14 @@ public class QuotaWarningJob
         // 记录审计日志
         await _auditService.LogQuotaWarningAsync(userId, usagePercent, storageUsed, storageLimit);
 
-        // TODO: 发送通知（可以通过 SignalR 或邮件通知用户）
-        // 这里可以集成通知服务，向用户发送警告消息
+        // 通过 SignalR 发送警告通知给用户
+        var usedMB = storageUsed / (1024.0 * 1024.0);
+        var limitMB = storageLimit / (1024.0 * 1024.0);
+        await _notificationService.NotifyUserAsync(
+            userId,
+            "存储空间警告",
+            $"您的存储空间已使用 {usagePercent:F1}%（{usedMB:F0} MB / {limitMB:F0} MB），请及时清理文件。",
+            NotificationLevel.Warning);
     }
 
     /// <summary>
@@ -121,7 +130,19 @@ public class QuotaWarningJob
         // 记录审计日志
         await _auditService.LogQuotaWarningAsync(userId, usagePercent, storageUsed, storageLimit);
 
-        // TODO: 发送紧急通知（可以通过 SignalR 或邮件通知用户和管理员）
-        // 这里可以集成通知服务，向用户和管理员发送紧急警告消息
+        // 通过 SignalR 发送紧急通知给用户和管理员
+        var usedMB = storageUsed / (1024.0 * 1024.0);
+        var limitMB = storageLimit / (1024.0 * 1024.0);
+        await _notificationService.NotifyUserAsync(
+            userId,
+            "存储空间紧急警告",
+            $"您的存储空间已使用 {usagePercent:F1}%（{usedMB:F0} MB / {limitMB:F0} MB），即将耗尽！请立即清理文件。",
+            NotificationLevel.Error);
+
+        // 同时通知管理员
+        await _notificationService.NotifyAdminsAsync(
+            "用户存储空间紧急警告",
+            $"用户 {username} 的存储空间已使用 {usagePercent:F1}%（{usedMB:F0} MB / {limitMB:F0} MB），即将耗尽。",
+            NotificationLevel.Error);
     }
 }

@@ -104,7 +104,7 @@ export function PermissionManager({
           <Card key={category} className="overflow-hidden">
             <CardHeader className="py-2 px-3 bg-muted/50">
               <CardTitle className="text-xs font-medium">
-                {CATEGORY_LABELS[category] || category}
+                {CATEGORY_LABELS[category as keyof typeof CATEGORY_LABELS] || category}
               </CardTitle>
             </CardHeader>
             <CardContent className="p-0">

@@ -18,6 +18,7 @@ public class QuotaService : IQuotaService
     private readonly IQuotaRepository _quotaRepository;
     private readonly IFileRepository _fileRepository;
     private readonly IRoleService _roleService;
+    private readonly INotificationService _notificationService;
     private readonly IMemoryCache _cache;
     private readonly ILogger<QuotaService> _logger;
 
@@ -39,6 +40,7 @@ public class QuotaService : IQuotaService
         IQuotaRepository quotaRepository,
         IFileRepository fileRepository,
         IRoleService roleService,
+        INotificationService notificationService,
         IMemoryCache cache,
         ILogger<QuotaService> logger)
     {
@@ -46,6 +48,7 @@ public class QuotaService : IQuotaService
         _quotaRepository = quotaRepository;
         _fileRepository = fileRepository;
         _roleService = roleService;
+        _notificationService = notificationService;
         _cache = cache;
         _logger = logger;
     }
@@ -504,14 +507,32 @@ public class QuotaService : IQuotaService
                 atLimitCount++;
                 _logger.LogWarning("用户配额达到限制: UserId={UserId}, UsagePercent={UsagePercent:F1}%",
                     user.Id, usagePercent);
-                // TODO: 发送紧急通知
+
+                var usedMB = user.Quota!.StorageUsed / (1024.0 * 1024.0);
+                var limitMB = user.Quota.StorageLimit / (1024.0 * 1024.0);
+                await _notificationService.NotifyUserAsync(
+                    user.Id,
+                    "存储空间紧急警告",
+                    $"您的存储空间已使用 {usagePercent:F1}%（{usedMB:F0} MB / {limitMB:F0} MB），即将耗尽！",
+                    NotificationLevel.Error);
+                await _notificationService.NotifyAdminsAsync(
+                    "用户存储配额紧急",
+                    $"用户 {user.Username} 存储使用率达 {usagePercent:F1}%",
+                    NotificationLevel.Error);
             }
             else if (usagePercent >= NearLimitThreshold * 100)
             {
                 nearLimitCount++;
                 _logger.LogWarning("用户配额接近限制: UserId={UserId}, UsagePercent={UsagePercent:F1}%",
                     user.Id, usagePercent);
-                // TODO: 发送警告通知
+
+                var usedMB = user.Quota!.StorageUsed / (1024.0 * 1024.0);
+                var limitMB = user.Quota.StorageLimit / (1024.0 * 1024.0);
+                await _notificationService.NotifyUserAsync(
+                    user.Id,
+                    "存储空间警告",
+                    $"您的存储空间已使用 {usagePercent:F1}%（{usedMB:F0} MB / {limitMB:F0} MB），请清理文件。",
+                    NotificationLevel.Warning);
             }
         }
 

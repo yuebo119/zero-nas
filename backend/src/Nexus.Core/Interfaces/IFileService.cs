@@ -10,12 +10,12 @@ public interface IFileService
     /// <summary>
     /// 获取文件列表（支持分页、排序、筛选）
     /// </summary>
-    Task<FileListResponse> GetFilesAsync(GetFilesRequest request);
+    Task<FileListResponse> GetFilesAsync(GetFilesRequest request, CancellationToken ct = default);
 
     /// <summary>
     /// 根据 ID 获取文件
     /// </summary>
-    Task<FileItemDto?> GetFileByIdAsync(string fileId);
+    Task<FileItemDto?> GetFileByIdAsync(string fileId, CancellationToken ct = default);
 
     /// <summary>
     /// 上传文件（普通上传）

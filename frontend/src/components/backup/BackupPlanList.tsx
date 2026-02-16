@@ -71,7 +71,7 @@ function PlanRow({ plan, isExpanded, onToggleExpand, onToggle, onRun, onEdit, on
       case 'Hourly': return t('schedule.hourlyAt', { minute: schedule.minute });
       case 'Daily': return t('schedule.dailyAt', { time });
       case 'Weekly': return t('schedule.weeklyAt', { day: t(dayKeys[schedule.dayOfWeek ?? 0]), time });
-      case 'Monthly': return t('schedule.monthlyAt', { date: schedule.dayOfMonth, time });
+      case 'Monthly': return t('schedule.monthlyAt', { date: schedule.dayOfMonth ?? 1, time });
       default: return '-';
     }
   }

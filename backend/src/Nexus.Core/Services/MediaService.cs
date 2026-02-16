@@ -149,9 +149,17 @@ public class MediaService : IMediaService
     /// </summary>
     public async Task<IEnumerable<AlbumDto>> GetAlbumsAsync()
     {
-        // TODO: 实现相册功能，目前返回空列表
-        await Task.CompletedTask;
-        return Enumerable.Empty<AlbumDto>();
+        var userId = GetCurrentUserId();
+        var albums = await _mediaRepository.GetAlbumsByOwnerAsync(userId);
+
+        return albums.Select(a => new AlbumDto(
+            a.Id,
+            a.Name,
+            a.CoverPhotoId != null ? $"/api/v1/files/{a.CoverPhotoId}/thumbnail" : null,
+            a.Photos.Count,
+            a.CreatedAt,
+            a.UpdatedAt
+        ));
     }
 
     /// <summary>
@@ -159,9 +167,45 @@ public class MediaService : IMediaService
     /// </summary>
     public async Task<AlbumDto> CreateAlbumAsync(string name, string[] photoIds)
     {
-        // TODO: 实现相册创建功能
-        await Task.CompletedTask;
-        throw new NotImplementedException("相册功能尚未实现");
+        var userId = GetCurrentUserId();
+
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("相册名称不能为空");
+
+        var album = new Album
+        {
+            Name = name.Trim(),
+            OwnerId = userId,
+            CoverPhotoId = photoIds.Length > 0 ? photoIds[0] : null
+        };
+
+        await _mediaRepository.CreateAlbumAsync(album);
+
+        // 添加照片到相册
+        if (photoIds.Length > 0)
+        {
+            var albumPhotos = photoIds.Select((id, index) => new AlbumPhoto
+            {
+                AlbumId = album.Id,
+                PhotoId = id,
+                SortOrder = index
+            });
+            await _mediaRepository.AddPhotosToAlbumAsync(album.Id, albumPhotos);
+        }
+
+        var photoCount = await _mediaRepository.GetAlbumPhotoCountAsync(album.Id);
+
+        _logger.LogInformation("创建相册成功: AlbumId={AlbumId}, Name={Name}, PhotoCount={Count}",
+            album.Id, album.Name, photoCount);
+
+        return new AlbumDto(
+            album.Id,
+            album.Name,
+            album.CoverPhotoId != null ? $"/api/v1/files/{album.CoverPhotoId}/thumbnail" : null,
+            photoCount,
+            album.CreatedAt,
+            album.UpdatedAt
+        );
     }
 
 
@@ -247,13 +291,55 @@ public class MediaService : IMediaService
     /// </summary>
     public async Task<IEnumerable<PhotoDto>> SemanticSearchAsync(string query, int limit = 20)
     {
-        // TODO: 实现 AI 语义搜索功能
-        // 目前返回空列表，等待 AI 服务集成
-        await Task.CompletedTask;
-        _logger.LogInformation("语义搜索请求: {Query}, 限制: {Limit}", query, limit);
-        return Enumerable.Empty<PhotoDto>();
-    }
+        var userId = GetCurrentUserId();
+        _logger.LogInformation("语义搜索请求: UserId={UserId}, Query={Query}, Limit={Limit}", userId, query, limit);
 
+        // 使用标签匹配实现语义搜索（Tag-based semantic search）
+        // 将查询拆分为关键词，匹配 AI 分类生成的标签
+        var keywords = query.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        // 查询含有匹配标签的照片
+        var matchedPhotos = new List<(FileItem File, MediaMetadata Meta, int Score)>();
+
+        foreach (var keyword in keywords)
+        {
+            var photos = await _mediaRepository.GetPhotosWithTagAsync(userId, keyword, limit);
+            foreach (var meta in photos)
+            {
+                if (meta.File == null) continue;
+                var existing = matchedPhotos.FindIndex(p => p.File.Id == meta.File.Id);
+                if (existing >= 0)
+                {
+                    // 多个关键词匹配的照片得分更高
+                    var item = matchedPhotos[existing];
+                    matchedPhotos[existing] = (item.File, item.Meta, item.Score + 1);
+                }
+                else
+                {
+                    matchedPhotos.Add((meta.File, meta, 1));
+                }
+            }
+        }
+
+        // 按匹配得分降序排列，取 limit 个
+        var results = matchedPhotos
+            .OrderByDescending(p => p.Score)
+            .ThenByDescending(p => p.Meta.TakenAt ?? p.File.CreatedAt)
+            .Take(limit)
+            .Select(p => new PhotoDto(
+                p.File.Id,
+                p.File.Name,
+                $"/api/v1/files/{p.File.Id}/thumbnail",
+                $"/api/v1/files/{p.File.Id}/preview",
+                p.Meta.Width ?? 0,
+                p.Meta.Height ?? 0,
+                p.Meta.TakenAt,
+                p.Meta.Location,
+                ParseTags(p.Meta.Tags)
+            ));
+
+        return results;
+    }
 
     /// <summary>
     /// 生成缩略图

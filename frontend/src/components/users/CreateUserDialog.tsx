@@ -36,7 +36,8 @@ import {
 import { useCreateUser } from '@/hooks/useUsers';
 import { RoleSelector } from './RoleSelector';
 import { QuotaSettings, QuotaSettingsValue } from './QuotaSettings';
-import type { UserRole, DefaultRoleQuotas } from '@/types/user';
+import type { UserRole } from '@/types/user';
+import { DefaultRoleQuotas } from '@/types/user';
 
 interface CreateUserDialogProps {
   isOpen: boolean;

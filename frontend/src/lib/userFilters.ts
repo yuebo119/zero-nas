@@ -225,7 +225,9 @@ export function matchesStatusFilter(
  */
 const ROLE_LABELS: Record<UserRole, string> = {
   admin: '管理员',
+  power: '高级用户',
   user: '普通用户',
+  guest: '访客',
 };
 
 /**

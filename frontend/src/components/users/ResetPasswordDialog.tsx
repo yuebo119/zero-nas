@@ -83,7 +83,7 @@ export function ResetPasswordDialog({ isOpen, user, onClose, onSuccess }: ResetP
             {t('resetPwd.title')}
           </DialogTitle>
           <DialogDescription>
-            {t('resetPwd.description', { username: user?.username })}
+            {t('resetPwd.description', { username: user?.username ?? '' })}
           </DialogDescription>
         </DialogHeader>
 
