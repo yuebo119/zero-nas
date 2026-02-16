@@ -1,8 +1,6 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
-using Nexus.Infrastructure.Data;
 
 namespace Nexus.Infrastructure.Jobs;
 
@@ -15,18 +13,18 @@ public class PhotoProcessingJob
 {
     private readonly ILogger<PhotoProcessingJob> _logger;
     private readonly IAIService _aiService;
-    private readonly AppDbContext _dbContext;
+    private readonly IAIRepository _aiRepository;
     private readonly IAIProcessingNotifier? _notifier;
 
     public PhotoProcessingJob(
         ILogger<PhotoProcessingJob> logger,
         IAIService aiService,
-        AppDbContext dbContext,
+        IAIRepository aiRepository,
         IAIProcessingNotifier? notifier = null)
     {
         _logger = logger;
         _aiService = aiService;
-        _dbContext = dbContext;
+        _aiRepository = aiRepository;
         _notifier = notifier;
     }
 
@@ -61,14 +59,7 @@ public class PhotoProcessingJob
         try
         {
             // 获取未处理的照片
-            var pendingPhotos = await _dbContext.FileItems
-                .Include(f => f.MediaMetadata)
-                .Where(f => !f.IsDeleted && 
-                           f.MediaMetadata != null && 
-                           f.MediaMetadata.Type == MediaType.Photo &&
-                           !f.MediaMetadata.IsProcessed)
-                .Take(batchSize)
-                .ToListAsync();
+            var pendingPhotos = await _aiRepository.GetPendingPhotosAsync(batchSize);
             
             _logger.LogInformation("找到 {Count} 张待处理照片", pendingPhotos.Count);
             
@@ -95,33 +86,28 @@ public class PhotoProcessingJob
                 try
                 {
                     // 处理照片前获取当前人物数量
-                    var personCountBefore = await _dbContext.Persons
-                        .Where(p => p.OwnerId == userId)
-                        .CountAsync();
+                    var personCountBefore = await _aiRepository.GetPersonCountByOwnerAsync(userId);
                     
                     await _aiService.ProcessNewPhotoAsync(photo.Id);
                     processedCount++;
                     
                     // 获取处理后的人脸数量
-                    var facesInPhoto = await _dbContext.Faces
-                        .Where(f => f.PhotoId == photo.Id)
-                        .CountAsync();
+                    var facesInPhoto = await _aiRepository.GetFaceCountByPersonIdAsync(photo.Id);
                     totalFaces += facesInPhoto;
                     
                     // 检查是否有新人物被创建
-                    var personCountAfter = await _dbContext.Persons
-                        .Where(p => p.OwnerId == userId)
-                        .CountAsync();
+                    var personCountAfter = await _aiRepository.GetPersonCountByOwnerAsync(userId);
                     
                     var newPersonsInPhoto = new List<string>();
                     if (personCountAfter > personCountBefore)
                     {
                         // 获取新创建的人物 ID
-                        var newPersons = await _dbContext.Faces
-                            .Where(f => f.PhotoId == photo.Id && f.PersonId != null)
+                        var faceList = await _aiRepository.GetFacesByPhotoIdAsync(photo.Id);
+                        var newPersons = faceList
+                            .Where(f => f.PersonId != null)
                             .Select(f => f.PersonId!)
                             .Distinct()
-                            .ToListAsync();
+                            .ToList();
                         
                         newPersonsInPhoto.AddRange(newPersons);
                         newPersonIds.AddRange(newPersons);
@@ -146,12 +132,10 @@ public class PhotoProcessingJob
                         // 如果有新人物，发送新人物通知
                         foreach (var personId in newPersonsInPhoto)
                         {
-                            var person = await _dbContext.Persons.FindAsync(personId);
+                            var person = await _aiRepository.GetPersonByIdAsync(personId);
                             if (person != null)
                             {
-                                var faceCount = await _dbContext.Faces
-                                    .Where(f => f.PersonId == personId)
-                                    .CountAsync();
+                                var faceCount = await _aiRepository.GetFaceCountByPersonIdAsync(personId);
                                 
                                 await _notifier.NotifyNewPersonDetectedAsync(
                                     userId,
@@ -186,9 +170,7 @@ public class PhotoProcessingJob
             // 通知处理完成
             if (_notifier != null)
             {
-                var totalPersons = await _dbContext.Persons
-                    .Where(p => p.OwnerId == userId)
-                    .CountAsync();
+                var totalPersons = await _aiRepository.GetPersonCountByOwnerAsync(userId);
                 
                 await _notifier.NotifyProcessingCompletedAsync(
                     userId,
@@ -219,10 +201,7 @@ public class PhotoProcessingJob
         try
         {
             // 获取用户所有照片的人脸
-            var faces = await _dbContext.Faces
-                .Include(f => f.Photo)
-                .Where(f => f.Photo.OwnerId == userId && f.Embedding != null)
-                .ToListAsync();
+            var faces = await _aiRepository.GetFacesByOwnerWithEmbeddingAsync(userId);
             
             if (faces.Count == 0)
             {
@@ -251,7 +230,7 @@ public class PhotoProcessingJob
                 }
             }
             
-            await _dbContext.SaveChangesAsync();
+            await _aiRepository.SaveChangesAsync();
             
             _logger.LogInformation("人脸聚类完成，共处理 {Count} 个人脸", faces.Count);
         }
@@ -272,14 +251,12 @@ public class PhotoProcessingJob
         try
         {
             // 找出没有关联人脸的人物
-            var orphanedPersons = await _dbContext.Persons
-                .Where(p => !_dbContext.Faces.Any(f => f.PersonId == p.Id))
-                .ToListAsync();
+            var orphanedPersons = await _aiRepository.GetOrphanedPersonsAsync();
             
             if (orphanedPersons.Count > 0)
             {
-                _dbContext.Persons.RemoveRange(orphanedPersons);
-                await _dbContext.SaveChangesAsync();
+                await _aiRepository.RemovePersonsAsync(orphanedPersons);
+                await _aiRepository.SaveChangesAsync();
                 
                 _logger.LogInformation("清理了 {Count} 个孤立的人物记录", orphanedPersons.Count);
             }

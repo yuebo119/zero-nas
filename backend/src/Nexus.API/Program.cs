@@ -1,7 +1,9 @@
 using System.Text;
+using System.Threading.RateLimiting;
 using Hangfire;
 using Hangfire.Storage.SQLite;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Nexus.API.Endpoints;
@@ -120,12 +122,37 @@ try
     // 添加输出缓存（用于端点级别缓存）
     builder.Services.AddOutputCache();
 
-    // 添加 CORS 支持
+    // 添加请求频率限制
+    builder.Services.AddRateLimiter(options =>
+    {
+        // 认证端点限流：每 IP 每分钟最多 10 次
+        options.AddFixedWindowLimiter("auth", limiterOptions =>
+        {
+            limiterOptions.PermitLimit = 10;
+            limiterOptions.Window = TimeSpan.FromMinutes(1);
+            limiterOptions.QueueLimit = 0;
+        });
+        // 全局默认限流：每 IP 每秒 50 次
+        options.GlobalLimiter = System.Threading.RateLimiting.PartitionedRateLimiter.Create<HttpContext, string>(
+            context => System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+                context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 50,
+                    Window = TimeSpan.FromSeconds(1),
+                    QueueLimit = 0
+                }));
+        options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    });
+
+    // 添加 CORS 支持（从配置读取允许的域名）
+    var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+                         ?? ["http://localhost:3000"];
     builder.Services.AddCors(options =>
     {
         options.AddDefaultPolicy(policy =>
         {
-            policy.WithOrigins("http://localhost:3000") // Next.js 开发服务器
+            policy.WithOrigins(allowedOrigins)
                   .AllowAnyHeader()
                   .AllowAnyMethod()
                   .AllowCredentials();
@@ -390,6 +417,9 @@ try
             options.ShowSidebar = true;
         });
     }
+
+    // 启用请求频率限制
+    app.UseRateLimiter();
 
     // 启用 CORS
     app.UseCors();

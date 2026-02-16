@@ -6,7 +6,6 @@ using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
 using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
-using Nexus.Infrastructure.Data;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
@@ -21,7 +20,7 @@ public class AIService : IAIService
 {
     private readonly ILogger<AIService> _logger;
     private readonly OnnxModelManager _modelManager;
-    private readonly AppDbContext _dbContext;
+    private readonly IAIRepository _aiRepository;
     
     // 人脸检测参数
     private const int FaceDetectionInputSize = 640;
@@ -43,11 +42,11 @@ public class AIService : IAIService
     public AIService(
         ILogger<AIService> logger,
         OnnxModelManager modelManager,
-        AppDbContext dbContext)
+        IAIRepository aiRepository)
     {
         _logger = logger;
         _modelManager = modelManager;
-        _dbContext = dbContext;
+        _aiRepository = aiRepository;
     }
 
     /// <summary>
@@ -324,9 +323,7 @@ public class AIService : IAIService
             
             _logger.LogDebug("人脸检测模型可用，继续处理");
             
-            var file = await _dbContext.FileItems
-                .Include(f => f.MediaMetadata)
-                .FirstOrDefaultAsync(f => f.Id == fileId);
+            var file = await _aiRepository.GetFileWithMetadataAsync(fileId);
             
             if (file == null)
             {
@@ -368,7 +365,7 @@ public class AIService : IAIService
                     Embedding = JsonSerializer.Serialize(face.Embedding)
                 };
                 
-                _dbContext.Faces.Add(faceEntity);
+                await _aiRepository.AddFaceAsync(faceEntity);
                 faceEntities.Add(faceEntity);
                 
                 // 只有当嵌入向量有效时才添加到聚类列表
@@ -379,7 +376,7 @@ public class AIService : IAIService
             }
             
             // 先保存人脸记录，以便后续更新 PersonId
-            await _dbContext.SaveChangesAsync();
+            await _aiRepository.SaveChangesAsync();
             
             // 3. 自动执行增量聚类（核心修复：确保每次处理照片后都能正确创建或更新 Person 记录）
             if (faceEmbeddingsForClustering.Count > 0)
@@ -404,7 +401,7 @@ public class AIService : IAIService
                     }
                     
                     // 保存 PersonId 更新
-                    await _dbContext.SaveChangesAsync();
+                    await _aiRepository.SaveChangesAsync();
                     
                     var associatedCount = personIds.Count(id => !string.IsNullOrEmpty(id));
                     _logger.LogInformation("增量聚类完成，照片: {FileId}, 关联人物数: {AssociatedCount}/{TotalFaces}", 
@@ -429,8 +426,7 @@ public class AIService : IAIService
                 };
                 
                 // 检查是否已存在
-                var existing = await _dbContext.ImageEmbeddings
-                    .FirstOrDefaultAsync(e => e.FileId == fileId);
+                var existing = await _aiRepository.GetImageEmbeddingByFileIdAsync(fileId);
                 
                 if (existing != null)
                 {
@@ -438,7 +434,7 @@ public class AIService : IAIService
                 }
                 else
                 {
-                    _dbContext.ImageEmbeddings.Add(embeddingEntity);
+                    await _aiRepository.AddImageEmbeddingAsync(embeddingEntity);
                 }
             }
             
@@ -460,7 +456,7 @@ public class AIService : IAIService
                 file.MediaMetadata.IsProcessed = true;
             }
             
-            await _dbContext.SaveChangesAsync();
+            await _aiRepository.SaveChangesAsync();
             
             _logger.LogInformation("照片处理完成: {FileId}, 检测到 {FaceCount} 个人脸", fileId, faces.Length);
         }
@@ -494,9 +490,7 @@ public class AIService : IAIService
             _logger.LogInformation("开始增量聚类，用户: {UserId}, 新人脸数: {Count}", userId, newFaces.Count);
 
             // 获取用户所有现有人物及其代表性嵌入向量
-            var existingPersons = await _dbContext.Persons
-                .Where(p => p.OwnerId == userId && p.RepresentativeEmbedding != null)
-                .ToListAsync();
+            var existingPersons = await _aiRepository.GetPersonsByOwnerWithEmbeddingAsync(userId);
 
             _logger.LogDebug("找到 {Count} 个现有人物", existingPersons.Count);
 
@@ -556,7 +550,7 @@ public class AIService : IAIService
                 }
             }
 
-            await _dbContext.SaveChangesAsync();
+            await _aiRepository.SaveChangesAsync();
 
             var matchedCount = personIds.Count(id => !string.IsNullOrEmpty(id));
             var newPersonCount = personIds.Distinct().Count(id => !string.IsNullOrEmpty(id) && 
@@ -628,7 +622,7 @@ public class AIService : IAIService
             UpdatedAt = DateTime.UtcNow
         };
 
-        _dbContext.Persons.Add(newPerson);
+        await _aiRepository.AddPersonAsync(newPerson);
         
         // 立即保存以获取 ID（如果使用数据库生成的 ID）
         // 由于我们使用 GUID，这里不需要立即保存
@@ -1027,9 +1021,7 @@ public class AIService : IAIService
         avgEmbedding = NormalizeEmbedding(avgEmbedding);
         
         // 查找是否有匹配的现有人物
-        var existingPersons = await _dbContext.Persons
-            .Where(p => p.RepresentativeEmbedding != null)
-            .ToListAsync();
+        var existingPersons = await _aiRepository.GetAllPersonsWithEmbeddingAsync();
         
         foreach (var person in existingPersons)
         {
@@ -1052,8 +1044,8 @@ public class AIService : IAIService
             RepresentativeEmbedding = JsonSerializer.Serialize(avgEmbedding)
         };
         
-        _dbContext.Persons.Add(newPerson);
-        await _dbContext.SaveChangesAsync();
+        await _aiRepository.AddPersonAsync(newPerson);
+        await _aiRepository.SaveChangesAsync();
         
         return newPerson.Id;
     }

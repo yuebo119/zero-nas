@@ -3,12 +3,10 @@
 
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.DTOs;
 using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
-using Nexus.Infrastructure.Data;
 
 namespace Nexus.Infrastructure.Docker;
 
@@ -18,7 +16,7 @@ namespace Nexus.Infrastructure.Docker;
 /// </summary>
 public partial class TemplateService : ITemplateService
 {
-    private readonly AppDbContext _dbContext;
+    private readonly IComposeRepository _composeRepository;
     private readonly IComposeService _composeService;
     private readonly ILogger<TemplateService> _logger;
 
@@ -40,11 +38,11 @@ public partial class TemplateService : ITemplateService
     private static partial Regex PlaceholderRegex();
 
     public TemplateService(
-        AppDbContext dbContext,
+        IComposeRepository composeRepository,
         IComposeService composeService,
         ILogger<TemplateService> logger)
     {
-        _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
+        _composeRepository = composeRepository ?? throw new ArgumentNullException(nameof(composeRepository));
         _composeService = composeService ?? throw new ArgumentNullException(nameof(composeService));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
@@ -54,10 +52,7 @@ public partial class TemplateService : ITemplateService
     /// <inheritdoc />
     public async Task<IReadOnlyList<ComposeTemplateDto>> GetTemplatesAsync()
     {
-        var templates = await _dbContext.ComposeTemplates
-            .OrderBy(t => t.Category)
-            .ThenBy(t => t.Name)
-            .ToListAsync();
+        var templates = await _composeRepository.GetAllTemplatesAsync();
 
         return templates.Select(MapToDto).ToList();
     }
@@ -75,10 +70,7 @@ public partial class TemplateService : ITemplateService
             return Array.Empty<ComposeTemplateDto>();
         }
 
-        var templates = await _dbContext.ComposeTemplates
-            .Where(t => t.Category == normalizedCategory)
-            .OrderBy(t => t.Name)
-            .ToListAsync();
+        var templates = await _composeRepository.GetTemplatesByCategoryAsync(normalizedCategory);
 
         return templates.Select(MapToDto).ToList();
     }
@@ -88,8 +80,7 @@ public partial class TemplateService : ITemplateService
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(templateId);
 
-        var template = await _dbContext.ComposeTemplates
-            .FirstOrDefaultAsync(t => t.Id == templateId);
+        var template = await _composeRepository.GetTemplateByIdAsync(templateId);
 
         return template is null ? null : MapToDto(template);
     }
@@ -108,8 +99,7 @@ public partial class TemplateService : ITemplateService
         ArgumentException.ThrowIfNullOrWhiteSpace(request.ProjectName);
 
         // 获取模板
-        var template = await _dbContext.ComposeTemplates
-            .FirstOrDefaultAsync(t => t.Id == templateId);
+        var template = await _composeRepository.GetTemplateByIdAsync(templateId);
 
         if (template is null)
         {
@@ -152,8 +142,7 @@ public partial class TemplateService : ITemplateService
         ArgumentException.ThrowIfNullOrWhiteSpace(templateId);
         ArgumentNullException.ThrowIfNull(parameters);
 
-        var template = await _dbContext.ComposeTemplates
-            .FirstOrDefaultAsync(t => t.Id == templateId);
+        var template = await _composeRepository.GetTemplateByIdAsync(templateId);
 
         if (template is null)
         {

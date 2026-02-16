@@ -26,6 +26,9 @@ public static class RepositoryServiceExtensions
         services.AddScoped<IRoleRepository, RoleRepository>();
         services.AddScoped<IQuotaRepository, QuotaRepository>();
         services.AddScoped<IFolderPermissionRepository, FolderPermissionRepository>();
+        services.AddScoped<IAIRepository, AIRepository>();
+        services.AddScoped<IDownloadRepository, DownloadRepository>();
+        services.AddScoped<IComposeRepository, ComposeRepository>();
 
         // 存储提供者
         services.AddScoped<IStorageProvider, LocalStorageProvider>();

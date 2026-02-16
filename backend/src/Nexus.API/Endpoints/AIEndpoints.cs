@@ -1,12 +1,10 @@
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using Nexus.Core.DTOs;
 using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
 using Nexus.Infrastructure.AI;
-using Nexus.Infrastructure.Data;
 using Nexus.Infrastructure.Jobs;
 using Nexus.Shared.Constants;
 
@@ -124,7 +122,7 @@ public static class AIEndpoints
     /// </summary>
     private static async Task<IResult> GetPersonsAsync(
         HttpContext context,
-        AppDbContext dbContext,
+        IAIRepository aiRepo,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20)
     {
@@ -134,23 +132,20 @@ public static class AIEndpoints
             return Results.Unauthorized();
         }
 
-        var query = dbContext.Persons
-            .Where(p => p.OwnerId == userId)
-            .OrderByDescending(p => p.UpdatedAt);
-
-        var total = await query.CountAsync();
+        var (items, total) = await aiRepo.GetPersonsByOwnerPagedAsync(userId, page, pageSize);
         
-        var persons = await query
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .Select(p => new PersonDto(
+        var persons = new List<PersonDto>();
+        foreach (var p in items)
+        {
+            var faceCount = await aiRepo.GetFaceCountByPersonIdAsync(p.Id);
+            persons.Add(new PersonDto(
                 p.Id,
                 p.Name,
                 p.CoverPhotoId != null ? $"/api/v1/files/{p.CoverPhotoId}/thumbnail" : null,
-                dbContext.Faces.Count(f => f.PersonId == p.Id),
+                faceCount,
                 p.CreatedAt
-            ))
-            .ToListAsync();
+            ));
+        }
 
         return Results.Ok(new
         {
@@ -175,7 +170,7 @@ public static class AIEndpoints
     private static async Task<IResult> GetPersonByIdAsync(
         string id,
         HttpContext context,
-        AppDbContext dbContext)
+        IAIRepository aiRepo)
     {
         var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(userId))
@@ -183,19 +178,14 @@ public static class AIEndpoints
             return Results.Unauthorized();
         }
 
-        var person = await dbContext.Persons
-            .FirstOrDefaultAsync(p => p.Id == id && p.OwnerId == userId);
+        var person = await aiRepo.GetPersonByIdAndOwnerAsync(id, userId);
 
         if (person == null)
         {
             return Results.NotFound(new { Success = false, Error = new { Code = "PERSON_NOT_FOUND", Message = "人物不存在" } });
         }
 
-        var photoCount = await dbContext.Faces
-            .Where(f => f.PersonId == id)
-            .Select(f => f.PhotoId)
-            .Distinct()
-            .CountAsync();
+        var photoIds = await aiRepo.GetPhotoIdsByPersonIdAsync(id);
 
         return Results.Ok(new
         {
@@ -204,7 +194,7 @@ public static class AIEndpoints
                 person.Id,
                 person.Name,
                 person.CoverPhotoId != null ? $"/api/v1/files/{person.CoverPhotoId}/thumbnail" : null,
-                photoCount,
+                photoIds.Count,
                 person.CreatedAt
             )
         });
@@ -217,7 +207,7 @@ public static class AIEndpoints
         string id,
         [FromBody] NamePersonRequest request,
         HttpContext context,
-        AppDbContext dbContext)
+        IAIRepository aiRepo)
     {
         var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(userId))
@@ -225,8 +215,7 @@ public static class AIEndpoints
             return Results.Unauthorized();
         }
 
-        var person = await dbContext.Persons
-            .FirstOrDefaultAsync(p => p.Id == id && p.OwnerId == userId);
+        var person = await aiRepo.GetPersonByIdAndOwnerAsync(id, userId);
 
         if (person == null)
         {
@@ -236,7 +225,7 @@ public static class AIEndpoints
         person.Name = request.Name;
         person.UpdatedAt = DateTime.UtcNow;
         
-        await dbContext.SaveChangesAsync();
+        await aiRepo.SaveChangesAsync();
 
         return Results.Ok(new { Success = true, Message = "人物命名成功" });
     }
@@ -247,7 +236,7 @@ public static class AIEndpoints
     private static async Task<IResult> GetPersonPhotosAsync(
         string id,
         HttpContext context,
-        AppDbContext dbContext,
+        IAIRepository aiRepo,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20)
     {
@@ -257,8 +246,7 @@ public static class AIEndpoints
             return Results.Unauthorized();
         }
 
-        var person = await dbContext.Persons
-            .FirstOrDefaultAsync(p => p.Id == id && p.OwnerId == userId);
+        var person = await aiRepo.GetPersonByIdAndOwnerAsync(id, userId);
 
         if (person == null)
         {
@@ -266,32 +254,22 @@ public static class AIEndpoints
         }
 
         // 获取该人物出现的所有照片
-        var photoIds = await dbContext.Faces
-            .Where(f => f.PersonId == id)
-            .Select(f => f.PhotoId)
-            .Distinct()
-            .ToListAsync();
+        var photoIds = await aiRepo.GetPhotoIdsByPersonIdAsync(id);
 
         var total = photoIds.Count;
 
-        var photos = await dbContext.FileItems
-            .Include(f => f.MediaMetadata)
-            .Where(f => photoIds.Contains(f.Id) && !f.IsDeleted)
-            .OrderByDescending(f => f.MediaMetadata != null ? f.MediaMetadata.TakenAt : f.CreatedAt)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .Select(f => new PhotoDto(
-                f.Id,
-                f.Name,
-                $"/api/v1/files/{f.Id}/thumbnail",
-                $"/api/v1/files/{f.Id}/download",
-                f.MediaMetadata != null ? f.MediaMetadata.Width ?? 0 : 0,
-                f.MediaMetadata != null ? f.MediaMetadata.Height ?? 0 : 0,
-                f.MediaMetadata != null ? f.MediaMetadata.TakenAt : f.CreatedAt,
-                f.MediaMetadata != null ? f.MediaMetadata.Location : null,
-                Array.Empty<string>()
-            ))
-            .ToListAsync();
+        var fileItems = await aiRepo.GetPhotosByIdsPagedAsync(photoIds, page, pageSize);
+        var photos = fileItems.Select(f => new PhotoDto(
+            f.Id,
+            f.Name,
+            $"/api/v1/files/{f.Id}/thumbnail",
+            $"/api/v1/files/{f.Id}/download",
+            f.MediaMetadata != null ? f.MediaMetadata.Width ?? 0 : 0,
+            f.MediaMetadata != null ? f.MediaMetadata.Height ?? 0 : 0,
+            f.MediaMetadata != null ? f.MediaMetadata.TakenAt : f.CreatedAt,
+            f.MediaMetadata != null ? f.MediaMetadata.Location : null,
+            Array.Empty<string>()
+        )).ToList();
 
         return Results.Ok(new
         {
@@ -323,7 +301,7 @@ public static class AIEndpoints
     private static async Task<IResult> MergePersonsAsync(
         [FromBody] MergePersonsRequest request,
         HttpContext context,
-        AppDbContext dbContext)
+        IAIRepository aiRepo)
     {
         var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(userId))
@@ -337,9 +315,7 @@ public static class AIEndpoints
         }
 
         // 验证所有人物都属于当前用户
-        var persons = await dbContext.Persons
-            .Where(p => request.PersonIds.Contains(p.Id) && p.OwnerId == userId)
-            .ToListAsync();
+        var persons = await aiRepo.GetPersonsByIdsAndOwnerAsync(request.PersonIds, userId);
 
         if (persons.Count != request.PersonIds.Length)
         {
@@ -351,9 +327,7 @@ public static class AIEndpoints
         var otherPersonIds = request.PersonIds.Skip(1).ToArray();
 
         // 将其他人物的人脸关联到主人物
-        var facesToUpdate = await dbContext.Faces
-            .Where(f => otherPersonIds.Contains(f.PersonId!))
-            .ToListAsync();
+        var facesToUpdate = await aiRepo.GetFacesByPersonIdsAsync(otherPersonIds);
 
         foreach (var face in facesToUpdate)
         {
@@ -362,7 +336,7 @@ public static class AIEndpoints
 
         // 删除其他人物
         var personsToDelete = persons.Skip(1).ToList();
-        dbContext.Persons.RemoveRange(personsToDelete);
+        await aiRepo.RemovePersonsAsync(personsToDelete);
 
         // 更新主人物名称（如果提供）
         if (!string.IsNullOrEmpty(request.Name))
@@ -371,7 +345,7 @@ public static class AIEndpoints
         }
         mainPerson.UpdatedAt = DateTime.UtcNow;
 
-        await dbContext.SaveChangesAsync();
+        await aiRepo.SaveChangesAsync();
 
         return Results.Ok(new { Success = true, Message = "人物合并成功", Data = new { MergedPersonId = mainPerson.Id } });
     }
@@ -382,7 +356,7 @@ public static class AIEndpoints
     private static async Task<IResult> SemanticSearchAsync(
         [FromBody] SemanticSearchRequest request,
         HttpContext context,
-        AppDbContext dbContext,
+        IAIRepository aiRepo,
         IAIService aiService,
         OnnxModelManager modelManager)
     {
@@ -397,39 +371,16 @@ public static class AIEndpoints
             return Results.BadRequest(new { Success = false, Error = new { Code = "AI_NOT_AVAILABLE", Message = "语义搜索功能不可用，请确保 CLIP 模型已加载" } });
         }
 
-        // 获取用户所有照片的嵌入向量
-        var embeddings = await dbContext.ImageEmbeddings
-            .Include(e => e.File)
-            .ThenInclude(f => f.MediaMetadata)
-            .Where(e => e.File.OwnerId == userId && !e.File.IsDeleted)
-            .ToListAsync();
-
-        if (embeddings.Count == 0)
-        {
-            return Results.Ok(new { Success = true, Data = new List<SemanticSearchResultDto>() });
-        }
-
-        // 获取查询文本的嵌入向量
-        // 注意：这里需要 CLIP 文本编码器，简化实现使用关键词匹配
-        var results = new List<SemanticSearchResultDto>();
-        
         // 简化实现：基于标签匹配
-        var matchingPhotos = await dbContext.FileItems
-            .Include(f => f.MediaMetadata)
-            .Where(f => f.OwnerId == userId && 
-                       !f.IsDeleted && 
-                       f.MediaMetadata != null &&
-                       f.MediaMetadata.Tags != null &&
-                       f.MediaMetadata.Tags.Contains(request.Query))
-            .Take(request.Limit)
-            .Select(f => new SemanticSearchResultDto(
-                f.Id,
-                f.Name,
-                $"/api/v1/files/{f.Id}/thumbnail",
-                1.0f,
-                f.MediaMetadata!.TakenAt ?? f.CreatedAt
-            ))
-            .ToListAsync();
+        var matchingFiles = await aiRepo.SearchPhotosByTagAsync(userId, request.Query, request.Limit);
+
+        var matchingPhotos = matchingFiles.Select(f => new SemanticSearchResultDto(
+            f.Id,
+            f.Name,
+            $"/api/v1/files/{f.Id}/thumbnail",
+            1.0f,
+            f.MediaMetadata?.TakenAt ?? f.CreatedAt
+        )).ToList();
 
         return Results.Ok(new { Success = true, Data = matchingPhotos });
     }
@@ -439,7 +390,7 @@ public static class AIEndpoints
     /// </summary>
     private static async Task<IResult> GetAIStatusAsync(
         HttpContext context,
-        AppDbContext dbContext,
+        IAIRepository aiRepo,
         OnnxModelManager modelManager)
     {
         var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -448,31 +399,10 @@ public static class AIEndpoints
             return Results.Unauthorized();
         }
 
-        var totalPhotos = await dbContext.FileItems
-            .Include(f => f.MediaMetadata)
-            .Where(f => f.OwnerId == userId && 
-                       !f.IsDeleted && 
-                       f.MediaMetadata != null && 
-                       f.MediaMetadata.Type == MediaType.Photo)
-            .CountAsync();
-
-        var processedPhotos = await dbContext.FileItems
-            .Include(f => f.MediaMetadata)
-            .Where(f => f.OwnerId == userId && 
-                       !f.IsDeleted && 
-                       f.MediaMetadata != null && 
-                       f.MediaMetadata.Type == MediaType.Photo &&
-                       f.MediaMetadata.IsProcessed)
-            .CountAsync();
-
-        var detectedFaces = await dbContext.Faces
-            .Include(f => f.Photo)
-            .Where(f => f.Photo.OwnerId == userId)
-            .CountAsync();
-
-        var identifiedPersons = await dbContext.Persons
-            .Where(p => p.OwnerId == userId)
-            .CountAsync();
+        var totalPhotos = await aiRepo.GetPhotoCountByOwnerAsync(userId);
+        var processedPhotos = await aiRepo.GetProcessedPhotoCountByOwnerAsync(userId);
+        var detectedFaces = await aiRepo.GetFaceCountByOwnerAsync(userId);
+        var identifiedPersons = await aiRepo.GetPersonCountByOwnerAsync(userId);
 
         return Results.Ok(new
         {
@@ -494,7 +424,7 @@ public static class AIEndpoints
     private static async Task<IResult> ProcessPhotoAsync(
         string fileId,
         HttpContext context,
-        AppDbContext dbContext,
+        IAIRepository aiRepo,
         IAIService aiService)
     {
         var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -503,8 +433,7 @@ public static class AIEndpoints
             return Results.Unauthorized();
         }
 
-        var file = await dbContext.FileItems
-            .FirstOrDefaultAsync(f => f.Id == fileId && f.OwnerId == userId && !f.IsDeleted);
+        var file = await aiRepo.GetFileByIdAndOwnerAsync(fileId, userId);
 
         if (file == null)
         {
@@ -559,7 +488,7 @@ public static class AIEndpoints
     private static async Task<IResult> GetPhotoAIInfoAsync(
         string fileId,
         HttpContext context,
-        AppDbContext dbContext)
+        IAIRepository aiRepo)
     {
         var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(userId))
@@ -567,28 +496,24 @@ public static class AIEndpoints
             return Results.Unauthorized();
         }
 
-        var file = await dbContext.FileItems
-            .Include(f => f.MediaMetadata)
-            .FirstOrDefaultAsync(f => f.Id == fileId && f.OwnerId == userId && !f.IsDeleted);
+        var file = await aiRepo.GetFileWithMetadataByIdAndOwnerAsync(fileId, userId);
 
         if (file == null)
         {
             return Results.NotFound(new { Success = false, Error = new { Code = "FILE_NOT_FOUND", Message = "文件不存在" } });
         }
 
-        var faces = await dbContext.Faces
-            .Where(f => f.PhotoId == fileId)
-            .Select(f => new FaceInfoDto(
-                f.Id,
-                f.PhotoId,
-                f.X,
-                f.Y,
-                f.Width,
-                f.Height,
-                f.Confidence,
-                f.PersonId
-            ))
-            .ToListAsync();
+        var faceEntities = await aiRepo.GetFacesByPhotoIdAsync(fileId);
+        var faces = faceEntities.Select(f => new FaceInfoDto(
+            f.Id,
+            f.PhotoId,
+            f.X,
+            f.Y,
+            f.Width,
+            f.Height,
+            f.Confidence,
+            f.PersonId
+        )).ToList();
 
         var tags = new List<ImageTagDto>();
         if (file.MediaMetadata?.Tags != null)
@@ -996,7 +921,7 @@ public static class AIEndpoints
     /// </summary>
     private static async Task<IResult> ResetPhotosAIStatusAsync(
         HttpContext context,
-        AppDbContext dbContext,
+        IAIRepository aiRepo,
         ILogger<OnnxModelManager> logger)
     {
         var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -1009,68 +934,7 @@ public static class AIEndpoints
         {
             logger.LogInformation("开始重置用户 {UserId} 的照片 AI 处理状态", userId);
             
-            // 获取用户所有照片的 FileId
-            var photoFileIds = await dbContext.FileItems
-                .Where(f => f.OwnerId == userId && !f.IsDeleted)
-                .Select(f => f.Id)
-                .ToListAsync();
-
-            // 直接查询并更新 MediaMetadata 表
-            var mediaMetadataToReset = await dbContext.MediaMetadata
-                .Where(m => photoFileIds.Contains(m.FileId) && m.Type == MediaType.Photo)
-                .ToListAsync();
-
-            logger.LogInformation("找到 {Count} 张照片的媒体元数据", mediaMetadataToReset.Count);
-
-            var count = 0;
-            foreach (var metadata in mediaMetadataToReset)
-            {
-                metadata.IsProcessed = false;
-                metadata.Tags = null;
-                metadata.Faces = null;
-                // 显式标记为已修改
-                dbContext.Entry(metadata).State = EntityState.Modified;
-                count++;
-            }
-
-            logger.LogInformation("重置了 {Count} 张照片的 IsProcessed 状态", count);
-
-            // 删除相关的人脸数据（使用 EF Core 批量删除）
-            var facesToDelete = await dbContext.Faces
-                .Include(f => f.Photo)
-                .Where(f => f.Photo.OwnerId == userId)
-                .ToListAsync();
-
-            if (facesToDelete.Count > 0)
-            {
-                dbContext.Faces.RemoveRange(facesToDelete);
-                logger.LogInformation("删除 {Count} 条人脸记录", facesToDelete.Count);
-            }
-
-            // 删除图像嵌入向量（使用 EF Core 批量删除）
-            var embeddingsToDelete = await dbContext.ImageEmbeddings
-                .Include(e => e.File)
-                .Where(e => e.File.OwnerId == userId)
-                .ToListAsync();
-
-            if (embeddingsToDelete.Count > 0)
-            {
-                dbContext.ImageEmbeddings.RemoveRange(embeddingsToDelete);
-                logger.LogInformation("删除 {Count} 条图像嵌入记录", embeddingsToDelete.Count);
-            }
-
-            // 删除用户的所有人物记录
-            var personsToDelete = await dbContext.Persons
-                .Where(p => p.OwnerId == userId)
-                .ToListAsync();
-
-            if (personsToDelete.Count > 0)
-            {
-                dbContext.Persons.RemoveRange(personsToDelete);
-                logger.LogInformation("删除 {Count} 条人物记录", personsToDelete.Count);
-            }
-
-            await dbContext.SaveChangesAsync();
+            var count = await aiRepo.ResetAIStatusForUserAsync(userId);
 
             logger.LogInformation("用户 {UserId} 重置了 {Count} 张照片的 AI 处理状态", userId, count);
 

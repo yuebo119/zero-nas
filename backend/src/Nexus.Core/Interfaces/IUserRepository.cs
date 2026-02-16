@@ -77,4 +77,19 @@ public interface IUserRepository
     /// </summary>
     /// <returns>活跃用户列表</returns>
     Task<IEnumerable<User>> GetAllActiveUsersAsync();
+
+    /// <summary>
+    /// 根据 ID 获取用户（包含 Quota 导航属性）
+    /// </summary>
+    Task<User?> GetByIdWithQuotaAsync(string id);
+
+    /// <summary>
+    /// 获取所有活跃用户（包含 Quota 导航属性）
+    /// </summary>
+    Task<List<User>> GetAllActiveWithQuotaAsync();
+
+    /// <summary>
+    /// 根据多个 ID 批量获取用户
+    /// </summary>
+    Task<List<User>> GetByIdsAsync(IEnumerable<string> ids);
 }

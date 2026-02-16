@@ -28,7 +28,8 @@ public static class AuthEndpoints
             .Produces<ApiResponse<AuthResult>>(StatusCodes.Status200OK)
             .Produces<ApiResponse<object>>(StatusCodes.Status401Unauthorized)
             .Produces<ApiResponse<object>>(StatusCodes.Status403Forbidden)
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .RequireRateLimiting("auth");
 
         // POST /api/v1/auth/register - 用户注册
         group.MapPost("/register", RegisterAsync)
@@ -38,7 +39,8 @@ public static class AuthEndpoints
             .Produces<ApiResponse<AuthResult>>(StatusCodes.Status200OK)
             .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
             .Produces<ApiResponse<object>>(StatusCodes.Status409Conflict)
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .RequireRateLimiting("auth");
 
         // POST /api/v1/auth/refresh - 刷新 Token
         group.MapPost("/refresh", RefreshTokenAsync)
@@ -47,7 +49,8 @@ public static class AuthEndpoints
             .WithDescription("使用 Refresh Token 获取新的 Access Token")
             .Produces<ApiResponse<TokenResult>>(StatusCodes.Status200OK)
             .Produces<ApiResponse<object>>(StatusCodes.Status401Unauthorized)
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .RequireRateLimiting("auth");
 
         // POST /api/v1/auth/logout - 用户登出
         group.MapPost("/logout", LogoutAsync)

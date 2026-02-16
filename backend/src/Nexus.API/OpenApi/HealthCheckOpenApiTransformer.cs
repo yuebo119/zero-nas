@@ -134,45 +134,49 @@ public sealed class HealthCheckOpenApiTransformer : IOpenApiDocumentTransformer
     /// </summary>
     private static OpenApiSchema CreateHealthReportSchema()
     {
+        var entryProperties = new Dictionary<string, OpenApiSchema>
+        {
+            ["status"] = new() { Type = JsonSchemaType.String, Description = "组件健康状态：Healthy / Degraded / Unhealthy" },
+            ["description"] = new() { Type = JsonSchemaType.String | JsonSchemaType.Null, Description = "状态描述信息" },
+            ["duration"] = new() { Type = JsonSchemaType.String, Description = "检查耗时（HH:mm:ss.fffffff）" },
+            ["tags"] = new()
+            {
+                Type = JsonSchemaType.Array,
+                Items = new OpenApiSchema { Type = JsonSchemaType.String },
+                Description = "标签列表（ready/live/startup）"
+            },
+            ["data"] = new()
+            {
+                Type = JsonSchemaType.Object | JsonSchemaType.Null,
+                AdditionalPropertiesAllowed = true,
+                Description = "附加数据（如磁盘空间信息）"
+            },
+            ["exception"] = new() { Type = JsonSchemaType.String | JsonSchemaType.Null, Description = "异常信息" }
+        };
+
         var entrySchema = new OpenApiSchema
         {
             Type = JsonSchemaType.Object,
-            Properties = new Dictionary<string, OpenApiSchema>
+            Properties = entryProperties.ToDictionary(kvp => kvp.Key, kvp => (IOpenApiSchema)kvp.Value)
+        };
+
+        var reportProperties = new Dictionary<string, OpenApiSchema>
+        {
+            ["status"] = new() { Type = JsonSchemaType.String, Description = "整体健康状态：Healthy / Degraded / Unhealthy" },
+            ["totalDuration"] = new() { Type = JsonSchemaType.String, Description = "总检查耗时（HH:mm:ss.fffffff）" },
+            ["entries"] = new()
             {
-                ["status"] = new() { Type = JsonSchemaType.String, Description = "组件健康状态：Healthy / Degraded / Unhealthy" },
-                ["description"] = new() { Type = JsonSchemaType.String | JsonSchemaType.Null, Description = "状态描述信息" },
-                ["duration"] = new() { Type = JsonSchemaType.String, Description = "检查耗时（HH:mm:ss.fffffff）" },
-                ["tags"] = new()
-                {
-                    Type = JsonSchemaType.Array,
-                    Items = new OpenApiSchema { Type = JsonSchemaType.String },
-                    Description = "标签列表（ready/live/startup）"
-                },
-                ["data"] = new()
-                {
-                    Type = JsonSchemaType.Object | JsonSchemaType.Null,
-                    AdditionalPropertiesAllowed = true,
-                    Description = "附加数据（如磁盘空间信息）"
-                },
-                ["exception"] = new() { Type = JsonSchemaType.String | JsonSchemaType.Null, Description = "异常信息" }
+                Type = JsonSchemaType.Object,
+                Description = "各组件健康检查结果（Key 为组件名称）",
+                AdditionalPropertiesAllowed = true,
+                AdditionalProperties = entrySchema
             }
         };
 
         return new OpenApiSchema
         {
             Type = JsonSchemaType.Object,
-            Properties = new Dictionary<string, OpenApiSchema>
-            {
-                ["status"] = new() { Type = JsonSchemaType.String, Description = "整体健康状态：Healthy / Degraded / Unhealthy" },
-                ["totalDuration"] = new() { Type = JsonSchemaType.String, Description = "总检查耗时（HH:mm:ss.fffffff）" },
-                ["entries"] = new()
-                {
-                    Type = JsonSchemaType.Object,
-                    Description = "各组件健康检查结果（Key 为组件名称）",
-                    AdditionalPropertiesAllowed = true,
-                    AdditionalProperties = entrySchema
-                }
-            }
+            Properties = reportProperties.ToDictionary(kvp => kvp.Key, kvp => (IOpenApiSchema)kvp.Value)
         };
     }
 

@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.DTOs;
+using Nexus.Core.Helpers;
 using Nexus.Core.Interfaces;
 
 namespace Nexus.Core.Services;
@@ -221,13 +222,13 @@ public class SecurityService : ISecurityService
         attempts.RemoveAll(a => a.Timestamp < cutoff);
 
         // 记录安全事件
-        _ = RecordSecurityEventAsync(
+        SafeFireAndForget.Observe(RecordSecurityEventAsync(
             SecurityEventType.FailedLogin,
             $"登录失败: {username ?? "未知用户"}",
             ipAddress,
             null,
             attempts.Count >= _loginProtection.MaxFailedAttempts ? SecurityLevel.High : SecurityLevel.Low,
-            cancellationToken);
+            cancellationToken), _logger, "RecordSecurityEvent:FailedLogin");
 
         return Task.CompletedTask;
     }
@@ -308,13 +309,13 @@ public class SecurityService : ISecurityService
     {
         _twoFactorData.TryRemove(userId, out _);
         
-        _ = RecordSecurityEventAsync(
+        SafeFireAndForget.Observe(RecordSecurityEventAsync(
             SecurityEventType.TwoFactorDisabled,
             "两步验证已禁用",
             null,
             userId,
             SecurityLevel.Medium,
-            cancellationToken);
+            cancellationToken), _logger, "RecordSecurityEvent:TwoFactorDisabled");
 
         _logger.LogInformation("用户 {UserId} 禁用两步验证", userId);
         return Task.CompletedTask;
@@ -343,13 +344,13 @@ public class SecurityService : ISecurityService
             data.IsEnabled = true;
             data.EnabledAt = DateTime.UtcNow;
             
-            _ = RecordSecurityEventAsync(
+            SafeFireAndForget.Observe(RecordSecurityEventAsync(
                 SecurityEventType.TwoFactorEnabled,
                 "两步验证已启用",
                 null,
                 userId,
                 SecurityLevel.Low,
-                cancellationToken);
+                cancellationToken), _logger, "RecordSecurityEvent:TwoFactorEnabled");
         }
 
         return Task.FromResult(isValid);
@@ -404,13 +405,13 @@ public class SecurityService : ISecurityService
     {
         if (_activeSessions.TryRemove(sessionId, out var session) && session.UserId == userId)
         {
-            _ = RecordSecurityEventAsync(
+            SafeFireAndForget.Observe(RecordSecurityEventAsync(
                 SecurityEventType.SessionTerminated,
                 "会话已终止",
                 session.IpAddress,
                 userId,
                 SecurityLevel.Low,
-                cancellationToken);
+                cancellationToken), _logger, "RecordSecurityEvent:SessionTerminated");
         }
 
         return Task.CompletedTask;
@@ -430,13 +431,13 @@ public class SecurityService : ISecurityService
 
         if (sessionsToRemove.Any())
         {
-            _ = RecordSecurityEventAsync(
+            SafeFireAndForget.Observe(RecordSecurityEventAsync(
                 SecurityEventType.SessionTerminated,
                 $"终止了 {sessionsToRemove.Count} 个会话",
                 null,
                 userId,
                 SecurityLevel.Low,
-                cancellationToken);
+                cancellationToken), _logger, "RecordSecurityEvent:BatchSessionTerminated");
         }
 
         return Task.CompletedTask;

@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.DTOs;
@@ -15,7 +14,9 @@ namespace Nexus.Core.Services;
 /// </summary>
 public class QuotaService : IQuotaService
 {
-    private readonly DbContext _dbContext;
+    private readonly IUserRepository _userRepository;
+    private readonly IQuotaRepository _quotaRepository;
+    private readonly IFileRepository _fileRepository;
     private readonly IRoleService _roleService;
     private readonly IMemoryCache _cache;
     private readonly ILogger<QuotaService> _logger;
@@ -34,12 +35,16 @@ public class QuotaService : IQuotaService
     /// 构造函数
     /// </summary>
     public QuotaService(
-        DbContext dbContext,
+        IUserRepository userRepository,
+        IQuotaRepository quotaRepository,
+        IFileRepository fileRepository,
         IRoleService roleService,
         IMemoryCache cache,
         ILogger<QuotaService> logger)
     {
-        _dbContext = dbContext;
+        _userRepository = userRepository;
+        _quotaRepository = quotaRepository;
+        _fileRepository = fileRepository;
         _roleService = roleService;
         _cache = cache;
         _logger = logger;
@@ -62,10 +67,7 @@ public class QuotaService : IQuotaService
         }
 
         // 获取用户和配额信息
-        var user = await _dbContext.Set<User>()
-            .AsNoTracking()
-            .Include(u => u.Quota)
-            .FirstOrDefaultAsync(u => u.Id == userId);
+        var user = await _userRepository.GetByIdWithQuotaAsync(userId);
 
         if (user == null)
         {
@@ -121,14 +123,12 @@ public class QuotaService : IQuotaService
     /// </summary>
     public async Task<IEnumerable<StorageUsageTrendDto>> GetStorageUsageTrendAsync(string userId)
     {
-        var thirtyDaysAgo = DateTime.UtcNow.Date.AddDays(-30);
+        var usageHistory = await _quotaRepository.GetStorageUsageHistoryAsync(userId, 30);
 
-        var history = await _dbContext.Set<StorageUsageHistory>()
-            .AsNoTracking()
-            .Where(h => h.UserId == userId && h.RecordedAt >= thirtyDaysAgo)
+        var history = usageHistory
             .OrderBy(h => h.RecordedAt)
             .Select(h => new StorageUsageTrendDto(h.RecordedAt, h.StorageUsed))
-            .ToListAsync();
+            .ToList();
 
         _logger.LogDebug("获取用户存储趋势: UserId={UserId}, Records={Count}", userId, history.Count);
 
@@ -140,11 +140,7 @@ public class QuotaService : IQuotaService
     /// </summary>
     public async Task<SystemQuotaStatsDto> GetSystemQuotaStatsAsync()
     {
-        var users = await _dbContext.Set<User>()
-            .AsNoTracking()
-            .Include(u => u.Quota)
-            .Where(u => u.IsActive)
-            .ToListAsync();
+        var users = await _userRepository.GetAllActiveWithQuotaAsync();
 
         var totalUsers = users.Count;
         var totalStorageAllocated = 0L;
@@ -336,7 +332,7 @@ public class QuotaService : IQuotaService
         quota.StorageUsed += bytes;
         quota.UpdatedAt = DateTime.UtcNow;
 
-        await _dbContext.SaveChangesAsync();
+        await _quotaRepository.UpdateAsync(quota);
 
         // 清除缓存
         InvalidateUserQuotaCache(userId);
@@ -355,7 +351,7 @@ public class QuotaService : IQuotaService
         quota.StorageUsed = Math.Max(0, quota.StorageUsed - bytes);
         quota.UpdatedAt = DateTime.UtcNow;
 
-        await _dbContext.SaveChangesAsync();
+        await _quotaRepository.UpdateAsync(quota);
 
         // 清除缓存
         InvalidateUserQuotaCache(userId);
@@ -371,9 +367,7 @@ public class QuotaService : IQuotaService
         _logger.LogInformation("重新计算存储使用量: UserId={UserId}", userId);
 
         // 计算用户所有文件的总大小
-        var totalSize = await _dbContext.Set<FileItem>()
-            .Where(f => f.OwnerId == userId && !f.IsDirectory && !f.IsDeleted)
-            .SumAsync(f => f.Size);
+        var totalSize = await _fileRepository.CalculateStorageUsedAsync(userId);
 
         // 更新配额记录
         var quota = await GetOrCreateUserQuotaAsync(userId);
@@ -381,7 +375,7 @@ public class QuotaService : IQuotaService
         quota.LastCalculatedAt = DateTime.UtcNow;
         quota.UpdatedAt = DateTime.UtcNow;
 
-        await _dbContext.SaveChangesAsync();
+        await _quotaRepository.UpdateAsync(quota);
 
         // 清除缓存
         InvalidateUserQuotaCache(userId);
@@ -403,9 +397,7 @@ public class QuotaService : IQuotaService
         _logger.LogInformation("更新用户配额: AdminId={AdminId}, UserId={UserId}", adminId, userId);
 
         // 验证用户存在
-        var user = await _dbContext.Set<User>()
-            .Include(u => u.Quota)
-            .FirstOrDefaultAsync(u => u.Id == userId);
+        var user = await _userRepository.GetByIdWithQuotaAsync(userId);
 
         if (user == null)
         {
@@ -452,7 +444,7 @@ public class QuotaService : IQuotaService
 
         quota.UpdatedAt = DateTime.UtcNow;
 
-        await _dbContext.SaveChangesAsync();
+        await _quotaRepository.UpdateAsync(quota);
 
         // 清除缓存
         InvalidateUserQuotaCache(userId);
@@ -468,9 +460,7 @@ public class QuotaService : IQuotaService
     {
         _logger.LogInformation("初始化用户配额: UserId={UserId}", userId);
 
-        var user = await _dbContext.Set<User>()
-            .Include(u => u.Quota)
-            .FirstOrDefaultAsync(u => u.Id == userId);
+        var user = await _userRepository.GetByIdWithQuotaAsync(userId);
 
         if (user == null)
         {
@@ -480,7 +470,6 @@ public class QuotaService : IQuotaService
         if (user.Quota == null)
         {
             await CreateUserQuotaAsync(user);
-            await _dbContext.SaveChangesAsync();
             _logger.LogInformation("用户配额初始化完成: UserId={UserId}", userId);
         }
     }
@@ -496,11 +485,10 @@ public class QuotaService : IQuotaService
     {
         _logger.LogInformation("开始检查配额警告");
 
-        var users = await _dbContext.Set<User>()
-            .AsNoTracking()
-            .Include(u => u.Quota)
-            .Where(u => u.IsActive && u.Quota != null && !u.Quota.UnlimitedStorage && u.Quota.StorageLimit > 0)
-            .ToListAsync();
+        var allActiveUsers = await _userRepository.GetAllActiveWithQuotaAsync();
+        var users = allActiveUsers
+            .Where(u => u.Quota != null && !u.Quota.UnlimitedStorage && u.Quota.StorageLimit > 0)
+            .ToList();
 
         var nearLimitCount = 0;
         var atLimitCount = 0;
@@ -558,9 +546,7 @@ public class QuotaService : IQuotaService
     /// </summary>
     private async Task<UserQuota> GetOrCreateUserQuotaAsync(string userId)
     {
-        var user = await _dbContext.Set<User>()
-            .Include(u => u.Quota)
-            .FirstOrDefaultAsync(u => u.Id == userId);
+        var user = await _userRepository.GetByIdWithQuotaAsync(userId);
 
         if (user == null)
         {
@@ -595,7 +581,7 @@ public class QuotaService : IQuotaService
             UpdatedAt = DateTime.UtcNow
         };
 
-        _dbContext.Set<UserQuota>().Add(quota);
+        await _quotaRepository.CreateAsync(quota);
         user.Quota = quota;
 
         _logger.LogInformation("创建用户配额记录: UserId={UserId}, StorageLimit={StorageLimit}",

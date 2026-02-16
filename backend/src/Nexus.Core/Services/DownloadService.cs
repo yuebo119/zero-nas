@@ -2,7 +2,6 @@
 // 下载服务实现 - 支持数据库持久化
 
 using System.Collections.Concurrent;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.DTOs;
@@ -48,11 +47,9 @@ public class DownloadService : IDownloadService
     public async Task<DownloadStatsDto> GetStatsAsync(string userId)
     {
         using var scope = _scopeFactory.CreateScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<DbContext>();
+        var repo = scope.ServiceProvider.GetRequiredService<IDownloadRepository>();
         
-        var tasks = await dbContext.Set<DownloadTask>()
-            .Where(t => t.OwnerId == userId)
-            .ToListAsync();
+        var tasks = await repo.GetByOwnerAsync(userId);
         
         var stats = new DownloadStatsDto(
             ActiveDownloads: tasks.Count(t => t.Status == DownloadStatus.Downloading),
@@ -72,19 +69,9 @@ public class DownloadService : IDownloadService
     public async Task<IReadOnlyList<DownloadTaskDto>> GetTasksAsync(string userId, DownloadStatus? status = null)
     {
         using var scope = _scopeFactory.CreateScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<DbContext>();
+        var repo = scope.ServiceProvider.GetRequiredService<IDownloadRepository>();
         
-        var query = dbContext.Set<DownloadTask>()
-            .Where(t => t.OwnerId == userId);
-        
-        if (status.HasValue)
-        {
-            query = query.Where(t => t.Status == status.Value);
-        }
-        
-        var tasks = await query
-            .OrderByDescending(t => t.CreatedAt)
-            .ToListAsync();
+        var tasks = await repo.GetByOwnerAsync(userId, status);
         
         return tasks.Select(MapToDto).ToList();
     }
@@ -93,10 +80,9 @@ public class DownloadService : IDownloadService
     public async Task<DownloadTaskDto?> GetTaskAsync(string taskId, string userId)
     {
         using var scope = _scopeFactory.CreateScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<DbContext>();
+        var repo = scope.ServiceProvider.GetRequiredService<IDownloadRepository>();
         
-        var task = await dbContext.Set<DownloadTask>()
-            .FirstOrDefaultAsync(t => t.Id == taskId && t.OwnerId == userId);
+        var task = await repo.GetByIdAndOwnerAsync(taskId, userId);
         
         return task != null ? MapToDto(task) : null;
     }
@@ -140,13 +126,12 @@ public class DownloadService : IDownloadService
             // 保存到数据库
             using (var scope = _scopeFactory.CreateScope())
             {
-                var dbContext = scope.ServiceProvider.GetRequiredService<DbContext>();
-                dbContext.Set<DownloadTask>().Add(task);
-                await dbContext.SaveChangesAsync();
+                var repo = scope.ServiceProvider.GetRequiredService<IDownloadRepository>();
+                await repo.AddAsync(task);
             }
             
             // 启动下载
-            _ = StartDownloadAsync(task.Id);
+            SafeFireAndForget.Observe(StartDownloadAsync(task.Id), _logger, $"StartDownload:{task.Id}");
             
             _logger.LogInformation("创建下载任务: {TaskId}, URL: {Url}, 保存路径: {SavePath}", task.Id, request.Url, savePath);
             
@@ -163,10 +148,9 @@ public class DownloadService : IDownloadService
     public async Task<DownloadOperationResult> PauseTaskAsync(string taskId, string userId)
     {
         using var scope = _scopeFactory.CreateScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<DbContext>();
+        var repo = scope.ServiceProvider.GetRequiredService<IDownloadRepository>();
         
-        var task = await dbContext.Set<DownloadTask>()
-            .FirstOrDefaultAsync(t => t.Id == taskId && t.OwnerId == userId);
+        var task = await repo.GetByIdAndOwnerAsync(taskId, userId);
         
         if (task == null)
         {
@@ -186,7 +170,7 @@ public class DownloadService : IDownloadService
         
         task.Status = DownloadStatus.Paused;
         task.UpdatedAt = DateTime.UtcNow;
-        await dbContext.SaveChangesAsync();
+        await repo.UpdateAsync(task);
         
         _logger.LogInformation("暂停下载任务: {TaskId}", taskId);
         
@@ -197,10 +181,9 @@ public class DownloadService : IDownloadService
     public async Task<DownloadOperationResult> ResumeTaskAsync(string taskId, string userId)
     {
         using var scope = _scopeFactory.CreateScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<DbContext>();
+        var repo = scope.ServiceProvider.GetRequiredService<IDownloadRepository>();
         
-        var task = await dbContext.Set<DownloadTask>()
-            .FirstOrDefaultAsync(t => t.Id == taskId && t.OwnerId == userId);
+        var task = await repo.GetByIdAndOwnerAsync(taskId, userId);
         
         if (task == null)
         {
@@ -213,7 +196,7 @@ public class DownloadService : IDownloadService
         }
         
         // 重新启动下载
-        _ = StartDownloadAsync(taskId);
+        SafeFireAndForget.Observe(StartDownloadAsync(taskId), _logger, $"ResumeDownload:{taskId}");
         
         _logger.LogInformation("恢复下载任务: {TaskId}", taskId);
         
@@ -224,10 +207,9 @@ public class DownloadService : IDownloadService
     public async Task<DownloadOperationResult> CancelTaskAsync(string taskId, string userId)
     {
         using var scope = _scopeFactory.CreateScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<DbContext>();
+        var repo = scope.ServiceProvider.GetRequiredService<IDownloadRepository>();
         
-        var task = await dbContext.Set<DownloadTask>()
-            .FirstOrDefaultAsync(t => t.Id == taskId && t.OwnerId == userId);
+        var task = await repo.GetByIdAndOwnerAsync(taskId, userId);
         
         if (task == null)
         {
@@ -242,7 +224,7 @@ public class DownloadService : IDownloadService
         
         task.Status = DownloadStatus.Cancelled;
         task.UpdatedAt = DateTime.UtcNow;
-        await dbContext.SaveChangesAsync();
+        await repo.UpdateAsync(task);
         
         _logger.LogInformation("取消下载任务: {TaskId}", taskId);
         
@@ -253,10 +235,9 @@ public class DownloadService : IDownloadService
     public async Task<DownloadOperationResult> DeleteTaskAsync(string taskId, string userId, bool deleteFile = false)
     {
         using var scope = _scopeFactory.CreateScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<DbContext>();
+        var repo = scope.ServiceProvider.GetRequiredService<IDownloadRepository>();
         
-        var task = await dbContext.Set<DownloadTask>()
-            .FirstOrDefaultAsync(t => t.Id == taskId && t.OwnerId == userId);
+        var task = await repo.GetByIdAndOwnerAsync(taskId, userId);
         
         if (task == null)
         {
@@ -283,8 +264,7 @@ public class DownloadService : IDownloadService
         }
         
         // 从数据库删除
-        dbContext.Set<DownloadTask>().Remove(task);
-        await dbContext.SaveChangesAsync();
+        await repo.DeleteAsync(task);
         
         _logger.LogInformation("删除下载任务: {TaskId}", taskId);
         
@@ -295,10 +275,9 @@ public class DownloadService : IDownloadService
     public async Task<DownloadOperationResult> RetryTaskAsync(string taskId, string userId)
     {
         using var scope = _scopeFactory.CreateScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<DbContext>();
+        var repo = scope.ServiceProvider.GetRequiredService<IDownloadRepository>();
         
-        var task = await dbContext.Set<DownloadTask>()
-            .FirstOrDefaultAsync(t => t.Id == taskId && t.OwnerId == userId);
+        var task = await repo.GetByIdAndOwnerAsync(taskId, userId);
         
         if (task == null)
         {
@@ -311,10 +290,10 @@ public class DownloadService : IDownloadService
         }
         
         task.ErrorMessage = null;
-        await dbContext.SaveChangesAsync();
+        await repo.UpdateAsync(task);
         
         // 重新启动下载
-        _ = StartDownloadAsync(taskId);
+        SafeFireAndForget.Observe(StartDownloadAsync(taskId), _logger, $"RetryDownload:{taskId}");
         
         _logger.LogInformation("重试下载任务: {TaskId}", taskId);
         
@@ -340,9 +319,8 @@ public class DownloadService : IDownloadService
             DownloadTask task;
             using (var scope = _scopeFactory.CreateScope())
             {
-                var dbContext = scope.ServiceProvider.GetRequiredService<DbContext>();
-                task = await dbContext.Set<DownloadTask>()
-                    .FirstOrDefaultAsync(t => t.Id == taskId, cancellationToken);
+                var repo = scope.ServiceProvider.GetRequiredService<IDownloadRepository>();
+                task = await repo.GetByIdAsync(taskId);
                 
                 if (task == null)
                 {
@@ -352,7 +330,7 @@ public class DownloadService : IDownloadService
                 
                 task.Status = DownloadStatus.Downloading;
                 task.UpdatedAt = DateTime.UtcNow;
-                await dbContext.SaveChangesAsync(cancellationToken);
+                await repo.UpdateAsync(task);
             }
             
             // 只支持 HTTP/HTTPS 下载
@@ -364,13 +342,13 @@ public class DownloadService : IDownloadService
             {
                 // BT/磁力链接需要额外的库支持
                 using var scope = _scopeFactory.CreateScope();
-                var dbContext = scope.ServiceProvider.GetRequiredService<DbContext>();
-                task = await dbContext.Set<DownloadTask>().FindAsync([taskId], cancellationToken);
+                var repo = scope.ServiceProvider.GetRequiredService<IDownloadRepository>();
+                task = await repo.GetByIdAsync(taskId);
                 if (task != null)
                 {
                     task.Status = DownloadStatus.Failed;
                     task.ErrorMessage = "暂不支持 BT/磁力链接下载";
-                    await dbContext.SaveChangesAsync(cancellationToken);
+                    await repo.UpdateAsync(task);
                 }
             }
         }
@@ -382,14 +360,14 @@ public class DownloadService : IDownloadService
         catch (Exception ex)
         {
             using var scope = _scopeFactory.CreateScope();
-            var dbContext = scope.ServiceProvider.GetRequiredService<DbContext>();
-            var task = await dbContext.Set<DownloadTask>().FindAsync([taskId]);
+            var repo = scope.ServiceProvider.GetRequiredService<IDownloadRepository>();
+            var task = await repo.GetByIdAsync(taskId);
             if (task != null)
             {
                 task.Status = DownloadStatus.Failed;
                 task.ErrorMessage = ex.Message;
                 task.UpdatedAt = DateTime.UtcNow;
-                await dbContext.SaveChangesAsync();
+                await repo.UpdateAsync(task);
             }
             _logger.LogError(ex, "下载任务失败: {TaskId}", taskId);
         }
@@ -408,8 +386,8 @@ public class DownloadService : IDownloadService
         DownloadTask task;
         using (var scope = _scopeFactory.CreateScope())
         {
-            var dbContext = scope.ServiceProvider.GetRequiredService<DbContext>();
-            task = await dbContext.Set<DownloadTask>().FindAsync([taskId], cancellationToken) 
+            var repo = scope.ServiceProvider.GetRequiredService<IDownloadRepository>();
+            task = await repo.GetByIdAsync(taskId) 
                 ?? throw new InvalidOperationException("任务不存在");
         }
         
@@ -426,12 +404,12 @@ public class DownloadService : IDownloadService
                 
                 // 更新数据库
                 using var scope = _scopeFactory.CreateScope();
-                var dbContext = scope.ServiceProvider.GetRequiredService<DbContext>();
-                var dbTask = await dbContext.Set<DownloadTask>().FindAsync([taskId], cancellationToken);
+                var repo = scope.ServiceProvider.GetRequiredService<IDownloadRepository>();
+                var dbTask = await repo.GetByIdAsync(taskId);
                 if (dbTask != null)
                 {
                     dbTask.TotalSize = task.TotalSize;
-                    await dbContext.SaveChangesAsync(cancellationToken);
+                    await repo.UpdateAsync(dbTask);
                 }
             }
         }
@@ -493,14 +471,14 @@ public class DownloadService : IDownloadService
             if ((now - lastDbUpdate).TotalSeconds >= 2)
             {
                 using var scope = _scopeFactory.CreateScope();
-                var dbContext = scope.ServiceProvider.GetRequiredService<DbContext>();
-                var dbTask = await dbContext.Set<DownloadTask>().FindAsync([taskId], cancellationToken);
+                var repo = scope.ServiceProvider.GetRequiredService<IDownloadRepository>();
+                var dbTask = await repo.GetByIdAsync(taskId);
                 if (dbTask != null)
                 {
                     dbTask.DownloadedSize = task.DownloadedSize;
                     dbTask.TotalSize = task.TotalSize;
                     dbTask.UpdatedAt = now;
-                    await dbContext.SaveChangesAsync(cancellationToken);
+                    await repo.UpdateAsync(dbTask);
                 }
                 lastDbUpdate = now;
             }
@@ -509,8 +487,8 @@ public class DownloadService : IDownloadService
         // 下载完成
         using (var scope = _scopeFactory.CreateScope())
         {
-            var dbContext = scope.ServiceProvider.GetRequiredService<DbContext>();
-            var dbTask = await dbContext.Set<DownloadTask>().FindAsync([taskId], cancellationToken);
+            var repo = scope.ServiceProvider.GetRequiredService<IDownloadRepository>();
+            var dbTask = await repo.GetByIdAsync(taskId);
             if (dbTask != null)
             {
                 dbTask.Status = DownloadStatus.Completed;
@@ -518,7 +496,7 @@ public class DownloadService : IDownloadService
                 dbTask.TotalSize = task.TotalSize > 0 ? task.TotalSize : task.DownloadedSize;
                 dbTask.CompletedAt = DateTime.UtcNow;
                 dbTask.UpdatedAt = DateTime.UtcNow;
-                await dbContext.SaveChangesAsync(cancellationToken);
+                await repo.UpdateAsync(dbTask);
             }
         }
         

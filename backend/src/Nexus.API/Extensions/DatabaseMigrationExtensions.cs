@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Nexus.Core.Helpers;
 using Nexus.Infrastructure.AI;
 using Nexus.Infrastructure.Data;
 using Serilog;
@@ -18,13 +19,13 @@ public static class DatabaseMigrationExtensions
         using var scope = app.Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-        // 确保数据库已创建
-        await dbContext.Database.EnsureCreatedAsync();
-
-        // SQLite 性能优化 PRAGMA 设置
+        // SQLite 性能优化 PRAGMA 设置（在迁移之前设置）
         await ApplySqlitePragmasAsync(dbContext);
 
-        // 手动迁移（已有列/表则跳过）
+        // 使用 EF Core Migrations 管理数据库 schema
+        await ApplyMigrationsAsync(dbContext);
+
+        // 兼容性：对已有数据库执行手动迁移（已有列/表则跳过）
         await RunManualMigrationsAsync(dbContext);
 
         Log.Information("数据库初始化完成");
@@ -34,18 +35,72 @@ public static class DatabaseMigrationExtensions
 
         // AI 模型初始化（后台异步，不阻塞启动）
         var modelManager = scope.ServiceProvider.GetRequiredService<OnnxModelManager>();
-        _ = Task.Run(async () =>
-        {
-            try
+        SafeFireAndForget.Observe(
+            Task.Run(async () =>
             {
                 await modelManager.InitializeAsync();
                 Log.Information("AI 模型初始化完成（后台）");
-            }
-            catch (Exception ex)
+            }),
+            ex => Log.Warning(ex, "AI 模型初始化失败，AI 功能将不可用"));
+    }
+
+    /// <summary>
+    /// 应用 EF Core Migrations
+    /// 对于已有数据库（通过 EnsureCreated 创建），会标记 InitialCreate 为已应用
+    /// </summary>
+    private static async Task ApplyMigrationsAsync(AppDbContext dbContext)
+    {
+        try
+        {
+            var pendingMigrations = (await dbContext.Database.GetPendingMigrationsAsync()).ToList();
+
+            if (pendingMigrations.Count == 0)
             {
-                Log.Warning(ex, "AI 模型初始化失败，AI 功能将不可用");
+                Log.Information("数据库已是最新版本，无需迁移");
+                return;
             }
-        });
+
+            // 检查数据库是否已经存在表（由 EnsureCreated 创建）
+            var connection = dbContext.Database.GetDbConnection();
+            if (connection.State != System.Data.ConnectionState.Open)
+                await connection.OpenAsync();
+
+            using var checkCmd = connection.CreateCommand();
+            checkCmd.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='Users'";
+            var hasExistingTables = Convert.ToInt32(await checkCmd.ExecuteScalarAsync()) > 0;
+
+            if (hasExistingTables && pendingMigrations.Contains("20260216153120_InitialCreate"))
+            {
+                // 已有数据库：标记 InitialCreate 为已应用，避免重复建表
+                using var insertCmd = connection.CreateCommand();
+                insertCmd.CommandText = @"
+                    CREATE TABLE IF NOT EXISTS __EFMigrationsHistory (
+                        MigrationId TEXT NOT NULL PRIMARY KEY,
+                        ProductVersion TEXT NOT NULL
+                    );
+                    INSERT OR IGNORE INTO __EFMigrationsHistory (MigrationId, ProductVersion)
+                    VALUES ('20260216153120_InitialCreate', '10.0.2');
+                ";
+                await insertCmd.ExecuteNonQueryAsync();
+                Log.Information("已有数据库检测到，标记 InitialCreate 迁移为已应用");
+
+                // 重新检查待执行的迁移（排除已标记的 InitialCreate）
+                pendingMigrations = (await dbContext.Database.GetPendingMigrationsAsync()).ToList();
+            }
+
+            if (pendingMigrations.Count > 0)
+            {
+                Log.Information("正在应用 {Count} 个数据库迁移: {Migrations}",
+                    pendingMigrations.Count, string.Join(", ", pendingMigrations));
+                await dbContext.Database.MigrateAsync();
+                Log.Information("数据库迁移完成");
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "EF Core 迁移失败，回退到 EnsureCreated");
+            await dbContext.Database.EnsureCreatedAsync();
+        }
     }
 
     /// <summary>

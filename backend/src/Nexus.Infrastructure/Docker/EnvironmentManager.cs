@@ -4,12 +4,10 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.DTOs;
 using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
-using Nexus.Infrastructure.Data;
 
 namespace Nexus.Infrastructure.Docker;
 
@@ -19,7 +17,7 @@ namespace Nexus.Infrastructure.Docker;
 /// </summary>
 public partial class EnvironmentManager : IEnvironmentManager
 {
-    private readonly AppDbContext _dbContext;
+    private readonly IComposeRepository _composeRepository;
     private readonly ILogger<EnvironmentManager> _logger;
 
     // 敏感变量关键词（不区分大小写）
@@ -39,9 +37,9 @@ public partial class EnvironmentManager : IEnvironmentManager
     [GeneratedRegex(@"^([""'])(.*)(\1)$")]
     private static partial Regex QuotedValueRegex();
 
-    public EnvironmentManager(AppDbContext dbContext, ILogger<EnvironmentManager> logger)
+    public EnvironmentManager(IComposeRepository composeRepository, ILogger<EnvironmentManager> logger)
     {
-        _dbContext = dbContext;
+        _composeRepository = composeRepository;
         _logger = logger;
     }
 
@@ -111,10 +109,7 @@ public partial class EnvironmentManager : IEnvironmentManager
     /// <inheritdoc />
     public async Task<IReadOnlyList<ComposeEnvVarDto>> GetEnvironmentVariablesAsync(string projectId)
     {
-        var entities = await _dbContext.ComposeEnvironments
-            .Where(e => e.ProjectId == projectId)
-            .OrderBy(e => e.Key)
-            .ToListAsync();
+        var entities = await _composeRepository.GetEnvironmentsByProjectIdAsync(projectId);
 
         return entities.Select(e => new ComposeEnvVarDto(e.Key, e.Value, e.IsSensitive)).ToList();
     }
@@ -122,14 +117,6 @@ public partial class EnvironmentManager : IEnvironmentManager
     /// <inheritdoc />
     public async Task SetEnvironmentVariablesAsync(string projectId, IReadOnlyList<ComposeEnvVarDto> variables)
     {
-        // 删除现有变量
-        var existingVars = await _dbContext.ComposeEnvironments
-            .Where(e => e.ProjectId == projectId)
-            .ToListAsync();
-
-        _dbContext.ComposeEnvironments.RemoveRange(existingVars);
-
-        // 添加新变量
         var newEntities = variables.Select(v => new ComposeEnvironment
         {
             ProjectId = projectId,
@@ -140,8 +127,7 @@ public partial class EnvironmentManager : IEnvironmentManager
             UpdatedAt = DateTime.UtcNow
         });
 
-        await _dbContext.ComposeEnvironments.AddRangeAsync(newEntities);
-        await _dbContext.SaveChangesAsync();
+        await _composeRepository.SetEnvironmentsAsync(projectId, newEntities);
 
         _logger.LogInformation("项目 {ProjectId} 的环境变量已更新，共 {Count} 个变量", projectId, variables.Count);
     }
@@ -149,14 +135,14 @@ public partial class EnvironmentManager : IEnvironmentManager
     /// <inheritdoc />
     public async Task UpsertEnvironmentVariableAsync(string projectId, string key, string value, bool isSensitive)
     {
-        var existing = await _dbContext.ComposeEnvironments
-            .FirstOrDefaultAsync(e => e.ProjectId == projectId && e.Key == key);
+        var existing = await _composeRepository.GetEnvironmentByKeyAsync(projectId, key);
 
         if (existing != null)
         {
             existing.Value = value;
             existing.IsSensitive = isSensitive || IsSensitiveKey(key);
             existing.UpdatedAt = DateTime.UtcNow;
+            await _composeRepository.SaveChangesAsync();
         }
         else
         {
@@ -169,22 +155,18 @@ public partial class EnvironmentManager : IEnvironmentManager
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow
             };
-            await _dbContext.ComposeEnvironments.AddAsync(newEntity);
+            await _composeRepository.AddEnvironmentAsync(newEntity);
         }
-
-        await _dbContext.SaveChangesAsync();
     }
 
     /// <inheritdoc />
     public async Task DeleteEnvironmentVariableAsync(string projectId, string key)
     {
-        var entity = await _dbContext.ComposeEnvironments
-            .FirstOrDefaultAsync(e => e.ProjectId == projectId && e.Key == key);
+        var entity = await _composeRepository.GetEnvironmentByKeyAsync(projectId, key);
 
         if (entity != null)
         {
-            _dbContext.ComposeEnvironments.Remove(entity);
-            await _dbContext.SaveChangesAsync();
+            await _composeRepository.RemoveEnvironmentAsync(entity);
             _logger.LogInformation("已删除项目 {ProjectId} 的环境变量 {Key}", projectId, key);
         }
     }
@@ -192,16 +174,8 @@ public partial class EnvironmentManager : IEnvironmentManager
     /// <inheritdoc />
     public async Task DeleteAllEnvironmentVariablesAsync(string projectId)
     {
-        var entities = await _dbContext.ComposeEnvironments
-            .Where(e => e.ProjectId == projectId)
-            .ToListAsync();
-
-        if (entities.Count > 0)
-        {
-            _dbContext.ComposeEnvironments.RemoveRange(entities);
-            await _dbContext.SaveChangesAsync();
-            _logger.LogInformation("已删除项目 {ProjectId} 的所有环境变量，共 {Count} 个", projectId, entities.Count);
-        }
+        await _composeRepository.RemoveEnvironmentsByProjectIdAsync(projectId);
+        _logger.LogInformation("已删除项目 {ProjectId} 的所有环境变量", projectId);
     }
 
     #endregion

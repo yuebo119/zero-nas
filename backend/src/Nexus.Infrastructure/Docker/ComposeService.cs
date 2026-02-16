@@ -2,12 +2,10 @@
 // Docker Compose 服务实现
 
 using System.Text.Json;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.DTOs;
 using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
-using Nexus.Infrastructure.Data;
 
 namespace Nexus.Infrastructure.Docker;
 
@@ -17,7 +15,7 @@ namespace Nexus.Infrastructure.Docker;
 /// </summary>
 public class ComposeService : IComposeService
 {
-    private readonly AppDbContext _dbContext;
+    private readonly IComposeRepository _composeRepository;
     private readonly IComposeExecutor _executor;
     private readonly IComposeFileValidator _validator;
     private readonly IEnvironmentManager _envManager;
@@ -30,13 +28,13 @@ public class ComposeService : IComposeService
     private const int MaxVersionHistory = 20;
 
     public ComposeService(
-        AppDbContext dbContext,
+        IComposeRepository composeRepository,
         IComposeExecutor executor,
         IComposeFileValidator validator,
         IEnvironmentManager envManager,
         ILogger<ComposeService> logger)
     {
-        _dbContext = dbContext;
+        _composeRepository = composeRepository;
         _executor = executor;
         _validator = validator;
         _envManager = envManager;
@@ -52,9 +50,7 @@ public class ComposeService : IComposeService
     /// <inheritdoc />
     public async Task<IReadOnlyList<ComposeProjectDto>> GetProjectsAsync()
     {
-        var projects = await _dbContext.ComposeProjects
-            .OrderByDescending(p => p.UpdatedAt)
-            .ToListAsync();
+        var projects = await _composeRepository.GetAllProjectsAsync();
 
         var result = new List<ComposeProjectDto>();
 
@@ -81,8 +77,7 @@ public class ComposeService : IComposeService
     /// <inheritdoc />
     public async Task<ComposeProjectDetailDto?> GetProjectAsync(string projectId)
     {
-        var project = await _dbContext.ComposeProjects
-            .FirstOrDefaultAsync(p => p.Id == projectId);
+        var project = await _composeRepository.GetProjectByIdAsync(projectId);
 
         if (project == null)
         {
@@ -130,8 +125,7 @@ public class ComposeService : IComposeService
         }
 
         // 检查名称是否重复
-        var existingProject = await _dbContext.ComposeProjects
-            .FirstOrDefaultAsync(p => p.Name == projectName);
+        var existingProject = await _composeRepository.GetProjectByNameAsync(projectName);
 
         if (existingProject != null)
         {
@@ -151,8 +145,7 @@ public class ComposeService : IComposeService
             UpdatedAt = DateTime.UtcNow
         };
 
-        await _dbContext.ComposeProjects.AddAsync(project);
-        await _dbContext.SaveChangesAsync();
+        await _composeRepository.AddProjectAsync(project);
 
         // 保存环境变量
         if (request.Environment != null && request.Environment.Count > 0)
@@ -180,8 +173,7 @@ public class ComposeService : IComposeService
     /// <inheritdoc />
     public async Task<ComposeProjectDto> UpdateProjectAsync(string projectId, UpdateComposeProjectRequest request)
     {
-        var project = await _dbContext.ComposeProjects
-            .FirstOrDefaultAsync(p => p.Id == projectId);
+        var project = await _composeRepository.GetProjectByIdAsync(projectId);
 
         if (project == null)
         {
@@ -192,8 +184,7 @@ public class ComposeService : IComposeService
         if (!string.IsNullOrWhiteSpace(request.Name))
         {
             var normalizedName = ComposeExecutor.NormalizeProjectName(request.Name);
-            var existingProject = await _dbContext.ComposeProjects
-                .FirstOrDefaultAsync(p => p.Name == normalizedName && p.Id != projectId);
+            var existingProject = await _composeRepository.GetProjectByNameExcludingAsync(normalizedName, projectId);
 
             if (existingProject != null)
             {
@@ -223,7 +214,7 @@ public class ComposeService : IComposeService
         }
 
         project.UpdatedAt = DateTime.UtcNow;
-        await _dbContext.SaveChangesAsync();
+        await _composeRepository.SaveChangesAsync();
 
         _logger.LogInformation("更新 Compose 项目: {ProjectName} (ID: {ProjectId})", project.Name, project.Id);
 
@@ -245,8 +236,7 @@ public class ComposeService : IComposeService
     /// <inheritdoc />
     public async Task<DockerOperationResult> DeleteProjectAsync(string projectId)
     {
-        var project = await _dbContext.ComposeProjects
-            .FirstOrDefaultAsync(p => p.Id == projectId);
+        var project = await _composeRepository.GetProjectByIdAsync(projectId);
 
         if (project == null)
         {
@@ -260,8 +250,7 @@ public class ComposeService : IComposeService
         }
 
         // 删除关联数据（EF Core 会级联删除 Versions 和 Environments）
-        _dbContext.ComposeProjects.Remove(project);
-        await _dbContext.SaveChangesAsync();
+        await _composeRepository.DeleteProjectAsync(project);
 
         // 清理工作目录
         var projectDir = GetProjectWorkDir(projectId);
@@ -292,8 +281,7 @@ public class ComposeService : IComposeService
         Action<ComposeDeployProgressDto>? onProgress = null,
         CancellationToken cancellationToken = default)
     {
-        var project = await _dbContext.ComposeProjects
-            .FirstOrDefaultAsync(p => p.Id == projectId, cancellationToken);
+        var project = await _composeRepository.GetProjectByIdAsync(projectId);
 
         if (project == null)
         {
@@ -327,7 +315,7 @@ public class ComposeService : IComposeService
                 project.Status = "running";
                 project.LastDeployedAt = DateTime.UtcNow;
                 project.UpdatedAt = DateTime.UtcNow;
-                await _dbContext.SaveChangesAsync(cancellationToken);
+                await _composeRepository.SaveChangesAsync();
 
                 onProgress?.Invoke(new ComposeDeployProgressDto(projectId, "completed", "部署完成", 100));
                 _logger.LogInformation("Compose 项目部署成功: {ProjectName}", project.Name);
@@ -338,7 +326,7 @@ public class ComposeService : IComposeService
             {
                 project.Status = "error";
                 project.UpdatedAt = DateTime.UtcNow;
-                await _dbContext.SaveChangesAsync(cancellationToken);
+                await _composeRepository.SaveChangesAsync();
 
                 onProgress?.Invoke(new ComposeDeployProgressDto(projectId, "failed", result.Error, 100));
                 _logger.LogWarning("Compose 项目部署失败: {ProjectName}, 错误: {Error}", project.Name, result.Error);
@@ -362,8 +350,7 @@ public class ComposeService : IComposeService
     /// <inheritdoc />
     public async Task<DockerOperationResult> StopProjectAsync(string projectId)
     {
-        var project = await _dbContext.ComposeProjects
-            .FirstOrDefaultAsync(p => p.Id == projectId);
+        var project = await _composeRepository.GetProjectByIdAsync(projectId);
 
         if (project == null)
         {
@@ -376,7 +363,7 @@ public class ComposeService : IComposeService
             // 工作目录不存在，直接更新状态
             project.Status = "stopped";
             project.UpdatedAt = DateTime.UtcNow;
-            await _dbContext.SaveChangesAsync();
+            await _composeRepository.SaveChangesAsync();
             return new DockerOperationResult(true, "项目已停止");
         }
 
@@ -386,7 +373,7 @@ public class ComposeService : IComposeService
         {
             project.Status = "stopped";
             project.UpdatedAt = DateTime.UtcNow;
-            await _dbContext.SaveChangesAsync();
+            await _composeRepository.SaveChangesAsync();
 
             _logger.LogInformation("Compose 项目已停止: {ProjectName}", project.Name);
             return new DockerOperationResult(true, "项目已停止");
@@ -424,8 +411,7 @@ public class ComposeService : IComposeService
     /// <inheritdoc />
     public async Task<IReadOnlyList<ComposeServiceDto>> GetServicesAsync(string projectId)
     {
-        var project = await _dbContext.ComposeProjects
-            .FirstOrDefaultAsync(p => p.Id == projectId);
+        var project = await _composeRepository.GetProjectByIdAsync(projectId);
 
         if (project == null)
         {
@@ -527,8 +513,7 @@ public class ComposeService : IComposeService
     /// <inheritdoc />
     public async Task<ComposeServiceLogsDto> GetServiceLogsAsync(string projectId, string serviceName, int tail = 100)
     {
-        var project = await _dbContext.ComposeProjects
-            .FirstOrDefaultAsync(p => p.Id == projectId);
+        var project = await _composeRepository.GetProjectByIdAsync(projectId);
 
         if (project == null)
         {
@@ -560,8 +545,7 @@ public class ComposeService : IComposeService
             return new DockerOperationResult(false, "副本数量必须在 0-10 之间");
         }
 
-        var project = await _dbContext.ComposeProjects
-            .FirstOrDefaultAsync(p => p.Id == projectId);
+        var project = await _composeRepository.GetProjectByIdAsync(projectId);
 
         if (project == null)
         {
@@ -617,8 +601,7 @@ public class ComposeService : IComposeService
     /// <inheritdoc />
     public async Task UpdateEnvironmentAsync(string projectId, IReadOnlyList<ComposeEnvVarDto> variables)
     {
-        var project = await _dbContext.ComposeProjects
-            .FirstOrDefaultAsync(p => p.Id == projectId);
+        var project = await _composeRepository.GetProjectByIdAsync(projectId);
 
         if (project == null)
         {
@@ -628,14 +611,13 @@ public class ComposeService : IComposeService
         await _envManager.SetEnvironmentVariablesAsync(projectId, variables);
 
         project.UpdatedAt = DateTime.UtcNow;
-        await _dbContext.SaveChangesAsync();
+        await _composeRepository.SaveChangesAsync();
     }
 
     /// <inheritdoc />
     public async Task ImportEnvironmentAsync(string projectId, string envFileContent)
     {
-        var project = await _dbContext.ComposeProjects
-            .FirstOrDefaultAsync(p => p.Id == projectId);
+        var project = await _composeRepository.GetProjectByIdAsync(projectId);
 
         if (project == null)
         {
@@ -646,7 +628,7 @@ public class ComposeService : IComposeService
         await _envManager.SetEnvironmentVariablesAsync(projectId, variables);
 
         project.UpdatedAt = DateTime.UtcNow;
-        await _dbContext.SaveChangesAsync();
+        await _composeRepository.SaveChangesAsync();
     }
 
     /// <inheritdoc />
@@ -663,10 +645,7 @@ public class ComposeService : IComposeService
     /// <inheritdoc />
     public async Task<IReadOnlyList<ComposeVersionDto>> GetVersionsAsync(string projectId)
     {
-        var versions = await _dbContext.ComposeVersions
-            .Where(v => v.ProjectId == projectId)
-            .OrderByDescending(v => v.VersionNumber)
-            .ToListAsync();
+        var versions = await _composeRepository.GetVersionsByProjectIdAsync(projectId);
 
         return versions.Select(v => new ComposeVersionDto(
             Id: v.Id,
@@ -683,16 +662,14 @@ public class ComposeService : IComposeService
         Action<ComposeDeployProgressDto>? onProgress = null,
         CancellationToken cancellationToken = default)
     {
-        var project = await _dbContext.ComposeProjects
-            .FirstOrDefaultAsync(p => p.Id == projectId, cancellationToken);
+        var project = await _composeRepository.GetProjectByIdAsync(projectId);
 
         if (project == null)
         {
             return new DockerOperationResult(false, "项目不存在");
         }
 
-        var version = await _dbContext.ComposeVersions
-            .FirstOrDefaultAsync(v => v.Id == versionId && v.ProjectId == projectId, cancellationToken);
+        var version = await _composeRepository.GetVersionByIdAsync(versionId, projectId);
 
         if (version == null)
         {
@@ -713,7 +690,7 @@ public class ComposeService : IComposeService
                 await _envManager.RestoreFromSnapshotAsync(projectId, version.EnvSnapshot);
             }
 
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await _composeRepository.SaveChangesAsync();
 
             // 重新部署
             return await DeployProjectAsync(projectId, onProgress, cancellationToken);
@@ -778,26 +755,19 @@ public class ComposeService : IComposeService
             CreatedAt = DateTime.UtcNow
         };
 
-        await _dbContext.ComposeVersions.AddAsync(version);
+        await _composeRepository.AddVersionAsync(version);
 
         // 更新项目版本号
         project.CurrentVersion++;
-
-        // 先保存新版本，确保后续清理查询能包含它
-        await _dbContext.SaveChangesAsync();
+        await _composeRepository.SaveChangesAsync();
 
         // 清理旧版本（保留最近 20 个）
-        var oldVersions = await _dbContext.ComposeVersions
-            .Where(v => v.ProjectId == project.Id)
-            .OrderByDescending(v => v.VersionNumber)
-            .Skip(MaxVersionHistory)
-            .ToListAsync();
+        var oldVersions = await _composeRepository.GetOldVersionsAsync(project.Id, MaxVersionHistory);
 
         if (oldVersions.Count > 0)
         {
-            _dbContext.ComposeVersions.RemoveRange(oldVersions);
+            await _composeRepository.RemoveVersionsAsync(oldVersions);
             _logger.LogDebug("清理旧版本: {Count} 个", oldVersions.Count);
-            await _dbContext.SaveChangesAsync();
         }
     }
 

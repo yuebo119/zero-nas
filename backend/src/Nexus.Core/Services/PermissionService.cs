@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.DTOs;
@@ -15,7 +14,9 @@ namespace Nexus.Core.Services;
 /// </summary>
 public class PermissionService : IPermissionService
 {
-    private readonly DbContext _dbContext;
+    private readonly IUserRepository _userRepository;
+    private readonly IFileRepository _fileRepository;
+    private readonly IFolderPermissionRepository _folderPermissionRepository;
     private readonly IRoleService _roleService;
     private readonly IMemoryCache _cache;
     private readonly ILogger<PermissionService> _logger;
@@ -34,12 +35,16 @@ public class PermissionService : IPermissionService
     /// 构造函数
     /// </summary>
     public PermissionService(
-        DbContext dbContext,
+        IUserRepository userRepository,
+        IFileRepository fileRepository,
+        IFolderPermissionRepository folderPermissionRepository,
         IRoleService roleService,
         IMemoryCache cache,
         ILogger<PermissionService> logger)
     {
-        _dbContext = dbContext;
+        _userRepository = userRepository;
+        _fileRepository = fileRepository;
+        _folderPermissionRepository = folderPermissionRepository;
         _roleService = roleService;
         _cache = cache;
         _logger = logger;
@@ -130,9 +135,7 @@ public class PermissionService : IPermissionService
         }
 
         // 从数据库获取用户角色
-        var user = await _dbContext.Set<User>()
-            .AsNoTracking()
-            .FirstOrDefaultAsync(u => u.Id == userId);
+        var user = await _userRepository.GetByIdAsync(userId);
 
         if (user == null)
         {
@@ -198,9 +201,7 @@ public class PermissionService : IPermissionService
         }
 
         // 获取资源信息
-        var resource = await _dbContext.Set<FileItem>()
-            .AsNoTracking()
-            .FirstOrDefaultAsync(f => f.Id == resourceId);
+        var resource = await _fileRepository.GetByIdAsync(resourceId);
 
         if (resource == null)
         {
@@ -238,10 +239,7 @@ public class PermissionService : IPermissionService
     /// </summary>
     public async Task<bool> IsResourceOwnerAsync(string userId, string resourceId)
     {
-        var resource = await _dbContext.Set<FileItem>()
-            .AsNoTracking()
-            .FirstOrDefaultAsync(f => f.Id == resourceId);
-
+        var resource = await _fileRepository.GetByIdAsync(resourceId);
         return resource?.OwnerId == userId;
     }
 
@@ -258,10 +256,8 @@ public class PermissionService : IPermissionService
             ownerId, folderId, targetUserId, permission);
 
         // 验证文件夹存在且是目录
-        var folder = await _dbContext.Set<FileItem>()
-            .FirstOrDefaultAsync(f => f.Id == folderId && f.IsDirectory);
-
-        if (folder == null)
+        var folder = await _fileRepository.GetByIdAsync(folderId);
+        if (folder == null || !folder.IsDirectory)
         {
             throw new FolderNotFoundException(folderId);
         }
@@ -276,17 +272,14 @@ public class PermissionService : IPermissionService
         }
 
         // 验证目标用户存在
-        var targetUserExists = await _dbContext.Set<User>()
-            .AnyAsync(u => u.Id == targetUserId);
-
-        if (!targetUserExists)
+        var targetUser = await _userRepository.GetByIdAsync(targetUserId);
+        if (targetUser == null)
         {
             throw new UserNotFoundException($"目标用户不存在: {targetUserId}");
         }
 
         // 查找现有权限记录
-        var existingPermission = await _dbContext.Set<FolderPermission>()
-            .FirstOrDefaultAsync(fp => fp.FolderId == folderId && fp.UserId == targetUserId);
+        var existingPermission = await _folderPermissionRepository.GetByFolderAndUserAsync(folderId, targetUserId);
 
         if (existingPermission != null)
         {
@@ -294,6 +287,7 @@ public class PermissionService : IPermissionService
             existingPermission.Permission = permission;
             existingPermission.GrantedBy = ownerId;
             existingPermission.UpdatedAt = DateTime.UtcNow;
+            await _folderPermissionRepository.UpdateAsync(existingPermission);
         }
         else
         {
@@ -308,10 +302,8 @@ public class PermissionService : IPermissionService
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow
             };
-            _dbContext.Set<FolderPermission>().Add(newPermission);
+            await _folderPermissionRepository.CreateAsync(newPermission);
         }
-
-        await _dbContext.SaveChangesAsync();
 
         // 清除相关缓存
         await RefreshFolderPermissionCacheAsync(folderId);
@@ -331,10 +323,8 @@ public class PermissionService : IPermissionService
             ownerId, folderId, targetUserId);
 
         // 验证文件夹存在且是目录
-        var folder = await _dbContext.Set<FileItem>()
-            .FirstOrDefaultAsync(f => f.Id == folderId && f.IsDirectory);
-
-        if (folder == null)
+        var folder = await _fileRepository.GetByIdAsync(folderId);
+        if (folder == null || !folder.IsDirectory)
         {
             throw new FolderNotFoundException(folderId);
         }
@@ -349,13 +339,10 @@ public class PermissionService : IPermissionService
         }
 
         // 查找并删除权限记录
-        var permission = await _dbContext.Set<FolderPermission>()
-            .FirstOrDefaultAsync(fp => fp.FolderId == folderId && fp.UserId == targetUserId);
+        var deleted = await _folderPermissionRepository.DeleteByFolderAndUserAsync(folderId, targetUserId);
 
-        if (permission != null)
+        if (deleted)
         {
-            _dbContext.Set<FolderPermission>().Remove(permission);
-            await _dbContext.SaveChangesAsync();
 
             // 清除相关缓存
             await RefreshFolderPermissionCacheAsync(folderId);
@@ -385,24 +372,18 @@ public class PermissionService : IPermissionService
             return cachedPermissions;
         }
 
-        // 从数据库获取
-        var permissions = await _dbContext.Set<FolderPermission>()
-            .AsNoTracking()
-            .Include(fp => fp.Folder)
-            .Include(fp => fp.User)
-            .Include(fp => fp.Grantor)
-            .Where(fp => fp.FolderId == folderId)
-            .Select(fp => new FolderPermissionDto(
-                fp.FolderId,
-                fp.Folder.Name,
-                fp.UserId,
-                fp.User.Username,
-                fp.Permission,
-                fp.GrantedBy,
-                fp.Grantor.Username,
-                fp.CreatedAt
-            ))
-            .ToListAsync();
+        // 从数据库获取（通过 Repository，导航属性已 Include）
+        var folderPermissions = await _folderPermissionRepository.GetByFolderIdAsync(folderId);
+        var permissions = folderPermissions.Select(fp => new FolderPermissionDto(
+            fp.FolderId,
+            fp.Folder?.Name ?? "",
+            fp.UserId,
+            fp.User?.Username ?? "",
+            fp.Permission,
+            fp.GrantedBy,
+            fp.Grantor?.Username ?? "",
+            fp.CreatedAt
+        )).ToList();
 
         // 缓存结果
         var cacheOptions = new MemoryCacheEntryOptions()
@@ -434,9 +415,8 @@ public class PermissionService : IPermissionService
         var targetUserIds = requestList.Select(r => r.UserId).Distinct().ToList();
 
         // 批量验证文件夹存在
-        var folders = await _dbContext.Set<FileItem>()
-            .Where(f => folderIds.Contains(f.Id) && f.IsDirectory)
-            .ToDictionaryAsync(f => f.Id);
+        var allFolderItems = await _fileRepository.GetByIdsAsync(folderIds);
+        var folders = allFolderItems.Where(f => f.IsDirectory).ToDictionary(f => f.Id);
 
         // 检查是否有不存在的文件夹
         var missingFolders = folderIds.Except(folders.Keys).ToList();
@@ -452,10 +432,8 @@ public class PermissionService : IPermissionService
         }
 
         // 验证所有目标用户存在
-        var existingUserIds = await _dbContext.Set<User>()
-            .Where(u => targetUserIds.Contains(u.Id))
-            .Select(u => u.Id)
-            .ToListAsync();
+        var existingUsers = await _userRepository.GetByIdsAsync(targetUserIds);
+        var existingUserIds = existingUsers.Select(u => u.Id).ToHashSet();
 
         var missingUsers = targetUserIds.Except(existingUserIds).ToList();
         if (missingUsers.Count > 0)
@@ -463,12 +441,9 @@ public class PermissionService : IPermissionService
             throw new UserNotFoundException($"目标用户不存在: {missingUsers.First()}");
         }
 
-        // 获取现有权限记录
-        var existingPermissions = await _dbContext.Set<FolderPermission>()
-            .Where(fp => folderIds.Contains(fp.FolderId) && targetUserIds.Contains(fp.UserId))
-            .ToDictionaryAsync(fp => (fp.FolderId, fp.UserId));
-
         var now = DateTime.UtcNow;
+        var newPermissions = new List<FolderPermission>();
+        var updatedPermissions = new List<FolderPermission>();
 
         foreach (var request in requestList)
         {
@@ -478,18 +453,19 @@ public class PermissionService : IPermissionService
                 continue;
             }
 
-            var key = (request.FolderId, request.UserId);
-            if (existingPermissions.TryGetValue(key, out var existing))
+            var existing = await _folderPermissionRepository.GetByFolderAndUserAsync(request.FolderId, request.UserId);
+            if (existing != null)
             {
                 // 更新现有权限
                 existing.Permission = request.Permission;
                 existing.GrantedBy = ownerId;
                 existing.UpdatedAt = now;
+                updatedPermissions.Add(existing);
             }
             else
             {
                 // 创建新权限
-                var newPermission = new FolderPermission
+                newPermissions.Add(new FolderPermission
                 {
                     Id = Guid.NewGuid().ToString(),
                     FolderId = request.FolderId,
@@ -498,12 +474,14 @@ public class PermissionService : IPermissionService
                     GrantedBy = ownerId,
                     CreatedAt = now,
                     UpdatedAt = now
-                };
-                _dbContext.Set<FolderPermission>().Add(newPermission);
+                });
             }
         }
 
-        await _dbContext.SaveChangesAsync();
+        if (newPermissions.Count > 0)
+            await _folderPermissionRepository.CreateBatchAsync(newPermissions);
+        if (updatedPermissions.Count > 0)
+            await _folderPermissionRepository.UpdateBatchAsync(updatedPermissions);
 
         // 清除相关缓存
         foreach (var folderId in folderIds)
@@ -540,9 +518,8 @@ public class PermissionService : IPermissionService
         var folderIds = requestList.Select(r => r.FolderId).Distinct().ToList();
 
         // 批量验证文件夹存在
-        var folders = await _dbContext.Set<FileItem>()
-            .Where(f => folderIds.Contains(f.Id) && f.IsDirectory)
-            .ToDictionaryAsync(f => f.Id);
+        var allFolderItems = await _fileRepository.GetByIdsAsync(folderIds);
+        var folders = allFolderItems.Where(f => f.IsDirectory).ToDictionary(f => f.Id);
 
         // 验证操作者对所有文件夹都有管理权限
         foreach (var folder in folders.Values)
@@ -559,15 +536,14 @@ public class PermissionService : IPermissionService
             }
         }
 
-        // 批量删除权限记录
-        var permissionsToRemove = await _dbContext.Set<FolderPermission>()
-            .Where(fp => requestList.Any(r => r.FolderId == fp.FolderId && r.UserId == fp.UserId))
-            .ToListAsync();
-
-        if (permissionsToRemove.Count > 0)
+        // 逐个删除权限记录
+        var removedCount = 0;
+        foreach (var request in requestList)
         {
-            _dbContext.Set<FolderPermission>().RemoveRange(permissionsToRemove);
-            await _dbContext.SaveChangesAsync();
+            if (await _folderPermissionRepository.DeleteByFolderAndUserAsync(request.FolderId, request.UserId))
+            {
+                removedCount++;
+            }
         }
 
         // 清除相关缓存
@@ -577,7 +553,7 @@ public class PermissionService : IPermissionService
             InvalidateUserResourcePermissionCache(request.UserId, request.FolderId);
         }
 
-        _logger.LogInformation("批量移除文件夹权限完成: Count={Count}", permissionsToRemove.Count);
+        _logger.LogInformation("批量移除文件夹权限完成: Count={Count}", removedCount);
     }
 
     #endregion
@@ -594,9 +570,7 @@ public class PermissionService : IPermissionService
         _logger.LogDebug("获取有效文件夹权限: UserId={UserId}, FolderId={FolderId}", userId, folderId);
 
         // 首先检查当前文件夹是否有直接权限设置
-        var directPermission = await _dbContext.Set<FolderPermission>()
-            .AsNoTracking()
-            .FirstOrDefaultAsync(fp => fp.FolderId == folderId && fp.UserId == userId);
+        var directPermission = await _folderPermissionRepository.GetByFolderAndUserAsync(folderId, userId);
 
         if (directPermission != null)
         {
@@ -606,9 +580,7 @@ public class PermissionService : IPermissionService
         }
 
         // 如果没有直接权限，向上查找父文件夹的权限
-        var folder = await _dbContext.Set<FileItem>()
-            .AsNoTracking()
-            .FirstOrDefaultAsync(f => f.Id == folderId);
+        var folder = await _fileRepository.GetByIdAsync(folderId);
 
         if (folder == null)
         {
@@ -641,9 +613,8 @@ public class PermissionService : IPermissionService
     /// </summary>
     public async Task<bool> HasIndependentPermissionAsync(string folderId)
     {
-        return await _dbContext.Set<FolderPermission>()
-            .AsNoTracking()
-            .AnyAsync(fp => fp.FolderId == folderId);
+        return await _folderPermissionRepository.ExistsAsync(folderId, string.Empty) ||
+               (await _folderPermissionRepository.GetByFolderIdAsync(folderId)).Any();
     }
 
     #endregion
@@ -659,11 +630,8 @@ public class PermissionService : IPermissionService
     {
         _logger.LogDebug("获取用户完整权限信息: UserId={UserId}", userId);
 
-        // 获取用户信息
-        var user = await _dbContext.Set<User>()
-            .AsNoTracking()
-            .Include(u => u.Quota)
-            .FirstOrDefaultAsync(u => u.Id == userId);
+        // 获取用户信息（包含 Quota 导航属性）
+        var user = await _userRepository.GetByIdWithQuotaAsync(userId);
 
         if (user == null)
         {

@@ -157,7 +157,42 @@ api.interceptors.request.use(
 );
 
 /**
- * 响应拦截器 - 处理 Token 刷新和错误
+ * 将 HTTP 错误状态码转换为用户友好的错误对象
+ */
+function createHttpError(status: number, serverError?: ApiError): ApiError {
+  if (serverError) {
+    return serverError;
+  }
+
+  const locale = useLocaleStore.getState().locale;
+  const isEn = locale === 'en';
+
+  switch (status) {
+    case 400:
+      return { code: 'BAD_REQUEST', message: isEn ? 'Invalid request' : '请求参数错误' };
+    case 403:
+      return { code: 'FORBIDDEN', message: isEn ? 'Access denied' : '没有权限执行此操作' };
+    case 404:
+      return { code: 'NOT_FOUND', message: isEn ? 'Resource not found' : '请求的资源不存在' };
+    case 409:
+      return { code: 'CONFLICT', message: isEn ? 'Resource conflict' : '资源冲突' };
+    case 413:
+      return { code: 'PAYLOAD_TOO_LARGE', message: isEn ? 'File too large' : '文件过大' };
+    case 429:
+      return { code: 'TOO_MANY_REQUESTS', message: isEn ? 'Too many requests, please try later' : '请求过于频繁，请稍后再试' };
+    case 500:
+      return { code: 'INTERNAL_ERROR', message: isEn ? 'Server error, please try later' : '服务器内部错误，请稍后再试' };
+    case 502:
+    case 503:
+    case 504:
+      return { code: 'SERVICE_UNAVAILABLE', message: isEn ? 'Service temporarily unavailable' : '服务暂时不可用，请稍后再试' };
+    default:
+      return { code: 'UNKNOWN_ERROR', message: isEn ? `Request failed (${status})` : `请求失败 (${status})` };
+  }
+}
+
+/**
+ * 响应拦截器 - 处理 Token 刷新和统一错误处理
  */
 api.interceptors.response.use(
   (response) => response,
@@ -166,9 +201,11 @@ api.interceptors.response.use(
       _retry?: boolean;
     };
 
+    const status = error.response?.status;
+
     // 如果是 401 错误且不是刷新 Token 的请求
     if (
-      error.response?.status === 401 &&
+      status === 401 &&
       !originalRequest._retry &&
       !originalRequest.url?.includes("/auth/refresh")
     ) {
@@ -177,7 +214,6 @@ api.interceptors.response.use(
       // 如果没有 Refresh Token，直接拒绝
       if (!refreshToken) {
         clearTokens();
-        // 触发登出事件，让应用处理跳转
         if (typeof window !== "undefined") {
           window.dispatchEvent(new CustomEvent("auth:logout"));
         }
@@ -201,7 +237,6 @@ api.interceptors.response.use(
       isRefreshing = true;
 
       try {
-        // 尝试刷新 Token
         const { data } = await axios.post<ApiResponse<RefreshTokenResponse>>(
           `${API_BASE_URL}/auth/refresh`,
           { refreshToken }
@@ -209,21 +244,15 @@ api.interceptors.response.use(
 
         if (data.success && data.data) {
           const { accessToken, refreshToken: newRefreshToken } = data.data;
-
-          // 保存新 Token
           saveTokens(accessToken, newRefreshToken);
-
-          // 通知所有等待的请求
           onTokenRefreshed(accessToken);
 
-          // 重试原始请求
           if (originalRequest.headers) {
             originalRequest.headers.Authorization = `Bearer ${accessToken}`;
           }
           return api(originalRequest);
         }
       } catch (refreshError) {
-        // 刷新失败，清除 Token 并触发登出
         clearTokens();
         refreshSubscribers = [];
         if (typeof window !== "undefined") {
@@ -233,6 +262,31 @@ api.interceptors.response.use(
       } finally {
         isRefreshing = false;
       }
+    }
+
+    // 统一错误处理：将 AxiosError 转换为标准 ApiError 再抛出
+    if (status) {
+      const serverError = error.response?.data?.error;
+      const apiError = createHttpError(status, serverError);
+      return Promise.reject(apiError);
+    }
+
+    // 网络错误或超时（无 status）
+    if (error.code === 'ECONNABORTED' || error.message?.includes('timeout')) {
+      const isEn = useLocaleStore.getState().locale === 'en';
+      return Promise.reject({
+        code: 'TIMEOUT',
+        message: isEn ? 'Request timeout, please try later' : '请求超时，请稍后再试',
+      } as ApiError);
+    }
+
+    // 无网络
+    if (!error.response) {
+      const isEn = useLocaleStore.getState().locale === 'en';
+      return Promise.reject({
+        code: 'NETWORK_ERROR',
+        message: isEn ? 'Network error, please check your connection' : '网络连接失败，请检查网络',
+      } as ApiError);
     }
 
     return Promise.reject(error);

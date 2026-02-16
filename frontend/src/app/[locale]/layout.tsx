@@ -4,6 +4,7 @@ import { getMessages } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { Toaster } from 'sonner';
 import { QueryProvider, ThemeProvider } from '@/providers';
+import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import { routing } from '@/i18n/routing';
 import './globals.css';
 
@@ -102,7 +103,9 @@ export default async function LocaleLayout({
         <NextIntlClientProvider locale={locale} messages={messages}>
           <QueryProvider>
             <ThemeProvider>
-              {children}
+              <ErrorBoundary>
+                {children}
+              </ErrorBoundary>
             </ThemeProvider>
             {/* 全局 Toast 通知 - 优化配置 */}
             <Toaster
