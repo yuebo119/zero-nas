@@ -185,12 +185,12 @@ const validMergeRequestArb: fc.Arbitrary<MergePersonsRequest> = fc.tuple(
  */
 const invalidMergeRequestArb: fc.Arbitrary<MergePersonsRequest> = fc.oneof(
   // 空数组
-  fc.constant({ personIds: [] }),
+  fc.constant({ personIds: [] as string[] }),
   // 只有一个 ID
   fc.tuple(validPersonIdArb).map(([id]) => ({ personIds: [id] })),
   // 重复的 ID（实际只有一个不同的 ID）
   fc.tuple(validPersonIdArb, fc.integer({ min: 2, max: 5 })).map(([id, count]) => ({
-    personIds: Array(count).fill(id),
+    personIds: Array(count).fill(id) as string[],
   }))
 );
 

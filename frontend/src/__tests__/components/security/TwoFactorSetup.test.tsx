@@ -10,6 +10,7 @@
 
 import React from 'react';
 import { render, screen } from '@testing-library/react';
+import type { TwoFactorMethod } from '@/types/security';
 import userEvent from '@testing-library/user-event';
 import { TwoFactorSetup } from '@/components/security/TwoFactorSetup';
 import type { TwoFactorSettings } from '@/types/security';
@@ -38,7 +39,9 @@ describe('TwoFactorSetup 组件', () => {
   describe('未启用状态测试', () => {
     const disabledSettings: TwoFactorSettings = {
       isEnabled: false,
-      method: null,
+      method: 'Authenticator' as TwoFactorMethod,
+      email: null,
+      phoneNumber: null,
       enabledAt: null,
     };
 
@@ -65,6 +68,8 @@ describe('TwoFactorSetup 组件', () => {
     const enabledSettings: TwoFactorSettings = {
       isEnabled: true,
       method: 'Authenticator',
+      email: null,
+      phoneNumber: null,
       enabledAt: '2024-01-01T00:00:00Z',
     };
 
@@ -99,7 +104,9 @@ describe('TwoFactorSetup 组件', () => {
   describe('交互测试', () => {
     const disabledSettings: TwoFactorSettings = {
       isEnabled: false,
-      method: null,
+      method: 'Authenticator' as TwoFactorMethod,
+      email: null,
+      phoneNumber: null,
       enabledAt: null,
     };
 

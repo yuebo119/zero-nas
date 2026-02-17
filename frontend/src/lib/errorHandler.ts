@@ -260,8 +260,105 @@ export function logErrorToService(
     }
   }
 
-  // TODO: 在生产环境下，可以将错误发送到错误追踪服务
-  // 例如 Sentry、LogRocket 等
+  // 生产环境：上报错误到后端审计日志
+  reportErrorToBackend({
+    type: "react_error_boundary",
+    message: error.message,
+    stack: error.stack,
+    componentStack: errorInfo?.componentStack,
+  });
+}
+
+/**
+ * 错误上报载荷
+ */
+interface ErrorReport {
+  type: "react_error_boundary" | "unhandled_rejection" | "global_error" | "api_error";
+  message: string;
+  stack?: string;
+  componentStack?: string;
+  url?: string;
+  extra?: Record<string, unknown>;
+}
+
+/**
+ * 错误上报队列（防止高频重复上报）
+ */
+const _reportedErrors = new Set<string>();
+const MAX_REPORTED_CACHE = 100;
+const REPORT_DEBOUNCE_MS = 5000;
+
+/**
+ * 将前端错误上报到后端
+ * 特性：去重（相同错误 5s 内不重复上报）、静默失败、限制队列大小
+ */
+function reportErrorToBackend(report: ErrorReport): void {
+  if (typeof window === "undefined") return;
+
+  const fingerprint = `${report.type}:${report.message}`;
+  if (_reportedErrors.has(fingerprint)) return;
+
+  _reportedErrors.add(fingerprint);
+  if (_reportedErrors.size > MAX_REPORTED_CACHE) {
+    const first = _reportedErrors.values().next().value;
+    if (first) _reportedErrors.delete(first);
+  }
+  setTimeout(() => _reportedErrors.delete(fingerprint), REPORT_DEBOUNCE_MS);
+
+  const payload = {
+    ...report,
+    url: window.location.href,
+    userAgent: navigator.userAgent,
+    timestamp: new Date().toISOString(),
+  };
+
+  // 使用 sendBeacon 确保页面卸载时也能发送
+  const blob = new Blob([JSON.stringify(payload)], { type: "application/json" });
+  const sent = navigator.sendBeacon?.("/api/v1/system/client-errors", blob);
+
+  // sendBeacon 不可用或失败时，降级为 fetch
+  if (!sent) {
+    fetch("/api/v1/system/client-errors", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      keepalive: true,
+    }).catch(() => {
+      // 静默失败 — 错误上报本身不应产生用户可见错误
+    });
+  }
+}
+
+/**
+ * 注册全局错误监听器
+ * 在应用入口调用一次即可
+ */
+export function initGlobalErrorTracking(): void {
+  if (typeof window === "undefined") return;
+
+  // 捕获未处理的 Promise rejection
+  window.addEventListener("unhandledrejection", (event) => {
+    const error = event.reason;
+    reportErrorToBackend({
+      type: "unhandled_rejection",
+      message: error instanceof Error ? error.message : String(error),
+      stack: error instanceof Error ? error.stack : undefined,
+    });
+  });
+
+  // 捕获全局 JS 错误
+  window.addEventListener("error", (event) => {
+    reportErrorToBackend({
+      type: "global_error",
+      message: event.message,
+      stack: event.error?.stack,
+      extra: {
+        filename: event.filename,
+        lineno: event.lineno,
+        colno: event.colno,
+      },
+    });
+  });
 }
 
 /**

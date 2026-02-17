@@ -568,14 +568,14 @@ describe('Property 21: 筛选条件过滤正确性', () => {
             }
             
             // 检查角色条件
-            if (role !== undefined && role !== '') {
+            if (role !== undefined) {
               if (user.role !== role) {
                 return false;
               }
             }
             
             // 检查状态条件
-            if (status !== undefined && status !== '') {
+            if (status !== undefined) {
               if (user.isActive !== status) {
                 return false;
               }
@@ -764,14 +764,14 @@ describe('Property 21: 筛选条件过滤正确性', () => {
             }
             
             // 检查角色条件
-            if (shouldBeIncluded && role !== undefined && role !== '') {
+            if (shouldBeIncluded && role !== undefined) {
               if (user.role !== role) {
                 shouldBeIncluded = false;
               }
             }
             
             // 检查状态条件
-            if (shouldBeIncluded && status !== undefined && status !== '') {
+            if (shouldBeIncluded && status !== undefined) {
               if (user.isActive !== status) {
                 shouldBeIncluded = false;
               }

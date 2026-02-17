@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OutputCaching;
 using Nexus.Core.DTOs;
 using Nexus.Core.Interfaces;
+using Serilog;
 
 namespace Nexus.API.Endpoints;
 
@@ -52,6 +53,14 @@ public static class SystemEndpoints
             .WithDescription("获取最近的系统活动列表，包括文件上传、文件夹创建等操作")
             .Produces<ApiResponse<RecentActivity[]>>(StatusCodes.Status200OK)
             .CacheOutput(policy => policy.Expire(TimeSpan.FromSeconds(10)));
+
+        // POST /api/v1/system/client-errors - 接收前端错误上报
+        group.MapPost("/client-errors", ReceiveClientErrorAsync)
+            .WithName("ReceiveClientError")
+            .WithSummary("接收前端错误上报")
+            .WithDescription("前端通过 sendBeacon/fetch 上报运行时错误，记录到服务端日志")
+            .AllowAnonymous()
+            .Produces(StatusCodes.Status204NoContent);
 
         return app;
     }
@@ -112,5 +121,29 @@ public static class SystemEndpoints
     {
         var activities = await systemService.GetRecentActivitiesAsync(limit ?? 10);
         return Results.Ok(ApiResponse<RecentActivity[]>.Ok(activities, "获取最近活动成功"));
+    }
+
+    /// <summary>
+    /// 接收前端错误上报
+    /// </summary>
+    private static IResult ReceiveClientErrorAsync(HttpRequest request)
+    {
+        try
+        {
+            using var reader = new StreamReader(request.Body);
+            var body = reader.ReadToEndAsync().GetAwaiter().GetResult();
+            if (string.IsNullOrWhiteSpace(body) || body.Length > 8192) // 限制 8KB
+            {
+                return Results.NoContent();
+            }
+
+            Log.Warning("前端错误上报: {ClientError}", body);
+        }
+        catch
+        {
+            // 错误上报端点静默失败
+        }
+
+        return Results.NoContent();
     }
 }

@@ -16,8 +16,8 @@ import { EmptyState, EmptyStateProps, EmptyStateType } from '../EmptyState';
 // Mock framer-motion 以避免动画相关问题
 jest.mock('framer-motion', () => ({
   motion: {
-    div: ({ children, className, onClick, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-      <div className={className} onClick={onClick} data-testid={props['data-testid']} {...props}>{children}</div>
+    div: ({ children, className, onClick, ...props }: React.HTMLAttributes<HTMLDivElement> & Record<string, unknown>) => (
+      <div className={className} onClick={onClick} data-testid={props['data-testid'] as string} {...props}>{children}</div>
     ),
     p: ({ children, className, ...props }: React.HTMLAttributes<HTMLParagraphElement>) => (
       <p className={className} {...props}>{children}</p>

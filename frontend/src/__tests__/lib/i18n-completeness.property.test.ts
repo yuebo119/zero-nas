@@ -90,8 +90,8 @@ const ERROR_CODE_KEYS = Object.keys(zhCNErrors).filter(
 
 /** 所有 Locale 的 errors.json 映射 */
 const ERRORS_BY_LOCALE: Record<string, Record<string, string>> = {
-  'zh-CN': zhCNErrors as Record<string, string>,
-  'en': enErrors as Record<string, string>,
+  'zh-CN': zhCNErrors as unknown as Record<string, string>,
+  'en': enErrors as unknown as Record<string, string>,
 };
 
 /** 所有命名空间及其对应的翻译文件映射 */

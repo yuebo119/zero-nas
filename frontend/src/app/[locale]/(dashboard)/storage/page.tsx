@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import { useTranslations } from 'next-intl';
 import { HardDrive, Trash2, RefreshCw } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
@@ -13,7 +14,9 @@ import {
   TempFilesList,
   CleanupDialog,
 } from '@/components/storage';
-import { useStorageStatus, useDuplicateFiles, useTempFiles } from '@/hooks/useStorage';
+import { useStorageStatus, useDuplicateFiles, useTempFiles, useCleanup } from '@/hooks/useStorage';
+import { api } from '@/lib/api';
+import type { ApiResponse } from '@/types';
 import { Loading } from '@/components/common/Loading';
 
 /**
@@ -64,11 +67,24 @@ export default function StoragePage() {
     setCleanupDialogOpen(true);
   };
 
-  // 处理删除大文件
-  const handleDeleteLargeFiles = (fileIds: string[]) => {
-    // TODO: 实现删除大文件功能
-    console.log('删除大文件:', fileIds);
-  };
+  // 处理删除大文件（移动到回收站）
+  const [isDeletingLargeFiles, setIsDeletingLargeFiles] = useState(false);
+  const handleDeleteLargeFiles = useCallback(async (fileIds: string[]) => {
+    if (fileIds.length === 0) return;
+    setIsDeletingLargeFiles(true);
+    try {
+      await api.post<ApiResponse<{ successCount: number; failCount: number }>>('/files/batch-delete', {
+        fileIds,
+        permanent: false,
+      });
+      toast.success(t('largeFiles.deleteSuccess', { count: fileIds.length }));
+      refetchStatus();
+    } catch {
+      toast.error(t('largeFiles.deleteFailed'));
+    } finally {
+      setIsDeletingLargeFiles(false);
+    }
+  }, [t, refetchStatus]);
 
   // 处理删除重复文件
   const handleDeleteDuplicates = (fileIds: string[]) => {

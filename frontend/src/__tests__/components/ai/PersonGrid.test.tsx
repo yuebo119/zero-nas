@@ -37,25 +37,22 @@ const mockPersons: Person[] = [
     id: '1',
     name: '张三',
     photoCount: 10,
-    thumbnailUrl: '/thumb/1',
+    coverPhotoUrl: '/thumb/1',
     createdAt: '2024-01-01',
-    updatedAt: '2024-01-01',
   },
   {
     id: '2',
     name: '李四',
     photoCount: 5,
-    thumbnailUrl: '/thumb/2',
+    coverPhotoUrl: '/thumb/2',
     createdAt: '2024-01-02',
-    updatedAt: '2024-01-02',
   },
   {
     id: '3',
     name: '王五',
     photoCount: 8,
-    thumbnailUrl: '/thumb/3',
+    coverPhotoUrl: '/thumb/3',
     createdAt: '2024-01-03',
-    updatedAt: '2024-01-03',
   },
 ];
 

@@ -37,6 +37,8 @@ const mockStatus: SecurityStatus = {
   firewallEnabled: true,
   activeSessions: 3,
   blockedIPs: 5,
+  failedLoginAttempts: 0,
+  lastSecurityScan: null,
   recommendations: [],
 };
 
