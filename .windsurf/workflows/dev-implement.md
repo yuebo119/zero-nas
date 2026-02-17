@@ -67,6 +67,9 @@ pwsh forge/scripts/gate.ps1 -ScanOnly
 
 - 页面文件不超过 300 行，超出则拆分子组件
 - Toast 在 hook 层统一处理，页面不重复
+- 桩文件（placeholder）必须至少导出一个符号，空文件会导致 TS2306 模块错误
+- `import type` 仅用于纯类型导入；运行时使用的枚举/对象/常量必须用 `import`
+- `Record<EnumType, T>` 必须覆盖所有枚举成员，新增枚举值后全量搜索 Record 定义
 
 ## 完成标志
 

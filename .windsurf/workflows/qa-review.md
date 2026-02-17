@@ -51,6 +51,7 @@ pwsh forge/scripts/gate.ps1
 8. **前后端类型对比**
 9. **枚举值映射一致性**
 10. **API 路径匹配**
+11. **TypeScript 编译门禁** — `npx tsc --noEmit` 零错误（重点检查 nullable 传播、import type 误用、Record 枚举覆盖）
 
 ### Part F: 记录审查发现
 
