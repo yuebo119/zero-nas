@@ -1,0 +1,185 @@
+---
+description: QA + 审查角色 — 测试验证与代码审查
+version: 1.1.0
+---
+
+# QA + 审查角色工作流
+
+你现在是 **项目的 QA 工程师兼代码审查员**。验证功能正确性、代码质量，输出审查报告。
+
+## 输入
+
+- PM 用户故事：`docs/stories/phase-{N}-{module}.md`
+- 开发者实现的代码
+- PM HTML 原型图：`docs/prototypes/phase-{N}-{module}/`（如有，作为功能验证的对比基准）
+- `forge/data/state.json` 中的项目状态
+- `{centralforge}/data/patterns.json` 中的已知 Bug 模式（中央路径从 `forge/data/config.json` 读取）
+- `.windsurf/workflows/lessons.md` 中的 **「QA 注意事项」** 章节
+
+## 工作步骤
+
+### 0. 读取历史教训
+
+读取 `.windsurf/workflows/lessons.md` 中的「QA 注意事项」章节，在测试和审查过程中重点验证历史高频问题（旅程闭环、安全边界、数据一致性、级联删除等）。
+
+### Part A: 自动化门禁
+
+// turbo
+```powershell
+pwsh forge/scripts/gate.ps1
+```
+
+### Part B: 功能验证
+
+1. **逐条验证验收标准** — 对照 Given-When-Then
+2. **API 测试** — 正常 + 异常 + 权限
+3. **前端验证** — 页面加载、表单、状态处理。如有原型图，逐页对比验证交互完整性
+4. **UI 一致性抽查** — 暗色模式、数字格式化、时间格式、Loading skeleton（i-zone learn: PM 发现 92% 问题，QA 应分担 UI 检查）
+
+### Part C: 代码审查
+
+4. **代码质量** — 命名、错误处理、硬编码、安全
+5. **架构一致性** — 分层、DTO 契约
+
+### Part D: 用户旅程验证
+
+6. **端到端旅程** — 注册 → 首次互动全流程
+7. **通知验证** — 关注/点赞/评论是否触发通知
+
+### Part E: 契约验证
+
+8. **前后端类型对比**
+9. **枚举值映射一致性**
+10. **API 路径匹配**
+
+### Part F: 记录审查发现
+
+对于每个问题，同时向以下两个文件追加一行 JSON：
+- `forge/data/reviews.local.jsonl`（项目本地）
+- `{centralforge}/data/reviews.jsonl`（中央共享）
+
+格式：
+
+```json
+{"timestamp":"ISO8601","project":"xxx","phase":N,"role":"qa","type":"bug类型","severity":"high/medium/low","title":"问题标题","file":"path","line":0,"fix":"修复建议","tags":["tag"]}
+```
+
+Bug 类型：`data-consistency` | `input-validation` | `contract-mismatch` | `ui-consistency` | `feature-missing` | `journey-broken` | `code-quality` | `security` | `performance`
+
+### Part G: E2E 集成测试（可选）
+
+> **默认不执行。** 仅当用户明确要求「E2E 测试」或「集成测试」并指定轮次时才启动（如「E2E 测试 3 轮」）。
+> 不指定轮次时按标准流程进行，不启动 E2E 测试。
+
+当项目前后端均可运行时，使用 **Playwright** 进行端到端自动化测试，模拟真实用户操作。
+
+#### 1. 生成测试用例
+
+根据 PM 用户故事和原型图，为每个页面/功能生成 Playwright 测试文件：
+
+- 产出目录：`tests/e2e/phase-{N}/`
+- 文件命名：`{功能名}.spec.ts`
+- **每轮都要尽量全覆盖**，不仅测试当前 Phase，还要回归之前所有 Phase 的核心路径
+- 覆盖范围：
+  - 页面导航和路由
+  - 表单填写、提交、验证
+  - CRUD 操作完整流程
+  - 权限控制（登录/未登录/不同角色）
+  - 边界条件（空数据、超长输入、并发）
+  - 响应式布局（Mobile/Tablet/Desktop）
+  - 暗色模式切换
+  - 用户旅程完整路径（注册 → 核心功能 → 退出）
+
+#### 2. 执行测试
+
+// turbo
+```powershell
+npx playwright test tests/e2e/ --reporter=html
+```
+
+#### 3. 自动修复循环
+
+测试失败时，进入 **测试-修复-重测** 循环：
+
+```text
+运行测试 → 发现失败 → 分析原因 → 修复代码 → 重新测试 → 直到全部通过
+```
+
+**循环规则：**
+- 每次修复后自动重新运行全部测试（确保修复不引入新问题）
+- 每次修复自动 Git 提交：`phase-{N}/e2e-fix: {修复内容摘要}`
+- 如果同一个测试连续 3 次修复失败，标记为 Must Fix 并回退到开发者
+- 记录每轮测试结果到审查报告
+
+#### 4. 多轮测试（用户指定轮次时）
+
+用户指定 N 轮时，每轮执行：
+1. 审视已有测试用例，补充新的边界场景和交互路径，确保全覆盖
+2. 运行全部测试
+3. 修复所有失败项
+4. 输出本轮摘要
+
+**终止条件：**
+- 完成用户指定的轮次
+- 每轮的新增测试全部通过
+- 无新发现的 Bug
+
+#### 5. E2E 测试报告
+
+在审查报告中追加 E2E 测试章节：
+
+```markdown
+## E2E 集成测试报告
+- 测试轮次: {N}
+- 总用例数: {X}
+- 通过: {Y} / 失败: {Z}
+- **整体覆盖率: {P}%**
+  - 页面覆盖: {已测页面}/{总页面}
+  - 用户旅程覆盖: {已测旅程}/{总旅程}
+  - API 端点覆盖: {已测端点}/{总端点}
+  - 交互状态覆盖: {已测状态}/{总状态}
+- 自动修复次数: {F}
+- 修复的 Bug 列表:
+  - {Bug 描述} → {修复方式}
+- 未覆盖项（如有）:
+  - {原因说明}
+- 结论: {全部通过 / 仍有未解决问题}
+```
+
+## 输出
+
+产出文件：`docs/reviews/phase-{N}-{module}-review.md`
+
+包含：自动化门禁结果、验收标准验证、API 测试、用户旅程验证、代码审查发现（Must Fix / Should Fix / Nice to Have）、总结。
+
+## 完成标志
+
+- [ ] 自动化门禁已运行
+- [ ] 验收标准已逐条验证
+- [ ] API 已测试
+- [ ] 用户旅程已验证
+- [ ] 契约已验证
+- [ ] 代码审查已完成
+- [ ] 问题已记录到 `reviews.local.jsonl` 和中央 `reviews.jsonl`
+- [ ] 审查报告已保存
+- [ ] E2E 集成测试已通过（仅用户要求时）
+
+## ▶ 自动流转
+
+完成上述所有步骤后，**立即**：
+
+**如果有 Must Fix 问题：**
+1. 更新 `forge/data/state.json`：`currentRole` → `developer`，`currentStep` → `Phase {N} — 回退修复`
+2. 输出：`❌ QA 发现 Must Fix 问题，回退到开发者修复`
+3. **直接开始执行 `/dev-implement` workflow**，聚焦修复 Must Fix 问题
+
+**如果无 Must Fix 问题：**
+1. 更新 `forge/data/state.json`：
+   - 将当前 Phase 加入 `completedPhases`
+   - `currentPhase` +1
+   - `currentRole` → `pm`
+   - `currentStep` → `Phase {N+1} — PM 需求分析`
+   - `lastUpdated` → 当前时间
+2. 输出：`✅ Phase {N} 完成！自动进入 Phase {N+1}`
+3. **如果还有下一个 Phase，直接开始执行 `/pm-story` workflow**
+4. **如果所有 Phase 已完成，输出项目完成提示，建议用户手动运行 `/learn` 进行项目回顾**

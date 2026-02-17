@@ -1,44 +1,83 @@
-/.vs
-*.log
+# --- dependencies ---
+node_modules/
+packages/
+.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# --- .NET build ---
 bin/
 obj/
+[Bb]in/
+[Oo]bj/
 *.exe
 *.dll
-# 忽略编译生成的文件
-Bin/
-Obj/
-[Oo]ut/
-
-# 忽略生成的部署文件
-_publish/
-
-# 忽略调试信息文件
 *.pdb
-
-# 忽略缓存文件
+*.db
 *.user
+.*proj.*.user
+_publish/
+wwwroot/
 
-# 忽略NuGet包文件
-packages/
-
-# 忽略测试生成的文件
+# --- testing ---
+coverage/
+test-results/
 [Tt]est[Rr]esult*/
 [Bb]uild[Ll]og*
+playwright-report/
+blob-report/
+.auth/
 
-# 忽略文档生成的文件
-[Dd]oc[Ss]tyle*/
-[Dd]oc[Hh]elp*/
+# --- Next.js ---
+.next/
+out/
+build/
 
-# 忽略MSBuild生成的文件
+# --- logs ---
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# --- env files ---
+.env*
+
+# --- deploy ---
+.vercel
+
+# --- typescript ---
+*.tsbuildinfo
+next-env.d.ts
+
+# --- IDE ---
+.vs/
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# --- OS ---
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# --- misc ---
+*.pem
 *.vspscc
 *.vssscc
-.*proj.*.user
-obj
-bin
-.vscode
-Desktop.ini
-.vs
+
+# --- forge (central workflow system) ---
+forge
+.backup/
 /.github
-node_modules/
-wwwroot/
-data
+
+# --- project specific ---
+.zzone-pids.json
+[Dd]oc[Hh]elp*/
+[Dd]oc[Ss]tyle*/
+[Oo]ut/

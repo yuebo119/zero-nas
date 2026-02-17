@@ -1,0 +1,215 @@
+using Microsoft.EntityFrameworkCore;
+using Nexus.Core.Entities;
+using Nexus.Core.Interfaces;
+
+namespace Nexus.Infrastructure.Data;
+
+/// <summary>
+/// 用户仓储实现
+/// 提供用户数据的 CRUD 操作
+/// </summary>
+public class UserRepository : IUserRepository
+{
+    private readonly AppDbContext _context;
+
+    public UserRepository(AppDbContext context)
+    {
+        _context = context;
+    }
+
+    /// <summary>
+    /// 根据 ID 获取用户
+    /// </summary>
+    public async Task<User?> GetByIdAsync(string id)
+    {
+        return await _context.Users
+            .AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Id == id);
+    }
+
+    /// <summary>
+    /// 根据用户名获取用户
+    /// </summary>
+    public async Task<User?> GetByUsernameAsync(string username)
+    {
+        return await _context.Users
+            .FirstOrDefaultAsync(u => u.Username.ToLower() == username.ToLower());
+    }
+
+    /// <summary>
+    /// 根据邮箱获取用户
+    /// </summary>
+    public async Task<User?> GetByEmailAsync(string email)
+    {
+        return await _context.Users
+            .AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Email.ToLower() == email.ToLower());
+    }
+
+    /// <summary>
+    /// 根据 Refresh Token 获取用户
+    /// </summary>
+    public async Task<User?> GetByRefreshTokenAsync(string refreshToken)
+    {
+        return await _context.Users
+            .FirstOrDefaultAsync(u => u.RefreshToken == refreshToken);
+    }
+
+    /// <summary>
+    /// 检查用户名是否存在
+    /// </summary>
+    public async Task<bool> ExistsByUsernameAsync(string username)
+    {
+        return await _context.Users
+            .AnyAsync(u => u.Username.ToLower() == username.ToLower());
+    }
+
+    /// <summary>
+    /// 检查邮箱是否存在
+    /// </summary>
+    public async Task<bool> ExistsByEmailAsync(string email)
+    {
+        return await _context.Users
+            .AnyAsync(u => u.Email.ToLower() == email.ToLower());
+    }
+
+    /// <summary>
+    /// 创建用户
+    /// </summary>
+    public async Task<User> CreateAsync(User user)
+    {
+        _context.Users.Add(user);
+        await _context.SaveChangesAsync();
+        return user;
+    }
+
+    /// <summary>
+    /// 更新用户
+    /// </summary>
+    public async Task UpdateAsync(User user)
+    {
+        user.UpdatedAt = DateTime.UtcNow;
+        _context.Users.Update(user);
+        await _context.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// 删除用户
+    /// </summary>
+    public async Task DeleteAsync(string id)
+    {
+        var user = await _context.Users.FindAsync(id);
+        if (user != null)
+        {
+            _context.Users.Remove(user);
+            await _context.SaveChangesAsync();
+        }
+    }
+
+    /// <summary>
+    /// 获取所有用户（分页）
+    /// </summary>
+    public async Task<(IEnumerable<User> Users, int Total)> GetAllAsync(int page, int pageSize, string? search = null)
+    {
+        var query = _context.Users.AsNoTracking();
+
+        // 搜索过滤
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var searchLower = search.ToLower();
+            query = query.Where(u => 
+                u.Username.ToLower().Contains(searchLower) || 
+                u.Email.ToLower().Contains(searchLower));
+        }
+
+        // 获取总数
+        var total = await query.CountAsync();
+
+        // 分页查询
+        var users = await query
+            .OrderByDescending(u => u.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
+
+        return (users, total);
+    }
+
+    /// <summary>
+    /// 获取用户总数
+    /// </summary>
+    public async Task<int> CountAsync()
+    {
+        return await _context.Users.CountAsync();
+    }
+
+    /// <summary>
+    /// 获取活跃用户数
+    /// </summary>
+    public async Task<int> CountActiveAsync(TimeSpan period)
+    {
+        var since = DateTime.UtcNow - period;
+        return await _context.Users
+            .CountAsync(u => u.LastLoginAt != null && u.LastLoginAt >= since);
+    }
+
+    /// <summary>
+    /// 按角色获取用户数
+    /// </summary>
+    public async Task<int> CountByRoleAsync(string role)
+    {
+        // 将字符串转换为枚举
+        if (Enum.TryParse<UserRole>(role, ignoreCase: true, out var userRole))
+        {
+            return await _context.Users
+                .CountAsync(u => u.Role == userRole);
+        }
+        return 0;
+    }
+
+    /// <summary>
+    /// 获取所有活跃用户
+    /// </summary>
+    public async Task<IEnumerable<User>> GetAllActiveUsersAsync()
+    {
+        return await _context.Users
+            .AsNoTracking()
+            .Where(u => u.IsActive)
+            .ToListAsync();
+    }
+
+    /// <summary>
+    /// 根据 ID 获取用户（包含 Quota 导航属性）
+    /// </summary>
+    public async Task<User?> GetByIdWithQuotaAsync(string id)
+    {
+        return await _context.Users
+            .Include(u => u.Quota)
+            .FirstOrDefaultAsync(u => u.Id == id);
+    }
+
+    /// <summary>
+    /// 获取所有活跃用户（包含 Quota 导航属性）
+    /// </summary>
+    public async Task<List<User>> GetAllActiveWithQuotaAsync()
+    {
+        return await _context.Users
+            .AsNoTracking()
+            .Include(u => u.Quota)
+            .Where(u => u.IsActive)
+            .ToListAsync();
+    }
+
+    /// <summary>
+    /// 根据多个 ID 批量获取用户
+    /// </summary>
+    public async Task<List<User>> GetByIdsAsync(IEnumerable<string> ids)
+    {
+        var idList = ids.ToList();
+        if (idList.Count == 0) return new List<User>();
+        return await _context.Users
+            .AsNoTracking()
+            .Where(u => idList.Contains(u.Id))
+            .ToListAsync();
+    }
+}
