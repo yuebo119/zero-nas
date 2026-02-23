@@ -18,6 +18,7 @@ public class UserService : IUserService
     private readonly IUserRepository _userRepository;
     private readonly IFileRepository _fileRepository;
     private readonly IHttpContextAccessor _httpContextAccessor;
+    private readonly IAuditService _auditService;
     private readonly ILogger<UserService> _logger;
 
     // 密码强度正则：至少8字符，包含大小写字母和数字
@@ -32,11 +33,13 @@ public class UserService : IUserService
         IUserRepository userRepository,
         IFileRepository fileRepository,
         IHttpContextAccessor httpContextAccessor,
+        IAuditService auditService,
         ILogger<UserService> logger)
     {
         _userRepository = userRepository;
         _fileRepository = fileRepository;
         _httpContextAccessor = httpContextAccessor;
+        _auditService = auditService;
         _logger = logger;
     }
 
@@ -618,6 +621,15 @@ public class UserService : IUserService
         user.UpdatedAt = DateTime.UtcNow;
         await _userRepository.UpdateAsync(user);
 
+        // 审计日志
+        await _auditService.LogAsync(new CreateAuditLogRequest(
+            UserId: userId,
+            Action: "USER_PASSWORD_CHANGED",
+            EntityType: "User",
+            EntityId: userId,
+            IpAddress: GetClientIpAddress()
+        ));
+
         _logger.LogInformation("用户密码修改成功: UserId={UserId}", userId);
     }
 
@@ -644,6 +656,17 @@ public class UserService : IUserService
         user.PasswordHash = HashPassword(request.NewPassword);
         user.UpdatedAt = DateTime.UtcNow;
         await _userRepository.UpdateAsync(user);
+
+        // 审计日志
+        var adminId = GetCurrentUserId();
+        await _auditService.LogAsync(new CreateAuditLogRequest(
+            UserId: adminId ?? "",
+            Action: "USER_PASSWORD_RESET",
+            EntityType: "User",
+            EntityId: userId,
+            Details: new Dictionary<string, object> { ["targetUser"] = user.Username },
+            IpAddress: GetClientIpAddress()
+        ));
 
         _logger.LogInformation("用户密码重置成功: UserId={UserId}", userId);
     }
@@ -803,6 +826,14 @@ public class UserService : IUserService
     private string? GetCurrentUserId()
     {
         return _httpContextAccessor.HttpContext?.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+    }
+
+    /// <summary>
+    /// 获取客户端 IP 地址
+    /// </summary>
+    private string? GetClientIpAddress()
+    {
+        return _httpContextAccessor.HttpContext?.Connection.RemoteIpAddress?.ToString();
     }
 
     /// <summary>
