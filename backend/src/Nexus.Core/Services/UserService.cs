@@ -230,7 +230,7 @@ public class UserService : IUserService
     /// <summary>
     /// 更新当前用户信息
     /// </summary>
-    public async Task<UserDetailDto> UpdateCurrentUserAsync(UpdateUserRequest request)
+    public async Task<UserDetailDto> UpdateCurrentUserAsync(UpdateUserRequest request, CancellationToken cancellationToken = default)
     {
         var userId = GetCurrentUserId();
         if (string.IsNullOrEmpty(userId))
@@ -240,7 +240,7 @@ public class UserService : IUserService
 
         _logger.LogInformation("更新当前用户信息: UserId={UserId}", userId);
 
-        var user = await _userRepository.GetByIdAsync(userId);
+        var user = await _userRepository.GetByIdAsync(userId, cancellationToken);
         if (user == null)
         {
             throw new UserNotFoundException();
@@ -249,7 +249,7 @@ public class UserService : IUserService
         // 更新用户名
         if (!string.IsNullOrEmpty(request.Username) && request.Username != user.Username)
         {
-            if (await _userRepository.ExistsByUsernameAsync(request.Username))
+            if (await _userRepository.ExistsByUsernameAsync(request.Username, cancellationToken))
             {
                 throw new UsernameExistsException();
             }
@@ -259,7 +259,7 @@ public class UserService : IUserService
         // 更新邮箱
         if (!string.IsNullOrEmpty(request.Email) && request.Email.ToLowerInvariant() != user.Email)
         {
-            if (await _userRepository.ExistsByEmailAsync(request.Email))
+            if (await _userRepository.ExistsByEmailAsync(request.Email, cancellationToken))
             {
                 throw new EmailExistsException();
             }
@@ -273,7 +273,7 @@ public class UserService : IUserService
         }
 
         user.UpdatedAt = DateTime.UtcNow;
-        await _userRepository.UpdateAsync(user);
+        await _userRepository.UpdateAsync(user, cancellationToken);
 
         _logger.LogInformation("当前用户信息更新成功: UserId={UserId}", userId);
 
@@ -283,7 +283,7 @@ public class UserService : IUserService
     /// <summary>
     /// 删除用户（管理员操作）
     /// </summary>
-    public async Task DeleteUserAsync(string userId)
+    public async Task DeleteUserAsync(string userId, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("删除用户: UserId={UserId}", userId);
 
@@ -297,13 +297,13 @@ public class UserService : IUserService
             throw new CannotDeleteSelfException();
         }
 
-        var user = await _userRepository.GetByIdAsync(userId);
+        var user = await _userRepository.GetByIdAsync(userId, cancellationToken);
         if (user == null)
         {
             throw new UserNotFoundException();
         }
 
-        await _userRepository.DeleteAsync(userId);
+        await _userRepository.DeleteAsync(userId, cancellationToken);
 
         _logger.LogInformation("用户删除成功: UserId={UserId}, Username={Username}",
             userId, user.Username);
@@ -316,7 +316,7 @@ public class UserService : IUserService
     /// <summary>
     /// 更新用户角色（管理员操作）
     /// </summary>
-    public async Task<UserDetailDto> UpdateUserRoleAsync(string userId, UpdateUserRoleRequest request)
+    public async Task<UserDetailDto> UpdateUserRoleAsync(string userId, UpdateUserRoleRequest request, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("更新用户角色: UserId={UserId}, NewRole={Role}", userId, request.Role);
 
@@ -336,7 +336,7 @@ public class UserService : IUserService
             throw new InvalidRoleException(request.Role);
         }
 
-        var user = await _userRepository.GetByIdAsync(userId);
+        var user = await _userRepository.GetByIdAsync(userId, cancellationToken);
         if (user == null)
         {
             throw new UserNotFoundException();
@@ -344,7 +344,7 @@ public class UserService : IUserService
 
         user.Role = role;
         user.UpdatedAt = DateTime.UtcNow;
-        await _userRepository.UpdateAsync(user);
+        await _userRepository.UpdateAsync(user, cancellationToken);
 
         _logger.LogInformation("用户角色更新成功: UserId={UserId}, NewRole={Role}",
             userId, role);
@@ -355,7 +355,7 @@ public class UserService : IUserService
     /// <summary>
     /// 更新用户状态（启用/禁用）
     /// </summary>
-    public async Task<UserDetailDto> UpdateUserStatusAsync(string userId, UpdateUserStatusRequest request)
+    public async Task<UserDetailDto> UpdateUserStatusAsync(string userId, UpdateUserStatusRequest request, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("更新用户状态: UserId={UserId}, IsActive={IsActive}",
             userId, request.IsActive);
@@ -370,7 +370,7 @@ public class UserService : IUserService
             throw new PermissionDeniedException("无法禁用自己的账号");
         }
 
-        var user = await _userRepository.GetByIdAsync(userId);
+        var user = await _userRepository.GetByIdAsync(userId, cancellationToken);
         if (user == null)
         {
             throw new UserNotFoundException();
@@ -378,7 +378,7 @@ public class UserService : IUserService
 
         user.IsActive = request.IsActive;
         user.UpdatedAt = DateTime.UtcNow;
-        await _userRepository.UpdateAsync(user);
+        await _userRepository.UpdateAsync(user, cancellationToken);
 
         _logger.LogInformation("用户状态更新成功: UserId={UserId}, IsActive={IsActive}",
             userId, request.IsActive);
@@ -414,14 +414,14 @@ public class UserService : IUserService
     /// <summary>
     /// 解锁用户账号（管理员操作）
     /// </summary>
-    public async Task<UserDetailDto> UnlockUserAsync(string userId)
+    public async Task<UserDetailDto> UnlockUserAsync(string userId, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("解锁用户账号: UserId={UserId}", userId);
 
         // 验证当前用户是否为管理员
         await EnsureAdminAsync();
 
-        var user = await _userRepository.GetByIdAsync(userId);
+        var user = await _userRepository.GetByIdAsync(userId, cancellationToken);
         if (user == null)
         {
             throw new UserNotFoundException();
@@ -430,7 +430,7 @@ public class UserService : IUserService
         user.FailedLoginAttempts = 0;
         user.LockoutEnd = null;
         user.UpdatedAt = DateTime.UtcNow;
-        await _userRepository.UpdateAsync(user);
+        await _userRepository.UpdateAsync(user, cancellationToken);
 
         _logger.LogInformation("用户账号解锁成功: UserId={UserId}", userId);
 
@@ -444,7 +444,7 @@ public class UserService : IUserService
     /// <summary>
     /// 更新用户存储配额（管理员操作）
     /// </summary>
-    public async Task<UserDetailDto> UpdateUserQuotaAsync(string userId, UpdateQuotaRequest request)
+    public async Task<UserDetailDto> UpdateUserQuotaAsync(string userId, UpdateQuotaRequest request, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("更新用户存储配额: UserId={UserId}, NewQuota={Quota}",
             userId, request.StorageQuota);
@@ -458,7 +458,7 @@ public class UserService : IUserService
             throw new InvalidQuotaException();
         }
 
-        var user = await _userRepository.GetByIdAsync(userId);
+        var user = await _userRepository.GetByIdAsync(userId, cancellationToken);
         if (user == null)
         {
             throw new UserNotFoundException();
@@ -466,7 +466,7 @@ public class UserService : IUserService
 
         user.StorageQuota = request.StorageQuota;
         user.UpdatedAt = DateTime.UtcNow;
-        await _userRepository.UpdateAsync(user);
+        await _userRepository.UpdateAsync(user, cancellationToken);
 
         _logger.LogInformation("用户存储配额更新成功: UserId={UserId}, NewQuota={Quota}",
             userId, request.StorageQuota);
@@ -477,9 +477,9 @@ public class UserService : IUserService
     /// <summary>
     /// 检查用户存储配额
     /// </summary>
-    public async Task<StorageQuotaCheckResult> CheckStorageQuotaAsync(string userId)
+    public async Task<StorageQuotaCheckResult> CheckStorageQuotaAsync(string userId, CancellationToken cancellationToken = default)
     {
-        var user = await _userRepository.GetByIdAsync(userId);
+        var user = await _userRepository.GetByIdAsync(userId, cancellationToken);
         if (user == null)
         {
             throw new UserNotFoundException();
@@ -502,9 +502,9 @@ public class UserService : IUserService
     /// <summary>
     /// 检查用户是否有足够的存储空间
     /// </summary>
-    public async Task<bool> HasSufficientStorageAsync(string userId, long requiredBytes)
+    public async Task<bool> HasSufficientStorageAsync(string userId, long requiredBytes, CancellationToken cancellationToken = default)
     {
-        var quotaCheck = await CheckStorageQuotaAsync(userId);
+        var quotaCheck = await CheckStorageQuotaAsync(userId, cancellationToken);
         return quotaCheck.AvailableSpace >= requiredBytes;
     }
 
@@ -512,11 +512,11 @@ public class UserService : IUserService
     /// 验证并消费存储空间（上传文件时调用）
     /// Requirements: 11.4 - WHEN 用户存储使用量超过配额 THEN File_Service SHALL 拒绝新的上传请求
     /// </summary>
-    public async Task ConsumeStorageAsync(string userId, long bytes)
+    public async Task ConsumeStorageAsync(string userId, long bytes, CancellationToken cancellationToken = default)
     {
         _logger.LogDebug("消费存储空间: UserId={UserId}, Bytes={Bytes}", userId, bytes);
 
-        var user = await _userRepository.GetByIdAsync(userId);
+        var user = await _userRepository.GetByIdAsync(userId, cancellationToken);
         if (user == null)
         {
             throw new UserNotFoundException();
@@ -532,7 +532,7 @@ public class UserService : IUserService
 
         user.StorageUsed += bytes;
         user.UpdatedAt = DateTime.UtcNow;
-        await _userRepository.UpdateAsync(user);
+        await _userRepository.UpdateAsync(user, cancellationToken);
 
         _logger.LogDebug("存储空间消费成功: UserId={UserId}, NewUsed={Used}",
             userId, user.StorageUsed);
@@ -541,11 +541,11 @@ public class UserService : IUserService
     /// <summary>
     /// 释放存储空间（删除文件时调用）
     /// </summary>
-    public async Task ReleaseStorageAsync(string userId, long bytes)
+    public async Task ReleaseStorageAsync(string userId, long bytes, CancellationToken cancellationToken = default)
     {
         _logger.LogDebug("释放存储空间: UserId={UserId}, Bytes={Bytes}", userId, bytes);
 
-        var user = await _userRepository.GetByIdAsync(userId);
+        var user = await _userRepository.GetByIdAsync(userId, cancellationToken);
         if (user == null)
         {
             throw new UserNotFoundException();
@@ -553,7 +553,7 @@ public class UserService : IUserService
 
         user.StorageUsed = Math.Max(0, user.StorageUsed - bytes);
         user.UpdatedAt = DateTime.UtcNow;
-        await _userRepository.UpdateAsync(user);
+        await _userRepository.UpdateAsync(user, cancellationToken);
 
         _logger.LogDebug("存储空间释放成功: UserId={UserId}, NewUsed={Used}",
             userId, user.StorageUsed);
@@ -562,12 +562,12 @@ public class UserService : IUserService
     /// <summary>
     /// 重新计算用户存储使用量
     /// </summary>
-    public async Task<long> RecalculateStorageUsedAsync(string userId)
+    public async Task<long> RecalculateStorageUsedAsync(string userId, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("重新计算用户存储使用量: UserId={UserId}", userId);
 
         // 验证用户存在
-        var user = await _userRepository.GetByIdAsync(userId);
+        var user = await _userRepository.GetByIdAsync(userId, cancellationToken);
         if (user == null)
         {
             throw new UserNotFoundException();
@@ -577,7 +577,7 @@ public class UserService : IUserService
         var actualUsed = await _fileRepository.CalculateStorageUsedAsync(userId);
 
         // 直接更新指定字段，避免 AsNoTracking 后全量 UPDATE
-        await _userRepository.UpdateStorageUsedAsync(userId, actualUsed);
+        await _userRepository.UpdateStorageUsedAsync(userId, actualUsed, cancellationToken);
 
         _logger.LogInformation("用户存储使用量重新计算完成: UserId={UserId}, StorageUsed={Used}",
             userId, actualUsed);
@@ -592,7 +592,7 @@ public class UserService : IUserService
     /// <summary>
     /// 修改当前用户密码
     /// </summary>
-    public async Task ChangePasswordAsync(ChangePasswordRequest request)
+    public async Task ChangePasswordAsync(ChangePasswordRequest request, CancellationToken cancellationToken = default)
     {
         var userId = GetCurrentUserId();
         if (string.IsNullOrEmpty(userId))
@@ -602,7 +602,7 @@ public class UserService : IUserService
 
         _logger.LogInformation("修改用户密码: UserId={UserId}", userId);
 
-        var user = await _userRepository.GetByIdAsync(userId);
+        var user = await _userRepository.GetByIdAsync(userId, cancellationToken);
         if (user == null)
         {
             throw new UserNotFoundException();
@@ -620,7 +620,7 @@ public class UserService : IUserService
         // 更新密码
         user.PasswordHash = HashPassword(request.NewPassword);
         user.UpdatedAt = DateTime.UtcNow;
-        await _userRepository.UpdateAsync(user);
+        await _userRepository.UpdateAsync(user, cancellationToken);
 
         // 审计日志
         await _auditService.LogAsync(new CreateAuditLogRequest(
@@ -637,14 +637,14 @@ public class UserService : IUserService
     /// <summary>
     /// 重置用户密码（管理员操作）
     /// </summary>
-    public async Task ResetPasswordAsync(string userId, ResetPasswordRequest request)
+    public async Task ResetPasswordAsync(string userId, ResetPasswordRequest request, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("重置用户密码: UserId={UserId}", userId);
 
         // 验证当前用户是否为管理员
         await EnsureAdminAsync();
 
-        var user = await _userRepository.GetByIdAsync(userId);
+        var user = await _userRepository.GetByIdAsync(userId, cancellationToken);
         if (user == null)
         {
             throw new UserNotFoundException();
@@ -656,7 +656,7 @@ public class UserService : IUserService
         // 更新密码
         user.PasswordHash = HashPassword(request.NewPassword);
         user.UpdatedAt = DateTime.UtcNow;
-        await _userRepository.UpdateAsync(user);
+        await _userRepository.UpdateAsync(user, cancellationToken);
 
         // 审计日志
         var adminId = GetCurrentUserId();
@@ -679,7 +679,7 @@ public class UserService : IUserService
     /// <summary>
     /// 批量用户操作
     /// </summary>
-    public async Task<UserBatchOperationResponse> BatchOperationAsync(BatchUserOperationRequest request, string currentUserId)
+    public async Task<UserBatchOperationResponse> BatchOperationAsync(BatchUserOperationRequest request, string currentUserId, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("批量用户操作: Operation={Operation}, UserCount={Count}",
             request.Operation, request.UserIds.Count);
@@ -697,7 +697,7 @@ public class UserService : IUserService
         {
             try
             {
-                var user = await _userRepository.GetByIdAsync(userId);
+                var user = await _userRepository.GetByIdAsync(userId, cancellationToken);
                 if (user == null)
                 {
                     errors.Add(new UserBatchOperationError(userId, "未知", "用户不存在"));
@@ -709,17 +709,17 @@ public class UserService : IUserService
                     case "enable":
                         user.IsActive = true;
                         user.UpdatedAt = DateTime.UtcNow;
-                        await _userRepository.UpdateAsync(user);
+                        await _userRepository.UpdateAsync(user, cancellationToken);
                         break;
 
                     case "disable":
                         user.IsActive = false;
                         user.UpdatedAt = DateTime.UtcNow;
-                        await _userRepository.UpdateAsync(user);
+                        await _userRepository.UpdateAsync(user, cancellationToken);
                         break;
 
                     case "delete":
-                        await _userRepository.DeleteAsync(userId);
+                        await _userRepository.DeleteAsync(userId, cancellationToken);
                         break;
 
                     case "change-role":
@@ -731,7 +731,7 @@ public class UserService : IUserService
                         }
                         user.Role = role;
                         user.UpdatedAt = DateTime.UtcNow;
-                        await _userRepository.UpdateAsync(user);
+                        await _userRepository.UpdateAsync(user, cancellationToken);
                         break;
 
                     default:
@@ -766,7 +766,7 @@ public class UserService : IUserService
     /// <summary>
     /// 获取当前用户的语言偏好
     /// </summary>
-    public async Task<UserLocaleResponse> GetCurrentUserLocaleAsync()
+    public async Task<UserLocaleResponse> GetCurrentUserLocaleAsync(CancellationToken cancellationToken = default)
     {
         var userId = GetCurrentUserId();
         if (string.IsNullOrEmpty(userId))
@@ -774,7 +774,7 @@ public class UserService : IUserService
             throw new UnauthorizedException("用户未登录");
         }
 
-        var user = await _userRepository.GetByIdAsync(userId);
+        var user = await _userRepository.GetByIdAsync(userId, cancellationToken);
         if (user == null)
         {
             throw new UserNotFoundException();
@@ -786,7 +786,7 @@ public class UserService : IUserService
     /// <summary>
     /// 更新当前用户的语言偏好
     /// </summary>
-    public async Task<UserLocaleResponse> UpdateCurrentUserLocaleAsync(UpdateUserLocaleRequest request)
+    public async Task<UserLocaleResponse> UpdateCurrentUserLocaleAsync(UpdateUserLocaleRequest request, CancellationToken cancellationToken = default)
     {
         var userId = GetCurrentUserId();
         if (string.IsNullOrEmpty(userId))
@@ -802,7 +802,7 @@ public class UserService : IUserService
 
         _logger.LogInformation("更新用户语言偏好: UserId={UserId}, Locale={Locale}", userId, request.Locale);
 
-        var user = await _userRepository.GetByIdAsync(userId);
+        var user = await _userRepository.GetByIdAsync(userId, cancellationToken);
         if (user == null)
         {
             throw new UserNotFoundException();
@@ -810,7 +810,7 @@ public class UserService : IUserService
 
         user.PreferredLocale = request.Locale;
         user.UpdatedAt = DateTime.UtcNow;
-        await _userRepository.UpdateAsync(user);
+        await _userRepository.UpdateAsync(user, cancellationToken);
 
         _logger.LogInformation("用户语言偏好更新成功: UserId={UserId}, Locale={Locale}", userId, request.Locale);
 
