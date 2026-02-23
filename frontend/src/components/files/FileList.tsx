@@ -356,3 +356,80 @@ export function FileList({
     </div>
   );
 }
+
+// ---- 虚拟化文件列表（>100 项时启用） ----
+
+const ITEM_HEIGHT = 52; // FileListItem py-3 + border ≈ 52px
+const OVERSCAN = 5;
+
+interface VirtualizedFileListProps {
+  files: FileItem[];
+  selectedIds: Set<string>;
+  onItemClick: (e: React.MouseEvent, file: FileItem) => void;
+  onItemDoubleClick: (file: FileItem) => void;
+  onItemContextMenu: (e: React.MouseEvent, file: FileItem) => void;
+  onItemMoreClick: (e: React.MouseEvent, file: FileItem) => void;
+  onItemCheckboxChange: (id: string, checked: boolean) => void;
+}
+
+function VirtualizedFileList({
+  files,
+  selectedIds,
+  onItemClick,
+  onItemDoubleClick,
+  onItemContextMenu,
+  onItemMoreClick,
+  onItemCheckboxChange,
+}: VirtualizedFileListProps) {
+  const parentRef = useRef<HTMLDivElement>(null);
+
+  const virtualizer = useVirtualizer({
+    count: files.length,
+    getScrollElement: () => parentRef.current,
+    estimateSize: () => ITEM_HEIGHT,
+    overscan: OVERSCAN,
+  });
+
+  return (
+    <div
+      ref={parentRef}
+      className="max-h-[calc(100vh-280px)] overflow-auto"
+    >
+      <div
+        style={{
+          height: `${virtualizer.getTotalSize()}px`,
+          width: '100%',
+          position: 'relative',
+        }}
+      >
+        {virtualizer.getVirtualItems().map((virtualRow) => {
+          const file = files[virtualRow.index];
+          return (
+            <div
+              key={file.id}
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                width: '100%',
+                height: `${virtualRow.size}px`,
+                transform: `translateY(${virtualRow.start}px)`,
+              }}
+            >
+              <FileListItem
+                file={file}
+                isSelected={selectedIds.has(file.id)}
+                showCheckbox={true}
+                onClick={(e) => onItemClick(e, file)}
+                onDoubleClick={() => onItemDoubleClick(file)}
+                onContextMenu={(e) => onItemContextMenu(e, file)}
+                onMoreClick={(e) => onItemMoreClick(e, file)}
+                onCheckboxChange={(checked) => onItemCheckboxChange(file.id, checked)}
+              />
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
