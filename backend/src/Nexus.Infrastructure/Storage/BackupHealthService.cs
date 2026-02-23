@@ -337,10 +337,14 @@ public class BackupHealthService : IBackupHealthService
             var plansWithFailures = new List<string>();
             var totalFailures = 0;
             
-            foreach (var plan in plans)
+            // 并行查询所有计划的历史记录，避免 N+1 串行查询
+            var historyTasks = plans.Select(plan => 
+                _backupRepository.GetHistoryByPlanAsync(plan.Id, cancellationToken));
+            var allHistories = await Task.WhenAll(historyTasks);
+            
+            for (var i = 0; i < plans.Count; i++)
             {
-                var history = await _backupRepository.GetHistoryByPlanAsync(plan.Id, cancellationToken);
-                var recentHistory = history
+                var recentHistory = allHistories[i]
                     .OrderByDescending(h => h.StartTime)
                     .Take(FailedTaskCheckCount)
                     .ToList();
@@ -349,7 +353,7 @@ public class BackupHealthService : IBackupHealthService
                 
                 if (failedCount > 0)
                 {
-                    plansWithFailures.Add($"{plan.Name} ({failedCount}/{recentHistory.Count} 失败)");
+                    plansWithFailures.Add($"{plans[i].Name} ({failedCount}/{recentHistory.Count} 失败)");
                     totalFailures += failedCount;
                 }
             }
