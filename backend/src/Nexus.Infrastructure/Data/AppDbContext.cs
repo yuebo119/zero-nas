@@ -131,6 +131,11 @@ public class AppDbContext : DbContext
     /// </summary>
     public DbSet<ComposeTemplate> ComposeTemplates => Set<ComposeTemplate>();
 
+    /// <summary>
+    /// Refresh Token 表
+    /// </summary>
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
     // ============================================
     // 相册相关表
     // ============================================
@@ -1055,6 +1060,31 @@ public class AppDbContext : DbContext
                 UpdatedAt = now
             }
         );
+
+        // 配置 RefreshToken 实体
+        modelBuilder.Entity<RefreshToken>(entity =>
+        {
+            entity.ToTable("RefreshTokens");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).HasMaxLength(36);
+            entity.Property(e => e.UserId).IsRequired().HasMaxLength(36);
+            entity.Property(e => e.TokenHash).IsRequired().HasMaxLength(128);
+            entity.Property(e => e.FamilyId).IsRequired().HasMaxLength(36);
+            entity.Property(e => e.ReplacedByTokenId).HasMaxLength(36);
+            entity.Property(e => e.DeviceInfo).HasMaxLength(500);
+            entity.Property(e => e.IpAddress).HasMaxLength(45);
+
+            // 索引
+            entity.HasIndex(e => e.TokenHash).IsUnique();
+            entity.HasIndex(e => e.UserId);
+            entity.HasIndex(e => e.FamilyId);
+            entity.HasIndex(e => e.ExpiresAt);
+
+            entity.HasOne(e => e.User)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
 
         // 配置 Album 实体
         modelBuilder.Entity<Album>(entity =>

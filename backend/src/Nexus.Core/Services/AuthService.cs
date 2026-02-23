@@ -22,6 +22,7 @@ namespace Nexus.Core.Services;
 public class AuthService : IAuthService
 {
     private readonly IUserRepository _userRepository;
+    private readonly IRefreshTokenRepository? _refreshTokenRepository;
     private readonly IPermissionService? _permissionService;
     private readonly IQuotaService? _quotaService;
     private readonly JwtSettings _jwtSettings;
@@ -44,11 +45,13 @@ public class AuthService : IAuthService
         IOptions<AuthSettings> authSettings,
         ILogger<AuthService> logger,
         IHttpContextAccessor httpContextAccessor,
+        IRefreshTokenRepository? refreshTokenRepository = null,
         IPermissionService? permissionService = null,
         IQuotaService? quotaService = null,
         IMetricsService? metricsService = null)
     {
         _userRepository = userRepository;
+        _refreshTokenRepository = refreshTokenRepository;
         _jwtSettings = jwtSettings.Value;
         _authSettings = authSettings.Value;
         _logger = logger;
@@ -135,10 +138,27 @@ public class AuthService : IAuthService
         // 生成 Token（包含权限位标志）
         var tokens = GenerateTokens(user, request.RememberMe, permissionBits);
 
-        // 保存 Refresh Token
-        user.RefreshToken = tokens.RefreshToken;
-        user.RefreshTokenExpiresAt = DateTime.UtcNow.AddDays(
+        var refreshTokenExpiry = DateTime.UtcNow.AddDays(
             request.RememberMe ? _jwtSettings.RefreshTokenExpirationDays * 2 : _jwtSettings.RefreshTokenExpirationDays);
+
+        // 保存 Refresh Token 到独立表
+        if (_refreshTokenRepository != null)
+        {
+            var httpContext = _httpContextAccessor.HttpContext;
+            await _refreshTokenRepository.CreateAsync(new Entities.RefreshToken
+            {
+                UserId = user.Id,
+                TokenHash = HashToken(tokens.RefreshToken),
+                FamilyId = Guid.NewGuid().ToString(),
+                ExpiresAt = refreshTokenExpiry,
+                DeviceInfo = httpContext?.Request.Headers.UserAgent.ToString(),
+                IpAddress = httpContext?.Connection.RemoteIpAddress?.ToString()
+            });
+        }
+
+        // 向后兼容：同时保存到 User 表（后续版本移除）
+        user.RefreshToken = tokens.RefreshToken;
+        user.RefreshTokenExpiresAt = refreshTokenExpiry;
         await _userRepository.UpdateAsync(user);
 
         // 创建包含权限信息的 UserDto
@@ -196,10 +216,26 @@ public class AuthService : IAuthService
 
         // 生成 Token
         var tokens = GenerateTokens(user, false);
+        var refreshTokenExpiry = DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenExpirationDays);
         user.RefreshToken = tokens.RefreshToken;
-        user.RefreshTokenExpiresAt = DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenExpirationDays);
+        user.RefreshTokenExpiresAt = refreshTokenExpiry;
 
         await _userRepository.CreateAsync(user);
+
+        // 保存 Refresh Token 到独立表
+        if (_refreshTokenRepository != null)
+        {
+            var httpContext = _httpContextAccessor.HttpContext;
+            await _refreshTokenRepository.CreateAsync(new Entities.RefreshToken
+            {
+                UserId = user.Id,
+                TokenHash = HashToken(tokens.RefreshToken),
+                FamilyId = Guid.NewGuid().ToString(),
+                ExpiresAt = refreshTokenExpiry,
+                DeviceInfo = httpContext?.Request.Headers.UserAgent.ToString(),
+                IpAddress = httpContext?.Connection.RemoteIpAddress?.ToString()
+            });
+        }
 
         _logger.LogInformation("用户注册成功: {Username}, Role: {Role}", request.Username, role);
 
@@ -236,34 +272,61 @@ public class AuthService : IAuthService
 
     /// <summary>
     /// 刷新 Token
+    /// 优先使用独立表（含重放检测），回退到 User 表
     /// </summary>
     public async Task<TokenResult> RefreshTokenAsync(string refreshToken)
     {
         _logger.LogDebug("尝试刷新 Token");
 
-        // 查找拥有此 Refresh Token 的用户
-        var user = await _userRepository.GetByRefreshTokenAsync(refreshToken);
-        if (user == null)
+        // 优先使用独立表
+        if (_refreshTokenRepository != null)
         {
-            _logger.LogWarning("刷新 Token 失败: Token 无效");
+            return await RefreshTokenViaTableAsync(refreshToken);
+        }
+
+        // 回退：使用 User 表（向后兼容）
+        return await RefreshTokenViaUserAsync(refreshToken);
+    }
+
+    /// <summary>
+    /// 通过独立表刷新 Token（含重放检测）
+    /// </summary>
+    private async Task<TokenResult> RefreshTokenViaTableAsync(string refreshToken)
+    {
+        var tokenHash = HashToken(refreshToken);
+        var storedToken = await _refreshTokenRepository!.GetByTokenHashAsync(tokenHash);
+
+        if (storedToken == null)
+        {
+            _logger.LogWarning("刷新 Token 失败: Token 不存在（独立表）");
             throw new TokenExpiredException("Refresh Token 无效");
         }
 
-        // 检查 Refresh Token 是否过期
-        if (user.RefreshTokenExpiresAt < DateTime.UtcNow)
+        // 重放检测：如果 Token 已被撤销，说明可能被盗用，撤销整个家族
+        if (storedToken.RevokedAt != null)
         {
-            _logger.LogWarning("刷新 Token 失败: Token 已过期 - {Username}", user.Username);
+            _logger.LogWarning("检测到 Token 重放攻击! FamilyId={FamilyId}, UserId={UserId}",
+                storedToken.FamilyId, storedToken.UserId);
+            await _refreshTokenRepository.RevokeTokenFamilyAsync(storedToken.FamilyId);
+            throw new TokenExpiredException("检测到异常登录，已撤销所有会话，请重新登录");
+        }
+
+        // 检查是否过期
+        if (!storedToken.IsActive)
+        {
+            _logger.LogWarning("刷新 Token 失败: Token 已过期");
             throw new TokenExpiredException("Refresh Token 已过期，请重新登录");
         }
 
-        // 检查账号状态
-        if (!user.IsActive || user.IsLockedOut)
+        // 获取用户
+        var user = storedToken.User ?? await _userRepository.GetByIdAsync(storedToken.UserId);
+        if (user == null || !user.IsActive || user.IsLockedOut)
         {
-            _logger.LogWarning("刷新 Token 失败: 账号状态异常 - {Username}", user.Username);
+            _logger.LogWarning("刷新 Token 失败: 用户不存在或账号异常");
             throw new AccountLockedException("账号状态异常，请重新登录");
         }
 
-        // 刷新时重新获取权限（保证最终一致性）
+        // 刷新时重新获取权限
         long? permissionBits = null;
         if (_permissionService != null)
         {
@@ -278,17 +341,81 @@ public class AuthService : IAuthService
             }
         }
 
-        // 生成新的 Token（包含最新权限位）
+        // 生成新 Token
         var tokens = GenerateTokens(user, false, permissionBits);
+        var newExpiry = DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenExpirationDays);
 
-        // 更新 Refresh Token（Token 轮换策略）
+        // 撤销旧 Token，创建新 Token（同一家族）
+        var newTokenEntity = new Entities.RefreshToken
+        {
+            UserId = user.Id,
+            TokenHash = HashToken(tokens.RefreshToken),
+            FamilyId = storedToken.FamilyId, // 同一家族
+            ExpiresAt = newExpiry,
+            DeviceInfo = _httpContextAccessor.HttpContext?.Request.Headers.UserAgent.ToString(),
+            IpAddress = _httpContextAccessor.HttpContext?.Connection.RemoteIpAddress?.ToString()
+        };
+
+        storedToken.RevokedAt = DateTime.UtcNow;
+        storedToken.ReplacedByTokenId = newTokenEntity.Id;
+        await _refreshTokenRepository.UpdateAsync(storedToken);
+        await _refreshTokenRepository.CreateAsync(newTokenEntity);
+
+        // 向后兼容：同步 User 表
+        user.RefreshToken = tokens.RefreshToken;
+        user.RefreshTokenExpiresAt = newExpiry;
+        user.UpdatedAt = DateTime.UtcNow;
+        await _userRepository.UpdateAsync(user);
+
+        _logger.LogInformation("Token 刷新成功（独立表）: {Username}", user.Username);
+        return tokens;
+    }
+
+    /// <summary>
+    /// 通过 User 表刷新 Token（向后兼容）
+    /// </summary>
+    private async Task<TokenResult> RefreshTokenViaUserAsync(string refreshToken)
+    {
+        var user = await _userRepository.GetByRefreshTokenAsync(refreshToken);
+        if (user == null)
+        {
+            _logger.LogWarning("刷新 Token 失败: Token 无效");
+            throw new TokenExpiredException("Refresh Token 无效");
+        }
+
+        if (user.RefreshTokenExpiresAt < DateTime.UtcNow)
+        {
+            _logger.LogWarning("刷新 Token 失败: Token 已过期 - {Username}", user.Username);
+            throw new TokenExpiredException("Refresh Token 已过期，请重新登录");
+        }
+
+        if (!user.IsActive || user.IsLockedOut)
+        {
+            _logger.LogWarning("刷新 Token 失败: 账号状态异常 - {Username}", user.Username);
+            throw new AccountLockedException("账号状态异常，请重新登录");
+        }
+
+        long? permissionBits = null;
+        if (_permissionService != null)
+        {
+            try
+            {
+                var featurePermissions = await _permissionService.GetUserFeaturePermissionsAsync(user.Id);
+                permissionBits = (long)featurePermissions;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "刷新 Token 时获取权限失败: {UserId}", user.Id);
+            }
+        }
+
+        var tokens = GenerateTokens(user, false, permissionBits);
         user.RefreshToken = tokens.RefreshToken;
         user.RefreshTokenExpiresAt = DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenExpirationDays);
         user.UpdatedAt = DateTime.UtcNow;
         await _userRepository.UpdateAsync(user);
 
         _logger.LogInformation("Token 刷新成功: {Username}", user.Username);
-
         return tokens;
     }
 
@@ -299,10 +426,15 @@ public class AuthService : IAuthService
     {
         _logger.LogInformation("用户登出: {UserId}", userId);
 
+        // 撤销独立表中该用户的所有 Token
+        if (_refreshTokenRepository != null)
+        {
+            await _refreshTokenRepository.RevokeAllUserTokensAsync(userId);
+        }
+
         var user = await _userRepository.GetByIdAsync(userId);
         if (user != null)
         {
-            // 清除 Refresh Token
             user.RefreshToken = null;
             user.RefreshTokenExpiresAt = null;
             user.UpdatedAt = DateTime.UtcNow;

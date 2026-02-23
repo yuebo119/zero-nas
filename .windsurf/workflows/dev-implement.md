@@ -1,6 +1,6 @@
 ---
 description: 全栈开发角色 — 编码实现
-version: 1.1.0
+version: 2.0.0
 ---
 
 # 全栈开发角色工作流
@@ -11,7 +11,7 @@ version: 1.1.0
 
 - PM 用户故事：`docs/stories/phase-{N}-{module}.md`
 - PM HTML 原型图：`docs/prototypes/phase-{N}-{module}/`（如有，作为 UI 实现的唯一基准）
-- 架构师定稿的 DTO 和 API 契约
+- 架构师定稿的 DTO、API 契约、安全架构、级联删除策略
 - 已有代码（参考已实现的模块）
 - `forge/data/checklists.json`（结构化检查清单）
 - 历史教训中的「开发者注意事项」（由 `go.md` 统一前置读取）
@@ -21,31 +21,66 @@ version: 1.1.0
 ### 后端开发（先做）
 
 1. **创建/更新实体** — `Models/Entities/`
+   - 实现架构师定义的级联删除策略
+   - 计数器字段递减使用 `Math.Max(0, count - 1)`
 2. **创建 DTO** — `Models/Dtos/`
+   - 高频 DTO 使用共享方法构造，避免重复映射代码
 3. **实现 Service** — `Services/`
    - ✅ 对照 `checklists.json` 中 `backend` 条目逐项检查
+   - 删除操作必须实现级联清理（子评论、通知、收藏、点赞）
+   - 自操作防护（关注/点赞/收藏检查是否操作自己）
+   - 避免 foreach 内 await DB 查询（N+1），改用批量查询
 4. **实现 Endpoint** — `Endpoints/`
+   - 按架构师标注的 `[Public]` / `[Authorize]` 配置认证
 5. **注册 DI** — `Program.cs`
-6. **第三方包兼容性** — 安装新包后立即 `dotnet build` 验证 API 是否存在，查看包 changelog 确认 breaking changes
-7. **构建验证** — 确认 `dotnet build` 零错误
+6. **错误处理** — 实现架构师定义的异常分层策略
+   - 统一异常过滤器（IEndpointFilter 或 GlobalExceptionHandler）
+   - 业务异常返回 400 + 明确错误信息，系统异常返回 500 + 通用提示
+7. **第三方包兼容性** — 安装新包后立即 `dotnet build` 验证，查看 changelog 确认 breaking changes
+8. **构建验证** — 确认 `dotnet build` 零错误
 
 ### 前端开发（后做）
 
-7. **定义类型** — 与后端 DTO 逐字段对照
-8. **创建 Hook** — TanStack Query 封装
-9. **创建组件和页面** — 如有 HTML 原型图，必须按原型图 1:1 还原布局、样式、交互状态
-   - ✅ 对照 `checklists.json` 中 `frontend` 条目逐项检查
-10. **对接 API**
+9. **定义类型** — 与后端 DTO 逐字段对照
+   - 枚举值使用常量，不硬编码数字
+   - nullable 字段明确标注 `T | undefined`
+10. **创建 Hook** — TanStack Query 封装
+    - Toast 通知在 hook 层统一处理，页面不重复
+    - GET 请求配置重试策略（如架构师有定义）
+11. **创建组件和页面** — 如有 HTML 原型图，按原型图 1:1 还原
+    - ✅ 对照 `checklists.json` 中 `frontend` 条目逐项检查
+    - 每个颜色类加 `dark:` 变体（暗色模式全覆盖）
+    - 数字使用 `formatCount()`，时间使用 `formatRelativeTime()` / `formatDate()`
+    - 列表页使用 Skeleton loading，操作按钮使用 Spinner
+    - 空状态必须有友好提示
+12. **错误处理** — ErrorBoundary 组件 + API 错误 Toast
+13. **对接 API**
 
-### 开发完成后
+### 测试
 
-11. **运行快速扫描**：
+14. **后端测试** — Service 层核心方法必须有单元测试
+    - 正常路径 + 边界条件 + 异常路径
+    - 删除操作测试级联清理
+15. **前端测试** — 核心 Hook 和工具函数必须有测试
+    - formatCount / formatRelativeTime 等工具函数
+    - 复杂 Hook 的状态变化
+
+### 开发完成前自测
+
+16. **自测清单**（提交给 UI 审查前逐项确认）：
+    - [ ] 后端 API 全部可调用（Scalar/Postman 验证）
+    - [ ] 前端页面全部可访问（无 console error）
+    - [ ] 暗色模式切换无白块/不可读
+    - [ ] 空数据状态显示正常
+    - [ ] 表单提交 → 列表刷新 → 数据一致
+    - [ ] 删除操作后相关计数器同步减少
+
+17. **运行快速扫描**：
 
 // turbo
 ```powershell
 pwsh forge/scripts/gate.ps1 -ScanOnly
 ```
-
 
 ## 编码规范
 
@@ -56,20 +91,25 @@ pwsh forge/scripts/gate.ps1 -ScanOnly
 - 每模块一个 `{Module}Endpoints.cs`
 - cursor-based 分页
 - SqlSugarCore 链式查询
+- null 条件运算符替代 null-forgiving (`!`)
+- 同步方法中不调用异步操作
 
 ### 前端
 
 - 页面文件不超过 300 行，超出则拆分子组件
-- Toast 在 hook 层统一处理，页面不重复
-- 桩文件（placeholder）必须至少导出一个符号，空文件会导致 TS2306 模块错误
-- `import type` 仅用于纯类型导入；运行时使用的枚举/对象/常量必须用 `import`
+- 桩文件必须至少导出一个符号（避免 TS2306）
+- `import type` 仅用于纯类型导入；运行时枚举/对象/常量用 `import`
 - `Record<EnumType, T>` 必须覆盖所有枚举成员，新增枚举值后全量搜索 Record 定义
+- 使用 `router.push()` 而非 `window.history.back()`
+- 不重复实现已有 Hook（如 debounce）
 
 ## 完成标志
 
 - [ ] 后端 API 可调用
 - [ ] 前端页面可访问
 - [ ] 如有原型图，已逐页对比确认与原型一致
+- [ ] 后端核心 Service 有单元测试
+- [ ] 自测清单全部通过
 - [ ] 快速扫描无 ❌
 
 ## ▶ 自动流转
@@ -82,6 +122,17 @@ pwsh forge/scripts/gate.ps1 -ScanOnly
 
 
 > 自动合并说明：以下为保留的本地补充章节（与中央无同名章节，冲突策略为中央优先）。
+
+### 开发完成后
+
+11. **运行快速扫描**：
+
+// turbo
+```powershell
+pwsh forge/scripts/gate.ps1 -ScanOnly
+```
+
+
 
 ### 0. 读取历史教训
 

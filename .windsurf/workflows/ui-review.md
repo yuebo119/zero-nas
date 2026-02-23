@@ -1,11 +1,11 @@
 ---
 description: UI 审查员角色 — 视觉一致性与体验检查
-version: 1.0.0
+version: 2.0.0
 ---
 
 # UI 审查员工作流
 
-你现在是 **项目的 UI 审查员**。检查前端页面的视觉一致性、暗色模式、响应式布局和格式规范。
+你现在是 **项目的 UI 审查员**。检查前端页面的视觉一致性、暗色模式、响应式布局、可访问性和交互体验。
 
 ## 输入
 
@@ -26,6 +26,7 @@ pwsh forge/scripts/scan-ui.ps1
 ### 2. 原型图对比检查（如有原型图）
 
 逐页对比 `docs/prototypes/phase-{N}-{module}/` 中的原型与实际实现：
+
 - 布局结构是否一致
 - 交互状态是否完整（Hover、Loading、空状态、错误状态）
 - 响应式断点是否覆盖
@@ -35,27 +36,56 @@ pwsh forge/scripts/scan-ui.ps1
 ### 3. 暗色模式全量检查
 
 逐文件检查当前 Phase 涉及的页面：
+
 - 所有 `bg-xxx-100/200` 是否有 `dark:` 变体
 - 所有 `text-xxx-700` 是否有 `dark:text-xxx-300`
-- 表单、按钮、卡片、Badge、弹窗
+- 表单输入框、按钮、卡片、Badge、弹窗、Dropdown、Tooltip
+- 边框 `border-xxx` 是否有 `dark:border-xxx` 变体
 
 ### 4. 格式一致性检查
 
 - 数字是否使用 `formatCount()`
 - 时间是否使用 `formatRelativeTime()` / `formatDate()`
-- 列表页是否使用 Skeleton loading
-- 空状态是否有友好提示
+- 列表页是否使用 Skeleton loading（不是 Spinner）
+- 操作按钮是否使用 Spinner loading
+- 空状态是否有友好提示（图标 + 文案 + 操作引导）
+- 错误状态是否有重试入口
 
-### 5. 导航入口检查
+### 5. 表单 UX 检查
 
-- 新功能在 Sidebar 有入口
+- **autofocus** — 页面/弹窗打开后第一个输入框是否自动获焦
+- **Tab 顺序** — 键盘 Tab 是否按逻辑顺序切换焦点
+- **验证时机** — 表单验证在 blur 或 submit 时触发（不是每次 keyup）
+- **错误提示位置** — 字段级错误在字段下方，表单级错误在顶部
+- **提交反馈** — 提交按钮在请求中显示 loading，禁止重复提交
+- **成功反馈** — 操作成功后有 Toast 提示 + 合理的页面跳转或列表刷新
+
+### 6. 可访问性基础检查
+
+- **图标按钮** — 纯图标按钮是否有 `aria-label`
+- **图片** — `img` 标签是否有 `alt` 属性
+- **颜色对比度** — 文字与背景的对比度是否足够（尤其暗色模式）
+- **键盘操作** — 核心功能是否可用键盘完成（不依赖鼠标 hover）
+- **焦点可见** — focus 状态是否有可见的视觉指示
+
+### 7. 导航与入口检查
+
+- 新功能在 Sidebar/导航有入口
 - 相关页面之间有交叉链接
+- 面包屑/返回按钮路径正确
+- 404 页面是否有引导返回
 
-### 6. 记录发现的问题
+### 8. 性能感知检查
+
+- **图片** — 大图是否使用 `next/image` 或懒加载
+- **长列表** — 超过 50 条的列表是否有分页或虚拟滚动
+- **首屏** — 页面首次加载是否有明显卡顿（超大 bundle、未拆分路由）
+
+### 9. 记录发现的问题
 
 按 `go.md` 步骤 4a 的格式，将问题追加到 `forge/data/reviews.local.jsonl`（`role` 填 `ui-reviewer`，`type` 填 `ui-consistency`）。
 
-### 7. 输出 UI 审查报告
+### 10. 输出 UI 审查报告
 
 产出文件：`docs/reviews/phase-{N}-ui-review.md`
 
@@ -65,8 +95,10 @@ pwsh forge/scripts/scan-ui.ps1
 - [ ] 如有原型图，已逐页对比确认
 - [ ] 暗色模式已逐页检查
 - [ ] 格式一致性已检查
+- [ ] 表单 UX 已检查
+- [ ] 可访问性基础已检查
 - [ ] 导航入口已检查
-- [ ] 问题已记录到 `reviews.local.jsonl` 和中央 `reviews.jsonl`
+- [ ] 问题已记录到 `reviews.local.jsonl`
 - [ ] 审查报告已保存
 
 ## ▶ 自动流转
@@ -78,6 +110,22 @@ pwsh forge/scripts/scan-ui.ps1
 
 
 > 自动合并说明：以下为保留的本地补充章节（与中央无同名章节，冲突策略为中央优先）。
+
+### 5. 导航入口检查
+
+- 新功能在 Sidebar 有入口
+- 相关页面之间有交叉链接
+
+
+### 6. 记录发现的问题
+
+按 `go.md` 步骤 4a 的格式，将问题追加到 `forge/data/reviews.local.jsonl`（`role` 填 `ui-reviewer`，`type` 填 `ui-consistency`）。
+
+
+### 7. 输出 UI 审查报告
+
+产出文件：`docs/reviews/phase-{N}-ui-review.md`
+
 
 ### 0. 读取历史教训
 
