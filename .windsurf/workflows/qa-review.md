@@ -241,11 +241,13 @@ npx playwright test tests/e2e/ --reporter=html
 
 
 
+
 ### Part D: 用户旅程验证
 
 9. **端到端旅程** — 注册 → 首次互动全流程
 10. **通知验证** — 关注/点赞/评论是否触发通知
 11. **错误恢复** — API 超时/失败时前端是否有合理提示和重试入口、网络断开恢复后状态是否正确
+
 
 
 
@@ -258,12 +260,14 @@ npx playwright test tests/e2e/ --reporter=html
 
 
 
+
 ### Part E: 契约验证
 
 8. **前后端类型对比**
 9. **枚举值映射一致性**
 10. **API 路径匹配**
 11. **TypeScript 编译门禁** — `npx tsc --noEmit` 零错误（重点检查 nullable 传播、import type 误用、Record 枚举覆盖）
+
 
 
 
@@ -277,6 +281,7 @@ npx playwright test tests/e2e/ --reporter=html
 
 
 
+
 ### Part D3: 压力测试
 
 13. **快速点击** — 连续快速点击提交按钮，是否防重复提交
@@ -286,11 +291,13 @@ npx playwright test tests/e2e/ --reporter=html
 
 
 
+
 ### Part F: 记录审查发现
 
 按 `go.md` 步骤 4a 的格式，将问题追加到 `forge/data/reviews.local.jsonl`（`role` 填 `qa`）。
 
 Bug 类型：`data-consistency` | `input-validation` | `contract-mismatch` | `ui-consistency` | `feature-missing` | `journey-broken` | `code-quality` | `security` | `performance`
+
 
 
 
