@@ -54,8 +54,6 @@
     <!-- Hangfire 核心（用于健康检查访问 JobStorage） -->
     <PackageReference Include="Hangfire.Core" Version="1.8.22" />
     
-    <!-- 健康检查抽象（IHealthCheck 接口） -->
-    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions" Version="10.0.2" />
     
     <!-- OpenTelemetry 核心（BaseProcessor<Activity> 用于慢请求标记处理器） -->
     <PackageReference Include="OpenTelemetry" Version="1.15.0" />

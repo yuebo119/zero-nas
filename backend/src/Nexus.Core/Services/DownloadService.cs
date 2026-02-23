@@ -336,14 +336,15 @@ public class DownloadService : IDownloadService
             using (var scope = _scopeFactory.CreateScope())
             {
                 var repo = scope.ServiceProvider.GetRequiredService<IDownloadRepository>();
-                task = await repo.GetByIdAsync(taskId);
+                var fetchedTask = await repo.GetByIdAsync(taskId);
                 
-                if (task == null)
+                if (fetchedTask == null)
                 {
                     _logger.LogWarning("下载任务不存在: {TaskId}", taskId);
                     return;
                 }
                 
+                task = fetchedTask;
                 task.Status = DownloadStatus.Downloading;
                 task.UpdatedAt = DateTime.UtcNow;
                 await repo.UpdateAsync(task);
@@ -359,12 +360,12 @@ public class DownloadService : IDownloadService
                 // BT/磁力链接需要额外的库支持
                 using var scope = _scopeFactory.CreateScope();
                 var repo = scope.ServiceProvider.GetRequiredService<IDownloadRepository>();
-                task = await repo.GetByIdAsync(taskId);
-                if (task != null)
+                var btTask = await repo.GetByIdAsync(taskId);
+                if (btTask != null)
                 {
-                    task.Status = DownloadStatus.Failed;
-                    task.ErrorMessage = "暂不支持 BT/磁力链接下载";
-                    await repo.UpdateAsync(task);
+                    btTask.Status = DownloadStatus.Failed;
+                    btTask.ErrorMessage = "暂不支持 BT/磁力链接下载";
+                    await repo.UpdateAsync(btTask);
                 }
             }
         }

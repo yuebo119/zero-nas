@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
 using Nexus.API.Hubs;
+using Nexus.Core.Interfaces;
 using System.Diagnostics;
 
 namespace Nexus.Tests.Unit.Hubs;
