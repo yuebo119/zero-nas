@@ -101,6 +101,20 @@ public class ComposeEndpointsTests
         return (result as IStatusCodeHttpResult)?.StatusCode;
     }
 
+    /// <summary>
+    /// 从 Ok&lt;ApiResponse&lt;object&gt;&gt; 中提取并反序列化 Data 为指定类型
+    /// </summary>
+    private static T? GetResponseData<T>(IResult result) where T : class
+    {
+        var okResult = result as Ok<ApiResponse<object>>;
+        if (okResult?.Value?.Data == null) return null;
+        var json = System.Text.Json.JsonSerializer.Serialize(okResult.Value.Data);
+        return System.Text.Json.JsonSerializer.Deserialize<T>(json, new System.Text.Json.JsonSerializerOptions 
+        { 
+            PropertyNameCaseInsensitive = true 
+        });
+    }
+
     // ============================================
     // 项目 CRUD 端点测试
     // ============================================
