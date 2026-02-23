@@ -1,6 +1,7 @@
 using Nexus.API.Hubs;
 using Nexus.API.Services;
 using Nexus.Core.Interfaces;
+using CurrentUserService = Nexus.API.Services.CurrentUserService;
 using Nexus.Core.Services;
 using Nexus.Infrastructure.AI;
 using Nexus.Infrastructure.Data;
@@ -18,6 +19,9 @@ public static class CoreServiceExtensions
     /// </summary>
     public static IServiceCollection AddNexusCoreServices(this IServiceCollection services)
     {
+        // 当前用户服务（从 HttpContext Claims 提取用户信息）
+        services.AddScoped<ICurrentUserService, CurrentUserService>();
+
         // 认证服务
         services.AddScoped<IAuthService, AuthService>();
 
