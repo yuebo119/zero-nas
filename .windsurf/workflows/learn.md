@@ -143,6 +143,7 @@ patterns.json `needs_review` 条目 + 修改的 workflows + lessons.md 更新 + 
 
 
 
+
 ## 前置：读取配置
 
 读取 `forge/data/config.json` 获取中央路径（`centralforge`），读取 `forge/data/state.json` 获取项目名和 Phase 信息。
@@ -158,9 +159,11 @@ patterns.json `needs_review` 条目 + 修改的 workflows + lessons.md 更新 + 
 
 
 
+
 ## Part A: 本项目全量扫描与知识提取
 
 **目标：** 扫描项目中所有有价值的文件，提取可复用的知识和改进点。
+
 
 
 
@@ -212,6 +215,7 @@ patterns.json `needs_review` 条目 + 修改的 workflows + lessons.md 更新 + 
 
 
 
+
 ### 2. 知识提取与分类
 
 从所有采集的数据中提取以下类别的知识：
@@ -243,6 +247,7 @@ patterns.json `needs_review` 条目 + 修改的 workflows + lessons.md 更新 + 
 
 
 
+
 ### 3. 本项目关键发现与改进建议
 
 综合所有知识，输出具体的改进建议：
@@ -259,11 +264,13 @@ patterns.json `needs_review` 条目 + 修改的 workflows + lessons.md 更新 + 
 
 
 
+
 ### 4. 生成本项目回顾报告
 
 产出文件：`docs/reviews/retro-{project}.md`
 
 包含：项目概况、全量数据统计、知识提取结果、每个类别的具体改进建议。
+
 
 
 
@@ -288,9 +295,11 @@ patterns.json `needs_review` 条目 + 修改的 workflows + lessons.md 更新 + 
 
 
 
+
 ## Part B: 融合更新中央知识库
 
 **目标：** 将 Part A 提取的知识去重融合到中央，确保中央是最新最全的知识库。
+
 
 
 
@@ -314,6 +323,7 @@ patterns.json `needs_review` 条目 + 修改的 workflows + lessons.md 更新 + 
 
 
 
+
 ### 8. 更新中央检查清单
 
 读取中央 `{centralforge}/data/checklists.json`：
@@ -322,6 +332,7 @@ patterns.json `needs_review` 条目 + 修改的 workflows + lessons.md 更新 + 
 - **优化已有检查项** — 描述不清或 `verify` 类型需调整的，直接优化
 - **清理无效检查项** — 在 ≥3 个项目中从未触发 → `"status": "dormant"`
 - **去重** — 按 `id` 去重，语义相同的合并为一条
+
 
 
 
@@ -348,6 +359,7 @@ patterns.json `needs_review` 条目 + 修改的 workflows + lessons.md 更新 + 
 基于更新后的 `lessons.jsonl`，按角色分节重新生成 `{centralforge}/workflows/lessons.md`。
 
 **⚠️ 不要直接编辑 `lessons.md`。** 所有变更必须先写入 `.jsonl`，再重生成 `.md`，确保两者始终一致。
+
 
 
 
@@ -387,6 +399,7 @@ patterns.json `needs_review` 条目 + 修改的 workflows + lessons.md 更新 + 
 
 
 
+
 ### 11. 生成中央回顾报告
 
 产出文件：`docs/reports/retro-{project}.md`
@@ -396,6 +409,7 @@ patterns.json `needs_review` 条目 + 修改的 workflows + lessons.md 更新 + 
 - bug-patterns 变更（新增/修改/删除）
 - workflows 变更（每个文件的具体修改点）
 - scripts 变更（如有）
+
 
 
 
@@ -424,9 +438,11 @@ patterns.json `needs_review` 条目 + 修改的 workflows + lessons.md 更新 + 
 
 
 
+
 ## Part C: 同步中央最新数据到本地
 
 **目标：** 中央更新完成后，将最新数据同步回当前项目，确保本地始终是最新的。
+
 
 
 
@@ -451,6 +467,7 @@ pwsh forge/scripts/gen-rules.ps1
 
 
 
+
 ### 13. 同步中央最新文件到本地
 
 将中央更新后的 workflows、scripts 与 `.windsurfrules` 同步回本项目。workflow 同步时需先分析差异并执行合并，若同名章节冲突则以中央为准：
@@ -459,6 +476,7 @@ pwsh forge/scripts/gen-rules.ps1
 ```powershell
 pwsh forge/scripts/sync.ps1 -SyncBack
 ```
+
 
 
 
@@ -483,6 +501,7 @@ pwsh forge/scripts/sync.ps1 -Verify
 
 
 
+
 ### Part C 检查点
 
 - [ ] .windsurfrules 已重生成
@@ -490,6 +509,7 @@ pwsh forge/scripts/sync.ps1 -Verify
 - [ ] sync -Verify 通过
 
 ---
+
 
 
 
@@ -521,6 +541,7 @@ pwsh forge/scripts/sync.ps1 -Verify
 
 
 
+
 ### 17. lessons 跨项目合并
 
 扫描中央 `lessons.jsonl`，执行跨项目维护（步骤 9 已完成本项目的新增/更新，此步骤处理跨项目累积的清理）：
@@ -529,6 +550,7 @@ pwsh forge/scripts/sync.ps1 -Verify
 - **过期清理**：`occurrences = 1` 且超过 6 个项目未再触发 → 标记 `"status": "dormant"`
 
 **⚠️ 不重生成 `lessons.md`。** 步骤 9b 已完成重生成，此步骤仅操作 `.jsonl` 元数据字段，不影响 `.md` 内容。如确实修改了教训正文，则重新执行 9b。
+
 
 
 
@@ -552,6 +574,7 @@ pwsh forge/scripts/sync.ps1 -Verify
 
 
 
+
 ### Part D 检查点
 
 - [ ] reviews 压缩完成（重复合并 + 过期归档）
@@ -560,6 +583,7 @@ pwsh forge/scripts/sync.ps1 -Verify
 - [ ] 归档文件已创建/更新
 
 ---
+
 
 
 
