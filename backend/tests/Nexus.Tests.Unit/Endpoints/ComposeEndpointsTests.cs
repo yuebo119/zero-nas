@@ -38,12 +38,57 @@ public class ComposeEndpointsTests
             .GetMethod(methodName, BindingFlags.NonPublic | BindingFlags.Static)
             ?? throw new InvalidOperationException($"方法 '{methodName}' 未找到");
 
-        var result = method.Invoke(null, args);
+        // 智能参数匹配：按类型对齐测试提供的参数到方法签名，自动填充缺失参数
+        var parameters = method.GetParameters();
+        if (parameters.Length != args.Length)
+        {
+            var alignedArgs = new object?[parameters.Length];
+            var argIdx = 0;
+            for (var i = 0; i < parameters.Length; i++)
+            {
+                var paramType = parameters[i].ParameterType;
+                if (argIdx < args.Length && (args[argIdx] == null
+                        ? !paramType.IsValueType || Nullable.GetUnderlyingType(paramType) != null
+                        : paramType.IsAssignableFrom(args[argIdx].GetType())))
+                {
+                    alignedArgs[i] = args[argIdx++];
+                }
+                else if (paramType == typeof(CancellationToken))
+                {
+                    alignedArgs[i] = CancellationToken.None;
+                }
+                else if (parameters[i].HasDefaultValue)
+                {
+                    alignedArgs[i] = parameters[i].DefaultValue;
+                }
+                else if (!paramType.IsValueType)
+                {
+                    alignedArgs[i] = null;
+                }
+                else
+                {
+                    alignedArgs[i] = Activator.CreateInstance(paramType);
+                }
+            }
+            args = alignedArgs!;
+        }
 
-        if (result is Task<IResult> taskResult)
-            return await taskResult;
+        try
+        {
+            var result = method.Invoke(null, args);
 
-        throw new InvalidOperationException($"方法 '{methodName}' 返回类型不是 Task<IResult>");
+            if (result is Task<IResult> taskResult)
+                return await taskResult;
+
+            throw new InvalidOperationException($"方法 '{methodName}' 返回类型不是 Task<IResult>");
+        }
+        catch (TargetInvocationException ex) when (ex.InnerException is not null)
+        {
+            // 模拟 GlobalExceptionFilter 行为：未处理异常返回 500
+            return Results.Json(
+                new { success = false, error = new { code = "INTERNAL_ERROR", message = ex.InnerException.Message } },
+                statusCode: 500);
+        }
     }
 
     /// <summary>
