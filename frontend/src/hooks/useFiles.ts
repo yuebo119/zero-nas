@@ -80,7 +80,7 @@ export function useFiles(params: GetFilesParams = {}) {
   // 获取文件列表
   const filesQuery = useQuery({
     queryKey: QUERY_KEYS.files(params),
-    queryFn: async (): Promise<FileListResponse> => {
+    queryFn: async ({ signal }): Promise<FileListResponse> => {
       setLoading(true);
       try {
         // 构建查询参数
@@ -95,6 +95,7 @@ export function useFiles(params: GetFilesParams = {}) {
 
         const response = await api.get<{ data: FileListResponse }>('/files', {
           params: queryParams,
+          signal, // 传播 AbortSignal，切换文件夹时自动取消旧请求
         });
         const data = response.data.data;
 
