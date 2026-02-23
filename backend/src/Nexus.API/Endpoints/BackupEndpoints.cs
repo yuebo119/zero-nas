@@ -135,7 +135,7 @@ public static class BackupEndpoints
         CancellationToken cancellationToken)
     {
         var plans = await backupService.GetPlansAsync(cancellationToken);
-        return Results.Ok(new ApiResponse<List<BackupPlanDto>> { Data = plans });
+        return Results.Ok(ApiResponse<List<BackupPlanDto>>.Ok(plans));
     }
 
     private static async Task<IResult> GetPlanById(
@@ -145,9 +145,9 @@ public static class BackupEndpoints
     {
         var plan = await backupService.GetPlanByIdAsync(id, cancellationToken);
         if (plan == null)
-            return Results.NotFound(new ApiResponse<object> { Success = false, Message = "备份计划不存在" });
+            return Results.NotFound(ApiResponse<object>.Fail("BACKUP_PLAN_NOT_FOUND", "备份计划不存在"));
         
-        return Results.Ok(new ApiResponse<BackupPlanDto> { Data = plan });
+        return Results.Ok(ApiResponse<BackupPlanDto>.Ok(plan));
     }
 
     private static async Task<IResult> CreatePlan(
@@ -158,7 +158,7 @@ public static class BackupEndpoints
     {
         var userId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
         var plan = await backupService.CreatePlanAsync(request, userId, cancellationToken);
-        return Results.Created($"/api/v1/backup/plans/{plan.Id}", new ApiResponse<BackupPlanDto> { Data = plan });
+        return Results.Created($"/api/v1/backup/plans/{plan.Id}", ApiResponse<BackupPlanDto>.Ok(plan, "备份计划创建成功"));
     }
 
     private static async Task<IResult> UpdatePlan(
@@ -170,11 +170,11 @@ public static class BackupEndpoints
         try
         {
             var plan = await backupService.UpdatePlanAsync(id, request, cancellationToken);
-            return Results.Ok(new ApiResponse<BackupPlanDto> { Data = plan });
+            return Results.Ok(ApiResponse<BackupPlanDto>.Ok(plan));
         }
         catch (InvalidOperationException ex)
         {
-            return Results.NotFound(new ApiResponse<object> { Success = false, Message = ex.Message });
+            return Results.NotFound(ApiResponse<object>.Fail("BACKUP_PLAN_NOT_FOUND", ex.Message));
         }
     }
 
@@ -184,7 +184,7 @@ public static class BackupEndpoints
         CancellationToken cancellationToken)
     {
         await backupService.DeletePlanAsync(id, cancellationToken);
-        return Results.Ok(new ApiResponse<object> { Message = "备份计划已删除" });
+        return Results.Ok(ApiResponse<object>.Ok(null!, "备份计划已删除"));
     }
 
     private static async Task<IResult> TogglePlan(
@@ -196,11 +196,11 @@ public static class BackupEndpoints
         try
         {
             var plan = await backupService.TogglePlanAsync(id, enabled, cancellationToken);
-            return Results.Ok(new ApiResponse<BackupPlanDto> { Data = plan });
+            return Results.Ok(ApiResponse<BackupPlanDto>.Ok(plan));
         }
         catch (InvalidOperationException ex)
         {
-            return Results.NotFound(new ApiResponse<object> { Success = false, Message = ex.Message });
+            return Results.NotFound(ApiResponse<object>.Fail("BACKUP_PLAN_NOT_FOUND", ex.Message));
         }
     }
 
@@ -212,11 +212,11 @@ public static class BackupEndpoints
         try
         {
             var history = await backupService.RunBackupAsync(id, cancellationToken);
-            return Results.Ok(new ApiResponse<BackupHistoryDto> { Data = history });
+            return Results.Ok(ApiResponse<BackupHistoryDto>.Ok(history));
         }
         catch (InvalidOperationException ex)
         {
-            return Results.NotFound(new ApiResponse<object> { Success = false, Message = ex.Message });
+            return Results.NotFound(ApiResponse<object>.Fail("BACKUP_RUN_FAILED", ex.Message));
         }
     }
 
@@ -230,7 +230,7 @@ public static class BackupEndpoints
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
         var history = await backupService.GetHistoryAsync(planId, page, pageSize, cancellationToken);
-        return Results.Ok(new ApiResponse<List<BackupHistoryDto>> { Data = history });
+        return Results.Ok(ApiResponse<List<BackupHistoryDto>>.Ok(history));
     }
 
     private static async Task<IResult> GetHistoryById(
@@ -240,9 +240,9 @@ public static class BackupEndpoints
     {
         var history = await backupService.GetHistoryByIdAsync(id, cancellationToken);
         if (history == null)
-            return Results.NotFound(new ApiResponse<object> { Success = false, Message = "备份历史不存在" });
+            return Results.NotFound(ApiResponse<object>.Fail("BACKUP_HISTORY_NOT_FOUND", "备份历史不存在"));
         
-        return Results.Ok(new ApiResponse<BackupHistoryDto> { Data = history });
+        return Results.Ok(ApiResponse<BackupHistoryDto>.Ok(history));
     }
 
     private static async Task<IResult> DeleteHistory(
@@ -252,7 +252,7 @@ public static class BackupEndpoints
         CancellationToken cancellationToken = default)
     {
         await backupService.DeleteHistoryAsync(id, deleteFiles, cancellationToken);
-        return Results.Ok(new ApiResponse<object> { Message = "备份历史已删除" });
+        return Results.Ok(ApiResponse<object>.Ok(null!, "备份历史已删除"));
     }
 
     private static async Task<IResult> GetVersions(
@@ -261,7 +261,7 @@ public static class BackupEndpoints
         CancellationToken cancellationToken)
     {
         var versions = await backupService.GetVersionsAsync(planId, cancellationToken);
-        return Results.Ok(new ApiResponse<List<BackupVersionDto>> { Data = versions });
+        return Results.Ok(ApiResponse<List<BackupVersionDto>>.Ok(versions));
     }
 
     /// <summary>
@@ -276,15 +276,15 @@ public static class BackupEndpoints
         try
         {
             var fileTree = await backupService.GetVersionFilesAsync(versionId, cancellationToken);
-            return Results.Ok(new ApiResponse<BackupFileTreeDto> { Data = fileTree });
+            return Results.Ok(ApiResponse<BackupFileTreeDto>.Ok(fileTree));
         }
         catch (InvalidOperationException ex)
         {
-            return Results.NotFound(new ApiResponse<object> { Success = false, Message = ex.Message });
+            return Results.NotFound(ApiResponse<object>.Fail("BACKUP_VERSION_NOT_FOUND", ex.Message));
         }
         catch (DirectoryNotFoundException ex)
         {
-            return Results.NotFound(new ApiResponse<object> { Success = false, Message = ex.Message });
+            return Results.NotFound(ApiResponse<object>.Fail("BACKUP_DIR_NOT_FOUND", ex.Message));
         }
     }
 
@@ -300,11 +300,11 @@ public static class BackupEndpoints
         try
         {
             await backupService.DeleteVersionAsync(versionId, cancellationToken);
-            return Results.Ok(new ApiResponse<object> { Message = "备份版本已删除" });
+            return Results.Ok(ApiResponse<object>.Ok(null!, "备份版本已删除"));
         }
         catch (InvalidOperationException ex)
         {
-            return Results.NotFound(new ApiResponse<object> { Success = false, Message = ex.Message });
+            return Results.NotFound(ApiResponse<object>.Fail("BACKUP_VERSION_NOT_FOUND", ex.Message));
         }
     }
 
@@ -320,25 +320,21 @@ public static class BackupEndpoints
     {
         if (string.IsNullOrEmpty(v1) || string.IsNullOrEmpty(v2))
         {
-            return Results.BadRequest(new ApiResponse<object> 
-            { 
-                Success = false, 
-                Message = "请提供两个版本 ID（v1 和 v2 参数）" 
-            });
+            return Results.BadRequest(ApiResponse<object>.Fail("INVALID_PARAMS", "请提供两个版本 ID（v1 和 v2 参数）"));
         }
 
         try
         {
             var comparison = await backupService.CompareVersionsAsync(v1, v2, cancellationToken);
-            return Results.Ok(new ApiResponse<VersionComparisonDto> { Data = comparison });
+            return Results.Ok(ApiResponse<VersionComparisonDto>.Ok(comparison));
         }
         catch (InvalidOperationException ex)
         {
-            return Results.NotFound(new ApiResponse<object> { Success = false, Message = ex.Message });
+            return Results.NotFound(ApiResponse<object>.Fail("BACKUP_VERSION_NOT_FOUND", ex.Message));
         }
         catch (DirectoryNotFoundException ex)
         {
-            return Results.NotFound(new ApiResponse<object> { Success = false, Message = ex.Message });
+            return Results.NotFound(ApiResponse<object>.Fail("BACKUP_DIR_NOT_FOUND", ex.Message));
         }
     }
 
@@ -350,11 +346,11 @@ public static class BackupEndpoints
         try
         {
             var progress = await backupService.RestoreAsync(request, cancellationToken);
-            return Results.Ok(new ApiResponse<RestoreProgressDto> { Data = progress });
+            return Results.Ok(ApiResponse<RestoreProgressDto>.Ok(progress));
         }
         catch (Exception ex)
         {
-            return Results.BadRequest(new ApiResponse<object> { Success = false, Message = ex.Message });
+            return Results.BadRequest(ApiResponse<object>.Fail("RESTORE_FAILED", ex.Message));
         }
     }
 
@@ -365,9 +361,9 @@ public static class BackupEndpoints
     {
         var progress = await backupService.GetRestoreProgressAsync(taskId, cancellationToken);
         if (progress == null)
-            return Results.NotFound(new ApiResponse<object> { Success = false, Message = "恢复任务不存在" });
+            return Results.NotFound(ApiResponse<object>.Fail("RESTORE_NOT_FOUND", "恢复任务不存在"));
         
-        return Results.Ok(new ApiResponse<RestoreProgressDto> { Data = progress });
+        return Results.Ok(ApiResponse<RestoreProgressDto>.Ok(progress));
     }
 
     private static async Task<IResult> CancelRestore(
@@ -376,7 +372,7 @@ public static class BackupEndpoints
         CancellationToken cancellationToken)
     {
         await backupService.CancelRestoreAsync(taskId, cancellationToken);
-        return Results.Ok(new ApiResponse<object> { Message = "恢复任务已取消" });
+        return Results.Ok(ApiResponse<object>.Ok(null!, "恢复任务已取消"));
     }
 
     private static async Task<IResult> GetStats(
@@ -384,7 +380,7 @@ public static class BackupEndpoints
         CancellationToken cancellationToken)
     {
         var stats = await backupService.GetStatsAsync(cancellationToken);
-        return Results.Ok(new ApiResponse<BackupStatsDto> { Data = stats });
+        return Results.Ok(ApiResponse<BackupStatsDto>.Ok(stats));
     }
 
     /// <summary>
@@ -399,10 +395,10 @@ public static class BackupEndpoints
         if (progress == null)
         {
             return Task.FromResult(Results.NotFound(
-                new ApiResponse<object> { Success = false, Message = "备份任务不存在或已完成" }));
+                ApiResponse<object>.Fail("BACKUP_TASK_NOT_FOUND", "备份任务不存在或已完成")));
         }
         
-        return Task.FromResult(Results.Ok(new ApiResponse<BackupProgressDto> { Data = progress }));
+        return Task.FromResult(Results.Ok(ApiResponse<BackupProgressDto>.Ok(progress)));
     }
 
     /// <summary>
@@ -419,7 +415,7 @@ public static class BackupEndpoints
         if (!progressService.IsTaskRunning(taskId))
         {
             return Results.NotFound(
-                new ApiResponse<object> { Success = false, Message = "备份任务不存在或已完成" });
+                ApiResponse<object>.Fail("BACKUP_TASK_NOT_FOUND", "备份任务不存在或已完成"));
         }
         
         // 标记任务为已取消
@@ -428,7 +424,7 @@ public static class BackupEndpoints
         // 调用备份服务取消任务
         await backupService.CancelBackupAsync(taskId, cancellationToken);
         
-        return Results.Ok(new ApiResponse<object> { Message = "备份任务已取消" });
+        return Results.Ok(ApiResponse<object>.Ok(null!, "备份任务已取消"));
     }
 
     /// <summary>
@@ -439,7 +435,7 @@ public static class BackupEndpoints
         IBackupProgressService progressService)
     {
         var runningTasks = progressService.GetRunningTasks();
-        return Task.FromResult(Results.Ok(new ApiResponse<List<RunningTaskDto>> { Data = runningTasks }));
+        return Task.FromResult(Results.Ok(ApiResponse<List<RunningTaskDto>>.Ok(runningTasks)));
     }
 
     /// <summary>
@@ -460,7 +456,7 @@ public static class BackupEndpoints
         if (string.IsNullOrEmpty(taskId))
         {
             return Results.BadRequest(
-                new ApiResponse<object> { Success = false, Message = "任务 ID 不能为空" });
+                ApiResponse<object>.Fail("INVALID_PARAMS", "任务 ID 不能为空"));
         }
         
         // 验证日志级别（如果提供）
@@ -468,11 +464,11 @@ public static class BackupEndpoints
             !new[] { "info", "warning", "error" }.Contains(level.ToLowerInvariant()))
         {
             return Results.BadRequest(
-                new ApiResponse<object> { Success = false, Message = "无效的日志级别，有效值为：info, warning, error" });
+                ApiResponse<object>.Fail("INVALID_LOG_LEVEL", "无效的日志级别，有效值为：info, warning, error"));
         }
         
         var logs = await executionLogService.GetLogsAsync(taskId, level, cancellationToken);
-        return Results.Ok(new ApiResponse<List<ExecutionLogEntryDto>> { Data = logs });
+        return Results.Ok(ApiResponse<List<ExecutionLogEntryDto>>.Ok(logs));
     }
 
     /// <summary>
@@ -491,7 +487,7 @@ public static class BackupEndpoints
         if (string.IsNullOrEmpty(taskId))
         {
             return Results.BadRequest(
-                new ApiResponse<object> { Success = false, Message = "任务 ID 不能为空" });
+                ApiResponse<object>.Fail("INVALID_PARAMS", "任务 ID 不能为空"));
         }
         
         var logContent = await executionLogService.ExportLogsAsync(taskId, cancellationToken);
@@ -522,11 +518,11 @@ public static class BackupEndpoints
         if (string.IsNullOrEmpty(taskId))
         {
             return Results.BadRequest(
-                new ApiResponse<object> { Success = false, Message = "任务 ID 不能为空" });
+                ApiResponse<object>.Fail("INVALID_PARAMS", "任务 ID 不能为空"));
         }
         
         var stats = await executionLogService.GetLogStatsAsync(taskId, cancellationToken);
-        return Results.Ok(new ApiResponse<ExecutionLogStatsDto> { Data = stats });
+        return Results.Ok(ApiResponse<ExecutionLogStatsDto>.Ok(stats));
     }
 
     /// <summary>
@@ -538,7 +534,7 @@ public static class BackupEndpoints
         CancellationToken cancellationToken)
     {
         var healthStatus = await healthService.GetHealthStatusAsync(cancellationToken);
-        return Results.Ok(new ApiResponse<HealthStatusDto> { Data = healthStatus });
+        return Results.Ok(ApiResponse<HealthStatusDto>.Ok(healthStatus));
     }
 
     /// <summary>
@@ -550,6 +546,6 @@ public static class BackupEndpoints
         CancellationToken cancellationToken)
     {
         var healthStatus = await healthService.RunHealthCheckAsync(cancellationToken);
-        return Results.Ok(new ApiResponse<HealthStatusDto> { Data = healthStatus });
+        return Results.Ok(ApiResponse<HealthStatusDto>.Ok(healthStatus));
     }
 }
