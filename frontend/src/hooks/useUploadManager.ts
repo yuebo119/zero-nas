@@ -157,7 +157,7 @@ export function useUploadManager() {
         error: (error as Error).message || '上传失败',
       });
     }
-  }, [updateTask, updateProgress, queryClient]);
+  }, [updateTask, updateProgress, queryClient, quotaStore]);
 
   /**
    * 分片上传（大文件）

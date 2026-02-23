@@ -282,8 +282,6 @@ public class TerminalService : ITerminalService
             "终端会话已关闭 [审计]: UserId={UserId}, SessionId={SessionId}, " +
             "会话持续时间={Duration}, 关闭原因={Reason}, 操作时间={Timestamp}",
             userId, sessionId, duration, reason, DateTime.UtcNow);
-
-        await Task.CompletedTask;
     }
 
     /// <inheritdoc />

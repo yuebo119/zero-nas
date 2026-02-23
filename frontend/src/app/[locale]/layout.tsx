@@ -95,9 +95,12 @@ export default async function LocaleLayout({
     <html lang={locale} suppressHydrationWarning>
       <head>
         {/* 预连接到 API 服务器 */}
-        <link rel="preconnect" href="http://localhost:5000" />
-        {/* DNS 预解析 */}
-        <link rel="dns-prefetch" href="http://localhost:5000" />
+        {process.env.NEXT_PUBLIC_API_URL && (
+          <>
+            <link rel="preconnect" href={process.env.NEXT_PUBLIC_API_URL} />
+            <link rel="dns-prefetch" href={process.env.NEXT_PUBLIC_API_URL} />
+          </>
+        )}
       </head>
       <body className="font-sans antialiased" suppressHydrationWarning>
         <NextIntlClientProvider locale={locale} messages={messages}>

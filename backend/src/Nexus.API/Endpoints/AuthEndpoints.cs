@@ -125,7 +125,7 @@ public static class AuthEndpoints
                 var body = await httpContext.Request.ReadFromJsonAsync<RefreshTokenRequest>();
                 refreshToken = body?.RefreshToken;
             }
-            catch { /* 忽略解析失败 */ }
+            catch (Exception ex) { _ = ex; /* 请求体非 JSON 或格式不匹配，静默回退到 Cookie */ }
         }
 
         if (string.IsNullOrEmpty(refreshToken))
@@ -188,14 +188,16 @@ public static class AuthEndpoints
             MaxAge = TimeSpan.FromSeconds(tokens.ExpiresIn)
         });
 
-        // Refresh Token Cookie
+        // Refresh Token Cookie（MaxAge 与服务端过期时间一致）
+        var refreshTokenExpDays = int.TryParse(
+            Environment.GetEnvironmentVariable("JWT__REFRESHTOKENEXPIRATIONDAYS"), out var days) ? days : 7;
         context.Response.Cookies.Append(RefreshTokenCookie, tokens.RefreshToken, new CookieOptions
         {
             HttpOnly = true,
             Secure = isProduction,
             SameSite = SameSiteMode.Lax,
             Path = "/api/v1/auth",
-            MaxAge = TimeSpan.FromDays(30)
+            MaxAge = TimeSpan.FromDays(refreshTokenExpDays)
         });
 
         // CSRF Token Cookie（非 httpOnly，前端可读）— 使用加密安全随机数
@@ -215,22 +217,33 @@ public static class AuthEndpoints
     /// </summary>
     private static void ClearAuthCookies(HttpContext context)
     {
-        var expiredOptions = new CookieOptions { Expires = DateTimeOffset.UnixEpoch };
+        var isProduction = !string.Equals(
+            Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"),
+            "Development", StringComparison.OrdinalIgnoreCase);
 
         context.Response.Cookies.Append(AccessTokenCookie, "", new CookieOptions
         {
-            Expires = DateTimeOffset.UnixEpoch,
-            Path = "/api"
+            HttpOnly = true,
+            Secure = isProduction,
+            SameSite = SameSiteMode.Lax,
+            Path = "/api",
+            Expires = DateTimeOffset.UnixEpoch
         });
         context.Response.Cookies.Append(RefreshTokenCookie, "", new CookieOptions
         {
-            Expires = DateTimeOffset.UnixEpoch,
-            Path = "/api/v1/auth"
+            HttpOnly = true,
+            Secure = isProduction,
+            SameSite = SameSiteMode.Lax,
+            Path = "/api/v1/auth",
+            Expires = DateTimeOffset.UnixEpoch
         });
         context.Response.Cookies.Append(CsrfTokenCookie, "", new CookieOptions
         {
-            Expires = DateTimeOffset.UnixEpoch,
-            Path = "/"
+            HttpOnly = false,
+            Secure = isProduction,
+            SameSite = SameSiteMode.Lax,
+            Path = "/",
+            Expires = DateTimeOffset.UnixEpoch
         });
     }
 }
