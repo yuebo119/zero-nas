@@ -286,7 +286,7 @@ public class AppDbContext : DbContext
             entity.HasOne(e => e.User)
                   .WithMany(u => u.AuditLogs)
                   .HasForeignKey(e => e.UserId)
-                  .OnDelete(DeleteBehavior.Cascade);
+                  .OnDelete(DeleteBehavior.SetNull);
         });
 
         // 配置 SearchHistory 实体

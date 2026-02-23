@@ -490,11 +490,15 @@ public static class FileEndpoints
         string id,
         [FromQuery] int? width,
         [FromQuery] int? height,
+        HttpContext httpContext,
         IFileService fileService)
     {
         try
         {
             var result = await fileService.GetThumbnailAsync(id, width ?? 200, height ?? 200);
+
+            // 缩略图内容不变，设置长缓存（7天）
+            httpContext.Response.Headers.CacheControl = "public, max-age=604800, immutable";
             
             return Results.File(
                 result.Stream,

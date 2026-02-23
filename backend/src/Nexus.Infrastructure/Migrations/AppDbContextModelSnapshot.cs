@@ -1498,7 +1498,7 @@ namespace Nexus.Infrastructure.Migrations
                     b.HasOne("Nexus.Core.Entities.User", "User")
                         .WithMany("AuditLogs")
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.SetNull)
                         .IsRequired();
 
                     b.Navigation("User");
