@@ -34,12 +34,12 @@ version: 3.0.0
 pwsh forge/scripts/gate.ps1
 ```
 
-### Part B: 功能验证
+### Part B: 功能验证 `[core]`
 
 1. **逐条验证验收标准** — 对照 Given-When-Then
 2. **API 测试** — 正常 + 异常 + 权限
-3. **前端验证** — 页面加载、表单、状态处理。如有原型图，逐页对比验证交互完整性
-4. **UI 一致性抽查** — 暗色模式、数字格式化、时间格式、Loading skeleton（i-zone learn: PM 发现 92% 问题，QA 应分担 UI 检查）
+3. **前端验证** — 页面加载、表单、状态处理。如有原型图，逐页对比
+4. **共享检查项抽查** — 对照 `checklists.json` 中 `shared` 段当前角色适用项
 
 ### Part C: 代码审查
 
@@ -62,11 +62,9 @@ pwsh forge/scripts/gate.ps1
     - 共享组件的修改是否影响了其他模块
     - 数据模型变更是否影响了旧数据的显示
 
-### Part D3: 压力测试
+### Part D3: 压力测试 `[standard]`
 
-13. **快速点击** — 连续快速点击提交按钮，是否防重复提交
-14. **慢速响应** — API 响应 > 3s 时 UI 是否有 loading 状态而非假死
-15. **空数据库** — 首次打开时所有页面是否正常（空状态而非报错）
+对照 `checklists.json` 中 `sh-stress-test` 检查项。
 
 ### Part E: 契约验证
 
@@ -218,11 +216,27 @@ npx playwright test tests/e2e/ --reporter=html
 
 > 自动合并说明：以下为保留的本地补充章节（与中央无同名章节，冲突策略为中央优先）。
 
+### Part B: 功能验证
+
+1. **逐条验证验收标准** — 对照 Given-When-Then
+2. **API 测试** — 正常 + 异常 + 权限
+3. **前端验证** — 页面加载、表单、状态处理。如有原型图，逐页对比验证交互完整性
+4. **UI 一致性抽查** — 暗色模式、数字格式化、时间格式、Loading skeleton（i-zone learn: PM 发现 92% 问题，QA 应分担 UI 检查）
+
+
+### Part D3: 压力测试
+
+13. **快速点击** — 连续快速点击提交按钮，是否防重复提交
+14. **慢速响应** — API 响应 > 3s 时 UI 是否有 loading 状态而非假死
+15. **空数据库** — 首次打开时所有页面是否正常（空状态而非报错）
+
+
 ### Part F: 记录审查发现
 
 按 `go.md` 步骤 4a 的格式，将问题追加到 `forge/data/reviews.local.jsonl`（`role` 填 `qa`）。
 
 Bug 类型：`data-consistency` | `input-validation` | `contract-mismatch` | `ui-consistency` | `feature-missing` | `journey-broken` | `code-quality` | `security` | `performance`
+
 
 
 ### 0. 读取历史教训

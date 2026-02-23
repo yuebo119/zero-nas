@@ -119,6 +119,12 @@ version: 1.3.0
 **统一前置读取（执行角色 workflow 前）：**
 - `.windsurf/workflows/lessons.md` 中**当前角色对应章节**（不读全文）
 - `forge/data/config.json`（中央路径，已在步骤 1 读取）
+- `forge/data/checklists.json` 中 `shared` 段**当前角色适用项**（按 `roles` 字段过滤）
+
+**复杂度感知执行：** PM 在用户故事中标注的 `复杂度` 标签（`simple`/`standard`/`complex`）影响后续角色的执行深度：
+- `simple` → 仅执行 `[core]` 标注的步骤
+- `standard` → 执行 `[core]` + `[standard]` 标注的步骤（默认）
+- `complex` → 执行全部步骤（`[core]` + `[standard]` + `[deep]`）
 
 然后读取 `currentRole`，**直接执行对应的 workflow 步骤**（不需要用户手动输入下一个命令）：
 

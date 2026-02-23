@@ -250,6 +250,7 @@ pwsh forge/scripts/gen-pack.ps1
 
 
 
+
 ## 强制规则
 1. **使用中文** — 所有交流、注释、文档、提交信息均使用中文
 2. **使用最新版技术栈** — 创建或升级项目时，所有依赖必须使用最新稳定版
@@ -259,10 +260,12 @@ pwsh forge/scripts/gen-pack.ps1
 
 
 
+
 ## 技术栈
 
 详细的默认技术栈和开发规范见 `.windsurf/workflows/global-rules.md`。
 执行 workflow 流程时，必须先读取 `global-rules.md` 获取完整规范。
+
 
 
 

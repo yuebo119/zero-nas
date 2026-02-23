@@ -67,13 +67,9 @@ version: 3.0.0
     - Server State 用 TanStack Query（缓存 + 自动失效 + 后台刷新）
     - Client State 用 Zustand（UI 状态、用户偏好）
     - 乐观更新：点赞/收藏/关注等高频操作使用 `useMutation` + `onMutate` 实现
-13. **创建组件和页面** — 如有 HTML 原型图，按原型图 1:1 还原
-    - ✅ 对照 `checklists.json` 中 `frontend` 条目逐项检查
-    - 每个颜色类加 `dark:` 变体（暗色模式全覆盖）
-    - 数字使用 `formatCount()`，时间使用 `formatRelativeTime()` / `formatDate()`
-    - 列表页使用 Skeleton loading，操作按钮使用 Spinner
-    - 空状态必须有友好提示
-14. **错误处理** — ErrorBoundary 组件 + API 错误 Toast
+13. **创建组件和页面** `[core]` — 如有 HTML 原型图，按原型图 1:1 还原
+    - ✅ 对照 `checklists.json` 中 `frontend` + `shared`（当前角色适用项）逐项检查
+14. **错误处理** `[core]` — ErrorBoundary 组件 + API 错误 Toast
 15. **对接 API**
 
 ### 测试
@@ -161,6 +157,7 @@ pwsh forge/scripts/gate.ps1 -ScanOnly
 ```powershell
 pwsh forge/scripts/gate.ps1 -ScanOnly
 ```
+
 
 
 
