@@ -48,7 +48,7 @@ public class UserService : IUserService
     /// <summary>
     /// 获取用户列表（分页）
     /// </summary>
-    public async Task<UserListResponse> GetUsersAsync(GetUsersRequest request)
+    public async Task<UserListResponse> GetUsersAsync(GetUsersRequest request, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("获取用户列表: Page={Page}, PageSize={PageSize}, Search={Search}",
             request.Page, request.PageSize, request.Search);
@@ -69,7 +69,8 @@ public class UserService : IUserService
             request.PageSize,
             request.Search,
             roleFilter,
-            request.IsActive);
+            request.IsActive,
+            cancellationToken);
 
         var items = users.Select(UserListItemDto.FromEntity).ToList();
         var totalPages = (int)Math.Ceiling((double)total / request.PageSize);
@@ -80,11 +81,11 @@ public class UserService : IUserService
     /// <summary>
     /// 根据 ID 获取用户详情
     /// </summary>
-    public async Task<UserDetailDto> GetUserByIdAsync(string userId)
+    public async Task<UserDetailDto> GetUserByIdAsync(string userId, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("获取用户详情: UserId={UserId}", userId);
 
-        var user = await _userRepository.GetByIdAsync(userId);
+        var user = await _userRepository.GetByIdAsync(userId, cancellationToken);
         if (user == null)
         {
             throw new UserNotFoundException();
@@ -105,7 +106,7 @@ public class UserService : IUserService
     /// <summary>
     /// 获取当前登录用户信息
     /// </summary>
-    public async Task<UserDetailDto> GetCurrentUserAsync()
+    public async Task<UserDetailDto> GetCurrentUserAsync(CancellationToken cancellationToken = default)
     {
         var userId = GetCurrentUserId();
         if (string.IsNullOrEmpty(userId))
@@ -113,7 +114,7 @@ public class UserService : IUserService
             throw new UnauthorizedException("用户未登录");
         }
 
-        var user = await _userRepository.GetByIdAsync(userId);
+        var user = await _userRepository.GetByIdAsync(userId, cancellationToken);
         if (user == null)
         {
             throw new UserNotFoundException();
@@ -125,7 +126,7 @@ public class UserService : IUserService
     /// <summary>
     /// 创建新用户（管理员操作）
     /// </summary>
-    public async Task<UserDetailDto> CreateUserAsync(CreateUserRequest request)
+    public async Task<UserDetailDto> CreateUserAsync(CreateUserRequest request, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("创建用户: Username={Username}, Email={Email}, Role={Role}",
             request.Username, request.Email, request.Role);
@@ -143,13 +144,13 @@ public class UserService : IUserService
         }
 
         // 检查用户名是否已存在
-        if (await _userRepository.ExistsByUsernameAsync(request.Username))
+        if (await _userRepository.ExistsByUsernameAsync(request.Username, cancellationToken))
         {
             throw new UsernameExistsException();
         }
 
         // 检查邮箱是否已存在
-        if (await _userRepository.ExistsByEmailAsync(request.Email))
+        if (await _userRepository.ExistsByEmailAsync(request.Email, cancellationToken))
         {
             throw new EmailExistsException();
         }
@@ -168,7 +169,7 @@ public class UserService : IUserService
             UpdatedAt = DateTime.UtcNow
         };
 
-        await _userRepository.CreateAsync(user);
+        await _userRepository.CreateAsync(user, cancellationToken);
 
         _logger.LogInformation("用户创建成功: UserId={UserId}, Username={Username}",
             user.Id, user.Username);
@@ -179,14 +180,14 @@ public class UserService : IUserService
     /// <summary>
     /// 更新用户信息
     /// </summary>
-    public async Task<UserDetailDto> UpdateUserAsync(string userId, UpdateUserRequest request)
+    public async Task<UserDetailDto> UpdateUserAsync(string userId, UpdateUserRequest request, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation("更新用户信息: UserId={UserId}", userId);
 
         // 验证当前用户是否为管理员
         await EnsureAdminAsync();
 
-        var user = await _userRepository.GetByIdAsync(userId);
+        var user = await _userRepository.GetByIdAsync(userId, cancellationToken);
         if (user == null)
         {
             throw new UserNotFoundException();
@@ -195,7 +196,7 @@ public class UserService : IUserService
         // 更新用户名
         if (!string.IsNullOrEmpty(request.Username) && request.Username != user.Username)
         {
-            if (await _userRepository.ExistsByUsernameAsync(request.Username))
+            if (await _userRepository.ExistsByUsernameAsync(request.Username, cancellationToken))
             {
                 throw new UsernameExistsException();
             }
@@ -205,7 +206,7 @@ public class UserService : IUserService
         // 更新邮箱
         if (!string.IsNullOrEmpty(request.Email) && request.Email.ToLowerInvariant() != user.Email)
         {
-            if (await _userRepository.ExistsByEmailAsync(request.Email))
+            if (await _userRepository.ExistsByEmailAsync(request.Email, cancellationToken))
             {
                 throw new EmailExistsException();
             }
@@ -219,7 +220,7 @@ public class UserService : IUserService
         }
 
         user.UpdatedAt = DateTime.UtcNow;
-        await _userRepository.UpdateAsync(user);
+        await _userRepository.UpdateAsync(user, cancellationToken);
 
         _logger.LogInformation("用户信息更新成功: UserId={UserId}", userId);
 
