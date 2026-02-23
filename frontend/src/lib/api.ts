@@ -152,32 +152,45 @@ export function clearTokens(): void {
 }
 
 /**
+ * 从 Cookie 读取 CSRF Token
+ */
+function getCsrfToken(): string | null {
+  if (typeof document === 'undefined') return null;
+  const match = document.cookie.match(/(?:^|;\s*)nexus_csrf_token=([^;]*)/);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+/**
  * 创建 axios 实例
+ * withCredentials: true 确保 Cookie 自动发送
  */
 const api: AxiosInstance = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 15000, // 降低超时时间，提升用户体验
-  // 注意：不要在这里设置 Content-Type
-  // 当发送 FormData 时，axios 会自动设置正确的 Content-Type: multipart/form-data
-  // 如果在这里设置了 application/json，会覆盖 FormData 的自动检测
+  timeout: 15000,
+  withCredentials: true,
 });
 
 /**
- * 请求拦截器 - 添加 Authorization 头和 Accept-Language 头
+ * 请求拦截器 - 添加 CSRF Token、Accept-Language 头、Authorization 头（向后兼容）
  */
 api.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
-    // 添加 Authorization 头
-    const token = getAccessToken();
-    if (token && config.headers) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-
-    // 从 Locale Store 读取当前语言，设置 Accept-Language 头部（需求 7.5）
-    // 使用 getState() 而非 hook，因为这不是 React 组件内部
-    const locale = useLocaleStore.getState().locale;
     if (config.headers) {
-      config.headers["Accept-Language"] = locale;
+      // CSRF Double Submit: 将 Cookie 中的 CSRF Token 放入请求头
+      const csrfToken = getCsrfToken();
+      if (csrfToken) {
+        config.headers['X-CSRF-Token'] = csrfToken;
+      }
+
+      // 向后兼容：如果 localStorage 中还有 Token，继续发送 Authorization 头
+      const token = getAccessToken();
+      if (token) {
+        config.headers.Authorization = `Bearer ${token}`;
+      }
+
+      // 从 Locale Store 读取当前语言，设置 Accept-Language 头部
+      const locale = useLocaleStore.getState().locale;
+      config.headers['Accept-Language'] = locale;
     }
 
     return config;
@@ -240,24 +253,10 @@ api.interceptors.response.use(
       !originalRequest._retry &&
       !originalRequest.url?.includes("/auth/refresh")
     ) {
-      const refreshToken = getRefreshToken();
-
-      // 如果没有 Refresh Token，直接拒绝
-      if (!refreshToken) {
-        clearTokens();
-        if (typeof window !== "undefined") {
-          window.dispatchEvent(new CustomEvent("auth:logout"));
-        }
-        return Promise.reject(error);
-      }
-
       // 如果正在刷新 Token，将请求加入队列等待
       if (isRefreshing) {
         return new Promise((resolve) => {
-          subscribeTokenRefresh((token: string) => {
-            if (originalRequest.headers) {
-              originalRequest.headers.Authorization = `Bearer ${token}`;
-            }
+          subscribeTokenRefresh(() => {
             resolve(api(originalRequest));
           });
         });
@@ -268,19 +267,18 @@ api.interceptors.response.use(
       isRefreshing = true;
 
       try {
+        // Cookie 模式：直接调用 refresh 端点，Refresh Token 由 Cookie 自动发送
         const { data } = await axios.post<ApiResponse<RefreshTokenResponse>>(
           `${API_BASE_URL}/auth/refresh`,
-          { refreshToken }
+          {},
+          { withCredentials: true }
         );
 
         if (data.success && data.data) {
+          // 向后兼容：如果返回了 Token，也保存到 localStorage
           const { accessToken, refreshToken: newRefreshToken } = data.data;
           saveTokens(accessToken, newRefreshToken);
           onTokenRefreshed(accessToken);
-
-          if (originalRequest.headers) {
-            originalRequest.headers.Authorization = `Bearer ${accessToken}`;
-          }
           return api(originalRequest);
         }
       } catch (refreshError) {

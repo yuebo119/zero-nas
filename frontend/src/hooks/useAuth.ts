@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useRouter } from '@/i18n/navigation';
 import { useAuthStore } from '@/stores/authStore';
-import { api, ApiResponse, getRefreshToken, saveTokens } from '@/lib/api';
-import { ROUTES, TOKEN_KEYS } from '@/lib/constants';
+import { api, ApiResponse, saveTokens } from '@/lib/api';
+import { ROUTES } from '@/lib/constants';
 import type { User, LoginRequest, RegisterRequest, AuthResult, TokenInfo } from '@/types/user';
 
 /**
@@ -53,22 +53,14 @@ export function useAuth() {
    * @returns 新的 Token 信息
    */
   const refreshToken = useCallback(async (): Promise<TokenInfo | null> => {
-    const currentRefreshToken = getRefreshToken();
-    
-    if (!currentRefreshToken) {
-      console.warn('没有可用的 Refresh Token');
-      return null;
-    }
-    
     try {
-      const response = await api.post<ApiResponse<TokenInfo>>('/auth/refresh', { 
-        refreshToken: currentRefreshToken 
-      });
+      // Cookie 模式：直接调用 refresh 端点，Refresh Token 由 httpOnly Cookie 自动发送
+      const response = await api.post<ApiResponse<TokenInfo>>('/auth/refresh', {});
       
       if (response.data.success && response.data.data) {
         const { accessToken, refreshToken: newRefreshToken, expiresIn } = response.data.data;
         
-        // 保存新 Token
+        // 向后兼容：也保存到 localStorage
         saveTokens(accessToken, newRefreshToken);
         
         return { accessToken, refreshToken: newRefreshToken, expiresIn };
@@ -77,7 +69,6 @@ export function useAuth() {
       return null;
     } catch (error) {
       console.error('Token 刷新失败:', error);
-      // Token 刷新失败，清除认证状态
       clearAuth();
       return null;
     }
@@ -201,17 +192,7 @@ export function useAuth() {
     setLoading(true);
     
     try {
-      // 检查是否有存储的 Token
-      const accessToken = typeof window !== 'undefined' 
-        ? localStorage.getItem(TOKEN_KEYS.ACCESS_TOKEN) 
-        : null;
-      
-      if (!accessToken) {
-        setLoading(false);
-        return false;
-      }
-      
-      // 尝试获取用户信息来验证 Token
+      // 尝试获取用户信息来验证 Token（Cookie 模式下 Token 由 httpOnly Cookie 自动发送）
       const currentUser = await fetchCurrentUser();
       
       if (currentUser) {

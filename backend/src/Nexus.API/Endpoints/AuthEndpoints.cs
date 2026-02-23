@@ -8,9 +8,15 @@ namespace Nexus.API.Endpoints;
 /// <summary>
 /// 认证 API 端点
 /// 提供用户登录、注册、Token 刷新、登出等功能
+/// Token 通过 httpOnly Cookie 传输，防止 XSS 窃取
 /// </summary>
 public static class AuthEndpoints
 {
+    // Cookie 名称常量
+    private const string AccessTokenCookie = "nexus_access_token";
+    private const string RefreshTokenCookie = "nexus_refresh_token";
+    private const string CsrfTokenCookie = "nexus_csrf_token";
+
     /// <summary>
     /// 注册认证相关的 API 端点
     /// </summary>
@@ -24,7 +30,7 @@ public static class AuthEndpoints
         group.MapPost("/login", LoginAsync)
             .WithName("Login")
             .WithSummary("用户登录")
-            .WithDescription("使用用户名和密码进行登录，返回 JWT Token")
+            .WithDescription("使用用户名和密码进行登录，返回 JWT Token（通过 httpOnly Cookie）")
             .Produces<ApiResponse<AuthResult>>(StatusCodes.Status200OK)
             .Produces<ApiResponse<object>>(StatusCodes.Status401Unauthorized)
             .Produces<ApiResponse<object>>(StatusCodes.Status403Forbidden)
@@ -35,7 +41,7 @@ public static class AuthEndpoints
         group.MapPost("/register", RegisterAsync)
             .WithName("Register")
             .WithSummary("用户注册")
-            .WithDescription("注册新用户账号，返回 JWT Token")
+            .WithDescription("注册新用户账号，返回 JWT Token（通过 httpOnly Cookie）")
             .Produces<ApiResponse<AuthResult>>(StatusCodes.Status200OK)
             .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
             .Produces<ApiResponse<object>>(StatusCodes.Status409Conflict)
@@ -46,7 +52,7 @@ public static class AuthEndpoints
         group.MapPost("/refresh", RefreshTokenAsync)
             .WithName("RefreshToken")
             .WithSummary("刷新 Token")
-            .WithDescription("使用 Refresh Token 获取新的 Access Token")
+            .WithDescription("使用 Refresh Token（从 Cookie 读取）获取新的 Access Token")
             .Produces<ApiResponse<TokenResult>>(StatusCodes.Status200OK)
             .Produces<ApiResponse<object>>(StatusCodes.Status401Unauthorized)
             .AllowAnonymous()
@@ -56,7 +62,7 @@ public static class AuthEndpoints
         group.MapPost("/logout", LogoutAsync)
             .WithName("Logout")
             .WithSummary("用户登出")
-            .WithDescription("登出当前用户，使 Refresh Token 失效")
+            .WithDescription("登出当前用户，清除 Cookie 和服务端 Refresh Token")
             .Produces<ApiResponse<object>>(StatusCodes.Status200OK)
             .Produces<ApiResponse<object>>(StatusCodes.Status401Unauthorized)
             .RequireAuthorization();
@@ -67,76 +73,164 @@ public static class AuthEndpoints
     /// <summary>
     /// 用户登录
     /// </summary>
-    /// <remarks>
-    /// 验收标准:
-    /// - 1.1: 验证凭据并返回 JWT Token
-    /// - 1.2: 无效凭据返回 AUTH_INVALID_CREDENTIALS
-    /// - 1.7: 连续失败5次锁定账号15分钟
-    /// </remarks>
     private static async Task<IResult> LoginAsync(
+        HttpContext httpContext,
         [FromBody] LoginRequest request,
         IAuthService authService)
     {
         var result = await authService.LoginAsync(request);
+
+        // 设置 httpOnly Cookie
+        SetAuthCookies(httpContext, result.Tokens);
+
         return Results.Ok(ApiResponse<AuthResult>.Ok(result, "登录成功"));
     }
 
     /// <summary>
     /// 用户注册
     /// </summary>
-    /// <remarks>
-    /// 验收标准:
-    /// - 1.3: 用户名已存在返回 AUTH_USERNAME_EXISTS
-    /// - 1.4: 邮箱已被使用返回 AUTH_EMAIL_EXISTS
-    /// - 1.5: 密码强度不足返回 AUTH_WEAK_PASSWORD
-    /// </remarks>
     private static async Task<IResult> RegisterAsync(
+        HttpContext httpContext,
         [FromBody] RegisterRequest request,
         IAuthService authService)
     {
         var result = await authService.RegisterAsync(request);
+
+        // 设置 httpOnly Cookie
+        SetAuthCookies(httpContext, result.Tokens);
+
         return Results.Ok(ApiResponse<AuthResult>.Ok(result, "注册成功"));
     }
 
     /// <summary>
     /// 刷新 Token
+    /// 优先从 Cookie 读取 Refresh Token，回退到请求体
     /// </summary>
-    /// <remarks>
-    /// 验收标准:
-    /// - 1.6: 支持使用 Refresh Token 获取新的 Access Token
-    /// </remarks>
     private static async Task<IResult> RefreshTokenAsync(
-        [FromBody] RefreshTokenRequest request,
+        HttpContext httpContext,
         IAuthService authService)
     {
-        var result = await authService.RefreshTokenAsync(request.RefreshToken);
+        // 优先从 Cookie 读取 Refresh Token
+        var refreshToken = httpContext.Request.Cookies[RefreshTokenCookie];
+
+        // 回退：从请求体读取（向后兼容）
+        if (string.IsNullOrEmpty(refreshToken))
+        {
+            try
+            {
+                var body = await httpContext.Request.ReadFromJsonAsync<RefreshTokenRequest>();
+                refreshToken = body?.RefreshToken;
+            }
+            catch { /* 忽略解析失败 */ }
+        }
+
+        if (string.IsNullOrEmpty(refreshToken))
+        {
+            return Results.Json(
+                ApiResponse<object>.Fail("AUTH_001", "Refresh Token 缺失"),
+                statusCode: StatusCodes.Status401Unauthorized);
+        }
+
+        var result = await authService.RefreshTokenAsync(refreshToken);
+
+        // 设置新的 httpOnly Cookie
+        SetAuthCookies(httpContext, result);
+
         return Results.Ok(ApiResponse<TokenResult>.Ok(result, "Token 刷新成功"));
     }
 
     /// <summary>
     /// 用户登出
     /// </summary>
-    /// <remarks>
-    /// 登出当前用户，清除服务端存储的 Refresh Token
-    /// </remarks>
     private static async Task<IResult> LogoutAsync(
         HttpContext httpContext,
         IAuthService authService)
     {
-        // 从 JWT Claims 中获取用户 ID
         var userId = httpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        
+
         if (string.IsNullOrEmpty(userId))
         {
             return Results.Unauthorized();
         }
 
         await authService.LogoutAsync(userId);
+
+        // 清除认证 Cookie
+        ClearAuthCookies(httpContext);
+
         return Results.Ok(ApiResponse<object>.Ok(new { }, "登出成功"));
+    }
+
+    /// <summary>
+    /// 设置认证 Cookie（httpOnly + Secure + SameSite=Lax）
+    /// Access Token: httpOnly Cookie（不可被 JS 读取）
+    /// Refresh Token: httpOnly Cookie（不可被 JS 读取）
+    /// CSRF Token: 非 httpOnly Cookie（前端可读，用于 Double Submit）
+    /// </summary>
+    private static void SetAuthCookies(HttpContext context, TokenResult tokens)
+    {
+        var isProduction = !string.Equals(
+            Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"),
+            "Development", StringComparison.OrdinalIgnoreCase);
+
+        // Access Token Cookie
+        context.Response.Cookies.Append(AccessTokenCookie, tokens.AccessToken, new CookieOptions
+        {
+            HttpOnly = true,
+            Secure = isProduction,
+            SameSite = SameSiteMode.Lax,
+            Path = "/api",
+            MaxAge = TimeSpan.FromSeconds(tokens.ExpiresIn)
+        });
+
+        // Refresh Token Cookie
+        context.Response.Cookies.Append(RefreshTokenCookie, tokens.RefreshToken, new CookieOptions
+        {
+            HttpOnly = true,
+            Secure = isProduction,
+            SameSite = SameSiteMode.Lax,
+            Path = "/api/v1/auth",
+            MaxAge = TimeSpan.FromDays(30)
+        });
+
+        // CSRF Token Cookie（非 httpOnly，前端可读）
+        var csrfToken = Guid.NewGuid().ToString("N");
+        context.Response.Cookies.Append(CsrfTokenCookie, csrfToken, new CookieOptions
+        {
+            HttpOnly = false,
+            Secure = isProduction,
+            SameSite = SameSiteMode.Lax,
+            Path = "/",
+            MaxAge = TimeSpan.FromSeconds(tokens.ExpiresIn)
+        });
+    }
+
+    /// <summary>
+    /// 清除认证 Cookie
+    /// </summary>
+    private static void ClearAuthCookies(HttpContext context)
+    {
+        var expiredOptions = new CookieOptions { Expires = DateTimeOffset.UnixEpoch };
+
+        context.Response.Cookies.Append(AccessTokenCookie, "", new CookieOptions
+        {
+            Expires = DateTimeOffset.UnixEpoch,
+            Path = "/api"
+        });
+        context.Response.Cookies.Append(RefreshTokenCookie, "", new CookieOptions
+        {
+            Expires = DateTimeOffset.UnixEpoch,
+            Path = "/api/v1/auth"
+        });
+        context.Response.Cookies.Append(CsrfTokenCookie, "", new CookieOptions
+        {
+            Expires = DateTimeOffset.UnixEpoch,
+            Path = "/"
+        });
     }
 }
 
 /// <summary>
-/// 刷新 Token 请求
+/// 刷新 Token 请求（向后兼容）
 /// </summary>
 public record RefreshTokenRequest(string RefreshToken);

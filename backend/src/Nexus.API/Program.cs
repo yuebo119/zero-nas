@@ -333,6 +333,15 @@ try
                 {
                     context.Token = token;
                 }
+                // 从 httpOnly Cookie 读取 Access Token（当 Authorization header 缺失时）
+                else if (string.IsNullOrEmpty(context.Token))
+                {
+                    var cookieToken = context.Request.Cookies["nexus_access_token"];
+                    if (!string.IsNullOrEmpty(cookieToken))
+                    {
+                        context.Token = cookieToken;
+                    }
+                }
                 
                 return Task.CompletedTask;
             }
@@ -456,6 +465,9 @@ try
     // 认证和授权中间件
     app.UseAuthentication();
     app.UseAuthorization();
+
+    // CSRF Double Submit Cookie 验证（认证之后）
+    app.UseCsrfProtection();
 
     // Metrics 端点 API Key 认证（在认证之后，保护 /metrics 端点）
     app.UseMetricsApiKeyAuth();

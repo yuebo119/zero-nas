@@ -510,6 +510,15 @@ public class AuthService : IAuthService
     }
 
     /// <summary>
+    /// 使用 SHA256 哈希 Refresh Token（用于安全存储）
+    /// </summary>
+    private static string HashToken(string token)
+    {
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(token));
+        return Convert.ToBase64String(bytes);
+    }
+
+    /// <summary>
     /// 使用 BCrypt 哈希密码
     /// </summary>
     private static string HashPassword(string password)
