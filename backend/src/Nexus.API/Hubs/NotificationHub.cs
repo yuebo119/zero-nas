@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
@@ -18,9 +19,8 @@ public class NotificationHub : Hub
     private readonly ILogger<NotificationHub> _logger;
     private readonly IMetricsService? _metricsService;
 
-    // 连接 ID 到用户 ID 的映射
-    private static readonly Dictionary<string, string> ConnectionUserMap = new();
-    private static readonly object LockObj = new();
+    // 连接 ID 到用户 ID 的映射（线程安全）
+    private static readonly ConcurrentDictionary<string, string> ConnectionUserMap = new();
 
     public NotificationHub(ILogger<NotificationHub> logger, IMetricsService? metricsService = null)
     {
@@ -43,10 +43,7 @@ public class NotificationHub : Hub
         if (!string.IsNullOrEmpty(userId))
         {
             // 记录连接映射
-            lock (LockObj)
-            {
-                ConnectionUserMap[Context.ConnectionId] = userId;
-            }
+            ConnectionUserMap[Context.ConnectionId] = userId;
 
             // 自动订阅用户通知
             await Groups.AddToGroupAsync(Context.ConnectionId, GetUserGroupName(userId));
@@ -59,12 +56,7 @@ public class NotificationHub : Hub
         }
 
         // 更新 SignalR 连接数指标
-        int connectionCount;
-        lock (LockObj)
-        {
-            connectionCount = ConnectionUserMap.Count;
-        }
-        _metricsService?.SetSignalRConnections("notification", connectionCount);
+        _metricsService?.SetSignalRConnections("notification", ConnectionUserMap.Count);
 
         await base.OnConnectedAsync();
     }
@@ -88,18 +80,10 @@ public class NotificationHub : Hub
         }
 
         // 清理连接映射
-        lock (LockObj)
-        {
-            ConnectionUserMap.Remove(Context.ConnectionId);
-        }
+        ConnectionUserMap.TryRemove(Context.ConnectionId, out _);
 
         // 更新 SignalR 连接数指标
-        int connectionCount;
-        lock (LockObj)
-        {
-            connectionCount = ConnectionUserMap.Count;
-        }
-        _metricsService?.SetSignalRConnections("notification", connectionCount);
+        _metricsService?.SetSignalRConnections("notification", ConnectionUserMap.Count);
 
         await base.OnDisconnectedAsync(exception);
     }

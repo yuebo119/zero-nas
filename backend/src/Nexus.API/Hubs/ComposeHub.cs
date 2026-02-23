@@ -2,6 +2,7 @@
 // Docker Compose SignalR Hub - 实时推送部署进度、服务日志和状态变更
 // Requirements: 3.4, 4.3, 4.4, 9.1, 9.2, 9.3, 9.4
 
+using System.Collections.Concurrent;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
@@ -67,13 +68,12 @@ public class ComposeHub : Hub<IComposeHubClient>
 {
     private readonly ILogger<ComposeHub> _logger;
 
-    // 连接 ID 到用户 ID 的映射
-    private static readonly Dictionary<string, string> ConnectionUserMap = new();
+    // 连接 ID 到用户 ID 的映射（线程安全）
+    private static readonly ConcurrentDictionary<string, string> ConnectionUserMap = new();
     // 连接 ID 到订阅的项目组集合的映射
-    private static readonly Dictionary<string, HashSet<string>> ConnectionProjectSubscriptions = new();
+    private static readonly ConcurrentDictionary<string, HashSet<string>> ConnectionProjectSubscriptions = new();
     // 连接 ID 到订阅的服务日志组集合的映射
-    private static readonly Dictionary<string, HashSet<string>> ConnectionLogSubscriptions = new();
-    private static readonly object LockObj = new();
+    private static readonly ConcurrentDictionary<string, HashSet<string>> ConnectionLogSubscriptions = new();
 
     public ComposeHub(ILogger<ComposeHub> logger)
     {
@@ -94,12 +94,9 @@ public class ComposeHub : Hub<IComposeHubClient>
 
         if (!string.IsNullOrEmpty(userId))
         {
-            lock (LockObj)
-            {
-                ConnectionUserMap[Context.ConnectionId] = userId;
-                ConnectionProjectSubscriptions[Context.ConnectionId] = new HashSet<string>();
-                ConnectionLogSubscriptions[Context.ConnectionId] = new HashSet<string>();
-            }
+            ConnectionUserMap[Context.ConnectionId] = userId;
+            ConnectionProjectSubscriptions[Context.ConnectionId] = new HashSet<string>();
+            ConnectionLogSubscriptions[Context.ConnectionId] = new HashSet<string>();
         }
 
         await base.OnConnectedAsync();
@@ -128,28 +125,23 @@ public class ComposeHub : Hub<IComposeHubClient>
         }
 
         // 清理连接映射和所有订阅
-        lock (LockObj)
+        ConnectionUserMap.TryRemove(Context.ConnectionId, out _);
+
+        // 清理项目订阅
+        if (ConnectionProjectSubscriptions.TryRemove(Context.ConnectionId, out var projectSubscriptions))
         {
-            ConnectionUserMap.Remove(Context.ConnectionId);
-
-            // 清理项目订阅
-            if (ConnectionProjectSubscriptions.TryGetValue(Context.ConnectionId, out var projectSubscriptions))
+            foreach (var groupName in projectSubscriptions)
             {
-                foreach (var groupName in projectSubscriptions)
-                {
-                    Groups.RemoveFromGroupAsync(Context.ConnectionId, groupName);
-                }
-                ConnectionProjectSubscriptions.Remove(Context.ConnectionId);
+                await Groups.RemoveFromGroupAsync(Context.ConnectionId, groupName);
             }
+        }
 
-            // 清理服务日志订阅
-            if (ConnectionLogSubscriptions.TryGetValue(Context.ConnectionId, out var logSubscriptions))
+        // 清理服务日志订阅
+        if (ConnectionLogSubscriptions.TryRemove(Context.ConnectionId, out var logSubscriptions))
+        {
+            foreach (var groupName in logSubscriptions)
             {
-                foreach (var groupName in logSubscriptions)
-                {
-                    Groups.RemoveFromGroupAsync(Context.ConnectionId, groupName);
-                }
-                ConnectionLogSubscriptions.Remove(Context.ConnectionId);
+                await Groups.RemoveFromGroupAsync(Context.ConnectionId, groupName);
             }
         }
 
@@ -175,12 +167,9 @@ public class ComposeHub : Hub<IComposeHubClient>
         await Groups.AddToGroupAsync(Context.ConnectionId, groupName);
 
         // 记录订阅
-        lock (LockObj)
+        if (ConnectionProjectSubscriptions.TryGetValue(Context.ConnectionId, out var subscriptions))
         {
-            if (ConnectionProjectSubscriptions.TryGetValue(Context.ConnectionId, out var subscriptions))
-            {
-                subscriptions.Add(groupName);
-            }
+            lock (subscriptions) { subscriptions.Add(groupName); }
         }
 
         _logger.LogDebug(
@@ -203,12 +192,9 @@ public class ComposeHub : Hub<IComposeHubClient>
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, groupName);
 
         // 移除订阅记录
-        lock (LockObj)
+        if (ConnectionProjectSubscriptions.TryGetValue(Context.ConnectionId, out var subscriptions))
         {
-            if (ConnectionProjectSubscriptions.TryGetValue(Context.ConnectionId, out var subscriptions))
-            {
-                subscriptions.Remove(groupName);
-            }
+            lock (subscriptions) { subscriptions.Remove(groupName); }
         }
 
         _logger.LogDebug(
@@ -236,12 +222,9 @@ public class ComposeHub : Hub<IComposeHubClient>
         await Groups.AddToGroupAsync(Context.ConnectionId, groupName);
 
         // 记录订阅
-        lock (LockObj)
+        if (ConnectionLogSubscriptions.TryGetValue(Context.ConnectionId, out var logSubs))
         {
-            if (ConnectionLogSubscriptions.TryGetValue(Context.ConnectionId, out var subscriptions))
-            {
-                subscriptions.Add(groupName);
-            }
+            lock (logSubs) { logSubs.Add(groupName); }
         }
 
         _logger.LogDebug(
@@ -266,12 +249,9 @@ public class ComposeHub : Hub<IComposeHubClient>
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, groupName);
 
         // 移除订阅记录
-        lock (LockObj)
+        if (ConnectionLogSubscriptions.TryGetValue(Context.ConnectionId, out var logSubs))
         {
-            if (ConnectionLogSubscriptions.TryGetValue(Context.ConnectionId, out var subscriptions))
-            {
-                subscriptions.Remove(groupName);
-            }
+            lock (logSubs) { logSubs.Remove(groupName); }
         }
 
         _logger.LogDebug(

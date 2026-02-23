@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
@@ -14,9 +15,8 @@ public class AIProcessingHub : Hub
 {
     private readonly ILogger<AIProcessingHub> _logger;
 
-    // 连接 ID 到用户 ID 的映射
-    private static readonly Dictionary<string, string> ConnectionUserMap = new();
-    private static readonly object LockObj = new();
+    // 连接 ID 到用户 ID 的映射（线程安全）
+    private static readonly ConcurrentDictionary<string, string> ConnectionUserMap = new();
 
     public AIProcessingHub(ILogger<AIProcessingHub> logger)
     {
@@ -37,10 +37,7 @@ public class AIProcessingHub : Hub
         if (!string.IsNullOrEmpty(userId))
         {
             // 记录连接映射
-            lock (LockObj)
-            {
-                ConnectionUserMap[Context.ConnectionId] = userId;
-            }
+            ConnectionUserMap[Context.ConnectionId] = userId;
 
             // 自动加入用户专属组
             await Groups.AddToGroupAsync(Context.ConnectionId, GetUserGroupName(userId));
@@ -76,10 +73,7 @@ public class AIProcessingHub : Hub
         }
 
         // 清理连接映射
-        lock (LockObj)
-        {
-            ConnectionUserMap.Remove(Context.ConnectionId);
-        }
+        ConnectionUserMap.TryRemove(Context.ConnectionId, out _);
 
         await base.OnDisconnectedAsync(exception);
     }

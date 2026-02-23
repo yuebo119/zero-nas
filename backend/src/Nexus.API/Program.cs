@@ -312,7 +312,10 @@ try
     // JWT 认证配置
     // ========================================
     var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>()!;
-    builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection(JwtSettings.SectionName));
+    builder.Services.AddOptions<JwtSettings>()
+        .Bind(builder.Configuration.GetSection(JwtSettings.SectionName))
+        .ValidateDataAnnotations()
+        .ValidateOnStart();
     builder.Services.Configure<AuthSettings>(builder.Configuration.GetSection(AuthSettings.SectionName));
 
     builder.Services.AddAuthentication(options =>
@@ -419,7 +422,7 @@ try
         options.EnableDetailedErrors = builder.Environment.IsDevelopment();
         options.KeepAliveInterval = TimeSpan.FromSeconds(15);
         options.ClientTimeoutInterval = TimeSpan.FromSeconds(30);
-        options.MaximumReceiveMessageSize = 32 * 1024; // 32KB
+        options.MaximumReceiveMessageSize = 64 * 1024; // 64KB（终端 Base64 数据膨胀 33%）
     });
 
     var app = builder.Build();

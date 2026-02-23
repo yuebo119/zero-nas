@@ -86,7 +86,6 @@ public class FileRepository : IFileRepository
     {
         var query = _context.FileItems
             .AsNoTracking()
-            .Include(f => f.Owner)
             .Where(f => f.OwnerId == ownerId);
 
         // 排除已删除的文件（除非明确要求包含）

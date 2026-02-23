@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
@@ -67,11 +68,10 @@ public class BackupHub : Hub<IBackupHubClient>
     private readonly ILogger<BackupHub> _logger;
     private readonly IBackupProgressService _progressService;
 
-    // 连接 ID 到用户 ID 的映射
-    private static readonly Dictionary<string, string> ConnectionUserMap = new();
+    // 连接 ID 到用户 ID 的映射（线程安全）
+    private static readonly ConcurrentDictionary<string, string> ConnectionUserMap = new();
     // 连接 ID 到订阅任务的映射
-    private static readonly Dictionary<string, HashSet<string>> ConnectionTaskSubscriptions = new();
-    private static readonly object LockObj = new();
+    private static readonly ConcurrentDictionary<string, HashSet<string>> ConnectionTaskSubscriptions = new();
 
     public BackupHub(ILogger<BackupHub> logger, IBackupProgressService progressService)
     {
@@ -92,11 +92,8 @@ public class BackupHub : Hub<IBackupHubClient>
 
         if (!string.IsNullOrEmpty(userId))
         {
-            lock (LockObj)
-            {
-                ConnectionUserMap[Context.ConnectionId] = userId;
-                ConnectionTaskSubscriptions[Context.ConnectionId] = new HashSet<string>();
-            }
+            ConnectionUserMap[Context.ConnectionId] = userId;
+            ConnectionTaskSubscriptions[Context.ConnectionId] = new HashSet<string>();
         }
 
         await base.OnConnectedAsync();
@@ -123,18 +120,13 @@ public class BackupHub : Hub<IBackupHubClient>
         }
 
         // 清理连接映射和订阅
-        lock (LockObj)
+        ConnectionUserMap.TryRemove(Context.ConnectionId, out _);
+
+        if (ConnectionTaskSubscriptions.TryRemove(Context.ConnectionId, out var subscriptions))
         {
-            ConnectionUserMap.Remove(Context.ConnectionId);
-            
-            if (ConnectionTaskSubscriptions.TryGetValue(Context.ConnectionId, out var subscriptions))
+            foreach (var taskId in subscriptions)
             {
-                // 从所有订阅的任务组中移除
-                foreach (var taskId in subscriptions)
-                {
-                    Groups.RemoveFromGroupAsync(Context.ConnectionId, GetTaskGroupName(taskId));
-                }
-                ConnectionTaskSubscriptions.Remove(Context.ConnectionId);
+                await Groups.RemoveFromGroupAsync(Context.ConnectionId, GetTaskGroupName(taskId));
             }
         }
 
@@ -157,12 +149,9 @@ public class BackupHub : Hub<IBackupHubClient>
         await Groups.AddToGroupAsync(Context.ConnectionId, groupName);
 
         // 记录订阅
-        lock (LockObj)
+        if (ConnectionTaskSubscriptions.TryGetValue(Context.ConnectionId, out var subscriptions))
         {
-            if (ConnectionTaskSubscriptions.TryGetValue(Context.ConnectionId, out var subscriptions))
-            {
-                subscriptions.Add(taskId);
-            }
+            lock (subscriptions) { subscriptions.Add(taskId); }
         }
 
         _logger.LogDebug(
@@ -192,12 +181,9 @@ public class BackupHub : Hub<IBackupHubClient>
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, groupName);
 
         // 移除订阅记录
-        lock (LockObj)
+        if (ConnectionTaskSubscriptions.TryGetValue(Context.ConnectionId, out var subscriptions))
         {
-            if (ConnectionTaskSubscriptions.TryGetValue(Context.ConnectionId, out var subscriptions))
-            {
-                subscriptions.Remove(taskId);
-            }
+            lock (subscriptions) { subscriptions.Remove(taskId); }
         }
 
         _logger.LogDebug(

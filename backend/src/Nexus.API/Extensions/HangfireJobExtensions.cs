@@ -1,4 +1,5 @@
 using Hangfire;
+using Nexus.Core.Interfaces;
 using Nexus.Infrastructure.Jobs;
 
 namespace Nexus.API.Extensions;
@@ -66,6 +67,14 @@ public static class HangfireJobExtensions
             "database-backup",
             job => job.ExecuteAsync(),
             Cron.Daily(2, 0),
+            new RecurringJobOptions { TimeZone = TimeZoneInfo.Local }
+        );
+
+        // RefreshToken 过期清理 - 每天凌晨 3 点清理 30 天前过期/撤销的 Token
+        RecurringJob.AddOrUpdate<IRefreshTokenRepository>(
+            "refresh-token-cleanup",
+            repo => repo.CleanupExpiredTokensAsync(DateTime.UtcNow.AddDays(-30)),
+            Cron.Daily(3, 0),
             new RecurringJobOptions { TimeZone = TimeZoneInfo.Local }
         );
     }

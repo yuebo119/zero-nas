@@ -38,44 +38,24 @@ public class RefreshTokenRepository : IRefreshTokenRepository
 
     public async Task RevokeTokenFamilyAsync(string familyId)
     {
-        var tokens = await _context.RefreshTokens
-            .Where(t => t.FamilyId == familyId && t.RevokedAt == null)
-            .ToListAsync();
-
         var now = DateTime.UtcNow;
-        foreach (var token in tokens)
-        {
-            token.RevokedAt = now;
-        }
-
-        await _context.SaveChangesAsync();
+        await _context.RefreshTokens
+            .Where(t => t.FamilyId == familyId && t.RevokedAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now));
     }
 
     public async Task RevokeAllUserTokensAsync(string userId)
     {
-        var tokens = await _context.RefreshTokens
-            .Where(t => t.UserId == userId && t.RevokedAt == null)
-            .ToListAsync();
-
         var now = DateTime.UtcNow;
-        foreach (var token in tokens)
-        {
-            token.RevokedAt = now;
-        }
-
-        await _context.SaveChangesAsync();
+        await _context.RefreshTokens
+            .Where(t => t.UserId == userId && t.RevokedAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now));
     }
 
     public async Task<int> CleanupExpiredTokensAsync(DateTime cutoff)
     {
-        var expiredTokens = await _context.RefreshTokens
+        return await _context.RefreshTokens
             .Where(t => t.ExpiresAt < cutoff || (t.RevokedAt != null && t.RevokedAt < cutoff))
-            .ToListAsync();
-
-        if (expiredTokens.Count == 0) return 0;
-
-        _context.RefreshTokens.RemoveRange(expiredTokens);
-        await _context.SaveChangesAsync();
-        return expiredTokens.Count;
+            .ExecuteDeleteAsync();
     }
 }
