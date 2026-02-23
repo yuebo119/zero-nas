@@ -84,10 +84,22 @@ public class ComposeEndpointsTests
         }
         catch (TargetInvocationException ex) when (ex.InnerException is not null)
         {
-            // 模拟 GlobalExceptionFilter 行为：未处理异常返回 500
-            return Results.Json(
-                new { success = false, error = new { code = "INTERNAL_ERROR", message = ex.InnerException.Message } },
-                statusCode: 500);
+            // 模拟 GlobalExceptionFilter 异常→HTTP 状态码映射
+            var inner = ex.InnerException;
+            return inner switch
+            {
+                KeyNotFoundException => Results.NotFound(
+                    new { error = "NOT_FOUND", message = inner.Message }),
+                InvalidOperationException when inner.Message.Contains("已存在") => Results.Conflict(
+                    new { error = "CONFLICT", message = inner.Message }),
+                InvalidOperationException => Results.BadRequest(
+                    new { error = "INVALID_OPERATION", message = inner.Message }),
+                ArgumentException => Results.BadRequest(
+                    new { error = "INVALID_ARGUMENT", message = inner.Message }),
+                _ => Results.Json(
+                    new { success = false, error = new { code = "INTERNAL_ERROR", message = inner.Message } },
+                    statusCode: 500)
+            };
         }
     }
 
@@ -144,10 +156,10 @@ public class ComposeEndpointsTests
 
         // Assert
         GetStatusCode(result).Should().Be(StatusCodes.Status200OK);
-        var okResult = result.Should().BeOfType<Ok<IReadOnlyList<ComposeProjectDto>>>().Subject;
-        okResult.Value.Should().HaveCount(2);
-        okResult.Value![0].Name.Should().Be("Web应用");
-        okResult.Value[1].Name.Should().Be("数据库集群");
+        var data = GetResponseData<List<ComposeProjectDto>>(result);
+        data.Should().HaveCount(2);
+        data![0].Name.Should().Be("Web应用");
+        data[1].Name.Should().Be("数据库集群");
     }
 
     /// <summary>
@@ -362,10 +374,10 @@ public class ComposeEndpointsTests
 
         // Assert
         GetStatusCode(result).Should().Be(StatusCodes.Status200OK);
-        var okResult = result.Should().BeOfType<Ok<ComposeProjectDetailDto>>().Subject;
-        okResult.Value!.Id.Should().Be("proj-001");
-        okResult.Value.Name.Should().Be("Web应用");
-        okResult.Value.Services.Should().HaveCount(1);
+        var data = GetResponseData<ComposeProjectDetailDto>(result);
+        data!.Id.Should().Be("proj-001");
+        data.Name.Should().Be("Web应用");
+        data.Services.Should().HaveCount(1);
     }
 
     /// <summary>
@@ -428,9 +440,9 @@ public class ComposeEndpointsTests
 
         // Assert
         GetStatusCode(result).Should().Be(StatusCodes.Status200OK);
-        var okResult = result.Should().BeOfType<Ok<ComposeProjectDto>>().Subject;
-        okResult.Value!.Name.Should().Be("更新后名称");
-        okResult.Value.CurrentVersion.Should().Be(2);
+        var data = GetResponseData<ComposeProjectDto>(result);
+        data!.Name.Should().Be("更新后名称");
+        data.CurrentVersion.Should().Be(2);
     }
 
     /// <summary>
@@ -780,10 +792,10 @@ public class ComposeEndpointsTests
 
         // Assert
         GetStatusCode(result).Should().Be(StatusCodes.Status200OK);
-        var okResult = result.Should().BeOfType<Ok<IReadOnlyList<ComposeServiceDto>>>().Subject;
-        okResult.Value.Should().HaveCount(2);
-        okResult.Value![0].Name.Should().Be("web");
-        okResult.Value[1].Name.Should().Be("redis");
+        var data = GetResponseData<List<ComposeServiceDto>>(result);
+        data.Should().HaveCount(2);
+        data![0].Name.Should().Be("web");
+        data[1].Name.Should().Be("redis");
     }
 
     /// <summary>
@@ -827,10 +839,10 @@ public class ComposeEndpointsTests
 
         // Assert
         GetStatusCode(result).Should().Be(StatusCodes.Status200OK);
-        var okResult = result.Should().BeOfType<Ok<ComposeServiceLogsDto>>().Subject;
-        okResult.Value!.ProjectId.Should().Be("proj-001");
-        okResult.Value.ServiceName.Should().Be("web");
-        okResult.Value.Logs.Should().Contain("服务启动成功");
+        var data = GetResponseData<ComposeServiceLogsDto>(result);
+        data!.ProjectId.Should().Be("proj-001");
+        data.ServiceName.Should().Be("web");
+        data.Logs.Should().Contain("服务启动成功");
     }
 
     /// <summary>
@@ -980,10 +992,10 @@ public class ComposeEndpointsTests
 
         // Assert
         GetStatusCode(result).Should().Be(StatusCodes.Status200OK);
-        var okResult = result.Should().BeOfType<Ok<ComposeValidationResult>>().Subject;
-        okResult.Value!.IsValid.Should().BeTrue();
-        okResult.Value.ServicePreviews.Should().HaveCount(1);
-        okResult.Value.ServicePreviews![0].Name.Should().Be("web");
+        var data = GetResponseData<ComposeValidationResult>(result);
+        data!.IsValid.Should().BeTrue();
+        data.ServicePreviews.Should().HaveCount(1);
+        data.ServicePreviews![0].Name.Should().Be("web");
     }
 
     /// <summary>
@@ -1017,10 +1029,10 @@ public class ComposeEndpointsTests
 
         // Assert
         GetStatusCode(result).Should().Be(StatusCodes.Status200OK);
-        var okResult = result.Should().BeOfType<Ok<ComposeValidationResult>>().Subject;
-        okResult.Value!.IsValid.Should().BeFalse();
-        okResult.Value.Errors.Should().HaveCount(1);
-        okResult.Value.Errors[0].Line.Should().Be(1);
+        var data = GetResponseData<ComposeValidationResult>(result);
+        data!.IsValid.Should().BeFalse();
+        data.Errors.Should().HaveCount(1);
+        data.Errors[0].Line.Should().Be(1);
     }
 
     /// <summary>
@@ -1069,10 +1081,10 @@ public class ComposeEndpointsTests
 
         // Assert
         GetStatusCode(result).Should().Be(StatusCodes.Status200OK);
-        var okResult = result.Should().BeOfType<Ok<IReadOnlyList<ComposeEnvVarDto>>>().Subject;
-        okResult.Value.Should().HaveCount(3);
-        okResult.Value![0].Key.Should().Be("DB_HOST");
-        okResult.Value[1].IsSensitive.Should().BeTrue();
+        var data = GetResponseData<List<ComposeEnvVarDto>>(result);
+        data.Should().HaveCount(3);
+        data![0].Key.Should().Be("DB_HOST");
+        data[1].IsSensitive.Should().BeTrue();
     }
 
     /// <summary>
@@ -1279,10 +1291,10 @@ public class ComposeEndpointsTests
 
         // Assert
         GetStatusCode(result).Should().Be(StatusCodes.Status200OK);
-        var okResult = result.Should().BeOfType<Ok<IReadOnlyList<ComposeVersionDto>>>().Subject;
-        okResult.Value.Should().HaveCount(3);
-        okResult.Value![0].VersionNumber.Should().Be(1);
-        okResult.Value[2].ChangeSummary.Should().Be("添加 Redis 服务");
+        var data = GetResponseData<List<ComposeVersionDto>>(result);
+        data.Should().HaveCount(3);
+        data![0].VersionNumber.Should().Be(1);
+        data[2].ChangeSummary.Should().Be("添加 Redis 服务");
     }
 
     /// <summary>
@@ -1465,10 +1477,10 @@ public class ComposeEndpointsTests
 
         // Assert
         GetStatusCode(result).Should().Be(StatusCodes.Status200OK);
-        var okResult = result.Should().BeOfType<Ok<IReadOnlyList<ComposeTemplateDto>>>().Subject;
-        okResult.Value.Should().HaveCount(2);
-        okResult.Value![0].Name.Should().Be("Nginx");
-        okResult.Value[1].Category.Should().Be("数据库");
+        var data = GetResponseData<List<ComposeTemplateDto>>(result);
+        data.Should().HaveCount(2);
+        data![0].Name.Should().Be("Nginx");
+        data[1].Category.Should().Be("数据库");
     }
 
     /// <summary>
@@ -1493,9 +1505,9 @@ public class ComposeEndpointsTests
 
         // Assert
         GetStatusCode(result).Should().Be(StatusCodes.Status200OK);
-        var okResult = result.Should().BeOfType<Ok<IReadOnlyList<ComposeTemplateDto>>>().Subject;
-        okResult.Value.Should().HaveCount(1);
-        okResult.Value![0].Category.Should().Be("数据库");
+        var data = GetResponseData<List<ComposeTemplateDto>>(result);
+        data.Should().HaveCount(1);
+        data![0].Category.Should().Be("数据库");
     }
 
     /// <summary>
@@ -1829,10 +1841,10 @@ public class ComposeEndpointsTests
 
         // Assert
         GetStatusCode(result).Should().Be(StatusCodes.Status200OK);
-        var okResult = result.Should().BeOfType<Ok<ComposeValidationResult>>().Subject;
-        okResult.Value!.IsValid.Should().BeTrue();
-        okResult.Value.ServicePreviews.Should().HaveCount(3);
-        okResult.Value.ServicePreviews![2].Volumes.Should().Contain("./data:/var/lib/mysql");
+        var data = GetResponseData<ComposeValidationResult>(result);
+        data!.IsValid.Should().BeTrue();
+        data.ServicePreviews.Should().HaveCount(3);
+        data.ServicePreviews![2].Volumes.Should().Contain("./data:/var/lib/mysql");
     }
 
     #endregion
