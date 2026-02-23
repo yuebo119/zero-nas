@@ -53,28 +53,22 @@ public class UserService : IUserService
         // 验证当前用户是否为管理员
         await EnsureAdminAsync();
 
+        // 解析角色过滤（在 DB 层执行，确保 total 准确）
+        UserRole? roleFilter = null;
+        if (!string.IsNullOrEmpty(request.Role) && 
+            Enum.TryParse<UserRole>(request.Role, ignoreCase: true, out var parsedRole))
+        {
+            roleFilter = parsedRole;
+        }
+
         var (users, total) = await _userRepository.GetAllAsync(
             request.Page,
             request.PageSize,
-            request.Search);
+            request.Search,
+            roleFilter,
+            request.IsActive);
 
-        // 根据角色和状态过滤
-        var filteredUsers = users.AsEnumerable();
-
-        if (!string.IsNullOrEmpty(request.Role))
-        {
-            if (Enum.TryParse<UserRole>(request.Role, ignoreCase: true, out var role))
-            {
-                filteredUsers = filteredUsers.Where(u => u.Role == role);
-            }
-        }
-
-        if (request.IsActive.HasValue)
-        {
-            filteredUsers = filteredUsers.Where(u => u.IsActive == request.IsActive.Value);
-        }
-
-        var items = filteredUsers.Select(UserListItemDto.FromEntity).ToList();
+        var items = users.Select(UserListItemDto.FromEntity).ToList();
         var totalPages = (int)Math.Ceiling((double)total / request.PageSize);
 
         return new UserListResponse(items, total, request.Page, request.PageSize, totalPages);

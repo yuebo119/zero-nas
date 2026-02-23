@@ -109,17 +109,28 @@ public class UserRepository : IUserRepository
     /// <summary>
     /// 获取所有用户（分页）
     /// </summary>
-    public async Task<(IEnumerable<User> Users, int Total)> GetAllAsync(int page, int pageSize, string? search = null)
+    public async Task<(IEnumerable<User> Users, int Total)> GetAllAsync(int page, int pageSize, string? search = null, UserRole? role = null, bool? isActive = null)
     {
         var query = _context.Users.AsNoTracking();
 
-        // 搜索过滤
+        // 搜索过滤（SQLite LIKE 本身大小写不敏感，无需 ToLower）
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var searchLower = search.ToLower();
             query = query.Where(u => 
-                u.Username.ToLower().Contains(searchLower) || 
-                u.Email.ToLower().Contains(searchLower));
+                EF.Functions.Like(u.Username, $"%{search}%") || 
+                EF.Functions.Like(u.Email, $"%{search}%"));
+        }
+
+        // 角色过滤（DB 层，确保 total 准确）
+        if (role.HasValue)
+        {
+            query = query.Where(u => u.Role == role.Value);
+        }
+
+        // 状态过滤（DB 层，确保 total 准确）
+        if (isActive.HasValue)
+        {
+            query = query.Where(u => u.IsActive == isActive.Value);
         }
 
         // 获取总数

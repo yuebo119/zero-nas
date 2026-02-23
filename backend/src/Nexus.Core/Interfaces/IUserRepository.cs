@@ -53,9 +53,9 @@ public interface IUserRepository
     Task DeleteAsync(string id);
 
     /// <summary>
-    /// 获取所有用户（分页）
+    /// 获取所有用户（分页，支持搜索、角色和状态过滤）
     /// </summary>
-    Task<(IEnumerable<User> Users, int Total)> GetAllAsync(int page, int pageSize, string? search = null);
+    Task<(IEnumerable<User> Users, int Total)> GetAllAsync(int page, int pageSize, string? search = null, UserRole? role = null, bool? isActive = null);
 
     /// <summary>
     /// 获取用户总数

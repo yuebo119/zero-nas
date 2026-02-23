@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
@@ -557,8 +558,7 @@ public static class AIEndpoints
     /// <summary>
     /// 模型下载进度存储（每个模型单独存储）
     /// </summary>
-    private static readonly Dictionary<string, SingleModelDownloadProgress> _modelDownloadProgress = new();
-    private static readonly object _progressLock = new();
+    private static readonly ConcurrentDictionary<string, SingleModelDownloadProgress> _modelDownloadProgress = new();
 
     /// <summary>
     /// 模型配置信息（每个模型最多 5 个备选下载源）
@@ -642,12 +642,9 @@ public static class AIEndpoints
             return Results.BadRequest(new { Success = false, Error = new { Code = "INVALID_MODEL", Message = $"未知的模型: {modelKey}" } });
         }
 
-        lock (_progressLock)
+        if (_modelDownloadProgress.TryGetValue(modelKey, out var existing) && existing.IsDownloading)
         {
-            if (_modelDownloadProgress.TryGetValue(modelKey, out var existing) && existing.IsDownloading)
-            {
-                return Results.BadRequest(new { Success = false, Error = new { Code = "DOWNLOAD_IN_PROGRESS", Message = $"{_modelConfigs[modelKey].DisplayName} 正在下载中" } });
-            }
+            return Results.BadRequest(new { Success = false, Error = new { Code = "DOWNLOAD_IN_PROGRESS", Message = $"{_modelConfigs[modelKey].DisplayName} 正在下载中" } });
         }
 
         _ = StartSingleModelDownloadAsync(modelKey, modelManager, logger);
@@ -662,15 +659,12 @@ public static class AIEndpoints
     {
         if (!_modelConfigs.TryGetValue(modelKey, out var modelConfig)) return;
 
-        lock (_progressLock)
+        if (_modelDownloadProgress.TryGetValue(modelKey, out var existing) && existing.IsDownloading) return;
+        _modelDownloadProgress[modelKey] = new SingleModelDownloadProgress
         {
-            if (_modelDownloadProgress.TryGetValue(modelKey, out var existing) && existing.IsDownloading) return;
-            _modelDownloadProgress[modelKey] = new SingleModelDownloadProgress
-            {
-                ModelKey = modelKey, ModelName = modelConfig.DisplayName, IsDownloading = true,
-                Progress = 0, Message = "准备下载..."
-            };
-        }
+            ModelKey = modelKey, ModelName = modelConfig.DisplayName, IsDownloading = true,
+            Progress = 0, Message = "准备下载..."
+        };
 
         await Task.Run(async () =>
         {
@@ -802,15 +796,12 @@ public static class AIEndpoints
     private static void UpdateSingleProgress(string modelKey, string modelName, int progress, string message,
         bool isDownloading = true, string downloadUrl = "", int sourceIndex = 1, string? error = null)
     {
-        lock (_progressLock)
+        _modelDownloadProgress[modelKey] = new SingleModelDownloadProgress
         {
-            _modelDownloadProgress[modelKey] = new SingleModelDownloadProgress
-            {
-                ModelKey = modelKey, ModelName = modelName, IsDownloading = isDownloading,
-                Progress = progress, Message = message, DownloadUrl = downloadUrl,
-                CurrentSourceIndex = sourceIndex, Error = error
-            };
-        }
+            ModelKey = modelKey, ModelName = modelName, IsDownloading = isDownloading,
+            Progress = progress, Message = message, DownloadUrl = downloadUrl,
+            CurrentSourceIndex = sourceIndex, Error = error
+        };
     }
 
     /// <summary>
@@ -821,16 +812,13 @@ public static class AIEndpoints
         var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(userId)) return Results.Unauthorized();
 
-        lock (_progressLock)
+        var result = new Dictionary<string, SingleModelDownloadProgress>();
+        foreach (var key in _modelConfigs.Keys)
         {
-            var result = new Dictionary<string, SingleModelDownloadProgress>();
-            foreach (var key in _modelConfigs.Keys)
-            {
-                result[key] = _modelDownloadProgress.TryGetValue(key, out var p) ? p :
-                    new SingleModelDownloadProgress { ModelKey = key, ModelName = _modelConfigs[key].DisplayName };
-            }
-            return Results.Ok(new { Success = true, Data = result });
+            result[key] = _modelDownloadProgress.TryGetValue(key, out var p) ? p :
+                new SingleModelDownloadProgress { ModelKey = key, ModelName = _modelConfigs[key].DisplayName };
         }
+        return Results.Ok(new { Success = true, Data = result });
     }
 
     /// <summary>
@@ -843,12 +831,9 @@ public static class AIEndpoints
         if (!_modelConfigs.ContainsKey(modelKey))
             return Results.BadRequest(new { Success = false, Error = new { Code = "INVALID_MODEL", Message = $"未知的模型: {modelKey}" } });
 
-        lock (_progressLock)
-        {
-            var data = _modelDownloadProgress.TryGetValue(modelKey, out var p) ? p :
-                new SingleModelDownloadProgress { ModelKey = modelKey, ModelName = _modelConfigs[modelKey].DisplayName };
-            return Results.Ok(new { Success = true, Data = data });
-        }
+        var data = _modelDownloadProgress.TryGetValue(modelKey, out var p) ? p :
+            new SingleModelDownloadProgress { ModelKey = modelKey, ModelName = _modelConfigs[modelKey].DisplayName };
+        return Results.Ok(new { Success = true, Data = data });
     }
 
     /// <summary>
@@ -858,7 +843,7 @@ public static class AIEndpoints
     {
         var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(userId)) return Results.Unauthorized();
-        lock (_progressLock) { _modelDownloadProgress.Clear(); }
+        _modelDownloadProgress.Clear();
         return Results.Ok(new { Success = true, Message = "下载状态已重置" });
     }
 

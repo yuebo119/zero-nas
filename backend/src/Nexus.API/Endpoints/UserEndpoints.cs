@@ -51,7 +51,8 @@ public static class UserEndpoints
             .WithDescription("修改当前登录用户的密码")
             .Produces<ApiResponse<object>>(200)
             .Produces<ApiResponse<object>>(400)
-            .Produces<ApiResponse<object>>(401);
+            .Produces<ApiResponse<object>>(401)
+            .RequireRateLimiting("auth");
 
         // GET /api/v1/users/me/locale - 获取当前用户语言偏好
         group.MapGet("/me/locale", GetCurrentUserLocale)
