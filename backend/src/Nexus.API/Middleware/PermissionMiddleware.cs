@@ -158,8 +158,20 @@ public class PermissionMiddleware
             return;
         }
 
-        // 检查用户是否拥有所需权限
-        var hasPermission = await permissionService.HasFeaturePermissionAsync(userId, requiredPermission);
+        // 优先从 JWT Claims 读取权限位标志（零数据库查询）
+        // 仅在 Claims 缺失时回退查库（兼容旧 Token）
+        bool hasPermission;
+        var permissionsClaim = context.User.FindFirst("permissions")?.Value;
+        if (!string.IsNullOrEmpty(permissionsClaim) && long.TryParse(permissionsClaim, out var permBits))
+        {
+            var userPermissions = (FeaturePermission)permBits;
+            hasPermission = userPermissions.HasFlag(requiredPermission);
+        }
+        else
+        {
+            // 回退：查库获取权限（旧 Token 或权限未编码的情况）
+            hasPermission = await permissionService.HasFeaturePermissionAsync(userId, requiredPermission);
+        }
 
         if (!hasPermission)
         {

@@ -31,6 +31,20 @@ public class MediaService : IMediaService
     // 媒体扫描任务状态存储（使用线程安全的字典）
     private static readonly ConcurrentDictionary<string, MediaScanStatusResponse> _scanTasks = new();
 
+    // 定期清理已完成超过 1 小时的扫描状态（避免内存泄漏）
+    private static readonly Timer _scanTasksCleanupTimer = new(_ =>
+    {
+        var cutoff = DateTime.UtcNow.AddHours(-1);
+        var toRemove = _scanTasks
+            .Where(kvp => kvp.Value.Status is "completed" or "failed" && kvp.Value.CompletedAt.HasValue && kvp.Value.CompletedAt.Value < cutoff)
+            .Select(kvp => kvp.Key)
+            .ToList();
+        foreach (var key in toRemove)
+        {
+            _scanTasks.TryRemove(key, out MediaScanStatusResponse? _);
+        }
+    }, null, TimeSpan.FromMinutes(10), TimeSpan.FromMinutes(10));
+
     // 支持的图片格式
     private static readonly HashSet<string> SupportedImageTypes = new(StringComparer.OrdinalIgnoreCase)
     {
