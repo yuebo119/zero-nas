@@ -289,7 +289,7 @@ try
     var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") 
         ?? "Data Source=nexus.db";
     
-    builder.Services.AddDbContext<AppDbContext>(options =>
+    builder.Services.AddDbContextPool<AppDbContext>(options =>
     {
         options.UseSqlite(connectionString, sqliteOptions =>
         {
@@ -303,9 +303,6 @@ try
             options.EnableSensitiveDataLogging();
             options.EnableDetailedErrors();
         }
-        
-        // 注意：不再全局禁用跟踪，改为在各 Repository 只读查询中显式 .AsNoTracking()
-        // 全局 NoTracking 会导致写操作（Add/Update/Remove）需要手动 Attach，容易出错
     });
     
     // 注册 DbContext 基类，供 DownloadService 等服务使用
