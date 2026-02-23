@@ -1,0 +1,95 @@
+using Hangfire;
+using Nexus.API.Middleware;
+using Scalar.AspNetCore;
+using Serilog;
+
+namespace Nexus.API.Extensions;
+
+/// <summary>
+/// 中间件管道配置扩展方法
+/// 从 Program.cs 提取，保持管道顺序清晰可维护
+/// </summary>
+public static class MiddlewarePipelineExtensions
+{
+    /// <summary>
+    /// 配置完整的中间件管道
+    /// </summary>
+    public static WebApplication UseNexusMiddlewarePipeline(
+        this WebApplication app,
+        WebApplicationBuilder builder)
+    {
+        // 反向代理头解析（必须最先，将 X-Forwarded-For 安全解析到 RemoteIpAddress）
+        app.UseForwardedHeaders();
+
+        // 全局异常处理中间件
+        app.UseErrorHandling();
+
+        // 安全响应头（CSP / X-Frame-Options / X-Content-Type-Options 等）
+        app.UseSecurityHeaders();
+
+        // 响应压缩
+        app.UseResponseCompression();
+
+        // 响应缓存 + 输出缓存
+        app.UseResponseCaching();
+        app.UseOutputCache();
+
+        // Serilog 请求日志（测试环境跳过）
+        if (!app.Environment.IsEnvironment("Testing"))
+        {
+            app.UseSerilogRequestLogging(options =>
+            {
+                options.MessageTemplate = "HTTP {RequestMethod} {RequestPath} 响应 {StatusCode} 耗时 {Elapsed:0.0000}ms";
+            });
+        }
+
+        // 开发环境启用 OpenAPI 和 Scalar
+        if (app.Environment.IsDevelopment())
+        {
+            app.MapOpenApi();
+            app.MapScalarApiReference(options =>
+            {
+                options.Title = "Nexus NAS API";
+                options.Theme = ScalarTheme.BluePlanet;
+                options.DefaultHttpClient = new(ScalarTarget.CSharp, ScalarClient.HttpClient);
+                options.ShowSidebar = true;
+            });
+        }
+
+        // 请求频率限制 + CORS + 本地化
+        app.UseRateLimiter();
+        app.UseCors();
+        app.UseRequestLocalization();
+
+        // 指标收集（在认证之前，记录所有请求）
+        app.UseMetricsCollection();
+
+        // 认证和授权
+        app.UseAuthentication();
+        app.UseAuthorization();
+
+        // 认证后中间件链
+        app.UseUserIdEnricher();
+        app.UseCsrfProtection();
+        app.UseMetricsApiKeyAuth();
+        app.UseAuditLogging();
+        app.UsePermissionValidation();
+
+        // Hangfire 仪表盘
+        var hangfireDashboardEnabled = builder.Configuration.GetValue<bool>("Hangfire:Dashboard:Enabled");
+        if (hangfireDashboardEnabled)
+        {
+            var hangfirePath = builder.Configuration["Hangfire:Dashboard:Path"] ?? "/hangfire";
+            app.UseHangfireDashboard(hangfirePath, new DashboardOptions
+            {
+                DashboardTitle = "Nexus NAS 后台任务",
+                Authorization = new[] { new Nexus.API.Filters.HangfireAuthorizationFilter() }
+            });
+        }
+
+        // 注册 Hangfire 定时任务
+        app.RegisterHangfireJobs();
+
+        return app;
+    }
+}
