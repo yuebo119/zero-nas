@@ -22,7 +22,7 @@ public class FileService : IFileService
     private readonly IFileRepository _fileRepository;
     private readonly IUserRepository _userRepository;
     private readonly IStorageProvider _storageProvider;
-    private readonly IAuthService _authService;
+    private readonly ICurrentUserService _currentUserService;
     private readonly ISettingsService _settingsService;
     private readonly ILogger<FileService> _logger;
     private readonly FileExtensionContentTypeProvider _contentTypeProvider;
@@ -37,14 +37,14 @@ public class FileService : IFileService
         IFileRepository fileRepository,
         IUserRepository userRepository,
         IStorageProvider storageProvider,
-        IAuthService authService,
+        ICurrentUserService currentUserService,
         ISettingsService settingsService,
         ILogger<FileService> logger)
     {
         _fileRepository = fileRepository;
         _userRepository = userRepository;
         _storageProvider = storageProvider;
-        _authService = authService;
+        _currentUserService = currentUserService;
         _settingsService = settingsService;
         _logger = logger;
         _contentTypeProvider = new FileExtensionContentTypeProvider();
@@ -1043,10 +1043,16 @@ public class FileService : IFileService
     /// </summary>
     private async Task<User> GetCurrentUserOrThrowAsync()
     {
-        var user = await _authService.GetCurrentUserAsync();
-        if (user == null)
+        var userId = _currentUserService.UserId;
+        if (string.IsNullOrEmpty(userId))
         {
             throw new UnauthorizedAccessException("用户未登录");
+        }
+
+        var user = await _userRepository.GetByIdAsync(userId);
+        if (user == null)
+        {
+            throw new UnauthorizedAccessException("用户不存在");
         }
         return user;
     }
