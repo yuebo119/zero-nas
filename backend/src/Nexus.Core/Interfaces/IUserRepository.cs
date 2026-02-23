@@ -92,4 +92,9 @@ public interface IUserRepository
     /// 根据多个 ID 批量获取用户
     /// </summary>
     Task<List<User>> GetByIdsAsync(IEnumerable<string> ids);
+
+    /// <summary>
+    /// 直接更新用户存储使用量（单字段 ExecuteUpdate，避免全量 UPDATE）
+    /// </summary>
+    Task UpdateStorageUsedAsync(string userId, long storageUsed);
 }

@@ -562,6 +562,7 @@ public class UserService : IUserService
     {
         _logger.LogInformation("重新计算用户存储使用量: UserId={UserId}", userId);
 
+        // 验证用户存在
         var user = await _userRepository.GetByIdAsync(userId);
         if (user == null)
         {
@@ -571,9 +572,8 @@ public class UserService : IUserService
         // 从文件仓储计算实际使用量
         var actualUsed = await _fileRepository.CalculateStorageUsedAsync(userId);
 
-        user.StorageUsed = actualUsed;
-        user.UpdatedAt = DateTime.UtcNow;
-        await _userRepository.UpdateAsync(user);
+        // 直接更新指定字段，避免 AsNoTracking 后全量 UPDATE
+        await _userRepository.UpdateStorageUsedAsync(userId, actualUsed);
 
         _logger.LogInformation("用户存储使用量重新计算完成: UserId={UserId}, StorageUsed={Used}",
             userId, actualUsed);

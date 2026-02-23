@@ -223,4 +223,17 @@ public class UserRepository : IUserRepository
             .Where(u => idList.Contains(u.Id))
             .ToListAsync();
     }
+
+    /// <summary>
+    /// 直接更新用户存储使用量（单字段 ExecuteUpdate，避免全量 UPDATE）
+    /// </summary>
+    public async Task UpdateStorageUsedAsync(string userId, long storageUsed)
+    {
+        var now = DateTime.UtcNow;
+        await _context.Users
+            .Where(u => u.Id == userId)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(u => u.StorageUsed, storageUsed)
+                .SetProperty(u => u.UpdatedAt, now));
+    }
 }
