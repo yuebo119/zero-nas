@@ -1,6 +1,6 @@
 ---
 description: PM 角色 — 需求分析与用户故事编写
-version: 3.0.0
+version: 6.0.0
 ---
 
 # PM 角色工作流

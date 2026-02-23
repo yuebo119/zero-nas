@@ -1,6 +1,6 @@
 ---
 description: 全栈开发角色 — 编码实现
-version: 3.0.0
+version: 6.0.0
 ---
 
 # 全栈开发角色工作流
@@ -54,12 +54,16 @@ version: 3.0.0
    - 使用 Serilog 结构化格式：`Log.Information("操作 {Action} 用户 {UserId} 目标 {TargetId}", ...)`
 8. **第三方包兼容性** `[core]` — 安装新包后立即 `dotnet build` 验证，查看 changelog 确认 breaking changes
 9. **构建验证** `[core]` — 确认 `dotnet build` 零错误
-10. **数据库迁移** `[standard]` — Schema 变更时：
+10. **API 文档** `[standard]` — 使用 Scalar 生成交互式 API 文档（不用 Swagger UI）：
+    - 安装 `Scalar.AspNetCore`，配置 `app.MapScalarApiReference()`
+    - 确保所有 Endpoint 有 `[EndpointSummary]` 和 `[EndpointDescription]`
+    - 验证 `/scalar` 页面可访问，所有端点可交互测试
+11. **数据库迁移** `[standard]` — Schema 变更时：
     - 新增列必须 nullable 或有默认值（按架构师迁移策略）
     - 运行 migration 后验证旧数据不丢失
     - 记录迁移脚本到 `docs/design/migrations/`
-11. **健康检查端点** `[deep]` — 实现 `/health` 返回数据库连接 + 依赖状态
-12. **种子数据** `[standard]` — 提供开发/演示用的初始数据脚本，确保空数据库首次运行正常
+12. **健康检查端点** `[deep]` — 实现 `/health` 返回数据库连接 + 依赖状态
+13. **种子数据** `[standard]` — 提供开发/演示用的初始数据脚本，确保空数据库首次运行正常
 
 ### 前端开发（后做）
 
@@ -163,6 +167,7 @@ pwsh forge/scripts/gate.ps1 -ScanOnly
 ```powershell
 pwsh forge/scripts/gate.ps1 -ScanOnly
 ```
+
 
 
 
