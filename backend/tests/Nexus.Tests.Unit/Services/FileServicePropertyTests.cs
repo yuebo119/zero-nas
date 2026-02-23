@@ -57,6 +57,9 @@ public class FileServicePropertyTests : IDisposable
         _mockCurrentUserService.Username.Returns(_testUser.Username);
         _mockCurrentUserService.IsAuthenticated.Returns(true);
         _mockCurrentUserService.IsAdmin.Returns(false);
+
+        // FileService 通过 UserId 查询用户实体
+        _mockUserRepository.GetByIdAsync(_testUser.Id, Arg.Any<CancellationToken>()).Returns(_testUser);
     }
 
     public void Dispose()
