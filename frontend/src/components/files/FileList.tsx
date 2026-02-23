@@ -1,7 +1,8 @@
 'use client';
 
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { useTranslations } from 'next-intl';
+import { useVirtualizer } from '@tanstack/react-virtual';
 import { FileListItem } from './FileListItem';
 import { FileGridItem } from './FileGridItem';
 import { EmptyState } from './EmptyState';
@@ -286,20 +287,32 @@ export function FileList({
           <div className="w-8" />
         </div>
 
-        {/* 文件列表 */}
-        {sortedFiles.map((file) => (
-          <FileListItem
-            key={file.id}
-            file={file}
-            isSelected={selectedIds.has(file.id)}
-            showCheckbox={true}
-            onClick={(e) => handleClick(e, file)}
-            onDoubleClick={() => handleDoubleClick(file)}
-            onContextMenu={(e) => handleContextMenu(e, file)}
-            onMoreClick={(e) => handleMoreClick(e, file)}
-            onCheckboxChange={(checked) => handleCheckboxChange(file.id, checked)}
+        {/* 文件列表（超过 100 项启用虚拟化） */}
+        {sortedFiles.length > 100 ? (
+          <VirtualizedFileList
+            files={sortedFiles}
+            selectedIds={selectedIds}
+            onItemClick={handleClick}
+            onItemDoubleClick={handleDoubleClick}
+            onItemContextMenu={handleContextMenu}
+            onItemMoreClick={handleMoreClick}
+            onItemCheckboxChange={handleCheckboxChange}
           />
-        ))}
+        ) : (
+          sortedFiles.map((file) => (
+            <FileListItem
+              key={file.id}
+              file={file}
+              isSelected={selectedIds.has(file.id)}
+              showCheckbox={true}
+              onClick={(e) => handleClick(e, file)}
+              onDoubleClick={() => handleDoubleClick(file)}
+              onContextMenu={(e) => handleContextMenu(e, file)}
+              onMoreClick={(e) => handleMoreClick(e, file)}
+              onCheckboxChange={(checked) => handleCheckboxChange(file.id, checked)}
+            />
+          ))
+        )}
       </div>
     );
   }

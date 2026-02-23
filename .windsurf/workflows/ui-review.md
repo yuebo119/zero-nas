@@ -118,6 +118,7 @@ pwsh forge/scripts/scan-ui.ps1
 - 偏差项记录到审查报告
 
 
+
 ### 3. 暗色模式全量检查
 
 逐文件检查当前 Phase 涉及的页面：
@@ -126,6 +127,7 @@ pwsh forge/scripts/scan-ui.ps1
 - 所有 `text-xxx-700` 是否有 `dark:text-xxx-300`
 - 表单输入框、按钮、卡片、Badge、弹窗、Dropdown、Tooltip
 - 边框 `border-xxx` 是否有 `dark:border-xxx` 变体
+
 
 
 ### 4. 格式一致性检查
@@ -138,6 +140,7 @@ pwsh forge/scripts/scan-ui.ps1
 - 错误状态是否有重试入口
 
 
+
 ### 5. 表单 UX 检查
 
 - **autofocus** — 页面/弹窗打开后第一个输入框是否自动获焦
@@ -146,6 +149,7 @@ pwsh forge/scripts/scan-ui.ps1
 - **错误提示位置** — 字段级错误在字段下方，表单级错误在顶部
 - **提交反馈** — 提交按钮在请求中显示 loading，禁止重复提交
 - **成功反馈** — 操作成功后有 Toast 提示 + 合理的页面跳转或列表刷新
+
 
 
 ### 6. 可访问性基础检查
@@ -157,12 +161,14 @@ pwsh forge/scripts/scan-ui.ps1
 - **焦点可见** — focus 状态是否有可见的视觉指示
 
 
+
 ### 7. 导航与入口检查
 
 - 新功能在 Sidebar/导航有入口
 - 相关页面之间有交叉链接
 - 面包屑/返回按钮路径正确
 - 404 页面是否有引导返回
+
 
 
 ### 8. 文案一致性检查
@@ -173,12 +179,14 @@ pwsh forge/scripts/scan-ui.ps1
 - Toast 提示文案格式是否统一（“操作成功” vs “XX 已保存”）
 
 
+
 ### 9. 动效一致性检查
 
 - 页面切换是否有统一的过渡效果（或统一无动画）
 - 弹窗/抽屉的进出动画是否一致
 - 列表增删项是否有动画过渡（或统一无动画）
 - 按钮点击是否有视觉反馈（active/pressed 状态）
+
 
 
 ### 10. 移动端触摸目标检查
@@ -188,6 +196,7 @@ pwsh forge/scripts/scan-ui.ps1
 - 下拉菜单/选择器在移动端是否易于操作
 
 
+
 ### 11. 性能感知检查
 
 - **图片** — 大图是否使用 `next/image` 或懒加载
@@ -195,14 +204,17 @@ pwsh forge/scripts/scan-ui.ps1
 - **首屏** — 页面首次加载是否有明显卡顿（超大 bundle、未拆分路由）
 
 
+
 ### 12. 记录发现的问题
 
 按 `go.md` 步骤 4a 的格式，将问题追加到 `forge/data/reviews.local.jsonl`（`role` 填 `ui-reviewer`，`type` 填 `ui-consistency`）。
 
 
+
 ### 13. 输出 UI 审查报告
 
 产出文件：`docs/reviews/phase-{N}-ui-review.md`
+
 
 
 ### 8. 性能感知检查
@@ -213,9 +225,11 @@ pwsh forge/scripts/scan-ui.ps1
 
 
 
+
 ### 9. 记录发现的问题
 
 按 `go.md` 步骤 4a 的格式，将问题追加到 `forge/data/reviews.local.jsonl`（`role` 填 `ui-reviewer`，`type` 填 `ui-consistency`）。
+
 
 
 
@@ -225,10 +239,12 @@ pwsh forge/scripts/scan-ui.ps1
 
 
 
+
 ### 5. 导航入口检查
 
 - 新功能在 Sidebar 有入口
 - 相关页面之间有交叉链接
+
 
 
 
@@ -242,9 +258,11 @@ pwsh forge/scripts/scan-ui.ps1
 
 
 
+
 ### 7. 输出 UI 审查报告
 
 产出文件：`docs/reviews/phase-{N}-ui-review.md`
+
 
 
 

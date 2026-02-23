@@ -41,7 +41,7 @@ pwsh forge/scripts/gate.ps1
 3. **前端验证** — 页面加载、表单、状态处理。如有原型图，逐页对比
 4. **共享检查项抽查** — 对照 `checklists.json` 中 `shared` 段当前角色适用项
 
-### Part C: 代码审查
+### Part C: 代码审查 `[core]`
 
 4. **代码质量** — 命名规范、魔法数字/硬编码字符串、死代码、TODO/FIXME
 5. **错误处理** — 后端异常是否分层（400/401/403/500）、前端是否有 ErrorBoundary、API 失败是否有 Toast
@@ -49,13 +49,13 @@ pwsh forge/scripts/gate.ps1
 7. **资源管理** — 事件监听是否清理、定时器是否取消、异步操作是否有 CancellationToken
 8. **架构一致性** — 分层是否清晰、DTO 契约是否匹配、DI 注册是否完整
 
-### Part D: 用户旅程验证
+### Part D: 用户旅程验证 `[core]`
 
 9. **端到端旅程** — 注册 → 首次互动全流程
 10. **通知验证** — 关注/点赞/评论是否触发通知
 11. **错误恢复** — API 超时/失败时前端是否有合理提示和重试入口、网络断开恢复后状态是否正确
 
-### Part D2: 回归验证
+### Part D2: 回归验证 `[standard]`
 
 12. **跨 Phase 回归** — 当前 Phase 的改动是否破坏了之前已完成 Phase 的功能
     - 之前的页面是否仍可正常访问
@@ -66,7 +66,15 @@ pwsh forge/scripts/gate.ps1
 
 对照 `checklists.json` 中 `sh-stress-test` 检查项。
 
-### Part E: 契约验证
+### Part D4: 安全测试 `[standard]`
+
+对照 `checklists.json` 中 `sh-security-test` 检查项。
+
+### Part D5: 数据完整性验证 `[standard]`
+
+对照 `checklists.json` 中 `sh-data-integrity` 检查项。
+
+### Part E: 契约验证 `[core]`
 
 8. **前后端类型对比**
 9. **枚举值映射一致性**
@@ -85,6 +93,13 @@ Bug 类型：`data-consistency` | `input-validation` | `contract-mismatch` | `ui
 
 - `root_cause`: `pm-gap`（需求缺失） | `arch-gap`（设计缺失） | `dev-gap`（实现缺失） | `ui-gap`（UI审查遗漏）
 - `upstream_fix`: 上游角色应该如何预防此问题
+
+**反馈闭环（自动更新知识库）：**
+
+每个 Must Fix 确认修复后，自动将根因分析转化为预防措施：
+1. 如果该问题类型不在 `patterns.json` 中 → 新增一条 Bug 模式（含 `grep` 匹配规则）
+2. 如果对应 `checklists.json` 中应有但缺失的检查项 → 记录到 `reviews.local.jsonl`，`type: "checklist-gap"`，供 `/learn` 时补充
+3. 将 `upstream_fix` 追加到 `lessons.md` 对应角色章节（如该教训尚不存在）
 
 ### Part G: E2E 集成测试（可选）
 
@@ -216,12 +231,45 @@ npx playwright test tests/e2e/ --reporter=html
 
 > 自动合并说明：以下为保留的本地补充章节（与中央无同名章节，冲突策略为中央优先）。
 
+### Part C: 代码审查
+
+4. **代码质量** — 命名规范、魔法数字/硬编码字符串、死代码、TODO/FIXME
+5. **错误处理** — 后端异常是否分层（400/401/403/500）、前端是否有 ErrorBoundary、API 失败是否有 Toast
+6. **安全审查** — 敏感字段是否暴露、权限校验是否覆盖编辑/删除、自操作防护
+7. **资源管理** — 事件监听是否清理、定时器是否取消、异步操作是否有 CancellationToken
+8. **架构一致性** — 分层是否清晰、DTO 契约是否匹配、DI 注册是否完整
+
+
+### Part D: 用户旅程验证
+
+9. **端到端旅程** — 注册 → 首次互动全流程
+10. **通知验证** — 关注/点赞/评论是否触发通知
+11. **错误恢复** — API 超时/失败时前端是否有合理提示和重试入口、网络断开恢复后状态是否正确
+
+
+### Part D2: 回归验证
+
+12. **跨 Phase 回归** — 当前 Phase 的改动是否破坏了之前已完成 Phase 的功能
+    - 之前的页面是否仍可正常访问
+    - 共享组件的修改是否影响了其他模块
+    - 数据模型变更是否影响了旧数据的显示
+
+
+### Part E: 契约验证
+
+8. **前后端类型对比**
+9. **枚举值映射一致性**
+10. **API 路径匹配**
+11. **TypeScript 编译门禁** — `npx tsc --noEmit` 零错误（重点检查 nullable 传播、import type 误用、Record 枚举覆盖）
+
+
 ### Part B: 功能验证
 
 1. **逐条验证验收标准** — 对照 Given-When-Then
 2. **API 测试** — 正常 + 异常 + 权限
 3. **前端验证** — 页面加载、表单、状态处理。如有原型图，逐页对比验证交互完整性
 4. **UI 一致性抽查** — 暗色模式、数字格式化、时间格式、Loading skeleton（i-zone learn: PM 发现 92% 问题，QA 应分担 UI 检查）
+
 
 
 ### Part D3: 压力测试
@@ -231,11 +279,13 @@ npx playwright test tests/e2e/ --reporter=html
 15. **空数据库** — 首次打开时所有页面是否正常（空状态而非报错）
 
 
+
 ### Part F: 记录审查发现
 
 按 `go.md` 步骤 4a 的格式，将问题追加到 `forge/data/reviews.local.jsonl`（`role` 填 `qa`）。
 
 Bug 类型：`data-consistency` | `input-validation` | `contract-mismatch` | `ui-consistency` | `feature-missing` | `journey-broken` | `code-quality` | `security` | `performance`
+
 
 
 

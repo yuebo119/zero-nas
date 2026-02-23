@@ -31,53 +31,59 @@ version: 3.0.0
 
 ### 后端开发（先做）
 
-1. **创建/更新实体** — `Models/Entities/`
+1. **创建/更新实体** `[core]` — `Models/Entities/`
    - 实现架构师定义的级联删除策略
    - 计数器字段递减使用 `Math.Max(0, count - 1)`
-2. **创建 DTO** — `Models/Dtos/`
+2. **创建 DTO** `[core]` — `Models/Dtos/`
    - 高频 DTO 使用共享方法构造，避免重复映射代码
-3. **实现 Service** — `Services/`
+3. **实现 Service** `[core]` — `Services/`
    - ✅ 对照 `checklists.json` 中 `backend` 条目逐项检查
    - 删除操作必须实现级联清理（子评论、通知、收藏、点赞）
    - 自操作防护（关注/点赞/收藏检查是否操作自己）
    - 避免 foreach 内 await DB 查询（N+1），改用批量查询
-4. **实现 Endpoint** — `Endpoints/`
+4. **实现 Endpoint** `[core]` — `Endpoints/`
    - 按架构师标注的 `[Public]` / `[Authorize]` 配置认证
-5. **注册 DI** — `Program.cs`
-6. **错误处理** — 实现架构师定义的异常分层策略
+5. **注册 DI** `[core]` — `Program.cs`
+6. **错误处理** `[core]` — 实现架构师定义的异常分层策略
    - 统一异常过滤器（IEndpointFilter 或 GlobalExceptionHandler）
    - 业务异常返回 400 + 明确错误信息，系统异常返回 500 + 通用提示
-7. **关键操作日志** — 后端关键操作必须有结构化日志：
+7. **关键操作日志** `[standard]` — 后端关键操作必须有结构化日志：
    - 用户注册/登录/登出
    - 数据创建/删除（含级联删除结果）
    - 权限变更、密码重置
    - 使用 Serilog 结构化格式：`Log.Information("操作 {Action} 用户 {UserId} 目标 {TargetId}", ...)`
-8. **第三方包兼容性** — 安装新包后立即 `dotnet build` 验证，查看 changelog 确认 breaking changes
-9. **构建验证** — 确认 `dotnet build` 零错误
+8. **第三方包兼容性** `[core]` — 安装新包后立即 `dotnet build` 验证，查看 changelog 确认 breaking changes
+9. **构建验证** `[core]` — 确认 `dotnet build` 零错误
+10. **数据库迁移** `[standard]` — Schema 变更时：
+    - 新增列必须 nullable 或有默认值（按架构师迁移策略）
+    - 运行 migration 后验证旧数据不丢失
+    - 记录迁移脚本到 `docs/design/migrations/`
+11. **健康检查端点** `[deep]` — 实现 `/health` 返回数据库连接 + 依赖状态
+12. **种子数据** `[standard]` — 提供开发/演示用的初始数据脚本，确保空数据库首次运行正常
 
 ### 前端开发（后做）
 
-10. **定义类型** — 与后端 DTO 逐字段对照
+10. **定义类型** `[core]` — 与后端 DTO 逐字段对照
     - 枚举值使用常量，不硬编码数字
     - nullable 字段明确标注 `T | undefined`
-11. **创建 Hook** — TanStack Query 封装
+11. **创建 Hook** `[core]` — TanStack Query 封装
     - Toast 通知在 hook 层统一处理，页面不重复
     - GET 请求配置重试策略（如架构师有定义）
-12. **实现状态管理** — 按架构师设计实现：
+12. **实现状态管理** `[standard]` — 按架构师设计实现：
     - Server State 用 TanStack Query（缓存 + 自动失效 + 后台刷新）
     - Client State 用 Zustand（UI 状态、用户偏好）
     - 乐观更新：点赞/收藏/关注等高频操作使用 `useMutation` + `onMutate` 实现
 13. **创建组件和页面** `[core]` — 如有 HTML 原型图，按原型图 1:1 还原
     - ✅ 对照 `checklists.json` 中 `frontend` + `shared`（当前角色适用项）逐项检查
 14. **错误处理** `[core]` — ErrorBoundary 组件 + API 错误 Toast
-15. **对接 API**
+15. **对接 API** `[core]`
 
 ### 测试
 
-16. **后端测试** — Service 层核心方法必须有单元测试
+16. **后端测试** `[core]` — Service 层核心方法必须有单元测试
     - 正常路径 + 边界条件 + 异常路径
     - 删除操作测试级联清理
-17. **前端测试** — 核心 Hook 和工具函数必须有测试
+17. **前端测试** `[standard]` — 核心 Hook 和工具函数必须有测试
     - formatCount / formatRelativeTime 等工具函数
     - 复杂 Hook 的状态变化
 
@@ -157,6 +163,7 @@ pwsh forge/scripts/gate.ps1 -ScanOnly
 ```powershell
 pwsh forge/scripts/gate.ps1 -ScanOnly
 ```
+
 
 
 
