@@ -452,3 +452,6 @@ finally
 {
     Log.CloseAndFlush();
 }
+
+// 供 WebApplicationFactory<Program> 集成测试使用
+public partial class Program { }
