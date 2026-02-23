@@ -72,105 +72,114 @@ public static class DownloadEndpoints
 
     private static async Task<IResult> GetStats(
         ClaimsPrincipal user,
-        IDownloadService downloadService)
+        IDownloadService downloadService,
+        CancellationToken ct)
     {
         var userId = GetUserId(user);
         var stats = await downloadService.GetStatsAsync(userId);
-        return Results.Ok(stats);
+        return Results.Ok(ApiResponse<DownloadStatsDto>.Ok(stats));
     }
 
     private static async Task<IResult> GetTasks(
         ClaimsPrincipal user,
         IDownloadService downloadService,
+        CancellationToken ct,
         [FromQuery] DownloadStatus? status = null)
     {
         var userId = GetUserId(user);
         var tasks = await downloadService.GetTasksAsync(userId, status);
-        return Results.Ok(tasks);
+        return Results.Ok(ApiResponse<IReadOnlyList<DownloadTaskDto>>.Ok(tasks));
     }
 
     private static async Task<IResult> GetTask(
         string id,
         ClaimsPrincipal user,
-        IDownloadService downloadService)
+        IDownloadService downloadService,
+        CancellationToken ct)
     {
         var userId = GetUserId(user);
         var task = await downloadService.GetTaskAsync(id, userId);
         return task != null 
-            ? Results.Ok(task) 
-            : Results.NotFound(new { error = "下载任务不存在" });
+            ? Results.Ok(ApiResponse<DownloadTaskDto>.Ok(task)) 
+            : Results.NotFound(ApiResponse<object>.Fail("DOWNLOAD_NOT_FOUND", "下载任务不存在"));
     }
 
     private static async Task<IResult> CreateTask(
         CreateDownloadRequest request,
         ClaimsPrincipal user,
-        IDownloadService downloadService)
+        IDownloadService downloadService,
+        CancellationToken ct)
     {
         var userId = GetUserId(user);
         var result = await downloadService.CreateTaskAsync(request, userId);
         return result.Success 
-            ? Results.Ok(result) 
-            : Results.BadRequest(result);
+            ? Results.Ok(ApiResponse<DownloadOperationResult>.Ok(result, "下载任务已创建")) 
+            : Results.BadRequest(ApiResponse<object>.Fail("DOWNLOAD_CREATE_FAILED", result.Message ?? "创建失败"));
     }
 
     private static async Task<IResult> PauseTask(
         string id,
         ClaimsPrincipal user,
-        IDownloadService downloadService)
+        IDownloadService downloadService,
+        CancellationToken ct)
     {
         var userId = GetUserId(user);
         var result = await downloadService.PauseTaskAsync(id, userId);
         return result.Success 
-            ? Results.Ok(result) 
-            : Results.BadRequest(result);
+            ? Results.Ok(ApiResponse<DownloadOperationResult>.Ok(result)) 
+            : Results.BadRequest(ApiResponse<object>.Fail("DOWNLOAD_PAUSE_FAILED", result.Message ?? "暂停失败"));
     }
 
     private static async Task<IResult> ResumeTask(
         string id,
         ClaimsPrincipal user,
-        IDownloadService downloadService)
+        IDownloadService downloadService,
+        CancellationToken ct)
     {
         var userId = GetUserId(user);
         var result = await downloadService.ResumeTaskAsync(id, userId);
         return result.Success 
-            ? Results.Ok(result) 
-            : Results.BadRequest(result);
+            ? Results.Ok(ApiResponse<DownloadOperationResult>.Ok(result)) 
+            : Results.BadRequest(ApiResponse<object>.Fail("DOWNLOAD_RESUME_FAILED", result.Message ?? "恢复失败"));
     }
 
     private static async Task<IResult> CancelTask(
         string id,
         ClaimsPrincipal user,
-        IDownloadService downloadService)
+        IDownloadService downloadService,
+        CancellationToken ct)
     {
         var userId = GetUserId(user);
         var result = await downloadService.CancelTaskAsync(id, userId);
         return result.Success 
-            ? Results.Ok(result) 
-            : Results.BadRequest(result);
+            ? Results.Ok(ApiResponse<DownloadOperationResult>.Ok(result)) 
+            : Results.BadRequest(ApiResponse<object>.Fail("DOWNLOAD_CANCEL_FAILED", result.Message ?? "取消失败"));
     }
 
     private static async Task<IResult> RetryTask(
         string id,
         ClaimsPrincipal user,
-        IDownloadService downloadService)
+        IDownloadService downloadService,
+        CancellationToken ct)
     {
         var userId = GetUserId(user);
         var result = await downloadService.RetryTaskAsync(id, userId);
         return result.Success 
-            ? Results.Ok(result) 
-            : Results.BadRequest(result);
+            ? Results.Ok(ApiResponse<DownloadOperationResult>.Ok(result)) 
+            : Results.BadRequest(ApiResponse<object>.Fail("DOWNLOAD_RETRY_FAILED", result.Message ?? "重试失败"));
     }
 
     private static async Task<IResult> DeleteTask(
         string id,
         ClaimsPrincipal user,
         IDownloadService downloadService,
+        CancellationToken ct,
         [FromQuery] bool deleteFile = false)
     {
         var userId = GetUserId(user);
         var result = await downloadService.DeleteTaskAsync(id, userId, deleteFile);
         return result.Success 
-            ? Results.Ok(result) 
-            : Results.BadRequest(result);
+            ? Results.Ok(ApiResponse<DownloadOperationResult>.Ok(result)) 
+            : Results.BadRequest(ApiResponse<object>.Fail("DOWNLOAD_DELETE_FAILED", result.Message ?? "删除失败"));
     }
 }

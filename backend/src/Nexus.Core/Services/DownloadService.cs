@@ -39,7 +39,6 @@ public class DownloadService : IDownloadService
     {
         _logger = logger;
         _httpClient = httpClientFactory.CreateClient("DownloadClient");
-        _httpClient.Timeout = TimeSpan.FromHours(24); // 长时间下载
         _scopeFactory = scopeFactory;
     }
 
@@ -92,18 +91,35 @@ public class DownloadService : IDownloadService
     {
         try
         {
+            // SSRF 防护：验证 URL 安全性
+            if (!IsUrlSafe(request.Url))
+            {
+                return new DownloadOperationResult(false, "不支持的 URL：仅允许 HTTP/HTTPS 外部地址");
+            }
+
             // 解析下载类型
             var type = ParseDownloadType(request.Url);
             
-            // 获取文件名
-            var fileName = request.FileName ?? GetFileNameFromUrl(request.Url);
+            // 获取文件名（清理非法字符）
+            var fileName = PathHelper.SanitizeFileName(request.FileName ?? GetFileNameFromUrl(request.Url));
+            if (string.IsNullOrWhiteSpace(fileName))
+            {
+                fileName = $"download_{DateTime.UtcNow:yyyyMMddHHmmss}";
+            }
             
-            // 确定保存路径
+            // 确定保存路径（路径遍历防护）
             var basePath = string.IsNullOrWhiteSpace(request.SavePath) || request.SavePath == "/" || request.SavePath == "\\"
                 ? Path.Combine(PathHelper.StorageRoot, "users", userId, "Downloads")
                 : Path.Combine(PathHelper.StorageRoot, request.SavePath.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
             
-            var savePath = Path.Combine(basePath, fileName);
+            var savePath = Path.GetFullPath(Path.Combine(basePath, fileName));
+            
+            // 路径遍历防护：确保保存路径在 StorageRoot 内
+            var normalizedRoot = Path.GetFullPath(PathHelper.StorageRoot);
+            if (!savePath.StartsWith(normalizedRoot, StringComparison.OrdinalIgnoreCase))
+            {
+                return new DownloadOperationResult(false, "保存路径不合法：超出存储根目录范围");
+            }
             
             // 确保目录存在
             var directory = Path.GetDirectoryName(savePath);
@@ -373,7 +389,10 @@ public class DownloadService : IDownloadService
         }
         finally
         {
-            _runtimes.TryRemove(taskId, out _);
+            if (_runtimes.TryRemove(taskId, out var removed))
+            {
+                removed.CancellationTokenSource?.Dispose();
+            }
         }
     }
 
@@ -520,6 +539,49 @@ public class DownloadService : IDownloadService
             len /= 1024;
         }
         return $"{len:0.##} {sizes[order]}";
+    }
+
+    /// <summary>
+    /// 验证 URL 是否安全（SSRF 防护）
+    /// 仅允许 HTTP/HTTPS 协议，禁止内网/回环/链路本地地址
+    /// </summary>
+    private static bool IsUrlSafe(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+            return false;
+
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
+            return false;
+
+        // 仅允许 HTTP/HTTPS 协议
+        if (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
+            return false;
+
+        // 禁止 IP 地址直接访问内网
+        if (System.Net.IPAddress.TryParse(uri.Host, out var ip))
+        {
+            // 禁止回环地址 (127.x.x.x, ::1)
+            if (System.Net.IPAddress.IsLoopback(ip))
+                return false;
+
+            var bytes = ip.GetAddressBytes();
+            if (bytes.Length == 4)
+            {
+                // 禁止私有地址: 10.x.x.x, 172.16-31.x.x, 192.168.x.x
+                if (bytes[0] == 10) return false;
+                if (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31) return false;
+                if (bytes[0] == 192 && bytes[1] == 168) return false;
+                // 禁止链路本地: 169.254.x.x（AWS/云元数据端点）
+                if (bytes[0] == 169 && bytes[1] == 254) return false;
+            }
+        }
+
+        // 禁止 localhost 变体
+        var host = uri.Host.ToLowerInvariant();
+        if (host == "localhost" || host.EndsWith(".local") || host.EndsWith(".internal"))
+            return false;
+
+        return true;
     }
 
     /// <summary>

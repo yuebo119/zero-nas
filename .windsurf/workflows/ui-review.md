@@ -59,6 +59,7 @@ pwsh forge/scripts/scan-ui.ps1
 ❗ 开发者自测明显未完成时，输出 `❌ UI 审查交接验收失败，回退开发者: {缺失项}`，将 `currentRole` 设为 `developer`。
 
 
+
 ### 1. 运行自动化 UI 扫描
 
 // turbo
@@ -67,14 +68,17 @@ pwsh forge/scripts/scan-ui.ps1
 ```
 
 
+
 ### 2. 原型图对比检查 `[core]`（如有原型图）
 
 逐页对比 `docs/prototypes/phase-{N}-{module}/` 与实际实现，偏差项记录到审查报告。
 
 
+
 ### 3. 共享检查项 `[core]`
 
 对照 `checklists.json` 中 `shared` 段当前角色适用的所有条目逐项检查（暗色模式、格式化、Loading、空状态、错误处理等）。
+
 
 
 ### 3a. PM 负面场景视觉验证 `[core]`
@@ -87,14 +91,17 @@ pwsh forge/scripts/scan-ui.ps1
 - 自操作 → 按钮是否禁用或隐藏（不是报错后才提示）
 
 
+
 ### 4. 表单 UX 检查 `[standard]`
 
 对照 `checklists.json` 中 `sh-form-ux` 检查项。
 
 
+
 ### 5. 可访问性基础检查 `[standard]`
 
 对照 `checklists.json` 中 `sh-a11y-basic` 检查项。
+
 
 
 ### 6. 导航与入口检查 `[core]`
@@ -105,9 +112,11 @@ pwsh forge/scripts/scan-ui.ps1
 - 404 页面是否有引导返回
 
 
+
 ### 7. 文案一致性检查 `[standard]`
 
 对照 `checklists.json` 中 `sh-copy-consistency` 检查项。
+
 
 
 ### 8. 动效一致性检查 `[deep]`
@@ -115,9 +124,11 @@ pwsh forge/scripts/scan-ui.ps1
 对照 `checklists.json` 中 `sh-animation-consistency` 检查项。
 
 
+
 ### 9. 移动端触摸目标检查 `[deep]`
 
 对照 `checklists.json` 中 `sh-touch-target` 检查项。
+
 
 
 ### 10. 性能感知检查 `[standard]`
@@ -127,14 +138,17 @@ pwsh forge/scripts/scan-ui.ps1
 - **首屏** — 页面首次加载是否有明显卡顿
 
 
+
 ### 11. 记录发现的问题
 
 按 `go.md` 步骤 4a 的格式，将问题追加到 `forge/data/reviews.local.jsonl`（`role` 填 `ui-reviewer`，`type` 填 `ui-consistency`）。
 
 
+
 ### 12. 输出 UI 审查报告
 
 产出文件：`docs/reviews/phase-{N}-ui-review.md`
+
 
 
 ### 2. 原型图对比检查（如有原型图）
@@ -146,6 +160,7 @@ pwsh forge/scripts/scan-ui.ps1
 - 响应式断点是否覆盖
 - 暗色模式是否一致
 - 偏差项记录到审查报告
+
 
 
 
@@ -172,6 +187,7 @@ pwsh forge/scripts/scan-ui.ps1
 
 
 
+
 ### 4. 格式一致性检查
 
 - 数字是否使用 `formatCount()`
@@ -180,6 +196,7 @@ pwsh forge/scripts/scan-ui.ps1
 - 操作按钮是否使用 Spinner loading
 - 空状态是否有友好提示（图标 + 文案 + 操作引导）
 - 错误状态是否有重试入口
+
 
 
 
@@ -206,6 +223,7 @@ pwsh forge/scripts/scan-ui.ps1
 
 
 
+
 ### 6. 可访问性基础检查
 
 - **图标按钮** — 纯图标按钮是否有 `aria-label`
@@ -213,6 +231,7 @@ pwsh forge/scripts/scan-ui.ps1
 - **颜色对比度** — 文字与背景的对比度是否足够（尤其暗色模式）
 - **键盘操作** — 核心功能是否可用键盘完成（不依赖鼠标 hover）
 - **焦点可见** — focus 状态是否有可见的视觉指示
+
 
 
 
@@ -237,12 +256,14 @@ pwsh forge/scripts/scan-ui.ps1
 
 
 
+
 ### 8. 文案一致性检查
 
 - 同一操作在不同页面的按钮文案是否一致（“确认” vs “确定” vs “提交”）
 - 删除操作的确认弹窗文案是否统一（“删除” vs “移除”）
 - 空状态文案风格是否一致（口语化 vs 正式）
 - Toast 提示文案格式是否统一（“操作成功” vs “XX 已保存”）
+
 
 
 
@@ -267,11 +288,13 @@ pwsh forge/scripts/scan-ui.ps1
 
 
 
+
 ### 10. 移动端触摸目标检查
 
 - 按钮/链接的点击区域是否 ≥ 44px（移动端最低要求）
 - 相邻可点击元素间距是否足够防误触
 - 下拉菜单/选择器在移动端是否易于操作
+
 
 
 
@@ -295,6 +318,7 @@ pwsh forge/scripts/scan-ui.ps1
 
 
 
+
 ### 12. 记录发现的问题
 
 按 `go.md` 步骤 4a 的格式，将问题追加到 `forge/data/reviews.local.jsonl`（`role` 填 `ui-reviewer`，`type` 填 `ui-consistency`）。
@@ -307,9 +331,11 @@ pwsh forge/scripts/scan-ui.ps1
 
 
 
+
 ### 13. 输出 UI 审查报告
 
 产出文件：`docs/reviews/phase-{N}-ui-review.md`
+
 
 
 
@@ -334,9 +360,11 @@ pwsh forge/scripts/scan-ui.ps1
 
 
 
+
 ### 9. 记录发现的问题
 
 按 `go.md` 步骤 4a 的格式，将问题追加到 `forge/data/reviews.local.jsonl`（`role` 填 `ui-reviewer`，`type` 填 `ui-consistency`）。
+
 
 
 
@@ -360,10 +388,12 @@ pwsh forge/scripts/scan-ui.ps1
 
 
 
+
 ### 5. 导航入口检查
 
 - 新功能在 Sidebar 有入口
 - 相关页面之间有交叉链接
+
 
 
 
@@ -391,9 +421,11 @@ pwsh forge/scripts/scan-ui.ps1
 
 
 
+
 ### 7. 输出 UI 审查报告
 
 产出文件：`docs/reviews/phase-{N}-ui-review.md`
+
 
 
 

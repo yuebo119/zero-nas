@@ -63,6 +63,10 @@ pwsh forge/scripts/gate.ps1
 
 仅用户明确要求时启动（如「E2E 3 轮」）。Playwright 测试到 `tests/e2e/phase-{N}/`，覆盖：导航/表单/CRUD/权限/边界/响应式/暗色/旅程。每轮：补充场景→运行→修复→重测。失败 3 次同一测试→回退开发者。
 
+**修复循环规则：** 每次修复后重新运行全部测试（防止引入新问题）+ 每次修复自动 Git 提交 `phase-{N}/e2e-fix: {摘要}` + 每轮记录结果到审查报告
+
+**E2E 报告必须包含：** 测试轮次 + 总用例数 + 通过/失败数 + 覆盖率(页面/旅程/端点/状态) + 自动修复次数 + Bug 列表(描述→修复方式) + 结论
+
 // turbo
 ```powershell
 npx playwright test tests/e2e/ --reporter=html
@@ -95,12 +99,14 @@ npx playwright test tests/e2e/ --reporter=html
 ❗ UI 审查明显未完成时，输出 `❌ QA 交接验收失败，回退 UI 审查员: {缺失项}`，将 `currentRole` 设为 `ui-reviewer`。
 
 
+
 ### Part A: 自动化门禁
 
 // turbo
 ```powershell
 pwsh forge/scripts/gate.ps1
 ```
+
 
 
 ### Part B: 功能验证 `[core]`
@@ -113,6 +119,7 @@ pwsh forge/scripts/gate.ps1
 6. **共享检查项抽查** — 对照 `checklists.json` 中 `shared` 段当前角色适用项
 
 
+
 ### Part C: 代码审查 `[core]`
 
 4. **代码质量** — 命名规范、魔法数字/硬编码字符串、死代码、TODO/FIXME
@@ -122,11 +129,13 @@ pwsh forge/scripts/gate.ps1
 8. **架构一致性** — 分层是否清晰、DTO 契约是否匹配、DI 注册是否完整
 
 
+
 ### Part D: 用户旅程验证 `[core]`
 
 9. **端到端旅程** — 注册 → 首次互动全流程
 10. **通知验证** — 关注/点赞/评论是否触发通知
 11. **错误恢复** — API 超时/失败时前端是否有合理提示和重试入口、网络断开恢复后状态是否正确
+
 
 
 ### Part D2: 回归验证 `[standard]`
@@ -137,9 +146,11 @@ pwsh forge/scripts/gate.ps1
     - 数据模型变更是否影响了旧数据的显示
 
 
+
 ### Part D3: 压力测试 `[standard]`
 
 对照 `checklists.json` 中 `sh-stress-test` 检查项。
+
 
 
 ### Part D4: 安全测试 `[standard]`
@@ -147,9 +158,11 @@ pwsh forge/scripts/gate.ps1
 对照 `checklists.json` 中 `sh-security-test` 检查项。
 
 
+
 ### Part D5: 数据完整性验证 `[standard]`
 
 对照 `checklists.json` 中 `sh-data-integrity` 检查项。
+
 
 
 ### Part E: 契约验证 `[core]`
@@ -158,6 +171,7 @@ pwsh forge/scripts/gate.ps1
 9. **枚举值映射一致性**
 10. **API 路径匹配**
 11. **TypeScript 编译门禁** — `npx tsc --noEmit` 零错误（重点检查 nullable 传播、import type 误用、Record 枚举覆盖）
+
 
 
 ### Part F: 记录审查发现 + Bug 根因分析
@@ -181,12 +195,14 @@ Bug 类型：`data-consistency` | `input-validation` | `contract-mismatch` | `ui
 3. 将 `upstream_fix` 追加到 `lessons.md` 对应角色章节（如该教训尚不存在）
 
 
+
 ### Part G: E2E 集成测试（可选）
 
 > **默认不执行。** 仅当用户明确要求「E2E 测试」或「集成测试」并指定轮次时才启动（如「E2E 测试 3 轮」）。
 > 不指定轮次时按标准流程进行，不启动 E2E 测试。
 
 当项目前后端均可运行时，使用 **Playwright** 进行端到端自动化测试，模拟真实用户操作。
+
 
 
 #### 1. 生成测试用例
@@ -207,12 +223,14 @@ Bug 类型：`data-consistency` | `input-validation` | `contract-mismatch` | `ui
   - 用户旅程完整路径（注册 → 核心功能 → 退出）
 
 
+
 #### 2. 执行测试
 
 // turbo
 ```powershell
 npx playwright test tests/e2e/ --reporter=html
 ```
+
 
 
 #### 3. 自动修复循环
@@ -230,6 +248,7 @@ npx playwright test tests/e2e/ --reporter=html
 - 记录每轮测试结果到审查报告
 
 
+
 #### 4. 多轮测试（用户指定轮次时）
 
 用户指定 N 轮时，每轮执行：
@@ -244,11 +263,13 @@ npx playwright test tests/e2e/ --reporter=html
 - 无新发现的 Bug
 
 
+
 #### 5. E2E 测试报告
 
 在审查报告中追加 E2E 测试章节：
 
 ```markdown
+
 
 ## E2E 集成测试报告
 - 测试轮次: {N}
@@ -268,11 +289,13 @@ npx playwright test tests/e2e/ --reporter=html
 ```
 
 
+
 ## 输出
 
 产出文件：`docs/reviews/phase-{N}-{module}-review.md`
 
 包含：自动化门禁结果、验收标准验证、API 测试、用户旅程验证、代码审查发现（Must Fix / Should Fix / Nice to Have）、总结。
+
 
 
 ### Part C: 代码审查
@@ -290,11 +313,13 @@ npx playwright test tests/e2e/ --reporter=html
 
 
 
+
 ### Part D: 用户旅程验证
 
 9. **端到端旅程** — 注册 → 首次互动全流程
 10. **通知验证** — 关注/点赞/评论是否触发通知
 11. **错误恢复** — API 超时/失败时前端是否有合理提示和重试入口、网络断开恢复后状态是否正确
+
 
 
 
@@ -317,12 +342,14 @@ npx playwright test tests/e2e/ --reporter=html
 
 
 
+
 ### Part E: 契约验证
 
 8. **前后端类型对比**
 9. **枚举值映射一致性**
 10. **API 路径匹配**
 11. **TypeScript 编译门禁** — `npx tsc --noEmit` 零错误（重点检查 nullable 传播、import type 误用、Record 枚举覆盖）
+
 
 
 
@@ -346,6 +373,7 @@ npx playwright test tests/e2e/ --reporter=html
 
 
 
+
 ### Part D3: 压力测试
 
 13. **快速点击** — 连续快速点击提交按钮，是否防重复提交
@@ -360,11 +388,13 @@ npx playwright test tests/e2e/ --reporter=html
 
 
 
+
 ### Part F: 记录审查发现
 
 按 `go.md` 步骤 4a 的格式，将问题追加到 `forge/data/reviews.local.jsonl`（`role` 填 `qa`）。
 
 Bug 类型：`data-consistency` | `input-validation` | `contract-mismatch` | `ui-consistency` | `feature-missing` | `journey-broken` | `code-quality` | `security` | `performance`
+
 
 
 

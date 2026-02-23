@@ -27,7 +27,10 @@ public static class InfraServiceExtensions
         services.AddSingleton<ITerminalService, TerminalService>();
 
         // 下载服务
-        services.AddHttpClient("DownloadClient");
+        services.AddHttpClient("DownloadClient", client =>
+        {
+            client.Timeout = TimeSpan.FromHours(24); // 长时间下载
+        });
         services.AddSingleton<IDownloadService, DownloadService>();
 
         // 备份服务

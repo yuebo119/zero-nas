@@ -137,6 +137,7 @@ patterns.json `needs_review` 条目 + 修改的 workflows + lessons.md 更新 + 
 | `/learn 增量` | 增量 | 仅扫描自上次 learn 以来变更的文件（基于 Git diff） |
 
 
+
 ## 前置：读取配置
 
 读取 `forge/data/config.json` 获取中央路径（`centralforge`），读取 `forge/data/state.json` 获取项目名和 Phase 信息。
@@ -146,9 +147,11 @@ patterns.json `needs_review` 条目 + 修改的 workflows + lessons.md 更新 + 
 ---
 
 
+
 ## Part A: 本项目全量扫描与知识提取
 
 **目标：** 扫描项目中所有有价值的文件，提取可复用的知识和改进点。
+
 
 
 ### 1. 采集本项目全部数据
@@ -188,6 +191,7 @@ patterns.json `needs_review` 条目 + 修改的 workflows + lessons.md 更新 + 
 - `forge/scripts/` 下脚本的输出日志或结果
 
 
+
 ### 2. 知识提取与分类
 
 从所有采集的数据中提取以下类别的知识：
@@ -213,6 +217,7 @@ patterns.json `needs_review` 条目 + 修改的 workflows + lessons.md 更新 + 
 
 
 
+
 ### 3. 本项目关键发现与改进建议
 
 综合所有知识，输出具体的改进建议：
@@ -223,11 +228,13 @@ patterns.json `needs_review` 条目 + 修改的 workflows + lessons.md 更新 + 
 - **流程改进** — 角色流转、批量模式等是否需要优化
 
 
+
 ### 4. 生成本项目回顾报告
 
 产出文件：`docs/reviews/retro-{project}.md`
 
 包含：项目概况、全量数据统计、知识提取结果、每个类别的具体改进建议。
+
 
 
 ### Part A 检查点
@@ -240,9 +247,11 @@ patterns.json `needs_review` 条目 + 修改的 workflows + lessons.md 更新 + 
 ---
 
 
+
 ## Part B: 融合更新中央知识库
 
 **目标：** 将 Part A 提取的知识去重融合到中央，确保中央是最新最全的知识库。
+
 
 
 ### 7. 更新中央 Bug 模式库
@@ -254,6 +263,7 @@ patterns.json `needs_review` 条目 + 修改的 workflows + lessons.md 更新 + 
 - **去重** — 按 `id` 去重，同 id 保留更完整的版本
 
 
+
 ### 8. 更新中央检查清单
 
 读取中央 `{centralforge}/data/checklists.json`：
@@ -262,6 +272,7 @@ patterns.json `needs_review` 条目 + 修改的 workflows + lessons.md 更新 + 
 - **优化已有检查项** — 描述不清或 `verify` 类型需调整的，直接优化
 - **清理无效检查项** — 在 ≥3 个项目中从未触发 → `"status": "dormant"`
 - **去重** — 按 `id` 去重，语义相同的合并为一条
+
 
 
 ### 9. 更新中央历史教训（⚠️ 必须在步骤 10 之前完成）
@@ -282,6 +293,7 @@ patterns.json `needs_review` 条目 + 修改的 workflows + lessons.md 更新 + 
 基于更新后的 `lessons.jsonl`，按角色分节重新生成 `{centralforge}/workflows/lessons.md`。
 
 **⚠️ 不要直接编辑 `lessons.md`。** 所有变更必须先写入 `.jsonl`，再重生成 `.md`，确保两者始终一致。
+
 
 
 ### 10. 融合改进中央 Workflow 模板
@@ -309,6 +321,7 @@ patterns.json `needs_review` 条目 + 修改的 workflows + lessons.md 更新 + 
 如果 Part A 发现门禁脚本有问题（误报、漏报、路径错误等），直接修改中央 `{centralforge}/scripts/*.ps1`。
 
 
+
 ### 11. 生成中央回顾报告
 
 产出文件：`docs/reports/retro-{project}.md`
@@ -318,6 +331,7 @@ patterns.json `needs_review` 条目 + 修改的 workflows + lessons.md 更新 + 
 - bug-patterns 变更（新增/修改/删除）
 - workflows 变更（每个文件的具体修改点）
 - scripts 变更（如有）
+
 
 
 ### Part B 检查点
@@ -334,9 +348,11 @@ patterns.json `needs_review` 条目 + 修改的 workflows + lessons.md 更新 + 
 ---
 
 
+
 ## Part C: 同步中央最新数据到本地
 
 **目标：** 中央更新完成后，将最新数据同步回当前项目，确保本地始终是最新的。
+
 
 
 ### 12. 分析 global-rules 并重生成 `.windsurfrules`
@@ -349,6 +365,7 @@ pwsh forge/scripts/gen-rules.ps1
 ```
 
 
+
 ### 13. 同步中央最新文件到本地
 
 将中央更新后的 workflows、scripts 与 `.windsurfrules` 同步回本项目。workflow 同步时需先分析差异并执行合并，若同名章节冲突则以中央为准：
@@ -357,6 +374,7 @@ pwsh forge/scripts/gen-rules.ps1
 ```powershell
 pwsh forge/scripts/sync.ps1 -SyncBack
 ```
+
 
 
 ### 14. 验证同步结果
@@ -369,6 +387,7 @@ pwsh forge/scripts/sync.ps1 -Verify
 ```
 
 
+
 ### Part C 检查点
 
 - [ ] .windsurfrules 已重生成
@@ -376,6 +395,7 @@ pwsh forge/scripts/sync.ps1 -Verify
 - [ ] sync -Verify 通过
 
 ---
+
 
 
 ### 16. patterns 生命周期管理
@@ -395,6 +415,7 @@ pwsh forge/scripts/sync.ps1 -Verify
 输出：`🔄 模式库: N 条 dormant，M 条 deprecated，K 条归档`
 
 
+
 ### 17. lessons 跨项目合并
 
 扫描中央 `lessons.jsonl`，执行跨项目维护（步骤 9 已完成本项目的新增/更新，此步骤处理跨项目累积的清理）：
@@ -403,6 +424,7 @@ pwsh forge/scripts/sync.ps1 -Verify
 - **过期清理**：`occurrences = 1` 且超过 6 个项目未再触发 → 标记 `"status": "dormant"`
 
 **⚠️ 不重生成 `lessons.md`。** 步骤 9b 已完成重生成，此步骤仅操作 `.jsonl` 元数据字段，不影响 `.md` 内容。如确实修改了教训正文，则重新执行 9b。
+
 
 
 ### 18. 创建/更新归档文件
@@ -414,6 +436,7 @@ pwsh forge/scripts/sync.ps1 -Verify
 归档文件为只读参考，不参与日常扫描和匹配。
 
 
+
 ### Part D 检查点
 
 - [ ] reviews 压缩完成（重复合并 + 过期归档）
@@ -422,6 +445,7 @@ pwsh forge/scripts/sync.ps1 -Verify
 - [ ] 归档文件已创建/更新
 
 ---
+
 
 
 ### 19. 输出变更摘要

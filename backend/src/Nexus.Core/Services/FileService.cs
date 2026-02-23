@@ -250,6 +250,16 @@ public class FileService : IFileService
             throw new ArgumentException("无效的分片索引");
         }
 
+        // 路径遍历防护：FileId 不允许含路径分隔符或 ..
+        if (string.IsNullOrWhiteSpace(request.FileId) ||
+            request.FileId.Contains("..") ||
+            request.FileId.Contains('/') ||
+            request.FileId.Contains('\\') ||
+            request.FileId.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        {
+            throw new ArgumentException("无效的文件标识");
+        }
+
         // 检查存储配额（仅在第一个分片时检查）
         if (request.ChunkIndex == 0)
         {
@@ -322,7 +332,7 @@ public class FileService : IFileService
         }
 
         var metadataJson = await File.ReadAllTextAsync(metadataPath);
-        var metadata = System.Text.Json.JsonDocument.Parse(metadataJson);
+        using var metadata = System.Text.Json.JsonDocument.Parse(metadataJson);
         var totalChunks = metadata.RootElement.GetProperty("TotalChunks").GetInt32();
         var totalSize = metadata.RootElement.GetProperty("TotalSize").GetInt64();
         var folderId = metadata.RootElement.TryGetProperty("FolderId", out var folderIdProp) 

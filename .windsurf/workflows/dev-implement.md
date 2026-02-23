@@ -75,6 +75,7 @@ pwsh forge/scripts/gate.ps1 -ScanOnly
 ## 工作步骤
 
 
+
 ### 0. 交接验收（检查架构师产出）
 
 快速检查架构师产出是否满足开发最低要求：
@@ -85,6 +86,7 @@ pwsh forge/scripts/gate.ps1 -ScanOnly
 - [ ] 状态管理边界已明确（Server State vs Client State）
 
 ❗ 缺失关键项时，输出 `❌ 开发者交接验收失败，回退架构师: {缺失项}`，将 `currentRole` 设为 `architect`。
+
 
 
 ### 后端开发（先做）
@@ -124,6 +126,7 @@ pwsh forge/scripts/gate.ps1 -ScanOnly
 13. **种子数据** `[standard]` — 提供开发/演示用的初始数据脚本，确保空数据库首次运行正常
 
 
+
 ### 前端开发（后做）
 
 10. **定义类型** `[core]` — 与后端 DTO 逐字段对照
@@ -142,6 +145,7 @@ pwsh forge/scripts/gate.ps1 -ScanOnly
 15. **对接 API** `[core]`
 
 
+
 ### 测试
 
 16. **后端测试** `[core]` — Service 层核心方法必须有单元测试
@@ -152,6 +156,7 @@ pwsh forge/scripts/gate.ps1 -ScanOnly
     - 复杂 Hook 的状态变化
 
 
+
 ### 增量交付
 
 大功能拆分为可独立验证的小步骤，每步确保 `dotnet build` 通过 + 页面可访问：
@@ -160,6 +165,7 @@ pwsh forge/scripts/gate.ps1 -ScanOnly
 2. 后端 Endpoint + 认证 → API 可调用
 3. 前端类型 + Hook → `npx tsc --noEmit` 通过
 4. 前端页面 + 对接 → 页面可访问
+
 
 
 ### 开发完成前自测（⚠️ 硬门禁 — 全部通过才能流转）
@@ -184,6 +190,7 @@ pwsh forge/scripts/gate.ps1 -ScanOnly
 ```
 
 
+
 ### 后端
 
 - 每模块一个 `{Module}Endpoints.cs`
@@ -191,6 +198,7 @@ pwsh forge/scripts/gate.ps1 -ScanOnly
 - SqlSugarCore 链式查询
 - null 条件运算符替代 null-forgiving (`!`)
 - 同步方法中不调用异步操作
+
 
 
 ### 前端
@@ -201,6 +209,7 @@ pwsh forge/scripts/gate.ps1 -ScanOnly
 - `Record<EnumType, T>` 必须覆盖所有枚举成员，新增枚举值后全量搜索 Record 定义
 - 使用 `router.push()` 而非 `window.history.back()`
 - 不重复实现已有 Hook（如 debounce）
+
 
 
 ### 开发完成前自测
@@ -224,6 +233,7 @@ pwsh forge/scripts/gate.ps1 -ScanOnly
 
 
 
+
 ### 开发完成后
 
 11. **运行快速扫描**：
@@ -232,6 +242,7 @@ pwsh forge/scripts/gate.ps1 -ScanOnly
 ```powershell
 pwsh forge/scripts/gate.ps1 -ScanOnly
 ```
+
 
 
 

@@ -122,6 +122,8 @@ public static class MediaEndpoints
         [FromQuery] int pageSize = 50,
         IMediaService mediaService = default!)
     {
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
         var request = new GetPhotosRequest(albumId, startDate, endDate, personId, page, pageSize);
         var result = await mediaService.GetPhotosAsync(request);
         return Results.Ok(ApiResponse<PagedResult<PhotoDto>>.Ok(result));
@@ -135,6 +137,8 @@ public static class MediaEndpoints
         [FromQuery] int pageSize = 20,
         IMediaService mediaService = default!)
     {
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
         var request = new GetVideosRequest(page, pageSize);
         var result = await mediaService.GetVideosAsync(request);
         return Results.Ok(ApiResponse<PagedResult<VideoDto>>.Ok(result));
@@ -368,6 +372,8 @@ public static class MediaEndpoints
         [FromQuery] int pageSize = 50,
         IMediaService mediaService = default!)
     {
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
         var result = await mediaService.GetGroupedMediaAsync(groupBy, page, pageSize);
         return Results.Ok(ApiResponse<GroupedMediaResponse>.Ok(result));
     }

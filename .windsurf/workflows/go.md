@@ -27,6 +27,8 @@ version: 2.0.0
 
 `project` 为空时询问项目名称和 Phase 列表，初始化 `currentRole`→`pm`，`currentPhase`→`0`。
 
+**流程模式 state 字段映射：** 标准→`workflowMode:"standard"`；快速→`workflowMode:"quick"`，用 `advancedRound` 追踪当前轮次，`stageProgress:{pmRounds,flowRounds,e2eRounds}` 记录各阶段进度；高级→`workflowMode:"advanced"`，`advancedStage` 依次为 `build`→`stabilize`→`polish`，阶段切换时重置 `stageProgress`。
+
 ### 2. 显示状态 + 执行当前角色
 
 输出：`📋 项目: {project} | Phase {N}/{total} | 角色: {role} | 模式: {mode}`。恢复进度时追加 `✅ 继续: {currentStep}`。
@@ -83,6 +85,7 @@ QA Must Fix 按 `root_cause` 回退：`pm-gap`→PM(全流程重走) | `arch-gap
 用户输入 `/go` 时执行。
 
 
+
 ### 快速高级流程详细说明
 
 一轮强化迭代，适合中小型项目或时间有限的场景：
@@ -98,6 +101,7 @@ QA Must Fix 按 `root_cause` 回退：`pm-gap`→PM(全流程重走) | `arch-gap
 **提前终止：** 每阶段连续 2 轮无新发现可提前进入下一阶段。
 
 **预期 Bug 覆盖率 ~95%，总计 ~8 轮。**
+
 
 
 ### 高级流程详细说明
@@ -133,6 +137,7 @@ QA Must Fix 按 `root_cause` 回退：`pm-gap`→PM(全流程重走) | `arch-gap
 **总计：** 最多 ~15 轮有效迭代，预期 Bug 覆盖率 ~98%。
 
 
+
 ### 2. 显示状态并自动执行当前角色
 
 先输出状态摘要，让用户知道当前进度：
@@ -166,6 +171,7 @@ QA Must Fix 按 `root_cause` 回退：`pm-gap`→PM(全流程重走) | `arch-gap
 | `qa` | 执行 `/qa-review` 的全部步骤（用户要求时含 E2E 集成测试） |
 
 
+
 ### 3. 角色流转顺序
 
 每个 Phase 内的角色流转：
@@ -175,6 +181,7 @@ pm → architect → developer → ui-reviewer → qa → (下一 Phase 的 pm)
 ```
 
 **PM 多轮审查（可选）**：仅当用户明确要求时启动。用户可指定轮次（如「审查 5 轮」），未指定时默认 10 轮。详见 `/pm-story` workflow。
+
 
 
 ### 4. 交付前终检（⚠️ 一次成型核心机制）
@@ -192,6 +199,7 @@ pm → architect → developer → ui-reviewer → qa → (下一 Phase 的 pm)
 **执行方式：** Agent 在每个角色 workflow 的「▶ 自动流转」步骤前，自动检查硬门禁条件。条件不满足时输出 `⚠️ 交付前终检未通过: {未通过项}`，留在当前角色继续修复。
 
 
+
 ### 4a. 自动推进规则
 
 每个角色 workflow 完成且**硬门禁通过**后，Agent **自动**：
@@ -205,6 +213,7 @@ pm → architect → developer → ui-reviewer → qa → (下一 Phase 的 pm)
    - `currentPhase` +1
    - `currentRole` 重置为 `pm`
 7. 如果所有 Phase 已完成，输出项目完成提示，建议用户手动运行 `/learn`
+
 
 
 ### 6. 自动 Git 提交
@@ -233,6 +242,7 @@ git commit -m "phase-{N}/{role}: {phase名称} - {工作摘要}"
 - 批量模式下，每个角色的每个 Phase 单独提交
 
 
+
 ### 8. 门禁失败处理规则
 
 `gate.ps1` 或其他扫描脚本执行时可能遇到两类失败：
@@ -245,6 +255,7 @@ git commit -m "phase-{N}/{role}: {phase名称} - {工作摘要}"
 - 构建/测试失败 → `currentRole` 设为 `developer`，`currentStep` 设为 `门禁失败修复: {失败项}`
 - 扫描脚本异常（如 `scan-ui.ps1` 因无前端目录报错）→ 输出 `⚠️ {脚本名} 执行异常，已跳过`，继续后续步骤
 - 扫描警告（如 Bug 模式匹配到 3 处）→ 记录到审查报告，不阻断流程
+
 
 
 ### 9. 脚本降级规则（⚠️ 全局适用）
@@ -261,6 +272,7 @@ git commit -m "phase-{N}/{role}: {phase名称} - {工作摘要}"
 > 自动合并说明：以下为保留的本地补充章节（与中央无同名章节，冲突策略为中央优先）。
 
 
+
 ### 4. 自动推进规则
 
 每个角色 workflow 完成后，Agent **自动**：
@@ -274,6 +286,7 @@ git commit -m "phase-{N}/{role}: {phase名称} - {工作摘要}"
    - `currentPhase` +1
    - `currentRole` 重置为 `pm`
 7. 如果所有 Phase 已完成，输出项目完成提示，建议用户手动运行 `/learn`
+
 
 
 
@@ -298,6 +311,7 @@ git commit -m "phase-{N}/{role}: {phase名称} - {工作摘要}"
 
 - `type` 新增值：`decision`、`adr`、`requirement-change`、`lesson`（向后兼容，旧记录无 type 字段视为 `bug`）
 - `severity` 新增值：`info`（用于非问题类记录，如决策和知识）
+
 
 
 

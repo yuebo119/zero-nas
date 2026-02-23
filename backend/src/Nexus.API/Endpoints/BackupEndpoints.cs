@@ -227,6 +227,8 @@ public static class BackupEndpoints
         IBackupService backupService = null!,
         CancellationToken cancellationToken = default)
     {
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
         var history = await backupService.GetHistoryAsync(planId, page, pageSize, cancellationToken);
         return Results.Ok(new ApiResponse<List<BackupHistoryDto>> { Data = history });
     }

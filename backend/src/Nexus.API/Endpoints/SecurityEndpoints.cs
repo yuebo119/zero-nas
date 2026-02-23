@@ -221,6 +221,8 @@ public static class SecurityEndpoints
         ISecurityService securityService = null!,
         CancellationToken cancellationToken = default)
     {
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
         var events = await securityService.GetSecurityEventsAsync(page, pageSize, cancellationToken);
         return Results.Ok(new ApiResponse<List<SecurityEventDto>> { Data = events });
     }

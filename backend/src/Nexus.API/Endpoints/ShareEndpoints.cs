@@ -96,8 +96,8 @@ public static class ShareEndpoints
         IShareService shareService)
     {
         var result = await shareService.GetUserSharesAsync(
-            page > 0 ? page : 1, 
-            pageSize > 0 ? pageSize : 20);
+            Math.Max(1, page), 
+            Math.Clamp(pageSize <= 0 ? 20 : pageSize, 1, 100));
         return Results.Ok(ApiResponse<PagedResult<ShareLinkDto>>.Ok(result));
     }
 
