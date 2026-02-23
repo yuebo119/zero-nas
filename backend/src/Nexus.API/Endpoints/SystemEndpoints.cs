@@ -60,6 +60,7 @@ public static class SystemEndpoints
             .WithSummary("接收前端错误上报")
             .WithDescription("前端通过 sendBeacon/fetch 上报运行时错误，记录到服务端日志")
             .AllowAnonymous()
+            .RequireRateLimiting("anonymous")
             .Produces(StatusCodes.Status204NoContent);
 
         return app;

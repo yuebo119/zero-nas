@@ -10,14 +10,12 @@ version: 1.2.0
 ## 输入
 
 - 当前 Phase 编号和模块名称（从 `forge/data/state.json` 读取）
-- 中央路径（从 `forge/data/config.json` 的 `centralforge` 读取）
-- `.windsurf/workflows/lessons.md` 中的 **「PM 注意事项」** 章节
 - `docs/stories/` 中已有的用户故事
 - 项目计划文档
+- 历史教训中的「PM 注意事项」（由 `go.md` 统一前置读取）
 
 ## 工作步骤
 
-0. **读取历史教训** — 读取 `.windsurf/workflows/lessons.md` 中的「PM 注意事项」章节，在后续所有步骤中主动规避历史高频问题（旅程断裂、契约不匹配、安全遗漏等）
 1. **理解模块目标** — 阅读计划文档中该 Phase 的描述
 2. **拆分用户故事** — 格式：`作为 [角色]，我想要 [功能]，以便 [价值]`
 3. **编写验收标准** — 每个故事 3-5 条，使用 Given-When-Then
@@ -161,3 +159,4 @@ version: 1.2.0
 1. 更新 `forge/data/state.json`：`currentRole` → `architect`，`currentStep` → `Phase {N} — 架构师审阅`，`lastUpdated` → 当前时间
 2. 输出：`✅ PM 完成，自动切换到架构师角色（如执行了多轮审查则附带：{N} 轮审查，{X} 个改进点）`
 3. **直接开始执行 `/arch-spike` workflow 的步骤**，无需等待用户指令
+

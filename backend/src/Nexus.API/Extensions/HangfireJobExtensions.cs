@@ -52,5 +52,21 @@ public static class HangfireJobExtensions
             Cron.Daily(1, 0),
             new RecurringJobOptions { TimeZone = TimeZoneInfo.Local }
         );
+
+        // 分片孤儿清理 - 每天凌晨 4 点执行
+        RecurringJob.AddOrUpdate<ChunkCleanupJob>(
+            "chunk-cleanup",
+            job => job.ExecuteAsync(),
+            Cron.Daily(4, 0),
+            new RecurringJobOptions { TimeZone = TimeZoneInfo.Local }
+        );
+
+        // SQLite 数据库自动备份 - 每天凌晨 2 点执行
+        RecurringJob.AddOrUpdate<DatabaseBackupJob>(
+            "database-backup",
+            job => job.ExecuteAsync(),
+            Cron.Daily(2, 0),
+            new RecurringJobOptions { TimeZone = TimeZoneInfo.Local }
+        );
     }
 }

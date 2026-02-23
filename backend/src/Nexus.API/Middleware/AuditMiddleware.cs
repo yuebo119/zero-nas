@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using Nexus.Core.DTOs;
 using Nexus.Core.Interfaces;
+using Nexus.API.Helpers;
 
 namespace Nexus.API.Middleware;
 
@@ -69,7 +70,7 @@ public class AuditMiddleware
 
         // 获取用户信息
         var userId = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        var ipAddress = GetClientIpAddress(context);
+        var ipAddress = IpAddressHelper.GetClientIpAddress(context);
         var userAgent = context.Request.Headers.UserAgent.ToString();
 
         // 记录请求开始时间
@@ -373,30 +374,6 @@ public class AuditMiddleware
             "folder", "recycled", "me", "settings", "status", "quota", "export", "cleanup", "logs" };
         
         return !knownActions.Contains(segment.ToLowerInvariant());
-    }
-
-    /// <summary>
-    /// 获取客户端 IP 地址
-    /// </summary>
-    private static string? GetClientIpAddress(HttpContext context)
-    {
-        // 优先从 X-Forwarded-For 获取（反向代理场景）
-        var forwardedFor = context.Request.Headers["X-Forwarded-For"].FirstOrDefault();
-        if (!string.IsNullOrEmpty(forwardedFor))
-        {
-            // 取第一个 IP（最原始的客户端 IP）
-            return forwardedFor.Split(',')[0].Trim();
-        }
-
-        // 从 X-Real-IP 获取
-        var realIp = context.Request.Headers["X-Real-IP"].FirstOrDefault();
-        if (!string.IsNullOrEmpty(realIp))
-        {
-            return realIp;
-        }
-
-        // 从连接获取
-        return context.Connection.RemoteIpAddress?.ToString();
     }
 
     /// <summary>

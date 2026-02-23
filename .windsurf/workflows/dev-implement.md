@@ -13,16 +13,10 @@ version: 1.1.0
 - PM HTML 原型图：`docs/prototypes/phase-{N}-{module}/`（如有，作为 UI 实现的唯一基准）
 - 架构师定稿的 DTO 和 API 契约
 - 已有代码（参考已实现的模块）
-- `forge/data/state.json` 中的项目状态
-- `forge/data/config.json` 中的 `centralforge` 路径（用于访问中央数据）
-- `{centralforge}/data/checklists.json`（结构化检查清单）
-- `.windsurf/workflows/lessons.md` 中的 **「开发者注意事项」** 章节
+- `forge/data/checklists.json`（结构化检查清单）
+- 历史教训中的「开发者注意事项」（由 `go.md` 统一前置读取）
 
 ## 工作步骤
-
-### 0. 读取历史教训
-
-读取 `.windsurf/workflows/lessons.md` 中的「开发者注意事项」章节，在编码过程中主动规避历史高频问题（暗色模式遗漏、数字未格式化、级联删除遗漏、null-forgiving 滥用等）。
 
 ### 后端开发（先做）
 
@@ -84,4 +78,12 @@ pwsh forge/scripts/gate.ps1 -ScanOnly
 1. 更新 `forge/data/state.json`：`currentRole` → `ui-reviewer`，`currentStep` → `Phase {N} — UI 审查`，`lastUpdated` → 当前时间
 2. 输出：`✅ 开发完成，自动切换到 UI 审查员角色`
 3. **直接开始执行 `/ui-review` workflow 的步骤**，无需等待用户指令
+
+
+
+> 自动合并说明：以下为保留的本地补充章节（与中央无同名章节，冲突策略为中央优先）。
+
+### 0. 读取历史教训
+
+读取 `.windsurf/workflows/lessons.md` 中的「开发者注意事项」章节，在编码过程中主动规避历史高频问题（暗色模式遗漏、数字未格式化、级联删除遗漏、null-forgiving 滥用等）。
 

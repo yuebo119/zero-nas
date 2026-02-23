@@ -10,16 +10,13 @@ version: 1.1.0
 ## 输入
 
 - PM 产出的用户故事：`docs/stories/phase-{N}-{module}.md`
-- PM HTML 原型图：`docs/prototypes/phase-{N}-{module}/`（如有，用于确认 API 契约和数据结构）
+- PM HTML 原型图：`docs/prototypes/phase-{N}-{module}/`（如有）
 - 已有的 ADR 文档：`docs/design/`
-- `forge/data/state.json` 中的项目状态
-- `forge/data/config.json` 中的 `centralforge` 路径（用于访问中央数据）
-- `.windsurf/workflows/lessons.md` 中的 **「架构师注意事项」** 章节
 - `.windsurf/workflows/global-rules.md` 中的 **默认技术栈**（无特殊需求时遵循）
+- 历史教训中的「架构师注意事项」（由 `go.md` 统一前置读取）
 
 ## 工作步骤
 
-0. **读取历史教训** — 读取 `.windsurf/workflows/lessons.md` 中的「架构师注意事项」章节，在后续所有步骤中主动规避历史问题（契约设计遗漏、级联删除、计数器负数、字段规范化等）
 1. **审阅用户故事和原型图** — 确认需求理解无误，如有原型图则根据页面交互确认 API 契约和数据结构，标记技术风险点
 2. **确认/调整数据模型** — 检查实体字段是否满足需求
 3. **定稿 API 契约** — 将 PM 草案转化为精确 DTO：
@@ -51,3 +48,4 @@ version: 1.1.0
 1. 更新 `forge/data/state.json`：`currentRole` → `developer`，`currentStep` → `Phase {N} — 开发者实现`，`lastUpdated` → 当前时间
 2. 输出：`✅ 架构师完成，自动切换到开发者角色`
 3. **直接开始执行 `/dev-implement` workflow 的步骤**，无需等待用户指令
+

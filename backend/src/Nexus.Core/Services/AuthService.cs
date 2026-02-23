@@ -100,23 +100,15 @@ public class AuthService : IAuthService
         // 登录成功，重置失败计数
         await HandleSuccessfulLoginAsync(user, request.RememberMe);
 
-        // 生成 Token
-        var tokens = GenerateTokens(user, request.RememberMe);
-
-        // 保存 Refresh Token
-        user.RefreshToken = tokens.RefreshToken;
-        user.RefreshTokenExpiresAt = DateTime.UtcNow.AddDays(
-            request.RememberMe ? _jwtSettings.RefreshTokenExpirationDays * 2 : _jwtSettings.RefreshTokenExpirationDays);
-        await _userRepository.UpdateAsync(user);
-
         _logger.LogInformation("用户登录成功: {Username}", request.Username);
 
         // 更新活跃会话指标
         var sessionCount = Interlocked.Increment(ref _activeSessionCount);
         _metricsService?.SetActiveUserSessions(sessionCount);
 
-        // 获取完整权限信息
+        // 先获取权限信息，再生成 Token（将权限位编码进 JWT）
         UserPermissionInfoDto? permissions = null;
+        long? permissionBits = null;
         if (_permissionService != null && _quotaService != null)
         {
             try
@@ -124,11 +116,12 @@ public class AuthService : IAuthService
                 var featurePermissions = await _permissionService.GetUserFeaturePermissionsAsync(user.Id);
                 var quota = await _quotaService.GetUserQuotaAsync(user.Id);
                 var permissionList = GetPermissionList(featurePermissions);
+                permissionBits = (long)featurePermissions;
 
                 permissions = new UserPermissionInfoDto(
                     UserId: user.Id,
                     Role: user.Role,
-                    FeaturePermissions: (long)featurePermissions,
+                    FeaturePermissions: permissionBits.Value,
                     FeaturePermissionList: permissionList,
                     Quota: quota
                 );
@@ -138,6 +131,15 @@ public class AuthService : IAuthService
                 _logger.LogWarning(ex, "获取用户权限信息失败: {UserId}", user.Id);
             }
         }
+
+        // 生成 Token（包含权限位标志）
+        var tokens = GenerateTokens(user, request.RememberMe, permissionBits);
+
+        // 保存 Refresh Token
+        user.RefreshToken = tokens.RefreshToken;
+        user.RefreshTokenExpiresAt = DateTime.UtcNow.AddDays(
+            request.RememberMe ? _jwtSettings.RefreshTokenExpirationDays * 2 : _jwtSettings.RefreshTokenExpirationDays);
+        await _userRepository.UpdateAsync(user);
 
         // 创建包含权限信息的 UserDto
         var userDto = permissions != null
@@ -261,8 +263,23 @@ public class AuthService : IAuthService
             throw new AccountLockedException("账号状态异常，请重新登录");
         }
 
-        // 生成新的 Token
-        var tokens = GenerateTokens(user, false);
+        // 刷新时重新获取权限（保证最终一致性）
+        long? permissionBits = null;
+        if (_permissionService != null)
+        {
+            try
+            {
+                var featurePermissions = await _permissionService.GetUserFeaturePermissionsAsync(user.Id);
+                permissionBits = (long)featurePermissions;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "刷新 Token 时获取权限失败: {UserId}", user.Id);
+            }
+        }
+
+        // 生成新的 Token（包含最新权限位）
+        var tokens = GenerateTokens(user, false, permissionBits);
 
         // 更新 Refresh Token（Token 轮换策略）
         user.RefreshToken = tokens.RefreshToken;
@@ -379,9 +396,9 @@ public class AuthService : IAuthService
     /// <summary>
     /// 生成 JWT Token 对
     /// </summary>
-    private TokenResult GenerateTokens(User user, bool rememberMe)
+    private TokenResult GenerateTokens(User user, bool rememberMe, long? featurePermissions = null)
     {
-        var accessToken = GenerateAccessToken(user);
+        var accessToken = GenerateAccessToken(user, featurePermissions);
         var refreshToken = GenerateRefreshToken();
         var expiresIn = _jwtSettings.AccessTokenExpirationMinutes * 60; // 转换为秒
 
@@ -391,7 +408,7 @@ public class AuthService : IAuthService
     /// <summary>
     /// 生成 Access Token (JWT)
     /// </summary>
-    private string GenerateAccessToken(User user)
+    private string GenerateAccessToken(User user, long? featurePermissions = null)
     {
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtSettings.Secret));
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
@@ -404,6 +421,12 @@ public class AuthService : IAuthService
             new(ClaimTypes.Role, user.Role.ToString()),
             new("jti", Guid.NewGuid().ToString()) // JWT ID，用于防止重放攻击
         };
+
+        // 将权限位标志写入 Claims，消除 PermissionMiddleware 每请求查库
+        if (featurePermissions.HasValue)
+        {
+            claims.Add(new Claim("permissions", featurePermissions.Value.ToString()));
+        }
 
         var token = new JwtSecurityToken(
             issuer: _jwtSettings.Issuer,

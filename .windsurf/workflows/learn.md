@@ -104,6 +104,13 @@ version: 1.2.0
 
 包含：项目概况、全量数据统计、知识提取结果、每个类别的具体改进建议。
 
+### Part A 检查点
+
+确认以下产出已完成后再进入 Part B：
+
+- [ ] 本地回顾报告 `docs/reviews/retro-{project}.md` 已生成
+- [ ] 改进建议已列出（Bug 模式/Workflow/脚本/流程）
+
 ---
 
 ## Part B: 融合更新中央知识库
@@ -197,6 +204,17 @@ pwsh forge/scripts/sync.ps1
 - workflows 变更（每个文件的具体修改点）
 - scripts 变更（如有）
 
+### Part B 检查点
+
+确认以下中央更新已完成后再进入 Part C：
+
+- [ ] reviews.jsonl 已融合
+- [ ] patterns.json 已更新（新增/优化/hitCount）
+- [ ] checklists.json 已更新（如需）
+- [ ] lessons.jsonl + lessons.md 已更新
+- [ ] workflows 已融合改进
+- [ ] 中央回顾报告已生成
+
 ---
 
 ## Part C: 同步中央最新数据到本地
@@ -229,6 +247,12 @@ pwsh forge/scripts/sync.ps1 -SyncBack
 ```powershell
 pwsh forge/scripts/sync.ps1 -Verify
 ```
+
+### Part C 检查点
+
+- [ ] .windsurfrules 已重生成
+- [ ] 本地 workflows/scripts 与中央一致
+- [ ] sync -Verify 通过
 
 ---
 
@@ -277,6 +301,13 @@ pwsh forge/scripts/sync.ps1 -Verify
 
 归档文件为只读参考，不参与日常扫描和匹配。
 
+### Part D 检查点
+
+- [ ] reviews 压缩完成（重复合并 + 过期归档）
+- [ ] patterns 生命周期已更新
+- [ ] lessons 跨项目合并已完成
+- [ ] 归档文件已创建/更新
+
 ---
 
 ## Part E: 收尾
@@ -313,3 +344,4 @@ pwsh forge/scripts/sync.ps1 -Verify
   6. 已重生成的 `.windsurfrules`
      → 确认与 `global-rules.md` 一致并已同步到子项目
 ```
+

@@ -116,6 +116,10 @@ version: 1.3.0
 
 如果 `currentRole` 不为空且 `lastUpdated` 已有值（说明是恢复上次进度），追加提示：`✅ 继续上次进度，当前步骤: {currentStep}`
 
+**统一前置读取（执行角色 workflow 前）：**
+- `.windsurf/workflows/lessons.md` 中**当前角色对应章节**（不读全文）
+- `forge/data/config.json`（中央路径，已在步骤 1 读取）
+
 然后读取 `currentRole`，**直接执行对应的 workflow 步骤**（不需要用户手动输入下一个命令）：
 
 | currentRole | 执行 |
@@ -230,57 +234,9 @@ git commit -m "phase-{N}/{role}: {phase名称} - {工作摘要}"
 
 **本规则适用于所有 workflow 中的 `// turbo` + `pwsh` 代码块。**
 
-所有 workflow 中引用的 PowerShell 脚本都是**可选加速器**，不是必需品。当脚本不存在或执行失败时，Cascade 直接执行等效操作。
+所有 PowerShell 脚本都是**可选加速器**。脚本不存在或执行失败时，Cascade 根据对应角色 workflow 的步骤描述直接执行等效操作。
 
-**执行逻辑：**
+**执行逻辑：** 脚本文件存在且 pwsh 可用 → 运行脚本；否则 → Cascade 原生执行。
 
-```text
-if 脚本文件存在 且 pwsh 可用:
-    运行脚本（原有行为）
-else:
-    Cascade 执行等效操作（见下表）
-```
+**中央数据降级：** 当 `centralMode` 为 `standalone` 时，所有中央数据路径降级为本地副本（`forge/data/` 和 `.windsurf/workflows/`）。
 
-**等效操作映射表：**
-
-| 脚本 | Cascade 等效操作 |
-|------|-----------------|
-| `gate.ps1 -ScanOnly` | Cascade 直接执行扫描三件套（见下方详细说明） |
-| `gate.ps1`（完整） | Cascade 先运行构建+测试命令（`dotnet build`/`npm test`），再执行扫描三件套 |
-| `scan-ui.ps1` | Cascade 用 grep 扫描 tsx/jsx 文件（见下方详细说明） |
-| `sync.ps1` | Cascade 直接读写 review-log 文件，按 `project+phase+file+title` 语义去重 |
-| `sync.ps1 -SyncBack` | standalone 模式跳过；有中央路径时 Cascade 读取中央文件并写入本地 |
-| `sync.ps1 -Verify` | standalone 模式跳过；有中央路径时 Cascade 对比文件 hash |
-| `gen-rules.ps1` | Cascade 读取 `global-rules.md`，提取规则标题，生成 `.windsurfrules` |
-
-**扫描三件套（Cascade 等效操作详细说明）：**
-
-**① UI 扫描**（等效 `scan-ui.ps1`）：
-- 在 `web/src/`（或 `client/src/`、`frontend/src/`）下搜索 `.tsx` / `.jsx` 文件
-- 检查 `bg-(gray|blue|green|red|...)-100/200` 是否有 `dark:` 变体
-- 检查 `{xxxCount}` 是否使用 `formatCount`
-- 检查 `.createdAt` / `.updatedAt` 是否使用 `formatRelativeTime` / `formatDate`
-- 检查 `page.tsx` 中 `animate-spin` 是否有对应 `skeleton/Skeleton`
-- 检查 `.map(` 是否有空状态处理
-
-**② 契约扫描**（等效 `scan-contract.ps1`）：
-- 在后端找 `Dtos/` 目录，提取 `record/class xxxDto/Request/Response`
-- 在前端找 `types/` 目录，提取 `interface/type xxx`
-- 对比是否每个后端 DTO 都有前端类型对应
-- 检查前端代码中 `xxxType = 数字` 的枚举硬编码
-
-**③ Bug 模式扫描**（等效 `scan-patterns.ps1`）：
-- 读取 `forge/data/patterns.json`（本地副本或中央）
-- 对每个 pattern 的 `regex` 在对应 `scope` 目录下 grep
-- 输出匹配项和修复建议
-
-**中央数据降级规则：**
-
-当 `centralMode` 为 `standalone` 时，中央数据来源降级：
-
-| 数据 | 正常来源 | standalone 降级 |
-|------|---------|----------------|
-| `patterns.json` | `{centralforge}/data/` | `forge/data/patterns.json`（本地副本） |
-| `checklists.json` | `{centralforge}/data/` | `forge/data/checklists.json`（本地副本） |
-| `reviews.jsonl` | `{centralforge}/data/` | 仅写 `forge/data/reviews.local.jsonl` |
-| `lessons.md` | `{centralforge}/workflows/` | `.windsurf/workflows/lessons.md`（本地） |

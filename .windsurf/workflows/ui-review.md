@@ -11,15 +11,10 @@ version: 1.0.0
 
 - 开发者实现的前端页面代码
 - PM HTML 原型图：`docs/prototypes/phase-{N}-{module}/`（如有，作为 UI 审查的对比基准）
-- `{centralforge}/data/checklists.json`（结构化检查清单，中央路径从 `forge/data/config.json` 读取）
-- `.windsurf/workflows/lessons.md` 中的 **「UI 审查员注意事项」** 章节
-- `forge/data/state.json` 中的当前 Phase
+- `forge/data/checklists.json`（结构化检查清单）
+- 历史教训中的「UI 审查员注意事项」（由 `go.md` 统一前置读取）
 
 ## 工作步骤
-
-### 0. 读取历史教训
-
-读取 `.windsurf/workflows/lessons.md` 中的「UI 审查员注意事项」章节，在审查过程中重点关注历史高频问题（暗色模式遗漏、数字格式化、时间格式不一致、Loading 不统一、空状态缺失等）。
 
 ### 1. 运行自动化 UI 扫描
 
@@ -58,15 +53,7 @@ pwsh forge/scripts/scan-ui.ps1
 
 ### 6. 记录发现的问题
 
-对于每个问题，同时向以下两个文件追加一行 JSON：
-- `forge/data/reviews.local.jsonl`（项目本地）
-- `{centralforge}/data/reviews.jsonl`（中央共享）
-
-格式：
-
-```json
-{"timestamp":"ISO8601","project":"xxx","phase":N,"role":"ui-reviewer","type":"ui-consistency","severity":"medium","title":"问题标题","file":"path","line":0,"fix":"修复建议","tags":["tag"]}
-```
+按 `go.md` 步骤 4a 的格式，将问题追加到 `forge/data/reviews.local.jsonl`（`role` 填 `ui-reviewer`，`type` 填 `ui-consistency`）。
 
 ### 7. 输出 UI 审查报告
 
@@ -88,3 +75,11 @@ pwsh forge/scripts/scan-ui.ps1
 1. 更新 `forge/data/state.json`：`currentRole` → `qa`，`currentStep` → `Phase {N} — QA 验证`，`lastUpdated` → 当前时间
 2. 输出：`✅ UI 审查完成，自动切换到 QA 角色`
 3. **直接开始执行 `/qa-review` workflow 的步骤**，无需等待用户指令
+
+
+> 自动合并说明：以下为保留的本地补充章节（与中央无同名章节，冲突策略为中央优先）。
+
+### 0. 读取历史教训
+
+读取 `.windsurf/workflows/lessons.md` 中的「UI 审查员注意事项」章节，在审查过程中重点关注历史高频问题（暗色模式遗漏、数字格式化、时间格式不一致、Loading 不统一、空状态缺失等）。
+

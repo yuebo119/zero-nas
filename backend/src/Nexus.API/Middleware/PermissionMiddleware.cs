@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Nexus.Core.DTOs;
 using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
+using Nexus.API.Helpers;
 
 namespace Nexus.API.Middleware;
 
@@ -179,7 +180,7 @@ public class PermissionMiddleware
                     ["requiredPermission"] = requiredPermission.ToString(),
                     ["userRole"] = userRole.ToString()
                 },
-                IpAddress: GetClientIpAddress(context),
+                IpAddress: IpAddressHelper.GetClientIpAddress(context),
                 UserAgent: context.Request.Headers.UserAgent.ToString(),
                 Result: "denied"
             ));
@@ -259,25 +260,6 @@ public class PermissionMiddleware
         return PathPermissionMap.GetValueOrDefault(matchedPath, FeaturePermission.None);
     }
 
-    /// <summary>
-    /// 获取客户端 IP 地址
-    /// </summary>
-    private static string? GetClientIpAddress(HttpContext context)
-    {
-        var forwardedFor = context.Request.Headers["X-Forwarded-For"].FirstOrDefault();
-        if (!string.IsNullOrEmpty(forwardedFor))
-        {
-            return forwardedFor.Split(',')[0].Trim();
-        }
-
-        var realIp = context.Request.Headers["X-Real-IP"].FirstOrDefault();
-        if (!string.IsNullOrEmpty(realIp))
-        {
-            return realIp;
-        }
-
-        return context.Connection.RemoteIpAddress?.ToString();
-    }
 }
 
 /// <summary>

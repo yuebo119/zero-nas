@@ -12,15 +12,10 @@ version: 1.1.0
 - PM 用户故事：`docs/stories/phase-{N}-{module}.md`
 - 开发者实现的代码
 - PM HTML 原型图：`docs/prototypes/phase-{N}-{module}/`（如有，作为功能验证的对比基准）
-- `forge/data/state.json` 中的项目状态
-- `{centralforge}/data/patterns.json` 中的已知 Bug 模式（中央路径从 `forge/data/config.json` 读取）
-- `.windsurf/workflows/lessons.md` 中的 **「QA 注意事项」** 章节
+- `forge/data/patterns.json` 中的已知 Bug 模式
+- 历史教训中的「QA 注意事项」（由 `go.md` 统一前置读取）
 
 ## 工作步骤
-
-### 0. 读取历史教训
-
-读取 `.windsurf/workflows/lessons.md` 中的「QA 注意事项」章节，在测试和审查过程中重点验证历史高频问题（旅程闭环、安全边界、数据一致性、级联删除等）。
 
 ### Part A: 自动化门禁
 
@@ -55,15 +50,7 @@ pwsh forge/scripts/gate.ps1
 
 ### Part F: 记录审查发现
 
-对于每个问题，同时向以下两个文件追加一行 JSON：
-- `forge/data/reviews.local.jsonl`（项目本地）
-- `{centralforge}/data/reviews.jsonl`（中央共享）
-
-格式：
-
-```json
-{"timestamp":"ISO8601","project":"xxx","phase":N,"role":"qa","type":"bug类型","severity":"high/medium/low","title":"问题标题","file":"path","line":0,"fix":"修复建议","tags":["tag"]}
-```
+按 `go.md` 步骤 4a 的格式，将问题追加到 `forge/data/reviews.local.jsonl`（`role` 填 `qa`）。
 
 Bug 类型：`data-consistency` | `input-validation` | `contract-mismatch` | `ui-consistency` | `feature-missing` | `journey-broken` | `code-quality` | `security` | `performance`
 
@@ -184,3 +171,10 @@ npx playwright test tests/e2e/ --reporter=html
 2. 输出：`✅ Phase {N} 完成！自动进入 Phase {N+1}`
 3. **如果还有下一个 Phase，直接开始执行 `/pm-story` workflow**
 4. **如果所有 Phase 已完成，输出项目完成提示，建议用户手动运行 `/learn` 进行项目回顾**
+
+> 自动合并说明：以下为保留的本地补充章节（与中央无同名章节，冲突策略为中央优先）。
+
+### 0. 读取历史教训
+
+读取 `.windsurf/workflows/lessons.md` 中的「QA 注意事项」章节，在测试和审查过程中重点验证历史高频问题（旅程闭环、安全边界、数据一致性、级联删除等）。
+

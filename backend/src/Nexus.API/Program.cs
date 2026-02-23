@@ -3,6 +3,7 @@ using System.Threading.RateLimiting;
 using Hangfire;
 using Hangfire.Storage.SQLite;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -122,6 +123,15 @@ try
     // 添加输出缓存（用于端点级别缓存）
     builder.Services.AddOutputCache();
 
+    // 配置反向代理头解析（将 X-Forwarded-For 安全解析到 RemoteIpAddress）
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        // 开发环境允许任意代理，生产环境应配置 KnownProxies
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+    });
+
     // 添加请求频率限制
     builder.Services.AddRateLimiter(options =>
     {
@@ -129,6 +139,13 @@ try
         options.AddFixedWindowLimiter("auth", limiterOptions =>
         {
             limiterOptions.PermitLimit = 10;
+            limiterOptions.Window = TimeSpan.FromMinutes(1);
+            limiterOptions.QueueLimit = 0;
+        });
+        // 匿名端点限流：每 IP 每分钟最多 30 次（用于 client-errors 等无认证端点）
+        options.AddFixedWindowLimiter("anonymous", limiterOptions =>
+        {
+            limiterOptions.PermitLimit = 30;
             limiterOptions.Window = TimeSpan.FromMinutes(1);
             limiterOptions.QueueLimit = 0;
         });
@@ -382,8 +399,14 @@ try
     // 中间件管道配置
     // ========================================
 
+    // 反向代理头解析（必须最先，将 X-Forwarded-For 安全解析到 RemoteIpAddress）
+    app.UseForwardedHeaders();
+
     // 全局异常处理中间件（必须放在最前面）
     app.UseErrorHandling();
+
+    // 安全响应头（CSP / X-Frame-Options / X-Content-Type-Options 等）
+    app.UseSecurityHeaders();
 
     // 启用响应压缩（放在其他中间件之前）
     app.UseResponseCompression();
@@ -542,11 +565,6 @@ try
     .WithTags("System")
     .WithDescription("API 版本信息")
     .CacheOutput(policy => policy.Expire(TimeSpan.FromMinutes(5)));
-
-    // TODO: 后续任务将添加以下端点组
-    // - /api/v1/media - 媒体中心端点
-    // - /api/v1/users - 用户管理端点
-    // - /api/v1/system - 系统管理端点
 
     // ========================================
     // 异常处理测试端点（仅开发环境）

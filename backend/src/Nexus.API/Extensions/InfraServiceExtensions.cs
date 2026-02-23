@@ -61,6 +61,8 @@ public static class InfraServiceExtensions
         services.AddScoped<QuotaRecalculationJob>();
         services.AddScoped<QuotaWarningJob>();
         services.AddScoped<StorageUsageHistoryJob>();
+        services.AddScoped<ChunkCleanupJob>();
+        services.AddScoped<DatabaseBackupJob>();
 
         return services;
     }
