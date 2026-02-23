@@ -209,7 +209,8 @@ public static class UserEndpoints
         [FromQuery] string? search,
         [FromQuery] string? role,
         [FromQuery] bool? isActive,
-        IUserService userService)
+        IUserService userService,
+        CancellationToken ct)
     {
         // 限制参数范围
         page = Math.Max(1, page);
@@ -224,7 +225,7 @@ public static class UserEndpoints
     /// <summary>
     /// 获取当前用户信息
     /// </summary>
-    private static async Task<IResult> GetCurrentUser(IUserService userService)
+    private static async Task<IResult> GetCurrentUser(IUserService userService, CancellationToken ct)
     {
         var result = await userService.GetCurrentUserAsync();
         return Results.Ok(ApiResponse<UserDetailDto>.Ok(result));
@@ -235,7 +236,8 @@ public static class UserEndpoints
     /// </summary>
     private static async Task<IResult> UpdateCurrentUser(
         [FromBody] UpdateUserRequest request,
-        IUserService userService)
+        IUserService userService,
+        CancellationToken ct)
     {
         var result = await userService.UpdateCurrentUserAsync(request);
         return Results.Ok(ApiResponse<UserDetailDto>.Ok(result, "用户信息更新成功"));
@@ -246,7 +248,8 @@ public static class UserEndpoints
     /// </summary>
     private static async Task<IResult> ChangePassword(
         [FromBody] ChangePasswordRequest request,
-        IUserService userService)
+        IUserService userService,
+        CancellationToken ct)
     {
         await userService.ChangePasswordAsync(request);
         return Results.Ok(ApiResponse<object>.Ok(null!, "密码修改成功"));
@@ -255,7 +258,7 @@ public static class UserEndpoints
     /// <summary>
     /// 获取当前用户语言偏好
     /// </summary>
-    private static async Task<IResult> GetCurrentUserLocale(IUserService userService)
+    private static async Task<IResult> GetCurrentUserLocale(IUserService userService, CancellationToken ct)
     {
         var result = await userService.GetCurrentUserLocaleAsync();
         return Results.Ok(ApiResponse<UserLocaleResponse>.Ok(result));
@@ -266,7 +269,8 @@ public static class UserEndpoints
     /// </summary>
     private static async Task<IResult> UpdateCurrentUserLocale(
         [FromBody] UpdateUserLocaleRequest request,
-        IUserService userService)
+        IUserService userService,
+        CancellationToken ct)
     {
         var result = await userService.UpdateCurrentUserLocaleAsync(request);
         return Results.Ok(ApiResponse<UserLocaleResponse>.Ok(result, "语言偏好更新成功"));
@@ -277,7 +281,8 @@ public static class UserEndpoints
     /// </summary>
     private static async Task<IResult> GetUserById(
         string id,
-        IUserService userService)
+        IUserService userService,
+        CancellationToken ct)
     {
         var result = await userService.GetUserByIdAsync(id);
         return Results.Ok(ApiResponse<UserDetailDto>.Ok(result));
@@ -288,7 +293,8 @@ public static class UserEndpoints
     /// </summary>
     private static async Task<IResult> CreateUser(
         [FromBody] CreateUserRequest request,
-        IUserService userService)
+        IUserService userService,
+        CancellationToken ct)
     {
         var result = await userService.CreateUserAsync(request);
         return Results.Created($"/api/v1/users/{result.Id}", 
@@ -301,7 +307,8 @@ public static class UserEndpoints
     private static async Task<IResult> UpdateUser(
         string id,
         [FromBody] UpdateUserRequest request,
-        IUserService userService)
+        IUserService userService,
+        CancellationToken ct)
     {
         var result = await userService.UpdateUserAsync(id, request);
         return Results.Ok(ApiResponse<UserDetailDto>.Ok(result, "用户信息更新成功"));
@@ -313,7 +320,8 @@ public static class UserEndpoints
     private static async Task<IResult> UpdateUserQuota(
         string id,
         [FromBody] UpdateQuotaRequest request,
-        IUserService userService)
+        IUserService userService,
+        CancellationToken ct)
     {
         var result = await userService.UpdateUserQuotaAsync(id, request);
         return Results.Ok(ApiResponse<UserDetailDto>.Ok(result, "存储配额更新成功"));
@@ -325,7 +333,8 @@ public static class UserEndpoints
     private static async Task<IResult> UpdateUserStatus(
         string id,
         [FromBody] UpdateUserStatusRequest request,
-        IUserService userService)
+        IUserService userService,
+        CancellationToken ct)
     {
         var result = await userService.UpdateUserStatusAsync(id, request);
         var message = request.IsActive ? "用户已启用" : "用户已禁用";
@@ -338,7 +347,8 @@ public static class UserEndpoints
     private static async Task<IResult> UpdateUserRole(
         string id,
         [FromBody] UpdateUserRoleRequest request,
-        IUserService userService)
+        IUserService userService,
+        CancellationToken ct)
     {
         var result = await userService.UpdateUserRoleAsync(id, request);
         return Results.Ok(ApiResponse<UserDetailDto>.Ok(result, "用户角色更新成功"));
@@ -349,7 +359,8 @@ public static class UserEndpoints
     /// </summary>
     private static async Task<IResult> UnlockUser(
         string id,
-        IUserService userService)
+        IUserService userService,
+        CancellationToken ct)
     {
         var result = await userService.UnlockUserAsync(id);
         return Results.Ok(ApiResponse<UserDetailDto>.Ok(result, "用户账号已解锁"));
@@ -361,7 +372,8 @@ public static class UserEndpoints
     private static async Task<IResult> ResetPassword(
         string id,
         [FromBody] ResetPasswordRequest request,
-        IUserService userService)
+        IUserService userService,
+        CancellationToken ct)
     {
         await userService.ResetPasswordAsync(id, request);
         return Results.Ok(ApiResponse<object>.Ok(null!, "密码重置成功"));
@@ -372,7 +384,8 @@ public static class UserEndpoints
     /// </summary>
     private static async Task<IResult> DeleteUser(
         string id,
-        IUserService userService)
+        IUserService userService,
+        CancellationToken ct)
     {
         await userService.DeleteUserAsync(id);
         return Results.Ok(ApiResponse<object>.Ok(null!, "用户删除成功"));
@@ -383,7 +396,8 @@ public static class UserEndpoints
     /// </summary>
     private static async Task<IResult> GetUserQuota(
         string id,
-        IUserService userService)
+        IUserService userService,
+        CancellationToken ct)
     {
         var result = await userService.CheckStorageQuotaAsync(id);
         return Results.Ok(ApiResponse<StorageQuotaCheckResult>.Ok(result));
@@ -394,7 +408,8 @@ public static class UserEndpoints
     /// </summary>
     private static async Task<IResult> RecalculateStorage(
         string id,
-        IUserService userService)
+        IUserService userService,
+        CancellationToken ct)
     {
         var result = await userService.RecalculateStorageUsedAsync(id);
         return Results.Ok(ApiResponse<long>.Ok(result, "存储使用量重新计算完成"));
@@ -406,7 +421,8 @@ public static class UserEndpoints
     private static async Task<IResult> BatchOperation(
         [FromBody] BatchUserOperationRequest request,
         HttpContext httpContext,
-        IUserService userService)
+        IUserService userService,
+        CancellationToken ct)
     {
         var currentUserId = httpContext.User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "";
         var result = await userService.BatchOperationAsync(request, currentUserId);

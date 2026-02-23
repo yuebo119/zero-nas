@@ -289,6 +289,7 @@ public static class FileEndpoints
     private static async Task<IResult> UploadFileAsync(
         HttpRequest request,
         IFileService fileService,
+        CancellationToken ct,
         IMetricsService? metricsService = null)
     {
         // 检查是否有文件
@@ -325,7 +326,8 @@ public static class FileEndpoints
     /// </remarks>
     private static async Task<IResult> UploadChunkAsync(
         HttpRequest request,
-        IFileService fileService)
+        IFileService fileService,
+        CancellationToken ct)
     {
         // 检查是否有文件
         if (!request.HasFormContentType || request.Form.Files.Count == 0)
@@ -384,7 +386,8 @@ public static class FileEndpoints
     /// </remarks>
     private static async Task<IResult> MergeChunksAsync(
         [FromBody] MergeChunksRequest request,
-        IFileService fileService)
+        IFileService fileService,
+        CancellationToken ct)
     {
         if (string.IsNullOrEmpty(request.FileId))
         {
@@ -414,6 +417,7 @@ public static class FileEndpoints
     private static async Task<IResult> DownloadFileAsync(
         string id,
         IFileService fileService,
+        CancellationToken ct,
         IMetricsService? metricsService = null)
     {
         var result = await fileService.DownloadAsync(id);
@@ -448,7 +452,8 @@ public static class FileEndpoints
     private static async Task<IResult> PreviewFileAsync(
         string id,
         HttpContext httpContext,
-        IFileService fileService)
+        IFileService fileService,
+        CancellationToken ct)
     {
         try
         {
@@ -491,7 +496,8 @@ public static class FileEndpoints
         [FromQuery] int? width,
         [FromQuery] int? height,
         HttpContext httpContext,
-        IFileService fileService)
+        IFileService fileService,
+        CancellationToken ct)
     {
         try
         {
@@ -533,7 +539,8 @@ public static class FileEndpoints
     /// </remarks>
     private static async Task<IResult> CreateFolderAsync(
         [FromBody] CreateFolderRequest request,
-        IFileService fileService)
+        IFileService fileService,
+        CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.Name))
         {
@@ -558,7 +565,8 @@ public static class FileEndpoints
     private static async Task<IResult> RenameFileAsync(
         string id,
         [FromBody] RenameRequest request,
-        IFileService fileService)
+        IFileService fileService,
+        CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.NewName))
         {
@@ -582,7 +590,8 @@ public static class FileEndpoints
     /// </remarks>
     private static async Task<IResult> MoveFilesAsync(
         [FromBody] MoveFilesRequest request,
-        IFileService fileService)
+        IFileService fileService,
+        CancellationToken ct)
     {
         if (request.ItemIds == null || request.ItemIds.Length == 0)
         {
@@ -602,7 +611,8 @@ public static class FileEndpoints
     /// </remarks>
     private static async Task<IResult> CopyFilesAsync(
         [FromBody] CopyFilesRequest request,
-        IFileService fileService)
+        IFileService fileService,
+        CancellationToken ct)
     {
         if (request.ItemIds == null || request.ItemIds.Length == 0)
         {
@@ -630,6 +640,7 @@ public static class FileEndpoints
         string id,
         [FromQuery] bool permanent = false,
         IFileService fileService = null!,
+        CancellationToken ct = default,
         IMetricsService? metricsService = null)
     {
         await fileService.DeleteAsync(id, permanent);
@@ -646,7 +657,8 @@ public static class FileEndpoints
     /// </summary>
     private static async Task<IResult> DeleteFilesAsync(
         [FromBody] DeleteFilesRequest request,
-        IFileService fileService)
+        IFileService fileService,
+        CancellationToken ct)
     {
         if (request.ItemIds == null || request.ItemIds.Length == 0)
         {
@@ -675,7 +687,8 @@ public static class FileEndpoints
     private static async Task<IResult> CreateShareLinkAsync(
         string id,
         [FromBody] CreateShareLinkRequest? request,
-        IShareService shareService)
+        IShareService shareService,
+        CancellationToken ct)
     {
         var shareRequest = new CreateShareRequest(
             id,
@@ -702,7 +715,8 @@ public static class FileEndpoints
     /// </remarks>
     private static async Task<IResult> BatchDownloadAsync(
         [FromBody] BatchDownloadRequest request,
-        IFileService fileService)
+        IFileService fileService,
+        CancellationToken ct)
     {
         if (request.FileIds == null || request.FileIds.Count == 0)
         {
@@ -736,7 +750,8 @@ public static class FileEndpoints
     /// </remarks>
     private static async Task<IResult> BatchDeleteAsync(
         [FromBody] BatchDeleteRequest request,
-        IFileService fileService)
+        IFileService fileService,
+        CancellationToken ct)
     {
         if (request.FileIds == null || request.FileIds.Count == 0)
         {
@@ -769,7 +784,8 @@ public static class FileEndpoints
     /// </remarks>
     private static async Task<IResult> BatchMoveAsync(
         [FromBody] BatchMoveRequest request,
-        IFileService fileService)
+        IFileService fileService,
+        CancellationToken ct)
     {
         if (request.FileIds == null || request.FileIds.Count == 0)
         {
@@ -804,7 +820,8 @@ public static class FileEndpoints
     /// </remarks>
     private static async Task<IResult> BatchCopyAsync(
         [FromBody] BatchCopyRequest request,
-        IFileService fileService)
+        IFileService fileService,
+        CancellationToken ct)
     {
         if (request.FileIds == null || request.FileIds.Count == 0)
         {
@@ -848,7 +865,8 @@ public static class FileEndpoints
     /// </remarks>
     private static async Task<IResult> StartSyncAsync(
         [FromBody] SyncRequest? request,
-        IFileSyncService fileSyncService)
+        IFileSyncService fileSyncService,
+        CancellationToken ct)
     {
         try
         {
@@ -872,7 +890,8 @@ public static class FileEndpoints
     /// </remarks>
     private static async Task<IResult> GetSyncStatusAsync(
         string taskId,
-        IFileSyncService fileSyncService)
+        IFileSyncService fileSyncService,
+        CancellationToken ct)
     {
         try
         {
@@ -903,7 +922,8 @@ public static class FileEndpoints
     private static async Task<IResult> GetRecycledFilesAsync(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
-        IFileService fileService = null!)
+        IFileService fileService = null!,
+        CancellationToken ct = default)
     {
         var result = await fileService.GetRecycledFilesAsync(page, pageSize);
         return Results.Ok(ApiResponse<PagedResult<FileItemDto>>.Ok(result, "获取回收站文件列表成功"));
@@ -918,7 +938,8 @@ public static class FileEndpoints
     /// </remarks>
     private static async Task<IResult> RestoreFileAsync(
         string id,
-        IFileService fileService)
+        IFileService fileService,
+        CancellationToken ct)
     {
         var result = await fileService.RestoreFromRecycleBinAsync(id);
         return Results.Ok(ApiResponse<FileItemDto>.Ok(result, "文件恢复成功"));
@@ -932,7 +953,8 @@ public static class FileEndpoints
     /// - 4.5: 永久删除回收站中的所有文件
     /// </remarks>
     private static async Task<IResult> EmptyRecycleBinAsync(
-        IFileService fileService)
+        IFileService fileService,
+        CancellationToken ct)
     {
         await fileService.EmptyRecycleBinAsync();
         return Results.Ok(ApiResponse<object>.Ok(new { }, "回收站已清空"));

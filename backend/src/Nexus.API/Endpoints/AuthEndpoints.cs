@@ -77,7 +77,8 @@ public static class AuthEndpoints
     private static async Task<IResult> LoginAsync(
         HttpContext httpContext,
         [FromBody] LoginRequest request,
-        IAuthService authService)
+        IAuthService authService,
+        CancellationToken ct)
     {
         var result = await authService.LoginAsync(request);
 
@@ -93,7 +94,8 @@ public static class AuthEndpoints
     private static async Task<IResult> RegisterAsync(
         HttpContext httpContext,
         [FromBody] RegisterRequest request,
-        IAuthService authService)
+        IAuthService authService,
+        CancellationToken ct)
     {
         var result = await authService.RegisterAsync(request);
 
@@ -109,7 +111,8 @@ public static class AuthEndpoints
     /// </summary>
     private static async Task<IResult> RefreshTokenAsync(
         HttpContext httpContext,
-        IAuthService authService)
+        IAuthService authService,
+        CancellationToken ct)
     {
         // 优先从 Cookie 读取 Refresh Token
         var refreshToken = httpContext.Request.Cookies[RefreshTokenCookie];
@@ -145,7 +148,8 @@ public static class AuthEndpoints
     /// </summary>
     private static async Task<IResult> LogoutAsync(
         HttpContext httpContext,
-        IAuthService authService)
+        IAuthService authService,
+        CancellationToken ct)
     {
         var userId = httpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 

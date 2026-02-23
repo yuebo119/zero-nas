@@ -146,13 +146,27 @@ pm → architect → developer → ui-reviewer → qa → (下一 Phase 的 pm)
 
 **PM 多轮审查（可选）**：仅当用户明确要求时启动。用户可指定轮次（如「审查 5 轮」），未指定时默认 10 轮。详见 `/pm-story` workflow。
 
-### 4. 自动推进规则
+### 4. 交付前终检（⚠️ 一次成型核心机制）
 
-每个角色 workflow 完成后，Agent **自动**：
+每个角色流转前，必须通过该角色的**硬门禁**，未通过则禁止流转：
+
+| 角色 | 硬门禁条件 | 未通过处理 |
+|------|-----------|-----------|
+| PM | 每个 Story 有验收标准 + 负面场景 + 边界条件 | 补充后再流转 |
+| 架构师 | 契约完整性矩阵覆盖所有 PM 字段和负面场景 | 补充矩阵行 |
+| 开发者 | 自测清单 10 项全部通过 + gate.ps1 -ScanOnly 无 ❌ | 修复后再流转 |
+| UI 审查 | 审查报告已生成 + 问题已记录 | 补充报告 |
+| QA | 验收标准逐条验证 + 契约验证通过 | 记录 Must Fix |
+
+**执行方式：** Agent 在每个角色 workflow 的「▶ 自动流转」步骤前，自动检查硬门禁条件。条件不满足时输出 `⚠️ 交付前终检未通过: {未通过项}`，留在当前角色继续修复。
+
+### 4a. 自动推进规则
+
+每个角色 workflow 完成且**硬门禁通过**后，Agent **自动**：
 1. 更新 `state.json` 的 `currentRole` 为下一个角色
 2. 更新 `currentStep` 描述
 3. 更新 `lastUpdated` 为当前时间
-4. **增量知识保存**（见步骤 4a）
+4. **增量知识保存**（见步骤 4b）
 5. **自动 Git 提交**（见步骤 6）
 6. 如果当前角色是 `qa` 且完成：
    - 将当前 Phase 加入 `completedPhases`
@@ -160,7 +174,7 @@ pm → architect → developer → ui-reviewer → qa → (下一 Phase 的 pm)
    - `currentRole` 重置为 `pm`
 7. 如果所有 Phase 已完成，输出项目完成提示，建议用户手动运行 `/learn`
 
-### 4a. 增量知识保存
+### 4b. 增量知识保存
 
 每个角色完成时，**如果有值得记录的关键产出**，自动追加一条记录到 `forge/data/reviews.local.jsonl`。不强制每个角色都记录，只记录重要决策和变更。
 
@@ -258,6 +272,43 @@ git commit -m "phase-{N}/{role}: {phase名称} - {工作摘要}"
 
 
 > 自动合并说明：以下为保留的本地补充章节（与中央无同名章节，冲突策略为中央优先）。
+
+### 4. 自动推进规则
+
+每个角色 workflow 完成后，Agent **自动**：
+1. 更新 `state.json` 的 `currentRole` 为下一个角色
+2. 更新 `currentStep` 描述
+3. 更新 `lastUpdated` 为当前时间
+4. **增量知识保存**（见步骤 4a）
+5. **自动 Git 提交**（见步骤 6）
+6. 如果当前角色是 `qa` 且完成：
+   - 将当前 Phase 加入 `completedPhases`
+   - `currentPhase` +1
+   - `currentRole` 重置为 `pm`
+7. 如果所有 Phase 已完成，输出项目完成提示，建议用户手动运行 `/learn`
+
+
+### 4a. 增量知识保存
+
+每个角色完成时，**如果有值得记录的关键产出**，自动追加一条记录到 `forge/data/reviews.local.jsonl`。不强制每个角色都记录，只记录重要决策和变更。
+
+| 角色 | 记录类型 | 记录内容 | 何时跳过 |
+|------|---------|---------|---------|
+| pm | `type: "requirement-change"` | 需求变更、新增/删除故事 | 需求无变化 |
+| architect | `type: "adr"` | 技术选型、架构决策及理由 | 无新决策 |
+| developer | `type: "decision"` | 重要技术决策（如选库、重构） | 纯实现无决策 |
+| ui-reviewer | `type: "bug"` | UI 一致性问题（已有行为） | 无问题 |
+| qa | `type: "bug"` | 质量问题（已有行为） | 无问题 |
+
+**记录格式（追加到 reviews.local.jsonl）：**
+
+```jsonl
+{"timestamp":"ISO8601","project":"<项目名>","phase":<N>,"role":"<角色>","type":"<类型>","severity":"info","title":"<简短标题>","content":"<详细内容>","tags":["<标签>"]}
+```
+
+- `type` 新增值：`decision`、`adr`、`requirement-change`、`lesson`（向后兼容，旧记录无 type 字段视为 `bug`）
+- `severity` 新增值：`info`（用于非问题类记录，如决策和知识）
+
 
 ### 5. 回退
 

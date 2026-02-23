@@ -150,6 +150,7 @@ public static class ComposeEndpoints
     /// </summary>
     private static async Task<IResult> GetProjects(
         IComposeService composeService,
+        CancellationToken cancellationToken,
         [FromQuery] string? search = null)
     {
         var projects = await composeService.GetProjectsAsync();
@@ -171,7 +172,8 @@ public static class ComposeEndpoints
     /// </summary>
     private static async Task<IResult> CreateProject(
         CreateComposeProjectRequest request,
-        IComposeService composeService)
+        IComposeService composeService,
+        CancellationToken cancellationToken)
     {
         // 验证请求参数：Compose 文件内容不能为空
         if (string.IsNullOrWhiteSpace(request.ComposeContent))
@@ -188,7 +190,8 @@ public static class ComposeEndpoints
     /// </summary>
     private static async Task<IResult> GetProject(
         string id,
-        IComposeService composeService)
+        IComposeService composeService,
+        CancellationToken cancellationToken)
     {
         var project = await composeService.GetProjectAsync(id);
         return project is not null
@@ -202,7 +205,8 @@ public static class ComposeEndpoints
     private static async Task<IResult> UpdateProject(
         string id,
         UpdateComposeProjectRequest request,
-        IComposeService composeService)
+        IComposeService composeService,
+        CancellationToken cancellationToken)
     {
         var project = await composeService.UpdateProjectAsync(id, request);
         return Results.Ok(project);
@@ -214,7 +218,8 @@ public static class ComposeEndpoints
     /// </summary>
     private static async Task<IResult> DeleteProject(
         string id,
-        IComposeService composeService)
+        IComposeService composeService,
+        CancellationToken cancellationToken)
     {
         var result = await composeService.DeleteProjectAsync(id);
 
@@ -256,7 +261,8 @@ public static class ComposeEndpoints
     /// </summary>
     private static async Task<IResult> StopProject(
         string id,
-        IComposeService composeService)
+        IComposeService composeService,
+        CancellationToken cancellationToken)
     {
         var result = await composeService.StopProjectAsync(id);
         return result.Success
@@ -287,7 +293,8 @@ public static class ComposeEndpoints
     /// </summary>
     private static async Task<IResult> GetServices(
         string id,
-        IComposeService composeService)
+        IComposeService composeService,
+        CancellationToken cancellationToken)
     {
         var services = await composeService.GetServicesAsync(id);
         return Results.Ok(services);
@@ -300,6 +307,7 @@ public static class ComposeEndpoints
         string id,
         string name,
         IComposeService composeService,
+        CancellationToken cancellationToken,
         [FromQuery] int tail = 100)
     {
         var logs = await composeService.GetServiceLogsAsync(id, name, tail);
@@ -313,7 +321,8 @@ public static class ComposeEndpoints
         string id,
         string name,
         ScaleServiceRequest request,
-        IComposeService composeService)
+        IComposeService composeService,
+        CancellationToken cancellationToken)
     {
         // 参数范围验证
         if (request.Replicas < 0 || request.Replicas > 10)
@@ -340,7 +349,8 @@ public static class ComposeEndpoints
     /// </summary>
     private static async Task<IResult> ValidateComposeFile(
         string id,
-        IComposeService composeService)
+        IComposeService composeService,
+        CancellationToken cancellationToken)
     {
         var project = await composeService.GetProjectAsync(id);
         if (project is null)
@@ -361,7 +371,8 @@ public static class ComposeEndpoints
     /// </summary>
     private static async Task<IResult> GetEnvironment(
         string id,
-        IComposeService composeService)
+        IComposeService composeService,
+        CancellationToken cancellationToken)
     {
         var envVars = await composeService.GetEnvironmentAsync(id);
         return Results.Ok(envVars);
@@ -373,7 +384,8 @@ public static class ComposeEndpoints
     private static async Task<IResult> UpdateEnvironment(
         string id,
         List<ComposeEnvVarDto> variables,
-        IComposeService composeService)
+        IComposeService composeService,
+        CancellationToken cancellationToken)
     {
         await composeService.UpdateEnvironmentAsync(id, variables.AsReadOnly());
         return Results.Ok(new { message = "环境变量更新成功" });
@@ -385,7 +397,8 @@ public static class ComposeEndpoints
     private static async Task<IResult> ImportEnvironment(
         string id,
         ImportEnvRequest request,
-        IComposeService composeService)
+        IComposeService composeService,
+        CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(request.Content))
         {
@@ -401,7 +414,8 @@ public static class ComposeEndpoints
     /// </summary>
     private static async Task<IResult> ExportEnvironment(
         string id,
-        IComposeService composeService)
+        IComposeService composeService,
+        CancellationToken cancellationToken)
     {
         var envContent = await composeService.ExportEnvironmentAsync(id);
         return Results.Text(envContent, "text/plain");
@@ -416,7 +430,8 @@ public static class ComposeEndpoints
     /// </summary>
     private static async Task<IResult> GetVersions(
         string id,
-        IComposeService composeService)
+        IComposeService composeService,
+        CancellationToken cancellationToken)
     {
         var versions = await composeService.GetVersionsAsync(id);
         return Results.Ok(versions);
@@ -457,6 +472,7 @@ public static class ComposeEndpoints
     /// </summary>
     private static async Task<IResult> GetTemplates(
         ITemplateService templateService,
+        CancellationToken cancellationToken,
         [FromQuery] string? category = null)
     {
         IReadOnlyList<ComposeTemplateDto> templates;
@@ -479,7 +495,8 @@ public static class ComposeEndpoints
     private static async Task<IResult> DeployFromTemplate(
         string id,
         DeployFromTemplateRequest request,
-        ITemplateService templateService)
+        ITemplateService templateService,
+        CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(request.ProjectName))
         {
