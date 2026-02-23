@@ -1,29 +1,87 @@
 ---
 description: 总调度 — 串联所有角色完成开发流程
-version: 1.3.0
+version: 2.0.0
 ---
 
 # 总调度工作流
 
-协调 PM、架构师、开发者、UI 审查员、QA 五个角色，自动流转推进项目开发。
+协调 PM→架构师→开发者→UI 审查→QA 五角色自动流转。Agent 直接读写 `forge/data/state.json`，不依赖脚本。
 
-**Agent 直接读写 `forge/data/state.json` 管理状态，不依赖任何脚本。**
+**数据架构：** 本地 `forge/data/`（state.json + reviews.local.jsonl）+ 中央 `config.json.centralforge` 路径（patterns.json + reviews.jsonl）
 
-**分层数据架构：**
-- 项目本地：`forge/data/state.json`（流程状态）、`forge/data/reviews.local.jsonl`（本项目审查日志）
-- 中央共享：读取 `forge/data/config.json` 中的 `centralforge` 路径，访问 `patterns.json`、`reviews.jsonl`
+## 流程模式
+
+| 模式 | 触发 | 说明 |
+|------|------|------|
+| 标准 | `/go` | PM→架构→开发→UI→QA 单轮 |
+| 快速 | `/go 快速` | 3轮PM审查 → 2轮流程 → 3轮E2E，~8轮，连续2轮无新发现提前终止 |
+| 高级 | `/go 高级` | 构建(3+1+3)→稳定(2+1+2)→打磨(1+1+1)，~15轮漏斗收敛 |
+
+**高级流程：** 构建阶段 3轮PM深度审查+完整流程+3轮E2E → 稳定阶段 2轮PM回顾+精修(跳架构)+2轮E2E → 打磨阶段 1轮PM终审+精修+1轮E2E。连续2轮无新发现可跳阶段。
+
+## 执行步骤
+
+### 1. 读取状态
+
+读取 `config.json` + `state.json`。缺少字段自动补全：`workflowMode`→`standard`、`advancedStage`→`""`、`advancedRound`→`0`、`stageProgress`→`{pmRounds:0,flowRounds:0,e2eRounds:0}`。
+
+`project` 为空时询问项目名称和 Phase 列表，初始化 `currentRole`→`pm`，`currentPhase`→`0`。
+
+### 2. 显示状态 + 执行当前角色
+
+输出：`📋 项目: {project} | Phase {N}/{total} | 角色: {role} | 模式: {mode}`。恢复进度时追加 `✅ 继续: {currentStep}`。
+
+**前置读取：** `lessons.md` 当前角色章节 + `checklists.json` shared 段当前角色适用项（按 `roles` 过滤）
+
+**复杂度感知：** PM 标注 `simple`→仅 `[core]`、`standard`→`[core]+[standard]`（默认）、`complex`→全部含 `[deep]`
+
+读取 `currentRole` 直接执行对应 workflow：`pm`→`/pm-story` | `architect`→`/arch-spike` | `developer`→`/dev-implement` | `ui-reviewer`→`/ui-review` | `qa`→`/qa-review`
+
+### 3. 角色流转
+
+`pm → architect → developer → ui-reviewer → qa → (下一 Phase pm)`。PM 多轮审查仅用户要求时启动。
+
+### 4. 硬门禁（⚠️ 一次成型核心）
+
+每角色流转前必须通过：PM(验收标准+负面场景+边界) | 架构师(矩阵覆盖所有字段和负面场景) | 开发者(自测全过+gate无❌) | UI(报告+记录) | QA(验收+契约验证)。未通过 → `⚠️ 终检未通过: {项}`，留在当前角色修复。
+
+### 4a. 自动推进
+
+硬门禁通过后自动：更新 `state.json` → 增量知识保存 → Git 提交。QA 完成时 Phase 加入 `completedPhases`，`currentPhase`+1。全部完成 → 提示 `/learn`。
+
+### 4b. 增量知识保存
+
+有重要产出时追加到 `reviews.local.jsonl`：pm(`requirement-change`) | architect(`adr`) | developer(`decision`) | ui/qa(`bug`)。无重要产出则跳过。
+
+格式：`{"timestamp":"ISO8601","project":"...","phase":N,"role":"...","type":"...","severity":"info","title":"...","content":"...","tags":[...]}`
+
+### 5. 精准回退
+
+QA Must Fix 按 `root_cause` 回退：`pm-gap`→PM(全流程重走) | `arch-gap`→架构师→开发→UI→QA | `dev-gap`/`ui-gap`→开发→UI→QA。交接验收回退同理。
+
+### 6. Git 提交
+
+每角色完成后：`git add -A && git commit -m "phase-{N}/{role}: {名称} - {摘要≤50字}"`。回退修复用 `phase-{N}/fix:`。无变更跳过。
+
+### 7. 批量模式
+
+相关 Phase(如 2-4)：批量 PM+架构 → 逐个 开发+UI → 批量 QA。
+
+### 8. 门禁失败处理
+
+业务失败(构建/测试)→❌ 阻断回退开发者。脚本异常(路径/依赖)→⚠️ 跳过继续。扫描警告→记录不阻断。
+
+### 9. 脚本降级（⚠️ 全局）
+
+所有 `// turbo` + `pwsh` 块为可选加速器。脚本不存在/失败 → Cascade 原生执行等效操作。`centralMode: standalone` 时中央路径降级为本地 `forge/data/`。
+
+
+> 自动合并说明：以下为保留的本地补充章节（与中央无同名章节，冲突策略为中央优先）。
 
 ## 触发方式
 
 用户输入 `/go` 时执行。
 
-## 流程模式
-
-| 模式 | 触发方式 | 说明 |
-|------|----------|------|
-| **标准流程** | `/go` | 默认模式，PM → 架构师 → 开发 → UI审查 → QA，单轮流转 |
-| **快速高级** | `/go 快速` 或 `/go quick` | 一轮强化：3 轮 PM 审查 + 2 轮标准流程 + 3 轮 E2E，共 ~8 轮 |
-| **高级流程** | `/go 高级` 或 `/go advanced` | 渐进式三阶段：构建(3+1+3) → 稳定(2+1+2) → 打磨(1+1+1)，共 ~15 轮 |
 
 ### 快速高级流程详细说明
 
@@ -40,6 +98,7 @@ version: 1.3.0
 **提前终止：** 每阶段连续 2 轮无新发现可提前进入下一阶段。
 
 **预期 Bug 覆盖率 ~95%，总计 ~8 轮。**
+
 
 ### 高级流程详细说明
 
@@ -73,36 +132,6 @@ version: 1.3.0
 
 **总计：** 最多 ~15 轮有效迭代，预期 Bug 覆盖率 ~98%。
 
-## 执行步骤
-
-### 1. 读取状态
-
-读取 `forge/data/config.json` 确认中央路径可访问，然后读取 `forge/data/state.json`。
-
-**字段补全（兼容旧项目）：** 如果 state.json 缺少以下字段，自动补上默认值：
-- `workflowMode` → `"standard"`
-- `advancedStage` → `""`
-- `advancedRound` → `0`
-- `stageProgress` → `{"pmRounds": 0, "flowRounds": 0, "e2eRounds": 0}`
-
-如果 `project` 为空，询问用户：
-- 项目名称
-- Phase 列表（如 `["Phase 0: 基础设施", "Phase 1: 认证", ...]`）
-
-然后初始化 `state.json` 并将 `currentRole` 设为 `pm`，`currentPhase` 设为 0。
-
-**流程模式状态管理：**
-
-根据触发方式设置 `state.json` 中的流程模式字段：
-
-| 字段 | 标准流程 | 快速高级 | 高级流程 |
-|------|----------|----------|----------|
-| `workflowMode` | `standard` | `quick` | `advanced` |
-| `advancedStage` | （空） | （空） | `build` → `stabilize` → `polish` |
-| `advancedRound` | 0 | 当前轮次 | 当前轮次 |
-| `stageProgress` | — | `{pmRounds, flowRounds, e2eRounds}` | 同左 |
-
-每完成一个子轮次，更新 `advancedRound` 和 `stageProgress`。阶段切换时重置 `stageProgress`，更新 `advancedStage`。
 
 ### 2. 显示状态并自动执行当前角色
 
@@ -136,6 +165,7 @@ version: 1.3.0
 | `ui-reviewer` | 执行 `/ui-review` 的全部步骤 |
 | `qa` | 执行 `/qa-review` 的全部步骤（用户要求时含 E2E 集成测试） |
 
+
 ### 3. 角色流转顺序
 
 每个 Phase 内的角色流转：
@@ -145,6 +175,7 @@ pm → architect → developer → ui-reviewer → qa → (下一 Phase 的 pm)
 ```
 
 **PM 多轮审查（可选）**：仅当用户明确要求时启动。用户可指定轮次（如「审查 5 轮」），未指定时默认 10 轮。详见 `/pm-story` workflow。
+
 
 ### 4. 交付前终检（⚠️ 一次成型核心机制）
 
@@ -160,6 +191,7 @@ pm → architect → developer → ui-reviewer → qa → (下一 Phase 的 pm)
 
 **执行方式：** Agent 在每个角色 workflow 的「▶ 自动流转」步骤前，自动检查硬门禁条件。条件不满足时输出 `⚠️ 交付前终检未通过: {未通过项}`，留在当前角色继续修复。
 
+
 ### 4a. 自动推进规则
 
 每个角色 workflow 完成且**硬门禁通过**后，Agent **自动**：
@@ -174,43 +206,6 @@ pm → architect → developer → ui-reviewer → qa → (下一 Phase 的 pm)
    - `currentRole` 重置为 `pm`
 7. 如果所有 Phase 已完成，输出项目完成提示，建议用户手动运行 `/learn`
 
-### 4b. 增量知识保存
-
-每个角色完成时，**如果有值得记录的关键产出**，自动追加一条记录到 `forge/data/reviews.local.jsonl`。不强制每个角色都记录，只记录重要决策和变更。
-
-| 角色 | 记录类型 | 记录内容 | 何时跳过 |
-|------|---------|---------|---------|
-| pm | `type: "requirement-change"` | 需求变更、新增/删除故事 | 需求无变化 |
-| architect | `type: "adr"` | 技术选型、架构决策及理由 | 无新决策 |
-| developer | `type: "decision"` | 重要技术决策（如选库、重构） | 纯实现无决策 |
-| ui-reviewer | `type: "bug"` | UI 一致性问题（已有行为） | 无问题 |
-| qa | `type: "bug"` | 质量问题（已有行为） | 无问题 |
-
-**记录格式（追加到 reviews.local.jsonl）：**
-
-```jsonl
-{"timestamp":"ISO8601","project":"<项目名>","phase":<N>,"role":"<角色>","type":"<类型>","severity":"info","title":"<简短标题>","content":"<详细内容>","tags":["<标签>"]}
-```
-
-- `type` 新增值：`decision`、`adr`、`requirement-change`、`lesson`（向后兼容，旧记录无 type 字段视为 `bug`）
-- `severity` 新增值：`info`（用于非问题类记录，如决策和知识）
-
-### 5. 精准回退
-
-QA 发现 Must Fix 问题时，根据 Bug 根因分析精准回退到责任角色：
-
-| root_cause | 回退目标 | 修复后流转路径 |
-|------------|----------|----------------|
-| `pm-gap` | PM → 架构师 → 开发 → UI审查 → QA | 需求缺失，全流程重走 |
-| `arch-gap` | 架构师 → 开发 → UI审查 → QA | 设计缺失，从架构开始 |
-| `dev-gap` | 开发 → UI审查 → QA | 实现缺失，修复后复审 |
-| `ui-gap` | 开发 → UI审查 → QA | UI 遗漏，开发修复后复审 |
-
-1. 将 `currentRole` 设为回退目标角色
-2. 更新 `currentStep` 为 "回退修复: {问题描述}"
-3. 修复完成后，按上表的流转路径继续
-
-**交接验收回退（非 QA 触发）：** 每个角色在步骤 0 交接验收时也可能触发回退。回退到上游角色后，上游补充完成后重新流转到当前角色。
 
 ### 6. 自动 Git 提交
 
@@ -237,15 +232,6 @@ git commit -m "phase-{N}/{role}: {phase名称} - {工作摘要}"
 - 如果 `git add` 后没有变更（nothing to commit），跳过提交
 - 批量模式下，每个角色的每个 Phase 单独提交
 
-### 7. 批量模式
-
-对于相关 Phase（如 2-4），可以批量执行 PM 和架构师，然后逐个执行开发+UI审查，最后批量 QA：
-
-```text
-批量 PM(2/3/4) → 批量架构师(2/3/4)
-→ 开发(2)+UI审查(2) → 开发(3)+UI审查(3) → 开发(4)+UI审查(4)
-→ 批量 QA(2/3/4)
-```
 
 ### 8. 门禁失败处理规则
 
@@ -260,6 +246,7 @@ git commit -m "phase-{N}/{role}: {phase名称} - {工作摘要}"
 - 扫描脚本异常（如 `scan-ui.ps1` 因无前端目录报错）→ 输出 `⚠️ {脚本名} 执行异常，已跳过`，继续后续步骤
 - 扫描警告（如 Bug 模式匹配到 3 处）→ 记录到审查报告，不阻断流程
 
+
 ### 9. 脚本降级规则（⚠️ 全局适用）
 
 **本规则适用于所有 workflow 中的 `// turbo` + `pwsh` 代码块。**
@@ -272,6 +259,7 @@ git commit -m "phase-{N}/{role}: {phase名称} - {工作摘要}"
 
 
 > 自动合并说明：以下为保留的本地补充章节（与中央无同名章节，冲突策略为中央优先）。
+
 
 ### 4. 自动推进规则
 
@@ -286,6 +274,7 @@ git commit -m "phase-{N}/{role}: {phase名称} - {工作摘要}"
    - `currentPhase` +1
    - `currentRole` 重置为 `pm`
 7. 如果所有 Phase 已完成，输出项目完成提示，建议用户手动运行 `/learn`
+
 
 
 
@@ -309,6 +298,7 @@ git commit -m "phase-{N}/{role}: {phase名称} - {工作摘要}"
 
 - `type` 新增值：`decision`、`adr`、`requirement-change`、`lesson`（向后兼容，旧记录无 type 字段视为 `bug`）
 - `severity` 新增值：`info`（用于非问题类记录，如决策和知识）
+
 
 
 

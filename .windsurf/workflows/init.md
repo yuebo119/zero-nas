@@ -1,11 +1,72 @@
 ---
 description: 项目初始化 — Cascade 原生引导，零脚本依赖
-version: 2.0.0
+version: 3.0.0
 ---
 
 # 项目初始化工作流
 
-**Cascade 原生执行，零脚本依赖。** 创建完全自包含的项目，`/go` 立即可用。
+**Cascade 原生执行，零脚本依赖。** 初始化后项目自包含，`/go` 立即可用。
+
+| 命令 | 说明 |
+|------|------|
+| `/init` | 交互式（询问模板） |
+| `/init fullstack` | Next.js + ASP.NET Core |
+| `/init api-only` | 纯 API |
+| `/init spa` | 纯前端 SPA |
+
+## 执行步骤
+
+### 1. 确认项目信息
+
+询问：项目根目录（默认当前 workspace）+ 模板（`fullstack` 默认 / `api-only` / `spa`）
+
+### 2. 确定来源（按优先级）
+
+**A. 中央仓库** — 同 workspace 有 `forge/workflows/`，直接读取 workflows + patterns + .windsurfrules
+**B. pack.json** — 单文件含 workflows/templates/data
+**C. GitHub** — `git clone --depth 1 <url>`
+**D. Memory 兜底** — 从记忆创建最小可用版本
+
+### 3-4. 创建目录 + 写入 10 个 workflow
+
+创建：`.windsurf/workflows/`(10个md) + `.windsurfrules` + `.gitignore` + `forge/data/`(config.json + state.json + patterns.json + checklists.json + reviews.local.jsonl) + `docs/`(stories/design/reviews) + `docs/prototypes/`(fullstack/spa) + `tests/e2e/`(fullstack/spa)
+
+### 5. .windsurfrules
+
+有 `gen-rules.ps1` → 执行生成；否则从来源复制。
+
+### 6. config.json
+
+中央仓库来源→`centralMode:"local"` + 绝对路径；其他→`standalone` + 空路径。字段：centralforge/centralMode/projectRoot/isLocal/template/createdAt/lastSync
+
+### 7. state.json
+
+空初始化：project/phases/currentPhase(0)/currentRole/currentStep/completedPhases/lastUpdated/workflowMode("standard")/advancedStage/advancedRound(0)/stageProgress/template
+
+### 8. 复制中央数据
+
+patterns.json + checklists.json → 本地副本。无来源时创建空版本(`[]` / `{"backend":[],"frontend":[]}`)
+
+### 9-10. 空文件 + .gitignore
+
+reviews.local.jsonl(空) + .gitignore(从来源或内置默认：node_modules/.next/bin/obj/*.db/.env*/coverage/forge/.backup/ 等)
+
+### 11. Git 初始化
+
+`git init && git add -A && git commit -m "chore: init project via forge /init"`
+
+### 12. 输出摘要
+
+`✅ 初始化完成 | 模板: {template} | 模式: {mode} | Workflow: 10个 | Bug模式: {N}条 | /go /go快速 /go高级 /learn 立即可用`
+
+## 远程启动
+
+最简单：告诉 Cascade "初始化项目"（Memory 引导）| 单文件：复制 pack.json 后 `/init` | GitHub：clone 后 `/init`
+
+**生成 pack.json：** `pwsh forge/scripts/gen-pack.ps1` 或让 Cascade 读取源文件打包。
+
+
+> 自动合并说明：以下为保留的本地补充章节（与中央无同名章节，冲突策略为中央优先）。
 
 ## 触发方式
 
@@ -16,6 +77,7 @@ version: 2.0.0
 | `/init api-only` | 纯 API 项目 |
 | `/init spa` | 纯前端 SPA 项目 |
 
+
 ## 核心原则
 
 初始化后的项目**不依赖任何外部资源**即可运行完整 `/go` 流程：
@@ -23,13 +85,6 @@ version: 2.0.0
 - patterns.json 有本地副本
 - 脚本不存在时 Cascade 执行等效操作（见 `go.md` 第 9 节「脚本降级规则」）
 
-## 执行步骤
-
-### 1. 确认项目信息
-
-询问用户：
-- **项目根目录** — 默认当前 workspace 根目录
-- **项目模板** — `fullstack`（默认）/ `api-only` / `spa`
 
 ### 2. 确定初始化来源
 
@@ -68,6 +123,7 @@ git clone --depth 1 <url> /tmp/forge-central
 
 从记忆中获取文件清单和结构，创建最小可用版本。
 
+
 ### 3. 创建完整目录结构
 
 Cascade 逐个创建以下文件和目录：
@@ -92,6 +148,7 @@ Cascade 逐个创建以下文件和目录：
 └── tests/e2e/               ← fullstack / spa 模板
 ```
 
+
 ### 4. 写入 workflow 文件（10 个）
 
 将获取到的模板写入 `.windsurf/workflows/`：
@@ -109,9 +166,11 @@ Cascade 逐个创建以下文件和目录：
 | `learn.md` | 项目回顾 |
 | `lessons.md` | 历史教训 |
 
+
 ### 5. 写入 .windsurfrules
 
 从来源复制 `.windsurfrules` 文件。如果来源中有 `gen-rules.ps1`，执行它生成最新版本；否则从来源直接复制。
+
 
 ### 6. 生成 config.json
 
@@ -134,6 +193,7 @@ Cascade 逐个创建以下文件和目录：
 }
 ```
 
+
 ### 7. 生成 state.json
 
 ```json
@@ -153,6 +213,7 @@ Cascade 逐个创建以下文件和目录：
 }
 ```
 
+
 ### 8. 复制中央数据到本地
 
 **这是自包含的关键。** 从来源复制以下文件到项目本地：
@@ -162,9 +223,11 @@ Cascade 逐个创建以下文件和目录：
 
 如果来源中没有这些文件（Memory 兜底模式），创建空的 `patterns.json`（`[]`）和 `checklists.json`（`{"backend":[],"frontend":[]}`）。
 
+
 ### 9. 创建空文件
 
 - `forge/data/reviews.local.jsonl` — 空文件
+
 
 ### 10. 写入 .gitignore
 
@@ -193,6 +256,7 @@ forge
 .backup/
 ```
 
+
 ### 11. 初始化 Git
 
 ```bash
@@ -200,6 +264,7 @@ git init
 git add -A
 git commit -m "chore: init project via forge /init workflow"
 ```
+
 
 ### 12. 输出初始化摘要
 
@@ -223,6 +288,7 @@ git commit -m "chore: init project via forge /init workflow"
 ╚══════════════════════════════════════════════╝
 ```
 
+
 ## 远程空项目快速启动
 
 | 方式 | 操作 | 适用场景 |
@@ -230,6 +296,7 @@ git commit -m "chore: init project via forge /init workflow"
 | **最简单** | 告诉 Cascade："初始化项目" | 任何空项目，Cascade 从 Memory 引导 |
 | **单文件** | 复制 `pack.json` 到根目录，说 `/init` | 有 pack.json 时 |
 | **GitHub** | `git clone --depth 1 <url> /tmp/forge` 后说 `/init` | 有 GitHub 仓库时 |
+
 
 ## 生成 pack.json
 
@@ -244,7 +311,9 @@ pwsh forge/scripts/gen-pack.ps1
 
 > 自动合并说明：以下为保留的本地补充章节（与中央无同名章节，冲突策略为中央优先）。
 
+
 # 项目规则
+
 
 
 
@@ -273,10 +342,12 @@ pwsh forge/scripts/gen-pack.ps1
 
 
 
+
 ## 技术栈
 
 详细的默认技术栈和开发规范见 `.windsurf/workflows/global-rules.md`。
 执行 workflow 流程时，必须先读取 `global-rules.md` 获取完整规范。
+
 
 
 
