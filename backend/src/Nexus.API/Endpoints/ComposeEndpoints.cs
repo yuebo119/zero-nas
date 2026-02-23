@@ -164,7 +164,7 @@ public static class ComposeEndpoints
                 .AsReadOnly();
         }
 
-        return Results.Ok(projects);
+        return Results.Ok(new ApiResponse<object> { Data = projects });
     }
 
     /// <summary>
@@ -178,11 +178,11 @@ public static class ComposeEndpoints
         // 验证请求参数：Compose 文件内容不能为空
         if (string.IsNullOrWhiteSpace(request.ComposeContent))
         {
-            return Results.BadRequest(new { error = "COMPOSE_INVALID_YAML", message = "Compose 文件内容不能为空" });
+            return Results.BadRequest(ApiResponse<object>.Fail("COMPOSE_INVALID_YAML", "Compose 文件内容不能为空"));
         }
 
         var project = await composeService.CreateProjectAsync(request);
-        return Results.Created($"/api/v1/docker/compose/projects/{project.Id}", project);
+        return Results.Created($"/api/v1/docker/compose/projects/{project.Id}", new ApiResponse<object> { Data = project });
     }
 
     /// <summary>
@@ -195,8 +195,8 @@ public static class ComposeEndpoints
     {
         var project = await composeService.GetProjectAsync(id);
         return project is not null
-            ? Results.Ok(project)
-            : Results.NotFound(new { error = "COMPOSE_PROJECT_NOT_FOUND", message = $"Compose 项目 '{id}' 不存在" });
+            ? Results.Ok(new ApiResponse<object> { Data = project })
+            : Results.NotFound(ApiResponse<object>.Fail("COMPOSE_PROJECT_NOT_FOUND", $"Compose 项目 '{id}' 不存在"));
     }
 
     /// <summary>
@@ -209,7 +209,7 @@ public static class ComposeEndpoints
         CancellationToken cancellationToken)
     {
         var project = await composeService.UpdateProjectAsync(id, request);
-        return Results.Ok(project);
+        return Results.Ok(new ApiResponse<object> { Data = project });
     }
 
     /// <summary>
@@ -228,14 +228,14 @@ public static class ComposeEndpoints
             // 判断失败原因：项目不存在 vs 项目运行中
             if (result.Message?.Contains("不存在") == true || result.Message?.Contains("not found", StringComparison.OrdinalIgnoreCase) == true)
             {
-                return Results.NotFound(new { error = "COMPOSE_PROJECT_NOT_FOUND", message = result.Message });
+                return Results.NotFound(ApiResponse<object>.Fail("COMPOSE_PROJECT_NOT_FOUND", result.Message ?? "项目不存在"));
             }
 
             // 项目正在运行，拒绝删除（HTTP 409 Conflict）
-            return Results.Conflict(new { error = "COMPOSE_PROJECT_RUNNING", message = result.Message ?? "无法删除运行中的项目，请先停止项目" });
+            return Results.Conflict(ApiResponse<object>.Fail("COMPOSE_PROJECT_RUNNING", result.Message ?? "无法删除运行中的项目，请先停止项目"));
         }
 
-        return Results.Ok(result);
+        return Results.Ok(new ApiResponse<object> { Data = result });
     }
 
     // ============================================
@@ -252,8 +252,8 @@ public static class ComposeEndpoints
     {
         var result = await composeService.DeployProjectAsync(id, cancellationToken: cancellationToken);
         return result.Success
-            ? Results.Ok(result)
-            : Results.BadRequest(new { error = "COMPOSE_DEPLOY_FAILED", message = result.Message });
+            ? Results.Ok(new ApiResponse<object> { Data = result })
+            : Results.BadRequest(ApiResponse<object>.Fail("COMPOSE_DEPLOY_FAILED", result.Message ?? "部署失败"));
     }
 
     /// <summary>
@@ -266,8 +266,8 @@ public static class ComposeEndpoints
     {
         var result = await composeService.StopProjectAsync(id);
         return result.Success
-            ? Results.Ok(result)
-            : Results.BadRequest(new { error = "COMPOSE_DEPLOY_FAILED", message = result.Message });
+            ? Results.Ok(new ApiResponse<object> { Data = result })
+            : Results.BadRequest(ApiResponse<object>.Fail("COMPOSE_STOP_FAILED", result.Message ?? "停止失败"));
     }
 
     /// <summary>
@@ -280,8 +280,8 @@ public static class ComposeEndpoints
     {
         var result = await composeService.RestartProjectAsync(id, cancellationToken: cancellationToken);
         return result.Success
-            ? Results.Ok(result)
-            : Results.BadRequest(new { error = "COMPOSE_DEPLOY_FAILED", message = result.Message });
+            ? Results.Ok(new ApiResponse<object> { Data = result })
+            : Results.BadRequest(ApiResponse<object>.Fail("COMPOSE_RESTART_FAILED", result.Message ?? "重启失败"));
     }
 
     // ============================================
@@ -297,7 +297,7 @@ public static class ComposeEndpoints
         CancellationToken cancellationToken)
     {
         var services = await composeService.GetServicesAsync(id);
-        return Results.Ok(services);
+        return Results.Ok(new ApiResponse<object> { Data = services });
     }
 
     /// <summary>
@@ -311,7 +311,7 @@ public static class ComposeEndpoints
         [FromQuery] int tail = 100)
     {
         var logs = await composeService.GetServiceLogsAsync(id, name, tail);
-        return Results.Ok(logs);
+        return Results.Ok(new ApiResponse<object> { Data = logs });
     }
 
     /// <summary>
@@ -327,17 +327,15 @@ public static class ComposeEndpoints
         // 参数范围验证
         if (request.Replicas < 0 || request.Replicas > 10)
         {
-            return Results.BadRequest(new
-            {
-                error = "COMPOSE_SCALE_OUT_OF_RANGE",
-                message = $"副本数量必须在 0-10 之间，当前值: {request.Replicas}"
-            });
+            return Results.BadRequest(ApiResponse<object>.Fail(
+                "COMPOSE_SCALE_OUT_OF_RANGE",
+                $"副本数量必须在 0-10 之间，当前值: {request.Replicas}"));
         }
 
         var result = await composeService.ScaleServiceAsync(id, name, request.Replicas);
         return result.Success
-            ? Results.Ok(result)
-            : Results.BadRequest(new { error = "COMPOSE_SCALE_OUT_OF_RANGE", message = result.Message });
+            ? Results.Ok(new ApiResponse<object> { Data = result })
+            : Results.BadRequest(ApiResponse<object>.Fail("COMPOSE_SCALE_FAILED", result.Message ?? "扩缩容失败"));
     }
 
     // ============================================
@@ -355,11 +353,11 @@ public static class ComposeEndpoints
         var project = await composeService.GetProjectAsync(id);
         if (project is null)
         {
-            return Results.NotFound(new { error = "COMPOSE_PROJECT_NOT_FOUND", message = $"Compose 项目 '{id}' 不存在" });
+            return Results.NotFound(ApiResponse<object>.Fail("COMPOSE_PROJECT_NOT_FOUND", $"Compose 项目 '{id}' 不存在"));
         }
 
         var validationResult = await composeService.ValidateAsync(project.ComposeContent);
-        return Results.Ok(validationResult);
+        return Results.Ok(new ApiResponse<object> { Data = validationResult });
     }
 
     // ============================================
@@ -375,7 +373,7 @@ public static class ComposeEndpoints
         CancellationToken cancellationToken)
     {
         var envVars = await composeService.GetEnvironmentAsync(id);
-        return Results.Ok(envVars);
+        return Results.Ok(new ApiResponse<object> { Data = envVars });
     }
 
     /// <summary>
@@ -388,7 +386,7 @@ public static class ComposeEndpoints
         CancellationToken cancellationToken)
     {
         await composeService.UpdateEnvironmentAsync(id, variables.AsReadOnly());
-        return Results.Ok(new { message = "环境变量更新成功" });
+        return Results.Ok(ApiResponse<object>.Ok(null!, "环境变量更新成功"));
     }
 
     /// <summary>
@@ -402,11 +400,11 @@ public static class ComposeEndpoints
     {
         if (string.IsNullOrWhiteSpace(request.Content))
         {
-            return Results.BadRequest(new { error = "COMPOSE_INVALID_YAML", message = ".env 文件内容不能为空" });
+            return Results.BadRequest(ApiResponse<object>.Fail("COMPOSE_INVALID_YAML", ".env 文件内容不能为空"));
         }
 
         await composeService.ImportEnvironmentAsync(id, request.Content);
-        return Results.Ok(new { message = ".env 文件导入成功" });
+        return Results.Ok(ApiResponse<object>.Ok(null!, ".env 文件导入成功"));
     }
 
     /// <summary>
@@ -434,7 +432,7 @@ public static class ComposeEndpoints
         CancellationToken cancellationToken)
     {
         var versions = await composeService.GetVersionsAsync(id);
-        return Results.Ok(versions);
+        return Results.Ok(new ApiResponse<object> { Data = versions });
     }
 
     /// <summary>
@@ -453,13 +451,13 @@ public static class ComposeEndpoints
         {
             if (result.Message?.Contains("版本") == true && result.Message?.Contains("不存在") == true)
             {
-                return Results.NotFound(new { error = "COMPOSE_VERSION_NOT_FOUND", message = result.Message });
+                return Results.NotFound(ApiResponse<object>.Fail("COMPOSE_VERSION_NOT_FOUND", result.Message ?? "版本不存在"));
             }
 
-            return Results.BadRequest(new { error = "COMPOSE_ROLLBACK_FAILED", message = result.Message });
+            return Results.BadRequest(ApiResponse<object>.Fail("COMPOSE_ROLLBACK_FAILED", result.Message ?? "回滚失败"));
         }
 
-        return Results.Ok(result);
+        return Results.Ok(new ApiResponse<object> { Data = result });
     }
 
     // ============================================
@@ -486,7 +484,7 @@ public static class ComposeEndpoints
             templates = await templateService.GetTemplatesAsync();
         }
 
-        return Results.Ok(templates);
+        return Results.Ok(new ApiResponse<object> { Data = templates });
     }
 
     /// <summary>
@@ -500,11 +498,11 @@ public static class ComposeEndpoints
     {
         if (string.IsNullOrWhiteSpace(request.ProjectName))
         {
-            return Results.BadRequest(new { error = "COMPOSE_INVALID_YAML", message = "项目名称不能为空" });
+            return Results.BadRequest(ApiResponse<object>.Fail("COMPOSE_INVALID_YAML", "项目名称不能为空"));
         }
 
         var project = await templateService.DeployFromTemplateAsync(id, request);
-        return Results.Created($"/api/v1/docker/compose/projects/{project.Id}", project);
+        return Results.Created($"/api/v1/docker/compose/projects/{project.Id}", new ApiResponse<object> { Data = project });
     }
 }
 
