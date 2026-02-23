@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.Mvc;
 using Nexus.Core.DTOs;
 using Nexus.Core.Interfaces;
@@ -193,8 +194,8 @@ public static class AuthEndpoints
             MaxAge = TimeSpan.FromDays(30)
         });
 
-        // CSRF Token Cookie（非 httpOnly，前端可读）
-        var csrfToken = Guid.NewGuid().ToString("N");
+        // CSRF Token Cookie（非 httpOnly，前端可读）— 使用加密安全随机数
+        var csrfToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
         context.Response.Cookies.Append(CsrfTokenCookie, csrfToken, new CookieOptions
         {
             HttpOnly = false,

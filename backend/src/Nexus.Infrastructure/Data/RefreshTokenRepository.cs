@@ -18,8 +18,8 @@ public class RefreshTokenRepository : IRefreshTokenRepository
 
     public async Task<RefreshToken?> GetByTokenHashAsync(string tokenHash)
     {
+        // 不使用 AsNoTracking：返回的实体需要被 UpdateAsync 修改（撤销旧 Token）
         return await _context.RefreshTokens
-            .AsNoTracking()
             .Include(t => t.User)
             .FirstOrDefaultAsync(t => t.TokenHash == tokenHash);
     }

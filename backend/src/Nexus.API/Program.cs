@@ -127,9 +127,36 @@ try
     builder.Services.Configure<ForwardedHeadersOptions>(options =>
     {
         options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-        // 开发环境允许任意代理，生产环境应配置 KnownProxies
-        options.KnownIPNetworks.Clear();
-        options.KnownProxies.Clear();
+
+        if (builder.Environment.IsDevelopment())
+        {
+            // 开发环境允许任意代理
+            options.KnownIPNetworks.Clear();
+            options.KnownProxies.Clear();
+        }
+        else
+        {
+            // 生产环境：从配置读取受信任的代理 IP（如 Nginx/Caddy 的内网 IP）
+            // 配置示例: "ForwardedHeaders:KnownProxies": ["172.17.0.1", "10.0.0.1"]
+            var knownProxies = builder.Configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>();
+            if (knownProxies is { Length: > 0 })
+            {
+                options.KnownProxies.Clear();
+                foreach (var proxy in knownProxies)
+                {
+                    if (System.Net.IPAddress.TryParse(proxy, out var ip))
+                    {
+                        options.KnownProxies.Add(ip);
+                    }
+                }
+            }
+            else
+            {
+                // 未配置时回退到 Docker 默认网络
+                options.KnownIPNetworks.Clear();
+                options.KnownProxies.Clear();
+            }
+        }
     });
 
     // 添加请求频率限制
@@ -170,7 +197,7 @@ try
         options.AddDefaultPolicy(policy =>
         {
             policy.WithOrigins(allowedOrigins)
-                  .AllowAnyHeader()
+                  .WithHeaders("Content-Type", "Accept", "Accept-Language", "Authorization", "X-CSRF-Token")
                   .AllowAnyMethod()
                   .AllowCredentials();
         });
@@ -307,7 +334,7 @@ try
             ValidateAudience = true,
             ValidAudience = jwtSettings.Audience,
             ValidateLifetime = true,
-            ClockSkew = TimeSpan.Zero // 不允许时钟偏移
+            ClockSkew = TimeSpan.FromSeconds(30) // 容忍 30 秒时钟偏差（分布式部署安全裕量）
         };
 
         // SignalR JWT 支持（从查询字符串获取 Token）
@@ -382,7 +409,8 @@ try
 
     builder.Services.AddHangfireServer(options =>
     {
-        options.WorkerCount = Environment.ProcessorCount;
+        // SQLite 单写入者模型，过多 worker 会频繁 SQLITE_BUSY
+        options.WorkerCount = Math.Min(Environment.ProcessorCount, 2);
         options.Queues = ["default", "media", "ai"];
     });
 

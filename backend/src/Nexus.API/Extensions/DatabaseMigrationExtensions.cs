@@ -117,10 +117,11 @@ public static class DatabaseMigrationExtensions
             pragmaCmd.CommandText = @"
                 PRAGMA journal_mode=WAL;
                 PRAGMA synchronous=NORMAL;
-                PRAGMA cache_size=-8000;
+                PRAGMA cache_size=-64000;
                 PRAGMA mmap_size=268435456;
                 PRAGMA temp_store=MEMORY;
                 PRAGMA busy_timeout=5000;
+                PRAGMA foreign_keys=ON;
             ";
             await pragmaCmd.ExecuteNonQueryAsync();
 

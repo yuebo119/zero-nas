@@ -74,7 +74,7 @@ public class DatabaseBackupJob
                 backupPath, backupSize);
 
             // 清理过期备份
-            await CleanupOldBackupsAsync(backupDir);
+            CleanupOldBackups(backupDir);
         }
         catch (Exception ex)
         {
@@ -86,7 +86,7 @@ public class DatabaseBackupJob
     /// <summary>
     /// 清理超过保留期限的备份文件
     /// </summary>
-    private async Task CleanupOldBackupsAsync(string backupDir)
+    private void CleanupOldBackups(string backupDir)
     {
         try
         {
@@ -108,8 +108,6 @@ public class DatabaseBackupJob
             {
                 _logger.LogInformation("清理了 {Count} 个过期数据库备份", deletedCount);
             }
-
-            await Task.CompletedTask;
         }
         catch (Exception ex)
         {
