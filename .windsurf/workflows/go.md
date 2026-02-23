@@ -175,12 +175,22 @@ pm → architect → developer → ui-reviewer → qa → (下一 Phase 的 pm)
 - `type` 新增值：`decision`、`adr`、`requirement-change`、`lesson`（向后兼容，旧记录无 type 字段视为 `bug`）
 - `severity` 新增值：`info`（用于非问题类记录，如决策和知识）
 
-### 5. 回退
+### 5. 精准回退
 
-如果 QA 发现 Must Fix 问题：
-1. 将 `currentRole` 设为 `developer`
+QA 发现 Must Fix 问题时，根据 Bug 根因分析精准回退到责任角色：
+
+| root_cause | 回退目标 | 修复后流转路径 |
+|------------|----------|----------------|
+| `pm-gap` | PM → 架构师 → 开发 → UI审查 → QA | 需求缺失，全流程重走 |
+| `arch-gap` | 架构师 → 开发 → UI审查 → QA | 设计缺失，从架构开始 |
+| `dev-gap` | 开发 → UI审查 → QA | 实现缺失，修复后复审 |
+| `ui-gap` | 开发 → UI审查 → QA | UI 遗漏，开发修复后复审 |
+
+1. 将 `currentRole` 设为回退目标角色
 2. 更新 `currentStep` 为 "回退修复: {问题描述}"
-3. 开发者修复后，流转回 `ui-reviewer` → `qa`
+3. 修复完成后，按上表的流转路径继续
+
+**交接验收回退（非 QA 触发）：** 每个角色在步骤 0 交接验收时也可能触发回退。回退到上游角色后，上游补充完成后重新流转到当前角色。
 
 ### 6. 自动 Git 提交
 
@@ -239,4 +249,14 @@ git commit -m "phase-{N}/{role}: {phase名称} - {工作摘要}"
 **执行逻辑：** 脚本文件存在且 pwsh 可用 → 运行脚本；否则 → Cascade 原生执行。
 
 **中央数据降级：** 当 `centralMode` 为 `standalone` 时，所有中央数据路径降级为本地副本（`forge/data/` 和 `.windsurf/workflows/`）。
+
+
+> 自动合并说明：以下为保留的本地补充章节（与中央无同名章节，冲突策略为中央优先）。
+
+### 5. 回退
+
+如果 QA 发现 Must Fix 问题：
+1. 将 `currentRole` 设为 `developer`
+2. 更新 `currentStep` 为 "回退修复: {问题描述}"
+3. 开发者修复后，流转回 `ui-reviewer` → `qa`
 

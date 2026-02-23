@@ -1,6 +1,6 @@
 ---
 description: QA + 审查角色 — 测试验证与代码审查
-version: 1.1.0
+version: 3.0.0
 ---
 
 # QA + 审查角色工作流
@@ -16,6 +16,16 @@ version: 1.1.0
 - 历史教训中的「QA 注意事项」（由 `go.md` 统一前置读取）
 
 ## 工作步骤
+
+### Part 0: 交接验收（检查 UI 审查产出）
+
+快速检查 UI 审查是否已完成：
+
+- [ ] UI 审查报告已生成（`docs/reviews/phase-{N}-ui-review.md`）
+- [ ] 暗色模式已检查
+- [ ] 问题已记录到 `reviews.local.jsonl`
+
+❗ UI 审查明显未完成时，输出 `❌ QA 交接验收失败，回退 UI 审查员: {缺失项}`，将 `currentRole` 设为 `ui-reviewer`。
 
 ### Part A: 自动化门禁
 
@@ -52,6 +62,12 @@ pwsh forge/scripts/gate.ps1
     - 共享组件的修改是否影响了其他模块
     - 数据模型变更是否影响了旧数据的显示
 
+### Part D3: 压力测试
+
+13. **快速点击** — 连续快速点击提交按钮，是否防重复提交
+14. **慢速响应** — API 响应 > 3s 时 UI 是否有 loading 状态而非假死
+15. **空数据库** — 首次打开时所有页面是否正常（空状态而非报错）
+
 ### Part E: 契约验证
 
 8. **前后端类型对比**
@@ -59,11 +75,18 @@ pwsh forge/scripts/gate.ps1
 10. **API 路径匹配**
 11. **TypeScript 编译门禁** — `npx tsc --noEmit` 零错误（重点检查 nullable 传播、import type 误用、Record 枚举覆盖）
 
-### Part F: 记录审查发现
+### Part F: 记录审查发现 + Bug 根因分析
 
 按 `go.md` 步骤 4a 的格式，将问题追加到 `forge/data/reviews.local.jsonl`（`role` 填 `qa`）。
 
 Bug 类型：`data-consistency` | `input-validation` | `contract-mismatch` | `ui-consistency` | `feature-missing` | `journey-broken` | `code-quality` | `security` | `performance`
+
+**Bug 根因分析（每个 Must Fix 必须分析）：**
+
+每个 Must Fix 问题附加一行根因分析，说明为什么上游角色没有发现它：
+
+- `root_cause`: `pm-gap`（需求缺失） | `arch-gap`（设计缺失） | `dev-gap`（实现缺失） | `ui-gap`（UI审查遗漏）
+- `upstream_fix`: 上游角色应该如何预防此问题
 
 ### Part G: E2E 集成测试（可选）
 
@@ -167,10 +190,20 @@ npx playwright test tests/e2e/ --reporter=html
 
 完成上述所有步骤后，**立即**：
 
-**如果有 Must Fix 问题：**
-1. 更新 `forge/data/state.json`：`currentRole` → `developer`，`currentStep` → `Phase {N} — 回退修复`
-2. 输出：`❌ QA 发现 Must Fix 问题，回退到开发者修复`
-3. **直接开始执行 `/dev-implement` workflow**，聚焦修复 Must Fix 问题
+**如果有 Must Fix 问题 — 精准回退：**
+
+根据 Bug 根因分析的 `root_cause` 决定回退目标：
+
+| root_cause | 回退目标 | 说明 |
+|------------|----------|------|
+| `pm-gap` | PM (`pm`) | 需求缺失，需补充用户故事/边界条件 |
+| `arch-gap` | 架构师 (`architect`) | 设计缺失，需补充契约/策略 |
+| `dev-gap` | 开发者 (`developer`) | 实现缺失，需修复代码 |
+| `ui-gap` | 开发者 (`developer`) | UI 审查遗漏，但仍由开发者修复 |
+
+1. 更新 `forge/data/state.json`：`currentRole` → 回退目标角色，`currentStep` → `Phase {N} — 回退修复: {问题描述}`
+2. 输出：`❌ QA 发现 Must Fix 问题，回退到 {角色名}: {问题摘要}`
+3. **直接开始执行回退目标角色的 workflow**，聚焦修复 Must Fix 问题
 
 **如果无 Must Fix 问题：**
 1. 更新 `forge/data/state.json`：
@@ -184,6 +217,13 @@ npx playwright test tests/e2e/ --reporter=html
 4. **如果所有 Phase 已完成，输出项目完成提示，建议用户手动运行 `/learn` 进行项目回顾**
 
 > 自动合并说明：以下为保留的本地补充章节（与中央无同名章节，冲突策略为中央优先）。
+
+### Part F: 记录审查发现
+
+按 `go.md` 步骤 4a 的格式，将问题追加到 `forge/data/reviews.local.jsonl`（`role` 填 `qa`）。
+
+Bug 类型：`data-consistency` | `input-validation` | `contract-mismatch` | `ui-consistency` | `feature-missing` | `journey-broken` | `code-quality` | `security` | `performance`
+
 
 ### 0. 读取历史教训
 

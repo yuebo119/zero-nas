@@ -1,6 +1,6 @@
 ---
 description: 全栈开发角色 — 编码实现
-version: 2.0.0
+version: 3.0.0
 ---
 
 # 全栈开发角色工作流
@@ -11,12 +11,23 @@ version: 2.0.0
 
 - PM 用户故事：`docs/stories/phase-{N}-{module}.md`
 - PM HTML 原型图：`docs/prototypes/phase-{N}-{module}/`（如有，作为 UI 实现的唯一基准）
-- 架构师定稿的 DTO、API 契约、安全架构、级联删除策略
+- 架构师定稿的 DTO、API 契约、安全架构、级联删除策略、状态管理设计
 - 已有代码（参考已实现的模块）
 - `forge/data/checklists.json`（结构化检查清单）
 - 历史教训中的「开发者注意事项」（由 `go.md` 统一前置读取）
 
 ## 工作步骤
+
+### 0. 交接验收（检查架构师产出）
+
+快速检查架构师产出是否满足开发最低要求：
+
+- [ ] DTO 已精确定义（请求/响应字段 + 验证规则）
+- [ ] 每个端点有明确的公开/认证标注
+- [ ] 级联删除策略已定义
+- [ ] 状态管理边界已明确（Server State vs Client State）
+
+❗ 缺失关键项时，输出 `❌ 开发者交接验收失败，回退架构师: {缺失项}`，将 `currentRole` 设为 `architect`。
 
 ### 后端开发（先做）
 
@@ -36,46 +47,65 @@ version: 2.0.0
 6. **错误处理** — 实现架构师定义的异常分层策略
    - 统一异常过滤器（IEndpointFilter 或 GlobalExceptionHandler）
    - 业务异常返回 400 + 明确错误信息，系统异常返回 500 + 通用提示
-7. **第三方包兼容性** — 安装新包后立即 `dotnet build` 验证，查看 changelog 确认 breaking changes
-8. **构建验证** — 确认 `dotnet build` 零错误
+7. **关键操作日志** — 后端关键操作必须有结构化日志：
+   - 用户注册/登录/登出
+   - 数据创建/删除（含级联删除结果）
+   - 权限变更、密码重置
+   - 使用 Serilog 结构化格式：`Log.Information("操作 {Action} 用户 {UserId} 目标 {TargetId}", ...)`
+8. **第三方包兼容性** — 安装新包后立即 `dotnet build` 验证，查看 changelog 确认 breaking changes
+9. **构建验证** — 确认 `dotnet build` 零错误
 
 ### 前端开发（后做）
 
-9. **定义类型** — 与后端 DTO 逐字段对照
-   - 枚举值使用常量，不硬编码数字
-   - nullable 字段明确标注 `T | undefined`
-10. **创建 Hook** — TanStack Query 封装
+10. **定义类型** — 与后端 DTO 逐字段对照
+    - 枚举值使用常量，不硬编码数字
+    - nullable 字段明确标注 `T | undefined`
+11. **创建 Hook** — TanStack Query 封装
     - Toast 通知在 hook 层统一处理，页面不重复
     - GET 请求配置重试策略（如架构师有定义）
-11. **创建组件和页面** — 如有 HTML 原型图，按原型图 1:1 还原
+12. **实现状态管理** — 按架构师设计实现：
+    - Server State 用 TanStack Query（缓存 + 自动失效 + 后台刷新）
+    - Client State 用 Zustand（UI 状态、用户偏好）
+    - 乐观更新：点赞/收藏/关注等高频操作使用 `useMutation` + `onMutate` 实现
+13. **创建组件和页面** — 如有 HTML 原型图，按原型图 1:1 还原
     - ✅ 对照 `checklists.json` 中 `frontend` 条目逐项检查
     - 每个颜色类加 `dark:` 变体（暗色模式全覆盖）
     - 数字使用 `formatCount()`，时间使用 `formatRelativeTime()` / `formatDate()`
     - 列表页使用 Skeleton loading，操作按钮使用 Spinner
     - 空状态必须有友好提示
-12. **错误处理** — ErrorBoundary 组件 + API 错误 Toast
-13. **对接 API**
+14. **错误处理** — ErrorBoundary 组件 + API 错误 Toast
+15. **对接 API**
 
 ### 测试
 
-14. **后端测试** — Service 层核心方法必须有单元测试
+16. **后端测试** — Service 层核心方法必须有单元测试
     - 正常路径 + 边界条件 + 异常路径
     - 删除操作测试级联清理
-15. **前端测试** — 核心 Hook 和工具函数必须有测试
+17. **前端测试** — 核心 Hook 和工具函数必须有测试
     - formatCount / formatRelativeTime 等工具函数
     - 复杂 Hook 的状态变化
 
+### 增量交付
+
+大功能拆分为可独立验证的小步骤，每步确保 `dotnet build` 通过 + 页面可访问：
+
+1. 后端实体 + DTO + Service → `dotnet build` 通过
+2. 后端 Endpoint + 认证 → API 可调用
+3. 前端类型 + Hook → `npx tsc --noEmit` 通过
+4. 前端页面 + 对接 → 页面可访问
+
 ### 开发完成前自测
 
-16. **自测清单**（提交给 UI 审查前逐项确认）：
+18. **自测清单**（提交给 UI 审查前逐项确认）：
     - [ ] 后端 API 全部可调用（Scalar/Postman 验证）
     - [ ] 前端页面全部可访问（无 console error）
     - [ ] 暗色模式切换无白块/不可读
     - [ ] 空数据状态显示正常
     - [ ] 表单提交 → 列表刷新 → 数据一致
     - [ ] 删除操作后相关计数器同步减少
+    - [ ] 关键操作有结构化日志输出
 
-17. **运行快速扫描**：
+19. **运行快速扫描**：
 
 // turbo
 ```powershell
@@ -131,6 +161,7 @@ pwsh forge/scripts/gate.ps1 -ScanOnly
 ```powershell
 pwsh forge/scripts/gate.ps1 -ScanOnly
 ```
+
 
 
 
