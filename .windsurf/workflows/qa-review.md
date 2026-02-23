@@ -37,9 +37,11 @@ pwsh forge/scripts/gate.ps1
 ### Part B: 功能验证 `[core]`
 
 1. **逐条验证验收标准** — 对照 Given-When-Then
-2. **API 测试** — 正常 + 异常 + 权限
-3. **前端验证** — 页面加载、表单、状态处理。如有原型图，逐页对比
-4. **共享检查项抽查** — 对照 `checklists.json` 中 `shared` 段当前角色适用项
+2. **PM 负面场景逐条验证** — 对照 PM 步骤 6 的「不应该」清单，逐条触发并验证预期行为
+3. **契约完整性矩阵逐行验证** — 对照架构师步骤 10 的矩阵，每行确认：DTO 字段存在、API 返回正确、前端类型匹配、验证规则生效
+4. **API 测试** — 正常 + 异常 + 权限
+5. **前端验证** — 页面加载、表单、状态处理。如有原型图，逐页对比
+6. **共享检查项抽查** — 对照 `checklists.json` 中 `shared` 段当前角色适用项
 
 ### Part C: 代码审查 `[core]`
 
@@ -244,11 +246,13 @@ npx playwright test tests/e2e/ --reporter=html
 
 
 
+
 ### Part D: 用户旅程验证
 
 9. **端到端旅程** — 注册 → 首次互动全流程
 10. **通知验证** — 关注/点赞/评论是否触发通知
 11. **错误恢复** — API 超时/失败时前端是否有合理提示和重试入口、网络断开恢复后状态是否正确
+
 
 
 
@@ -267,12 +271,14 @@ npx playwright test tests/e2e/ --reporter=html
 
 
 
+
 ### Part E: 契约验证
 
 8. **前后端类型对比**
 9. **枚举值映射一致性**
 10. **API 路径匹配**
 11. **TypeScript 编译门禁** — `npx tsc --noEmit` 零错误（重点检查 nullable 传播、import type 误用、Record 枚举覆盖）
+
 
 
 
@@ -292,6 +298,7 @@ npx playwright test tests/e2e/ --reporter=html
 
 
 
+
 ### Part D3: 压力测试
 
 13. **快速点击** — 连续快速点击提交按钮，是否防重复提交
@@ -304,11 +311,13 @@ npx playwright test tests/e2e/ --reporter=html
 
 
 
+
 ### Part F: 记录审查发现
 
 按 `go.md` 步骤 4a 的格式，将问题追加到 `forge/data/reviews.local.jsonl`（`role` 填 `qa`）。
 
 Bug 类型：`data-consistency` | `input-validation` | `contract-mismatch` | `ui-consistency` | `feature-missing` | `journey-broken` | `code-quality` | `security` | `performance`
+
 
 
 

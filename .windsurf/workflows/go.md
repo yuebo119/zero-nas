@@ -288,6 +288,7 @@ git commit -m "phase-{N}/{role}: {phase名称} - {工作摘要}"
 7. 如果所有 Phase 已完成，输出项目完成提示，建议用户手动运行 `/learn`
 
 
+
 ### 4a. 增量知识保存
 
 每个角色完成时，**如果有值得记录的关键产出**，自动追加一条记录到 `forge/data/reviews.local.jsonl`。不强制每个角色都记录，只记录重要决策和变更。
@@ -308,6 +309,7 @@ git commit -m "phase-{N}/{role}: {phase名称} - {工作摘要}"
 
 - `type` 新增值：`decision`、`adr`、`requirement-change`、`lesson`（向后兼容，旧记录无 type 字段视为 `bug`）
 - `severity` 新增值：`info`（用于非问题类记录，如决策和知识）
+
 
 
 ### 5. 回退
