@@ -67,10 +67,10 @@ public class ComposeServicePropertyTests : IDisposable
         _validator = new ComposeFileValidator(validatorLogger);
         
         var envManagerLogger = Substitute.For<ILogger<EnvironmentManager>>();
-        _envManager = new EnvironmentManager(_dbContext, envManagerLogger);
+        _envManager = new EnvironmentManager(new ComposeRepository(_dbContext), envManagerLogger);
         
         var serviceLogger = Substitute.For<ILogger<ComposeService>>();
-        _service = new ComposeService(_dbContext, _executor, _validator, _envManager, serviceLogger);
+        _service = new ComposeService(new ComposeRepository(_dbContext), _executor, _validator, _envManager, serviceLogger);
     }
 
     public void Dispose()
@@ -216,10 +216,10 @@ public class ComposeServiceDeleteRunningPropertyTests : IDisposable
         _validator = new ComposeFileValidator(validatorLogger);
         
         var envManagerLogger = Substitute.For<ILogger<EnvironmentManager>>();
-        _envManager = new EnvironmentManager(_dbContext, envManagerLogger);
+        _envManager = new EnvironmentManager(new ComposeRepository(_dbContext), envManagerLogger);
         
         var serviceLogger = Substitute.For<ILogger<ComposeService>>();
-        _service = new ComposeService(_dbContext, _executor, _validator, _envManager, serviceLogger);
+        _service = new ComposeService(new ComposeRepository(_dbContext), _executor, _validator, _envManager, serviceLogger);
     }
 
     public void Dispose()
@@ -350,10 +350,10 @@ public class ComposeServiceAutoNamingPropertyTests : IDisposable
         _validator = new ComposeFileValidator(validatorLogger);
         
         var envManagerLogger = Substitute.For<ILogger<EnvironmentManager>>();
-        _envManager = new EnvironmentManager(_dbContext, envManagerLogger);
+        _envManager = new EnvironmentManager(new ComposeRepository(_dbContext), envManagerLogger);
         
         var serviceLogger = Substitute.For<ILogger<ComposeService>>();
-        _service = new ComposeService(_dbContext, _executor, _validator, _envManager, serviceLogger);
+        _service = new ComposeService(new ComposeRepository(_dbContext), _executor, _validator, _envManager, serviceLogger);
     }
 
     public void Dispose()
@@ -461,10 +461,10 @@ public class ComposeServiceDeleteCleanupPropertyTests : IDisposable
         _validator = new ComposeFileValidator(validatorLogger);
         
         var envManagerLogger = Substitute.For<ILogger<EnvironmentManager>>();
-        _envManager = new EnvironmentManager(_dbContext, envManagerLogger);
+        _envManager = new EnvironmentManager(new ComposeRepository(_dbContext), envManagerLogger);
         
         var serviceLogger = Substitute.For<ILogger<ComposeService>>();
-        _service = new ComposeService(_dbContext, _executor, _validator, _envManager, serviceLogger);
+        _service = new ComposeService(new ComposeRepository(_dbContext), _executor, _validator, _envManager, serviceLogger);
     }
 
     public void Dispose()
@@ -596,7 +596,7 @@ public class ComposeServiceDeployStatusPropertyTests : IDisposable
             .Returns(string.Empty);
         
         var serviceLogger = Substitute.For<ILogger<ComposeService>>();
-        _service = new ComposeService(_dbContext, _executor, _validator, _envManager, serviceLogger);
+        _service = new ComposeService(new ComposeRepository(_dbContext), _executor, _validator, _envManager, serviceLogger);
     }
 
     public void Dispose()
@@ -695,7 +695,7 @@ public class ComposeServiceDeployStatusPropertyTests : IDisposable
                 .Returns(Task.FromResult(new ComposeExecutionResult(false, 1, "", errorMessage, TimeSpan.FromSeconds(1))));
 
             var serviceLogger = Substitute.For<ILogger<ComposeService>>();
-            var service = new ComposeService(_dbContext, executor, _validator, _envManager, serviceLogger);
+            var service = new ComposeService(new ComposeRepository(_dbContext), executor, _validator, _envManager, serviceLogger);
 
             // 创建项目
             var project = new ComposeProject
@@ -786,7 +786,7 @@ public class ComposeServiceVersionHistoryPropertyTests : IDisposable
             .Returns(Task.FromResult(new ComposeExecutionResult(true, 0, "成功", "", TimeSpan.FromSeconds(1))));
 
         var serviceLogger = Substitute.For<ILogger<ComposeService>>();
-        _service = new ComposeService(_dbContext, _executor, _validator, _envManager, serviceLogger);
+        _service = new ComposeService(new ComposeRepository(_dbContext), _executor, _validator, _envManager, serviceLogger);
     }
 
     public void Dispose()
@@ -893,7 +893,7 @@ public class ComposeServiceScalePropertyTests : IDisposable
         _validator = new ComposeFileValidator(validatorLogger);
         
         var envManagerLogger = Substitute.For<ILogger<EnvironmentManager>>();
-        _envManager = new EnvironmentManager(_dbContext, envManagerLogger);
+        _envManager = new EnvironmentManager(new ComposeRepository(_dbContext), envManagerLogger);
 
         // 配置 mock：ScaleAsync 返回成功
         _executor.ScaleAsync(
@@ -906,7 +906,7 @@ public class ComposeServiceScalePropertyTests : IDisposable
             .Returns(Task.FromResult(new ComposeExecutionResult(true, 0, "成功", "", TimeSpan.FromSeconds(1))));
 
         var serviceLogger = Substitute.For<ILogger<ComposeService>>();
-        _service = new ComposeService(_dbContext, _executor, _validator, _envManager, serviceLogger);
+        _service = new ComposeService(new ComposeRepository(_dbContext), _executor, _validator, _envManager, serviceLogger);
     }
 
     public void Dispose()
@@ -1064,7 +1064,7 @@ public class ComposeServiceRollbackPropertyTests : IDisposable
             .Returns(Task.FromResult(new ComposeExecutionResult(true, 0, "成功", "", TimeSpan.FromSeconds(1))));
 
         var serviceLogger = Substitute.For<ILogger<ComposeService>>();
-        _service = new ComposeService(_dbContext, _executor, _validator, _envManager, serviceLogger);
+        _service = new ComposeService(new ComposeRepository(_dbContext), _executor, _validator, _envManager, serviceLogger);
     }
 
     public void Dispose()
@@ -1205,7 +1205,7 @@ public class ComposeServiceVersionLimitPropertyTests : IDisposable
             .Returns(Task.FromResult(new ComposeExecutionResult(true, 0, "成功", "", TimeSpan.FromSeconds(1))));
 
         var serviceLogger = Substitute.For<ILogger<ComposeService>>();
-        _service = new ComposeService(_dbContext, _executor, _validator, _envManager, serviceLogger);
+        _service = new ComposeService(new ComposeRepository(_dbContext), _executor, _validator, _envManager, serviceLogger);
     }
 
     public void Dispose()

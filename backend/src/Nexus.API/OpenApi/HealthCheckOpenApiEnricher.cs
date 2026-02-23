@@ -29,7 +29,7 @@ public static class HealthCheckOpenApiEnricher
     {
         if (!document.Paths.TryGetValue(path, out var pathItem))
             return;
-        if (!pathItem.Operations.TryGetValue(HttpMethod.Get, out var operation))
+        if (!pathItem!.Operations.TryGetValue(HttpMethod.Get, out var operation))
             return;
 
         var schema = CreateHealthReportSchema();
@@ -73,7 +73,7 @@ public static class HealthCheckOpenApiEnricher
     {
         if (!document.Paths.TryGetValue("/metrics", out var pathItem))
             return;
-        if (!pathItem.Operations.TryGetValue(HttpMethod.Get, out var operation))
+        if (!pathItem!.Operations.TryGetValue(HttpMethod.Get, out var operation))
             return;
 
         operation.Responses ??= [];

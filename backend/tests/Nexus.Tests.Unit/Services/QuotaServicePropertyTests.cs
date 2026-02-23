@@ -51,9 +51,17 @@ public class QuotaServicePropertyTests : IDisposable
         var roleServiceLogger = Substitute.For<ILogger<RoleService>>();
         _roleService = new RoleService(_cache, roleServiceLogger);
 
+        var userRepo = new UserRepository(_dbContext);
+        var quotaRepo = new QuotaRepository(_dbContext, _cache, Substitute.For<ILogger<QuotaRepository>>());
+        var fileRepo = new FileRepository(_dbContext);
+        var notificationService = Substitute.For<INotificationService>();
+
         _quotaService = new QuotaService(
-            _dbContext,
+            userRepo,
+            quotaRepo,
+            fileRepo,
             _roleService,
+            notificationService,
             _cache,
             _logger);
     }

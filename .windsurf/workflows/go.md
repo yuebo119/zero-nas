@@ -1,6 +1,6 @@
 ---
 description: 总调度 — 串联所有角色完成开发流程
-version: 2.0.0
+version: 2.1.0
 ---
 
 # 总调度工作流
@@ -23,7 +23,7 @@ version: 2.0.0
 
 ### 1. 读取状态
 
-读取 `config.json` + `state.json`。缺少字段自动补全：`workflowMode`→`standard`、`advancedStage`→`""`、`advancedRound`→`0`、`stageProgress`→`{pmRounds:0,flowRounds:0,e2eRounds:0}`。
+读取 `config.json` + `state.json`。缺少字段自动补全：`workflowMode`→`standard`、`advancedStage`→`""`、`advancedRound`→`0`、`stageProgress`→`{pmRounds:0,flowRounds:0,e2eRounds:0}`、`currentStep`→`""`、`stepSummary`→`""`。
 
 `project` 为空时询问项目名称和 Phase 列表，初始化 `currentRole`→`pm`，`currentPhase`→`0`。
 
@@ -31,7 +31,9 @@ version: 2.0.0
 
 ### 2. 显示状态 + 执行当前角色
 
-输出：`📋 项目: {project} | Phase {N}/{total} | 角色: {role} | 模式: {mode}`。恢复进度时追加 `✅ 继续: {currentStep}`。
+输出：`📋 项目: {project} | Phase {N}/{total} | 角色: {role} | 模式: {mode}`。
+
+**恢复模式：** `currentStep` 非空时为中断恢复，输出 `✅ 恢复: {currentStep} — {stepSummary}`，**跳过已完成步骤**，从 `currentStep` 继续执行。仅读取当前角色已产出的文件作为上下文（不重新生成）。
 
 **前置读取：** `lessons.md` 当前角色章节 + `checklists.json` shared 段当前角色适用项（按 `roles` 过滤）
 
@@ -49,7 +51,7 @@ version: 2.0.0
 
 ### 4a. 自动推进
 
-硬门禁通过后自动：更新 `state.json` → 增量知识保存 → Git 提交。QA 完成时 Phase 加入 `completedPhases`，`currentPhase`+1。全部完成 → 提示 `/learn`。
+硬门禁通过后自动：更新 `state.json`（清空 `currentStep`+`stepSummary`）→ 增量知识保存 → Git 提交。QA 完成时 Phase 加入 `completedPhases`，`currentPhase`+1。全部完成 → 提示 `/learn`。
 
 ### 4b. 增量知识保存
 
@@ -77,12 +79,27 @@ QA Must Fix 按 `root_cause` 回退：`pm-gap`→PM(全流程重走) | `arch-gap
 
 所有 `// turbo` + `pwsh` 块为可选加速器。脚本不存在/失败 → Cascade 原生执行等效操作。`centralMode: standalone` 时中央路径降级为本地 `forge/data/`。
 
+### 10. 检查点机制（⚠️ 防中断）
+
+每个角色 workflow 中标注 `💾` 的步骤为**检查点**。完成检查点步骤后立即更新 `state.json`：
+
+```json
+{ "currentStep": "dev:backend:7", "stepSummary": "后端构建验证通过，开始前端" }
+```
+
+**格式：** `{role缩写}:{section}:{stepN}`。role 缩写：`pm`/`arch`/`dev`/`ui`/`qa`。
+
+**恢复时：** 读取 `currentStep` 解析到具体步骤，跳过该步骤之前的所有步骤，从下一步继续。已产出的文件直接读取，不重新生成。
+
+**上下文优化：** 恢复时仅加载：state.json + 当前角色 workflow + 当前角色已产出文件。不加载其他角色 workflow 和历史对话。
+
 
 > 自动合并说明：以下为保留的本地补充章节（与中央无同名章节，冲突策略为中央优先）。
 
 ## 触发方式
 
 用户输入 `/go` 时执行。
+
 
 
 
@@ -107,6 +124,7 @@ QA Must Fix 按 `root_cause` 回退：`pm-gap`→PM(全流程重走) | `arch-gap
 **提前终止：** 每阶段连续 2 轮无新发现可提前进入下一阶段。
 
 **预期 Bug 覆盖率 ~95%，总计 ~8 轮。**
+
 
 
 
@@ -156,6 +174,7 @@ QA Must Fix 按 `root_cause` 回退：`pm-gap`→PM(全流程重走) | `arch-gap
 
 
 
+
 ### 2. 显示状态并自动执行当前角色
 
 先输出状态摘要，让用户知道当前进度：
@@ -196,6 +215,7 @@ QA Must Fix 按 `root_cause` 回退：`pm-gap`→PM(全流程重走) | `arch-gap
 
 
 
+
 ### 3. 角色流转顺序
 
 每个 Phase 内的角色流转：
@@ -205,6 +225,7 @@ pm → architect → developer → ui-reviewer → qa → (下一 Phase 的 pm)
 ```
 
 **PM 多轮审查（可选）**：仅当用户明确要求时启动。用户可指定轮次（如「审查 5 轮」），未指定时默认 10 轮。详见 `/pm-story` workflow。
+
 
 
 
@@ -236,6 +257,7 @@ pm → architect → developer → ui-reviewer → qa → (下一 Phase 的 pm)
 
 
 
+
 ### 4a. 自动推进规则
 
 每个角色 workflow 完成且**硬门禁通过**后，Agent **自动**：
@@ -249,6 +271,7 @@ pm → architect → developer → ui-reviewer → qa → (下一 Phase 的 pm)
    - `currentPhase` +1
    - `currentRole` 重置为 `pm`
 7. 如果所有 Phase 已完成，输出项目完成提示，建议用户手动运行 `/learn`
+
 
 
 
@@ -291,6 +314,7 @@ git commit -m "phase-{N}/{role}: {phase名称} - {工作摘要}"
 
 
 
+
 ### 8. 门禁失败处理规则
 
 `gate.ps1` 或其他扫描脚本执行时可能遇到两类失败：
@@ -312,6 +336,7 @@ git commit -m "phase-{N}/{role}: {phase名称} - {工作摘要}"
 
 
 
+
 ### 9. 脚本降级规则（⚠️ 全局适用）
 
 **本规则适用于所有 workflow 中的 `// turbo` + `pwsh` 代码块。**
@@ -324,6 +349,7 @@ git commit -m "phase-{N}/{role}: {phase名称} - {工作摘要}"
 
 
 > 自动合并说明：以下为保留的本地补充章节（与中央无同名章节，冲突策略为中央优先）。
+
 
 
 
@@ -357,6 +383,7 @@ git commit -m "phase-{N}/{role}: {phase名称} - {工作摘要}"
 
 
 
+
 ### 4a. 增量知识保存
 
 每个角色完成时，**如果有值得记录的关键产出**，自动追加一条记录到 `forge/data/reviews.local.jsonl`。不强制每个角色都记录，只记录重要决策和变更。
@@ -377,6 +404,7 @@ git commit -m "phase-{N}/{role}: {phase名称} - {工作摘要}"
 
 - `type` 新增值：`decision`、`adr`、`requirement-change`、`lesson`（向后兼容，旧记录无 type 字段视为 `bug`）
 - `severity` 新增值：`info`（用于非问题类记录，如决策和知识）
+
 
 
 

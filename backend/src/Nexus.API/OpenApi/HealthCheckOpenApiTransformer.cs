@@ -42,7 +42,7 @@ public sealed class HealthCheckOpenApiTransformer : IOpenApiDocumentTransformer
             return;
 
         // OpenApi v2 使用 HttpMethod 作为 Key
-        if (!pathItem.Operations.TryGetValue(HttpMethod.Get, out var operation))
+        if (!pathItem!.Operations.TryGetValue(HttpMethod.Get, out var operation))
             return;
 
         // 构建健康检查响应 Schema（匹配 UIResponseWriter 输出格式）
@@ -95,7 +95,7 @@ public sealed class HealthCheckOpenApiTransformer : IOpenApiDocumentTransformer
         if (!document.Paths.TryGetValue("/metrics", out var pathItem))
             return;
 
-        if (!pathItem.Operations.TryGetValue(HttpMethod.Get, out var operation))
+        if (!pathItem!.Operations.TryGetValue(HttpMethod.Get, out var operation))
             return;
 
         operation.Responses ??= new OpenApiResponses();

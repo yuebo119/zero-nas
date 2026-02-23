@@ -305,10 +305,12 @@ public class UserLocaleTests
 
     private UserService CreateUserService()
     {
+        var auditService = Substitute.For<IAuditService>();
         return new UserService(
             _userRepository,
             _fileRepository,
             _httpContextAccessor,
+            auditService,
             _logger);
     }
 

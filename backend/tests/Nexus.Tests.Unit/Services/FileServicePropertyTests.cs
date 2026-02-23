@@ -18,7 +18,7 @@ public class FileServicePropertyTests : IDisposable
     private readonly IFileRepository _mockFileRepository;
     private readonly IUserRepository _mockUserRepository;
     private readonly IStorageProvider _mockStorageProvider;
-    private readonly IAuthService _mockAuthService;
+    private readonly ICurrentUserService _mockCurrentUserService;
     private readonly ISettingsService _mockSettingsService;
     private readonly ILogger<FileService> _mockLogger;
     private readonly User _testUser;
@@ -33,7 +33,7 @@ public class FileServicePropertyTests : IDisposable
         _mockFileRepository = Substitute.For<IFileRepository>();
         _mockUserRepository = Substitute.For<IUserRepository>();
         _mockStorageProvider = Substitute.For<IStorageProvider>();
-        _mockAuthService = Substitute.For<IAuthService>();
+        _mockCurrentUserService = Substitute.For<ICurrentUserService>();
         _mockSettingsService = Substitute.For<ISettingsService>();
         _mockLogger = Substitute.For<ILogger<FileService>>();
 
@@ -52,8 +52,11 @@ public class FileServicePropertyTests : IDisposable
             IsActive = true
         };
 
-        // 配置 Mock 返回测试用户
-        _mockAuthService.GetCurrentUserAsync().Returns(_testUser);
+        // 配置 Mock 返回测试用户信息
+        _mockCurrentUserService.UserId.Returns(_testUser.Id);
+        _mockCurrentUserService.Username.Returns(_testUser.Username);
+        _mockCurrentUserService.IsAuthenticated.Returns(true);
+        _mockCurrentUserService.IsAdmin.Returns(false);
     }
 
     public void Dispose()
@@ -142,7 +145,7 @@ public class FileServicePropertyTests : IDisposable
             _mockFileRepository,
             _mockUserRepository,
             _mockStorageProvider,
-            _mockAuthService,
+            _mockCurrentUserService,
             _mockSettingsService,
             _mockLogger);
 
@@ -225,7 +228,7 @@ public class FileServicePropertyTests : IDisposable
                 _mockFileRepository,
                 _mockUserRepository,
                 _mockStorageProvider,
-                _mockAuthService,
+                _mockCurrentUserService,
                 _mockSettingsService,
                 _mockLogger);
 

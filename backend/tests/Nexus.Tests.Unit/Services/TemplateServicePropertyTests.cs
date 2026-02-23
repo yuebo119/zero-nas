@@ -80,7 +80,7 @@ public class TemplateServicePropertyTests : IDisposable
         _composeService = Substitute.For<IComposeService>();
         var logger = Substitute.For<ILogger<TemplateService>>();
 
-        _service = new TemplateService(_dbContext, _composeService, logger);
+        _service = new TemplateService(new ComposeRepository(_dbContext), _composeService, logger);
     }
 
     public void Dispose()

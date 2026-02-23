@@ -30,7 +30,7 @@ public class EnvironmentManagerTests : IDisposable
 
         _dbContext = new AppDbContext(options);
         var logger = Substitute.For<ILogger<EnvironmentManager>>();
-        _manager = new EnvironmentManager(_dbContext, logger);
+        _manager = new EnvironmentManager(new ComposeRepository(_dbContext), logger);
     }
 
     public void Dispose()
@@ -542,7 +542,7 @@ public class EnvironmentManagerPropertyTests
 
         var dbContext = new AppDbContext(options);
         var logger = Substitute.For<ILogger<EnvironmentManager>>();
-        _manager = new EnvironmentManager(dbContext, logger);
+        _manager = new EnvironmentManager(new ComposeRepository(dbContext), logger);
     }
 
     /// <summary>
