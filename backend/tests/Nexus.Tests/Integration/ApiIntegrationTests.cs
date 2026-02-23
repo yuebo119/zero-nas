@@ -164,4 +164,38 @@ public class ApiIntegrationTests : IClassFixture<WebApplicationFactory<Program>>
     }
 
     #endregion
+
+    #region CancellationToken 传播
+
+    [Fact]
+    public async Task Files_请求取消_不会返回200()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel(); // 立即取消
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => _client.GetAsync("/api/v1/files", cts.Token));
+    }
+
+    [Fact]
+    public async Task Users_请求取消_不会返回200()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => _client.GetAsync("/api/v1/users/me", cts.Token));
+    }
+
+    [Fact]
+    public async Task Backup_请求取消_不会返回200()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => _client.GetAsync("/api/v1/backup/plans", cts.Token));
+    }
+
+    #endregion
 }
