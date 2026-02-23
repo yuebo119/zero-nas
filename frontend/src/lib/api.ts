@@ -118,32 +118,28 @@ function onTokenRefreshed(token: string): void {
 }
 
 /**
- * 获取存储的 Access Token
+ * @deprecated Cookie 模式下不再使用 localStorage 存储 Token
  */
 export function getAccessToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem(TOKEN_KEYS.ACCESS_TOKEN);
+  return null;
 }
 
 /**
- * 获取存储的 Refresh Token
+ * @deprecated Cookie 模式下不再使用 localStorage 存储 Token
  */
 export function getRefreshToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem(TOKEN_KEYS.REFRESH_TOKEN);
+  return null;
 }
 
 /**
- * 保存 Token 到本地存储
+ * @deprecated Cookie 模式下 Token 由 httpOnly Cookie 管理，此函数为空操作
  */
-export function saveTokens(accessToken: string, refreshToken: string): void {
-  if (typeof window === "undefined") return;
-  localStorage.setItem(TOKEN_KEYS.ACCESS_TOKEN, accessToken);
-  localStorage.setItem(TOKEN_KEYS.REFRESH_TOKEN, refreshToken);
+export function saveTokens(_accessToken: string, _refreshToken: string): void {
+  // Cookie 模式：Token 由后端 Set-Cookie 管理，前端不存储
 }
 
 /**
- * 清除本地存储的 Token
+ * 清除本地存储的旧 Token（迁移期间清理残留）
  */
 export function clearTokens(): void {
   if (typeof window === "undefined") return;
@@ -180,12 +176,6 @@ api.interceptors.request.use(
       const csrfToken = getCsrfToken();
       if (csrfToken) {
         config.headers['X-CSRF-Token'] = csrfToken;
-      }
-
-      // 向后兼容：如果 localStorage 中还有 Token，继续发送 Authorization 头
-      const token = getAccessToken();
-      if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
       }
 
       // 从 Locale Store 读取当前语言，设置 Accept-Language 头部
