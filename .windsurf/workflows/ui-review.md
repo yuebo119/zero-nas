@@ -117,14 +117,17 @@ pwsh forge/scripts/scan-ui.ps1
 - 相关页面之间有交叉链接
 
 
+
 ### 6. 记录发现的问题
 
 按 `go.md` 步骤 4a 的格式，将问题追加到 `forge/data/reviews.local.jsonl`（`role` 填 `ui-reviewer`，`type` 填 `ui-consistency`）。
 
 
+
 ### 7. 输出 UI 审查报告
 
 产出文件：`docs/reviews/phase-{N}-ui-review.md`
+
 
 
 ### 0. 读取历史教训

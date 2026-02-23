@@ -134,6 +134,7 @@ pwsh forge/scripts/gate.ps1 -ScanOnly
 
 
 
+
 ### 0. 读取历史教训
 
 读取 `.windsurf/workflows/lessons.md` 中的「开发者注意事项」章节，在编码过程中主动规避历史高频问题（暗色模式遗漏、数字未格式化、级联删除遗漏、null-forgiving 滥用等）。

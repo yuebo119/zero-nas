@@ -466,6 +466,9 @@ try
     app.UseAuthentication();
     app.UseAuthorization();
 
+    // UserId 日志富化（认证之后，将 UserId 推入 Serilog LogContext）
+    app.UseUserIdEnricher();
+
     // CSRF Double Submit Cookie 验证（认证之后）
     app.UseCsrfProtection();
 
