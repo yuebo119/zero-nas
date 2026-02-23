@@ -84,23 +84,35 @@ public class ComposeEndpointsTests
         }
         catch (TargetInvocationException ex) when (ex.InnerException is not null)
         {
-            // 模拟 GlobalExceptionFilter 异常→HTTP 状态码映射
-            var inner = ex.InnerException;
-            return inner switch
-            {
-                KeyNotFoundException => Results.NotFound(
-                    new { error = "NOT_FOUND", message = inner.Message }),
-                InvalidOperationException when inner.Message.Contains("已存在") => Results.Conflict(
-                    new { error = "CONFLICT", message = inner.Message }),
-                InvalidOperationException => Results.BadRequest(
-                    new { error = "INVALID_OPERATION", message = inner.Message }),
-                ArgumentException => Results.BadRequest(
-                    new { error = "INVALID_ARGUMENT", message = inner.Message }),
-                _ => Results.Json(
-                    new { success = false, error = new { code = "INTERNAL_ERROR", message = inner.Message } },
-                    statusCode: 500)
-            };
+            return MapExceptionToResult(ex.InnerException);
         }
+        catch (Exception ex) when (ex is not InvalidOperationException { Message: var m } || !m.StartsWith("方法"))
+        {
+            // async 方法内的异常在 await 时直接抛出（不包装在 TargetInvocationException）
+            return MapExceptionToResult(ex);
+        }
+    }
+
+    /// <summary>
+    /// 模拟 GlobalExceptionFilter 异常→HTTP 状态码映射
+    /// </summary>
+    private static IResult MapExceptionToResult(Exception ex)
+    {
+        return ex switch
+        {
+            KeyNotFoundException => Results.NotFound(
+                new { error = "NOT_FOUND", message = ex.Message }),
+            InvalidOperationException when ex.Message.Contains("已存在") => Results.Conflict(
+                new { error = "CONFLICT", message = ex.Message }),
+            InvalidOperationException => Results.BadRequest(
+                new { error = "INVALID_OPERATION", message = ex.Message }),
+            ArgumentException => Results.BadRequest(
+                new { error = "INVALID_ARGUMENT", message = ex.Message }),
+            OperationCanceledException => Results.StatusCode(499),
+            _ => Results.Json(
+                new { success = false, error = new { code = "INTERNAL_ERROR", message = ex.Message } },
+                statusCode: 500)
+        };
     }
 
     /// <summary>
@@ -255,9 +267,11 @@ public class ComposeEndpointsTests
 
         // Assert
         GetStatusCode(result).Should().Be(StatusCodes.Status201Created);
-        var createdResult = result.Should().BeOfType<Created<ComposeProjectDto>>().Subject;
-        createdResult.Location.Should().Be("/api/v1/docker/compose/projects/proj-001");
-        createdResult.Value!.Name.Should().Be("测试项目");
+        var created = result as Created<ApiResponse<object>>;
+        created!.Location.Should().Be("/api/v1/docker/compose/projects/proj-001");
+        var json = System.Text.Json.JsonSerializer.Serialize(created.Value!.Data);
+        var data = System.Text.Json.JsonSerializer.Deserialize<ComposeProjectDto>(json, new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        data!.Name.Should().Be("测试项目");
     }
 
     /// <summary>
@@ -1557,9 +1571,11 @@ public class ComposeEndpointsTests
 
         // Assert
         GetStatusCode(result).Should().Be(StatusCodes.Status201Created);
-        var createdResult = result.Should().BeOfType<Created<ComposeProjectDto>>().Subject;
-        createdResult.Location.Should().Be("/api/v1/docker/compose/projects/proj-new");
-        createdResult.Value!.Name.Should().Be("我的Nginx");
+        var created = result as Created<ApiResponse<object>>;
+        created!.Location.Should().Be("/api/v1/docker/compose/projects/proj-new");
+        var json = System.Text.Json.JsonSerializer.Serialize(created.Value!.Data);
+        var data = System.Text.Json.JsonSerializer.Deserialize<ComposeProjectDto>(json, new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        data!.Name.Should().Be("我的Nginx");
     }
 
     /// <summary>
@@ -1799,8 +1815,10 @@ public class ComposeEndpointsTests
 
         // Assert
         GetStatusCode(result).Should().Be(StatusCodes.Status201Created);
-        var createdResult = result.Should().BeOfType<Created<ComposeProjectDto>>().Subject;
-        createdResult.Value!.Name.Should().Be("完整项目");
+        var created = result as Created<ApiResponse<object>>;
+        var json = System.Text.Json.JsonSerializer.Serialize(created!.Value!.Data);
+        var data = System.Text.Json.JsonSerializer.Deserialize<ComposeProjectDto>(json, new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        data!.Name.Should().Be("完整项目");
     }
 
     /// <summary>
