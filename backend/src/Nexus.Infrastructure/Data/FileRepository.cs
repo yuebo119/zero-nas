@@ -33,16 +33,9 @@ public class FileRepository : IFileRepository
     /// </summary>
     public async Task<FileItem?> GetByIdWithDetailsAsync(string id)
     {
-        var file = await _db.Queryable<FileItem>()
+        return await _db.Queryable<FileItem>()
+            .Mapper(f => f.Owner, f => f.OwnerId, f => f.Owner.Id)
             .FirstAsync(f => f.Id == id);
-
-        if (file != null)
-        {
-            file.Owner = await _db.Queryable<User>()
-                .FirstAsync(u => u.Id == file.OwnerId);
-        }
-
-        return file;
     }
 
     /// <summary>

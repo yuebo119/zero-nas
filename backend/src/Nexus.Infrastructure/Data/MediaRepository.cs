@@ -19,18 +19,11 @@ public partial class MediaRepository : IMediaRepository
     /// <summary>
     /// 根据文件 ID 获取媒体元数据
     /// </summary>
-    public async Task<MediaMetadata?> GetByFileIdAsync(string fileId)
+    public async Task<MediaMetadata?> GetByFileIdAsync(string fileId, CancellationToken ct = default)
     {
-        var metadata = await _db.Queryable<MediaMetadata>()
+        return await _db.Queryable<MediaMetadata>()
+            .Mapper(m => m.File, m => m.FileId, m => m.File.Id)
             .FirstAsync(m => m.FileId == fileId);
-
-        if (metadata != null)
-        {
-            metadata.File = await _db.Queryable<FileItem>()
-                .FirstAsync(f => f.Id == metadata.FileId);
-        }
-
-        return metadata;
     }
 
     /// <summary>
@@ -158,7 +151,7 @@ public partial class MediaRepository : IMediaRepository
     /// <summary>
     /// 创建媒体元数据
     /// </summary>
-    public async Task<MediaMetadata> CreateAsync(MediaMetadata metadata)
+    public async Task<MediaMetadata> CreateAsync(MediaMetadata metadata, CancellationToken ct = default)
     {
         await _db.Insertable(metadata).ExecuteCommandAsync();
         return metadata;
@@ -167,7 +160,7 @@ public partial class MediaRepository : IMediaRepository
     /// <summary>
     /// 更新媒体元数据
     /// </summary>
-    public async Task UpdateAsync(MediaMetadata metadata)
+    public async Task UpdateAsync(MediaMetadata metadata, CancellationToken ct = default)
     {
         await _db.Updateable(metadata).ExecuteCommandAsync();
     }
@@ -175,7 +168,7 @@ public partial class MediaRepository : IMediaRepository
     /// <summary>
     /// 删除媒体元数据
     /// </summary>
-    public async Task DeleteAsync(string id)
+    public async Task DeleteAsync(string id, CancellationToken ct = default)
     {
         await _db.Deleteable<MediaMetadata>().In(id).ExecuteCommandAsync();
     }
@@ -183,7 +176,7 @@ public partial class MediaRepository : IMediaRepository
     /// <summary>
     /// 根据文件 ID 删除媒体元数据
     /// </summary>
-    public async Task DeleteByFileIdAsync(string fileId)
+    public async Task DeleteByFileIdAsync(string fileId, CancellationToken ct = default)
     {
         await _db.Deleteable<MediaMetadata>()
             .Where(m => m.FileId == fileId)
@@ -193,7 +186,7 @@ public partial class MediaRepository : IMediaRepository
     /// <summary>
     /// 获取未处理的媒体文件
     /// </summary>
-    public async Task<IEnumerable<MediaMetadata>> GetUnprocessedAsync(int limit = 100)
+    public async Task<IEnumerable<MediaMetadata>> GetUnprocessedAsync(int limit = 100, CancellationToken ct = default)
     {
         var items = await _db.Queryable<MediaMetadata>()
             .Where(m => !m.IsProcessed)
@@ -207,7 +200,7 @@ public partial class MediaRepository : IMediaRepository
     /// <summary>
     /// 标记为已处理
     /// </summary>
-    public async Task MarkAsProcessedAsync(string id)
+    public async Task MarkAsProcessedAsync(string id, CancellationToken ct = default)
     {
         await _db.Updateable<MediaMetadata>()
             .SetColumns(m => m.IsProcessed == true)
@@ -217,7 +210,7 @@ public partial class MediaRepository : IMediaRepository
 
     // ============ 相册 ============
 
-    public async Task<List<Album>> GetAlbumsByOwnerAsync(string ownerId)
+    public async Task<List<Album>> GetAlbumsByOwnerAsync(string ownerId, CancellationToken ct = default)
     {
         var albums = await _db.Queryable<Album>()
             .Where(a => a.OwnerId == ownerId)
@@ -243,7 +236,7 @@ public partial class MediaRepository : IMediaRepository
         return albums;
     }
 
-    public async Task<Album?> GetAlbumByIdAsync(string albumId)
+    public async Task<Album?> GetAlbumByIdAsync(string albumId, CancellationToken ct = default)
     {
         var album = await _db.Queryable<Album>().FirstAsync(a => a.Id == albumId);
         if (album != null)
@@ -255,13 +248,13 @@ public partial class MediaRepository : IMediaRepository
         return album;
     }
 
-    public async Task<Album> CreateAlbumAsync(Album album)
+    public async Task<Album> CreateAlbumAsync(Album album, CancellationToken ct = default)
     {
         await _db.Insertable(album).ExecuteCommandAsync();
         return album;
     }
 
-    public async Task AddPhotosToAlbumAsync(string albumId, IEnumerable<AlbumPhoto> photos)
+    public async Task AddPhotosToAlbumAsync(string albumId, IEnumerable<AlbumPhoto> photos, CancellationToken ct = default)
     {
         var photoList = photos.ToList();
         if (photoList.Count > 0)
@@ -270,7 +263,7 @@ public partial class MediaRepository : IMediaRepository
         }
     }
 
-    public async Task<int> GetAlbumPhotoCountAsync(string albumId)
+    public async Task<int> GetAlbumPhotoCountAsync(string albumId, CancellationToken ct = default)
     {
         return await _db.Queryable<AlbumPhoto>()
             .Where(ap => ap.AlbumId == albumId)
@@ -279,7 +272,7 @@ public partial class MediaRepository : IMediaRepository
 
     // ============ 语义搜索 ============
 
-    public async Task<List<MediaMetadata>> GetPhotosWithTagAsync(string ownerId, string keyword, int limit)
+    public async Task<List<MediaMetadata>> GetPhotosWithTagAsync(string ownerId, string keyword, int limit, CancellationToken ct = default)
     {
         var photoFileIds = await _db.Queryable<FileItem>()
             .Where(f => f.OwnerId == ownerId && !f.IsDeleted)
@@ -329,7 +322,7 @@ public partial class MediaRepository
     /// <summary>
     /// 获取用户的媒体目录列表
     /// </summary>
-    public async Task<List<MediaDirectory>> GetMediaDirectoriesAsync(string userId)
+    public async Task<List<MediaDirectory>> GetMediaDirectoriesAsync(string userId, CancellationToken ct = default)
     {
         return await _db.Queryable<MediaDirectory>()
             .Where(d => d.OwnerId == userId && d.IsEnabled)
@@ -340,7 +333,7 @@ public partial class MediaRepository
     /// <summary>
     /// 根据 ID 获取媒体目录
     /// </summary>
-    public async Task<MediaDirectory?> GetMediaDirectoryByIdAsync(string id)
+    public async Task<MediaDirectory?> GetMediaDirectoryByIdAsync(string id, CancellationToken ct = default)
     {
         return await _db.Queryable<MediaDirectory>().InSingleAsync(id);
     }
@@ -348,7 +341,7 @@ public partial class MediaRepository
     /// <summary>
     /// 添加媒体目录
     /// </summary>
-    public async Task AddMediaDirectoryAsync(MediaDirectory directory)
+    public async Task AddMediaDirectoryAsync(MediaDirectory directory, CancellationToken ct = default)
     {
         await _db.Insertable(directory).ExecuteCommandAsync();
     }
@@ -356,7 +349,7 @@ public partial class MediaRepository
     /// <summary>
     /// 更新媒体目录
     /// </summary>
-    public async Task UpdateMediaDirectoryAsync(MediaDirectory directory)
+    public async Task UpdateMediaDirectoryAsync(MediaDirectory directory, CancellationToken ct = default)
     {
         await _db.Updateable(directory).ExecuteCommandAsync();
     }
@@ -364,7 +357,7 @@ public partial class MediaRepository
     /// <summary>
     /// 删除媒体目录
     /// </summary>
-    public async Task DeleteMediaDirectoryAsync(string id)
+    public async Task DeleteMediaDirectoryAsync(string id, CancellationToken ct = default)
     {
         await _db.Deleteable<MediaDirectory>().In(id).ExecuteCommandAsync();
     }

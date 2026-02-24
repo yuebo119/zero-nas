@@ -25,7 +25,7 @@ public class SettingsRepository : ISettingsRepository
     /// <summary>
     /// 获取所有系统设置
     /// </summary>
-    public async Task<IEnumerable<SystemSetting>> GetAllSettingsAsync()
+    public async Task<IEnumerable<SystemSetting>> GetAllSettingsAsync(CancellationToken ct = default)
     {
         return await _db.Queryable<SystemSetting>()
             .OrderBy(s => s.Category)
@@ -36,7 +36,7 @@ public class SettingsRepository : ISettingsRepository
     /// <summary>
     /// 根据分类获取系统设置
     /// </summary>
-    public async Task<IEnumerable<SystemSetting>> GetSettingsByCategoryAsync(string category)
+    public async Task<IEnumerable<SystemSetting>> GetSettingsByCategoryAsync(string category, CancellationToken ct = default)
     {
         return await _db.Queryable<SystemSetting>()
             .Where(s => s.Category == category)
@@ -47,7 +47,7 @@ public class SettingsRepository : ISettingsRepository
     /// <summary>
     /// 根据键名获取系统设置
     /// </summary>
-    public async Task<SystemSetting?> GetSettingByKeyAsync(string key)
+    public async Task<SystemSetting?> GetSettingByKeyAsync(string key, CancellationToken ct = default)
     {
         return await _db.Queryable<SystemSetting>()
             .FirstAsync(s => s.Key == key);
@@ -69,7 +69,7 @@ public class SettingsRepository : ISettingsRepository
     /// <summary>
     /// 创建或更新系统设置
     /// </summary>
-    public async Task<SystemSetting> UpsertSettingAsync(SystemSetting setting)
+    public async Task<SystemSetting> UpsertSettingAsync(SystemSetting setting, CancellationToken ct = default)
     {
         var existing = await _db.Queryable<SystemSetting>()
             .FirstAsync(s => s.Key == setting.Key);
@@ -103,7 +103,7 @@ public class SettingsRepository : ISettingsRepository
     /// <summary>
     /// 批量创建或更新系统设置
     /// </summary>
-    public async Task UpsertSettingsAsync(IEnumerable<SystemSetting> settings)
+    public async Task UpsertSettingsAsync(IEnumerable<SystemSetting> settings, CancellationToken ct = default)
     {
         var settingsList = settings.ToList();
         var keys = settingsList.Select(s => s.Key).ToList();
@@ -149,7 +149,7 @@ public class SettingsRepository : ISettingsRepository
     /// <summary>
     /// 删除系统设置
     /// </summary>
-    public async Task DeleteSettingAsync(string key)
+    public async Task DeleteSettingAsync(string key, CancellationToken ct = default)
     {
         await _db.Deleteable<SystemSetting>()
             .Where(s => s.Key == key)
@@ -165,7 +165,7 @@ public class SettingsRepository : ISettingsRepository
     /// <summary>
     /// 获取用户偏好设置
     /// </summary>
-    public async Task<UserPreference?> GetUserPreferenceAsync(string userId)
+    public async Task<UserPreference?> GetUserPreferenceAsync(string userId, CancellationToken ct = default)
     {
         return await _db.Queryable<UserPreference>()
             .FirstAsync(p => p.UserId == userId);
@@ -174,7 +174,7 @@ public class SettingsRepository : ISettingsRepository
     /// <summary>
     /// 创建用户偏好设置
     /// </summary>
-    public async Task<UserPreference> CreateUserPreferenceAsync(UserPreference preference)
+    public async Task<UserPreference> CreateUserPreferenceAsync(UserPreference preference, CancellationToken ct = default)
     {
         preference.CreatedAt = DateTime.UtcNow;
         preference.UpdatedAt = DateTime.UtcNow;
@@ -188,7 +188,7 @@ public class SettingsRepository : ISettingsRepository
     /// <summary>
     /// 更新用户偏好设置
     /// </summary>
-    public async Task<UserPreference> UpdateUserPreferenceAsync(UserPreference preference)
+    public async Task<UserPreference> UpdateUserPreferenceAsync(UserPreference preference, CancellationToken ct = default)
     {
         preference.UpdatedAt = DateTime.UtcNow;
 
@@ -201,7 +201,7 @@ public class SettingsRepository : ISettingsRepository
     /// <summary>
     /// 删除用户偏好设置
     /// </summary>
-    public async Task DeleteUserPreferenceAsync(string userId)
+    public async Task DeleteUserPreferenceAsync(string userId, CancellationToken ct = default)
     {
         await _db.Deleteable<UserPreference>()
             .Where(p => p.UserId == userId)

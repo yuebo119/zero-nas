@@ -7,34 +7,30 @@ namespace Nexus.Core.Interfaces;
 /// </summary>
 public interface IComposeRepository
 {
-    Task<List<ComposeProject>> GetAllProjectsAsync();
-    Task<ComposeProject?> GetProjectByIdAsync(string projectId);
-    Task<ComposeProject?> GetProjectByNameAsync(string name);
-    Task<ComposeProject?> GetProjectByNameExcludingAsync(string name, string excludeProjectId);
-    Task AddProjectAsync(ComposeProject project);
-    Task UpdateProjectAsync(ComposeProject project);
-    Task DeleteProjectAsync(ComposeProject project);
-
-    Task<List<ComposeVersion>> GetVersionsByProjectIdAsync(string projectId);
-    Task<ComposeVersion?> GetVersionByIdAsync(string versionId, string projectId);
-    Task AddVersionAsync(ComposeVersion version);
-    Task RemoveVersionsAsync(IEnumerable<ComposeVersion> versions);
-    Task<List<ComposeVersion>> GetOldVersionsAsync(string projectId, int keepCount);
-
+    Task<List<ComposeProject>> GetAllProjectsAsync(CancellationToken ct = default);
+    Task<ComposeProject?> GetProjectByIdAsync(string projectId, CancellationToken ct = default);
+    Task<ComposeProject?> GetProjectByNameAsync(string name, CancellationToken ct = default);
+    Task<ComposeProject?> GetProjectByNameExcludingAsync(string name, string excludeProjectId, CancellationToken ct = default);
+    Task AddProjectAsync(ComposeProject project, CancellationToken ct = default);
+    Task UpdateProjectAsync(ComposeProject project, CancellationToken ct = default);
+    Task DeleteProjectAsync(ComposeProject project, CancellationToken ct = default);
+    Task<List<ComposeVersion>> GetVersionsByProjectIdAsync(string projectId, CancellationToken ct = default);
+    Task<ComposeVersion?> GetVersionByIdAsync(string versionId, string projectId, CancellationToken ct = default);
+    Task AddVersionAsync(ComposeVersion version, CancellationToken ct = default);
+    Task RemoveVersionsAsync(IEnumerable<ComposeVersion> versions, CancellationToken ct = default);
+    Task<List<ComposeVersion>> GetOldVersionsAsync(string projectId, int keepCount, CancellationToken ct = default);
     // ============ 环境变量 ============
 
-    Task<List<ComposeEnvironment>> GetEnvironmentsByProjectIdAsync(string projectId);
-    Task<ComposeEnvironment?> GetEnvironmentByKeyAsync(string projectId, string key);
-    Task SetEnvironmentsAsync(string projectId, IEnumerable<ComposeEnvironment> entities);
-    Task AddEnvironmentAsync(ComposeEnvironment entity);
-    Task RemoveEnvironmentAsync(ComposeEnvironment entity);
-    Task RemoveEnvironmentsByProjectIdAsync(string projectId);
-
+    Task<List<ComposeEnvironment>> GetEnvironmentsByProjectIdAsync(string projectId, CancellationToken ct = default);
+    Task<ComposeEnvironment?> GetEnvironmentByKeyAsync(string projectId, string key, CancellationToken ct = default);
+    Task SetEnvironmentsAsync(string projectId, IEnumerable<ComposeEnvironment> entities, CancellationToken ct = default);
+    Task AddEnvironmentAsync(ComposeEnvironment entity, CancellationToken ct = default);
+    Task RemoveEnvironmentAsync(ComposeEnvironment entity, CancellationToken ct = default);
+    Task RemoveEnvironmentsByProjectIdAsync(string projectId, CancellationToken ct = default);
     // ============ 模板 ============
 
-    Task<List<ComposeTemplate>> GetAllTemplatesAsync();
-    Task<List<ComposeTemplate>> GetTemplatesByCategoryAsync(string category);
-    Task<ComposeTemplate?> GetTemplateByIdAsync(string templateId);
-
-    Task SaveChangesAsync();
+    Task<List<ComposeTemplate>> GetAllTemplatesAsync(CancellationToken ct = default);
+    Task<List<ComposeTemplate>> GetTemplatesByCategoryAsync(string category, CancellationToken ct = default);
+    Task<ComposeTemplate?> GetTemplateByIdAsync(string templateId, CancellationToken ct = default);
+    Task SaveChangesAsync(CancellationToken ct = default);
 }

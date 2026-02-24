@@ -13,112 +13,97 @@ public interface IFolderPermissionRepository
     /// </summary>
     /// <param name="id">权限 ID</param>
     /// <returns>文件夹权限，不存在时返回 null</returns>
-    Task<FolderPermission?> GetByIdAsync(string id);
-
+    Task<FolderPermission?> GetByIdAsync(string id, CancellationToken ct = default);
     /// <summary>
     /// 获取文件夹的所有权限
     /// </summary>
     /// <param name="folderId">文件夹 ID</param>
     /// <returns>权限列表</returns>
-    Task<IEnumerable<FolderPermission>> GetByFolderIdAsync(string folderId);
-
+    Task<IEnumerable<FolderPermission>> GetByFolderIdAsync(string folderId, CancellationToken ct = default);
     /// <summary>
     /// 获取用户在指定文件夹的权限
     /// </summary>
     /// <param name="folderId">文件夹 ID</param>
     /// <param name="userId">用户 ID</param>
     /// <returns>文件夹权限，不存在时返回 null</returns>
-    Task<FolderPermission?> GetByFolderAndUserAsync(string folderId, string userId);
-
+    Task<FolderPermission?> GetByFolderAndUserAsync(string folderId, string userId, CancellationToken ct = default);
     /// <summary>
     /// 获取用户的所有文件夹权限
     /// </summary>
     /// <param name="userId">用户 ID</param>
     /// <returns>权限列表</returns>
-    Task<IEnumerable<FolderPermission>> GetByUserIdAsync(string userId);
-
+    Task<IEnumerable<FolderPermission>> GetByUserIdAsync(string userId, CancellationToken ct = default);
     /// <summary>
     /// 创建文件夹权限
     /// </summary>
     /// <param name="permission">权限实体</param>
     /// <returns>创建的权限</returns>
-    Task<FolderPermission> CreateAsync(FolderPermission permission);
-
+    Task<FolderPermission> CreateAsync(FolderPermission permission, CancellationToken ct = default);
     /// <summary>
     /// 更新文件夹权限
     /// </summary>
     /// <param name="permission">权限实体</param>
-    Task UpdateAsync(FolderPermission permission);
-
+    Task UpdateAsync(FolderPermission permission, CancellationToken ct = default);
     /// <summary>
     /// 删除文件夹权限
     /// </summary>
     /// <param name="id">权限 ID</param>
     /// <returns>是否删除成功</returns>
-    Task<bool> DeleteAsync(string id);
-
+    Task<bool> DeleteAsync(string id, CancellationToken ct = default);
     /// <summary>
     /// 删除文件夹的所有权限
     /// </summary>
     /// <param name="folderId">文件夹 ID</param>
     /// <returns>删除的权限数量</returns>
-    Task<int> DeleteByFolderIdAsync(string folderId);
-
+    Task<int> DeleteByFolderIdAsync(string folderId, CancellationToken ct = default);
     /// <summary>
     /// 删除用户在指定文件夹的权限
     /// </summary>
     /// <param name="folderId">文件夹 ID</param>
     /// <param name="userId">用户 ID</param>
     /// <returns>是否删除成功</returns>
-    Task<bool> DeleteByFolderAndUserAsync(string folderId, string userId);
-
+    Task<bool> DeleteByFolderAndUserAsync(string folderId, string userId, CancellationToken ct = default);
     /// <summary>
     /// 删除用户的所有文件夹权限
     /// </summary>
     /// <param name="userId">用户 ID</param>
     /// <returns>删除的权限数量</returns>
-    Task<int> DeleteByUserIdAsync(string userId);
-
+    Task<int> DeleteByUserIdAsync(string userId, CancellationToken ct = default);
     /// <summary>
     /// 检查权限是否存在
     /// </summary>
     /// <param name="folderId">文件夹 ID</param>
     /// <param name="userId">用户 ID</param>
     /// <returns>是否存在</returns>
-    Task<bool> ExistsAsync(string folderId, string userId);
-
+    Task<bool> ExistsAsync(string folderId, string userId, CancellationToken ct = default);
     /// <summary>
     /// 批量创建文件夹权限
     /// </summary>
     /// <param name="permissions">权限列表</param>
-    Task CreateBatchAsync(IEnumerable<FolderPermission> permissions);
-
+    Task CreateBatchAsync(IEnumerable<FolderPermission> permissions, CancellationToken ct = default);
     /// <summary>
     /// 批量更新文件夹权限
     /// </summary>
     /// <param name="permissions">权限列表</param>
-    Task UpdateBatchAsync(IEnumerable<FolderPermission> permissions);
-
+    Task UpdateBatchAsync(IEnumerable<FolderPermission> permissions, CancellationToken ct = default);
     /// <summary>
     /// 批量删除文件夹权限
     /// </summary>
     /// <param name="ids">权限 ID 列表</param>
     /// <returns>删除的权限数量</returns>
-    Task<int> DeleteBatchAsync(IEnumerable<string> ids);
-
+    Task<int> DeleteBatchAsync(IEnumerable<string> ids, CancellationToken ct = default);
     /// <summary>
     /// 获取授予指定用户权限的所有记录
     /// </summary>
     /// <param name="grantedBy">授权者用户 ID</param>
     /// <returns>权限列表</returns>
-    Task<IEnumerable<FolderPermission>> GetByGrantorAsync(string grantedBy);
-
+    Task<IEnumerable<FolderPermission>> GetByGrantorAsync(string grantedBy, CancellationToken ct = default);
     /// <summary>
     /// 获取文件夹权限统计
     /// </summary>
     /// <param name="folderId">文件夹 ID</param>
     /// <returns>权限统计信息</returns>
-    Task<FolderPermissionStats> GetFolderPermissionStatsAsync(string folderId);
+    Task<FolderPermissionStats> GetFolderPermissionStatsAsync(string folderId, CancellationToken ct = default);
 }
 
 /// <summary>

@@ -13,28 +13,23 @@ public interface IAIRepository
     /// <summary>
     /// 获取文件及其媒体元数据（用于 AI 处理）
     /// </summary>
-    Task<FileItem?> GetFileWithMetadataAsync(string fileId);
-
+    Task<FileItem?> GetFileWithMetadataAsync(string fileId, CancellationToken ct = default);
     /// <summary>
     /// 根据文件ID和所有者获取未删除文件
     /// </summary>
-    Task<FileItem?> GetFileByIdAndOwnerAsync(string fileId, string userId);
-
+    Task<FileItem?> GetFileByIdAndOwnerAsync(string fileId, string userId, CancellationToken ct = default);
     /// <summary>
     /// 根据文件ID和所有者获取未删除文件（含媒体元数据）
     /// </summary>
-    Task<FileItem?> GetFileWithMetadataByIdAndOwnerAsync(string fileId, string userId);
-
+    Task<FileItem?> GetFileWithMetadataByIdAndOwnerAsync(string fileId, string userId, CancellationToken ct = default);
     /// <summary>
     /// 根据文件ID列表分页获取照片（含媒体元数据）
     /// </summary>
-    Task<List<FileItem>> GetPhotosByIdsPagedAsync(List<string> photoIds, int page, int pageSize);
-
+    Task<List<FileItem>> GetPhotosByIdsPagedAsync(List<string> photoIds, int page, int pageSize, CancellationToken ct = default);
     /// <summary>
     /// 根据标签搜索用户照片
     /// </summary>
-    Task<List<FileItem>> SearchPhotosByTagAsync(string userId, string query, int limit);
-
+    Task<List<FileItem>> SearchPhotosByTagAsync(string userId, string query, int limit, CancellationToken ct = default);
     // ============ 人物查询 ============
 
     /// <summary>
@@ -45,125 +40,103 @@ public interface IAIRepository
     /// <summary>
     /// 获取用户的所有人物（含代表性嵌入向量）
     /// </summary>
-    Task<List<Person>> GetPersonsByOwnerWithEmbeddingAsync(string ownerId);
-
+    Task<List<Person>> GetPersonsByOwnerWithEmbeddingAsync(string ownerId, CancellationToken ct = default);
     /// <summary>
     /// 获取所有有嵌入向量的人物
     /// </summary>
-    Task<List<Person>> GetAllPersonsWithEmbeddingAsync();
-
+    Task<List<Person>> GetAllPersonsWithEmbeddingAsync(CancellationToken ct = default);
     /// <summary>
     /// 根据 ID 和所有者获取人物
     /// </summary>
-    Task<Person?> GetPersonByIdAndOwnerAsync(string personId, string userId);
-
+    Task<Person?> GetPersonByIdAndOwnerAsync(string personId, string userId, CancellationToken ct = default);
     /// <summary>
     /// 根据 ID 列表和所有者获取多个人物
     /// </summary>
-    Task<List<Person>> GetPersonsByIdsAndOwnerAsync(string[] personIds, string userId);
-
+    Task<List<Person>> GetPersonsByIdsAndOwnerAsync(string[] personIds, string userId, CancellationToken ct = default);
     /// <summary>
     /// 添加人物记录
     /// </summary>
-    Task AddPersonAsync(Person person);
-
+    Task AddPersonAsync(Person person, CancellationToken ct = default);
     /// <summary>
     /// 批量删除人物
     /// </summary>
-    Task RemovePersonsAsync(IEnumerable<Person> persons);
-
+    Task RemovePersonsAsync(IEnumerable<Person> persons, CancellationToken ct = default);
     /// <summary>
     /// 获取用户人物数量
     /// </summary>
-    Task<int> GetPersonCountByOwnerAsync(string userId);
-
+    Task<int> GetPersonCountByOwnerAsync(string userId, CancellationToken ct = default);
     // ============ 人脸查询 ============
 
     /// <summary>
     /// 添加人脸记录
     /// </summary>
-    Task AddFaceAsync(Face face);
-
+    Task AddFaceAsync(Face face, CancellationToken ct = default);
     /// <summary>
     /// 获取人物的人脸数量
     /// </summary>
-    Task<int> GetFaceCountByPersonIdAsync(string personId);
-
+    Task<int> GetFaceCountByPersonIdAsync(string personId, CancellationToken ct = default);
     /// <summary>
     /// 获取人物关联的照片ID列表
     /// </summary>
-    Task<List<string>> GetPhotoIdsByPersonIdAsync(string personId);
-
+    Task<List<string>> GetPhotoIdsByPersonIdAsync(string personId, CancellationToken ct = default);
     /// <summary>
     /// 获取指定人物ID列表的所有人脸
     /// </summary>
-    Task<List<Face>> GetFacesByPersonIdsAsync(string[] personIds);
-
+    Task<List<Face>> GetFacesByPersonIdsAsync(string[] personIds, CancellationToken ct = default);
     /// <summary>
     /// 获取照片的人脸列表
     /// </summary>
-    Task<List<Face>> GetFacesByPhotoIdAsync(string photoId);
-
+    Task<List<Face>> GetFacesByPhotoIdAsync(string photoId, CancellationToken ct = default);
     /// <summary>
     /// 获取用户的人脸总数
     /// </summary>
-    Task<int> GetFaceCountByOwnerAsync(string userId);
-
+    Task<int> GetFaceCountByOwnerAsync(string userId, CancellationToken ct = default);
     // ============ 图像嵌入 ============
 
     /// <summary>
     /// 根据文件 ID 获取图像嵌入
     /// </summary>
-    Task<ImageEmbedding?> GetImageEmbeddingByFileIdAsync(string fileId);
-
+    Task<ImageEmbedding?> GetImageEmbeddingByFileIdAsync(string fileId, CancellationToken ct = default);
     /// <summary>
     /// 添加图像嵌入
     /// </summary>
-    Task AddImageEmbeddingAsync(ImageEmbedding embedding);
-
+    Task AddImageEmbeddingAsync(ImageEmbedding embedding, CancellationToken ct = default);
     // ============ AI 状态查询 ============
 
     /// <summary>
     /// 获取用户照片总数
     /// </summary>
-    Task<int> GetPhotoCountByOwnerAsync(string userId);
-
+    Task<int> GetPhotoCountByOwnerAsync(string userId, CancellationToken ct = default);
     /// <summary>
     /// 获取用户已处理照片数
     /// </summary>
-    Task<int> GetProcessedPhotoCountByOwnerAsync(string userId);
-
+    Task<int> GetProcessedPhotoCountByOwnerAsync(string userId, CancellationToken ct = default);
     // ============ 批量处理/后台任务 ============
 
     /// <summary>
     /// 获取未处理的照片（用于批量处理任务）
     /// </summary>
-    Task<List<FileItem>> GetPendingPhotosAsync(int batchSize);
-
+    Task<List<FileItem>> GetPendingPhotosAsync(int batchSize, CancellationToken ct = default);
     /// <summary>
     /// 获取用户所有带嵌入向量的人脸（用于重新聚类）
     /// </summary>
-    Task<List<Face>> GetFacesByOwnerWithEmbeddingAsync(string userId);
-
+    Task<List<Face>> GetFacesByOwnerWithEmbeddingAsync(string userId, CancellationToken ct = default);
     /// <summary>
     /// 根据 ID 获取人物（无所有者过滤）
     /// </summary>
-    Task<Person?> GetPersonByIdAsync(string personId);
-
+    Task<Person?> GetPersonByIdAsync(string personId, CancellationToken ct = default);
     /// <summary>
     /// 获取没有关联人脸的孤立人物
     /// </summary>
-    Task<List<Person>> GetOrphanedPersonsAsync();
-
+    Task<List<Person>> GetOrphanedPersonsAsync(CancellationToken ct = default);
     // ============ 重置操作 ============
 
     /// <summary>
     /// 重置用户的所有 AI 处理状态
     /// </summary>
-    Task<int> ResetAIStatusForUserAsync(string userId);
-
+    Task<int> ResetAIStatusForUserAsync(string userId, CancellationToken ct = default);
     /// <summary>
     /// 保存所有待处理的变更
     /// </summary>
-    Task SaveChangesAsync();
+    Task SaveChangesAsync(CancellationToken ct = default);
 }

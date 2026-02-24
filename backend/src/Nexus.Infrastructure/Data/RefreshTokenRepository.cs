@@ -16,31 +16,24 @@ public class RefreshTokenRepository : IRefreshTokenRepository
         _db = db;
     }
 
-    public async Task<RefreshToken?> GetByTokenHashAsync(string tokenHash)
+    public async Task<RefreshToken?> GetByTokenHashAsync(string tokenHash, CancellationToken ct = default)
     {
-        var token = await _db.Queryable<RefreshToken>()
+        return await _db.Queryable<RefreshToken>()
+            .Mapper(t => t.User, t => t.UserId, t => t.User!.Id)
             .FirstAsync(t => t.TokenHash == tokenHash);
-
-        if (token?.UserId != null)
-        {
-            token.User = await _db.Queryable<User>()
-                .FirstAsync(u => u.Id == token.UserId);
-        }
-
-        return token;
     }
 
-    public async Task CreateAsync(RefreshToken refreshToken)
+    public async Task CreateAsync(RefreshToken refreshToken, CancellationToken ct = default)
     {
         await _db.Insertable(refreshToken).ExecuteCommandAsync();
     }
 
-    public async Task UpdateAsync(RefreshToken refreshToken)
+    public async Task UpdateAsync(RefreshToken refreshToken, CancellationToken ct = default)
     {
         await _db.Updateable(refreshToken).ExecuteCommandAsync();
     }
 
-    public async Task RevokeTokenFamilyAsync(string familyId)
+    public async Task RevokeTokenFamilyAsync(string familyId, CancellationToken ct = default)
     {
         var now = DateTime.UtcNow;
         await _db.Updateable<RefreshToken>()
@@ -49,7 +42,7 @@ public class RefreshTokenRepository : IRefreshTokenRepository
             .ExecuteCommandAsync();
     }
 
-    public async Task RevokeAllUserTokensAsync(string userId)
+    public async Task RevokeAllUserTokensAsync(string userId, CancellationToken ct = default)
     {
         var now = DateTime.UtcNow;
         await _db.Updateable<RefreshToken>()
@@ -58,7 +51,7 @@ public class RefreshTokenRepository : IRefreshTokenRepository
             .ExecuteCommandAsync();
     }
 
-    public async Task<int> CleanupExpiredTokensAsync(DateTime cutoff)
+    public async Task<int> CleanupExpiredTokensAsync(DateTime cutoff, CancellationToken ct = default)
     {
         return await _db.Deleteable<RefreshToken>()
             .Where(t => t.ExpiresAt < cutoff || (t.RevokedAt != null && t.RevokedAt < cutoff))

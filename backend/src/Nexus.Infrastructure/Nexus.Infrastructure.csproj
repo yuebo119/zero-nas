@@ -25,9 +25,6 @@
     <!-- SqlSugarCore ORM + SQLite -->
     <PackageReference Include="SqlSugarCore" Version="5.1.4.211" />
     
-    <!-- Dapper 高性能查询 -->
-    <PackageReference Include="Dapper" Version="2.1.66" />
-    
     <!-- 图像处理 -->
     <PackageReference Include="SixLabors.ImageSharp" Version="3.1.6" />
     

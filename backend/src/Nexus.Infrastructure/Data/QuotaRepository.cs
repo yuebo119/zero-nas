@@ -32,7 +32,7 @@ public class QuotaRepository : IQuotaRepository
         _logger = logger;
     }
 
-    public async Task<UserQuota?> GetByUserIdAsync(string userId)
+    public async Task<UserQuota?> GetByUserIdAsync(string userId, CancellationToken ct = default)
     {
         var cacheKey = $"{QuotaByUserIdCacheKeyPrefix}{userId}";
 
@@ -54,13 +54,13 @@ public class QuotaRepository : IQuotaRepository
         return quota;
     }
 
-    public async Task<UserQuota?> GetByIdAsync(string id)
+    public async Task<UserQuota?> GetByIdAsync(string id, CancellationToken ct = default)
     {
         return await _db.Queryable<UserQuota>()
             .FirstAsync(q => q.Id == id);
     }
 
-    public async Task<UserQuota> CreateAsync(UserQuota quota)
+    public async Task<UserQuota> CreateAsync(UserQuota quota, CancellationToken ct = default)
     {
         quota.CreatedAt = DateTime.UtcNow;
         quota.UpdatedAt = DateTime.UtcNow;
@@ -74,7 +74,7 @@ public class QuotaRepository : IQuotaRepository
         return quota;
     }
 
-    public async Task UpdateAsync(UserQuota quota)
+    public async Task UpdateAsync(UserQuota quota, CancellationToken ct = default)
     {
         quota.UpdatedAt = DateTime.UtcNow;
 
@@ -84,7 +84,7 @@ public class QuotaRepository : IQuotaRepository
         _logger.LogInformation("更新用户配额: UserId={UserId}", quota.UserId);
     }
 
-    public async Task<bool> DeleteByUserIdAsync(string userId)
+    public async Task<bool> DeleteByUserIdAsync(string userId, CancellationToken ct = default)
     {
         var count = await _db.Deleteable<UserQuota>()
             .Where(q => q.UserId == userId)
@@ -101,12 +101,12 @@ public class QuotaRepository : IQuotaRepository
         return true;
     }
 
-    public async Task<bool> ExistsAsync(string userId)
+    public async Task<bool> ExistsAsync(string userId, CancellationToken ct = default)
     {
         return await _db.Queryable<UserQuota>().AnyAsync(q => q.UserId == userId);
     }
 
-    public async Task UpdateStorageUsedAsync(string userId, long storageUsed)
+    public async Task UpdateStorageUsedAsync(string userId, long storageUsed, CancellationToken ct = default)
     {
         var quota = await _db.Queryable<UserQuota>().FirstAsync(q => q.UserId == userId);
         if (quota == null)
@@ -125,7 +125,7 @@ public class QuotaRepository : IQuotaRepository
         _logger.LogDebug("更新存储使用量: UserId={UserId}, StorageUsed={StorageUsed}", userId, storageUsed);
     }
 
-    public async Task IncrementStorageUsedAsync(string userId, long bytes)
+    public async Task IncrementStorageUsedAsync(string userId, long bytes, CancellationToken ct = default)
     {
         var quota = await _db.Queryable<UserQuota>().FirstAsync(q => q.UserId == userId);
         if (quota == null)
@@ -144,7 +144,7 @@ public class QuotaRepository : IQuotaRepository
             userId, bytes, quota.StorageUsed);
     }
 
-    public async Task DecrementStorageUsedAsync(string userId, long bytes)
+    public async Task DecrementStorageUsedAsync(string userId, long bytes, CancellationToken ct = default)
     {
         var quota = await _db.Queryable<UserQuota>().FirstAsync(q => q.UserId == userId);
         if (quota == null)
@@ -163,12 +163,12 @@ public class QuotaRepository : IQuotaRepository
             userId, bytes, quota.StorageUsed);
     }
 
-    public async Task<IEnumerable<UserQuota>> GetAllAsync()
+    public async Task<IEnumerable<UserQuota>> GetAllAsync(CancellationToken ct = default)
     {
         return await _db.Queryable<UserQuota>().ToListAsync();
     }
 
-    public async Task<IEnumerable<UserQuota>> GetNearLimitQuotasAsync(double thresholdPercent)
+    public async Task<IEnumerable<UserQuota>> GetNearLimitQuotasAsync(double thresholdPercent, CancellationToken ct = default)
     {
         var upperThreshold = 95.0;
 
@@ -179,7 +179,7 @@ public class QuotaRepository : IQuotaRepository
         return quotas.Where(q => q.UsagePercent >= thresholdPercent && q.UsagePercent < upperThreshold).ToList();
     }
 
-    public async Task<IEnumerable<UserQuota>> GetAtLimitQuotasAsync(double thresholdPercent)
+    public async Task<IEnumerable<UserQuota>> GetAtLimitQuotasAsync(double thresholdPercent, CancellationToken ct = default)
     {
         var quotas = await _db.Queryable<UserQuota>()
             .Where(q => !q.UnlimitedStorage && q.StorageLimit > 0)
@@ -188,7 +188,7 @@ public class QuotaRepository : IQuotaRepository
         return quotas.Where(q => q.UsagePercent >= thresholdPercent).ToList();
     }
 
-    public async Task RecordStorageUsageHistoryAsync(StorageUsageHistory history)
+    public async Task RecordStorageUsageHistoryAsync(StorageUsageHistory history, CancellationToken ct = default)
     {
         history.Id = Guid.NewGuid().ToString();
         await _db.Insertable(history).ExecuteCommandAsync();
@@ -197,7 +197,7 @@ public class QuotaRepository : IQuotaRepository
             history.UserId, history.RecordedAt, history.StorageUsed);
     }
 
-    public async Task RecordStorageUsageHistoriesAsync(IEnumerable<StorageUsageHistory> histories)
+    public async Task RecordStorageUsageHistoriesAsync(IEnumerable<StorageUsageHistory> histories, CancellationToken ct = default)
     {
         var historyList = histories.ToList();
         foreach (var history in historyList)
@@ -210,7 +210,7 @@ public class QuotaRepository : IQuotaRepository
         _logger.LogInformation("批量记录存储使用历史: Count={Count}", historyList.Count);
     }
 
-    public async Task<IEnumerable<StorageUsageHistory>> GetStorageUsageHistoryAsync(string userId, int days = 30)
+    public async Task<IEnumerable<StorageUsageHistory>> GetStorageUsageHistoryAsync(string userId, int days = 30, CancellationToken ct = default)
     {
         var startDate = DateTime.UtcNow.Date.AddDays(-days);
 
@@ -220,7 +220,7 @@ public class QuotaRepository : IQuotaRepository
             .ToListAsync();
     }
 
-    public async Task<IEnumerable<StorageUsageHistory>> GetStorageUsageHistoryAsync(string userId, DateTime startDate, DateTime endDate)
+    public async Task<IEnumerable<StorageUsageHistory>> GetStorageUsageHistoryAsync(string userId, DateTime startDate, DateTime endDate, CancellationToken ct = default)
     {
         return await _db.Queryable<StorageUsageHistory>()
             .Where(h => h.UserId == userId && h.RecordedAt >= startDate && h.RecordedAt < endDate)
@@ -228,7 +228,7 @@ public class QuotaRepository : IQuotaRepository
             .ToListAsync();
     }
 
-    public async Task AddStorageUsageHistoryAsync(string userId, long storageUsed, DateTime recordedAt)
+    public async Task AddStorageUsageHistoryAsync(string userId, long storageUsed, DateTime recordedAt, CancellationToken ct = default)
     {
         var history = new StorageUsageHistory
         {
@@ -244,7 +244,7 @@ public class QuotaRepository : IQuotaRepository
             userId, recordedAt.Date, storageUsed);
     }
 
-    public async Task<int> DeleteStorageUsageHistoryBeforeDateAsync(DateTime beforeDate)
+    public async Task<int> DeleteStorageUsageHistoryBeforeDateAsync(DateTime beforeDate, CancellationToken ct = default)
     {
         var deletedCount = await _db.Deleteable<StorageUsageHistory>()
             .Where(h => h.RecordedAt < beforeDate)
@@ -259,7 +259,7 @@ public class QuotaRepository : IQuotaRepository
         return deletedCount;
     }
 
-    public async Task<int> CleanupOldHistoryAsync(int retentionDays = 90)
+    public async Task<int> CleanupOldHistoryAsync(int retentionDays = 90, CancellationToken ct = default)
     {
         var cutoffDate = DateTime.UtcNow.Date.AddDays(-retentionDays);
         return await DeleteStorageUsageHistoryBeforeDateAsync(cutoffDate);

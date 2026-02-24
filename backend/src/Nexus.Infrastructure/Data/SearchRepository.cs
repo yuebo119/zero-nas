@@ -92,7 +92,7 @@ public class SearchRepository : ISearchRepository
     public async Task<IEnumerable<string>> GetFileNameSuggestionsAsync(
         string userId,
         string prefix,
-        int limit = 10)
+        int limit = 10, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(prefix))
         {
@@ -129,7 +129,7 @@ public class SearchRepository : ISearchRepository
     /// <summary>
     /// 保存搜索历史
     /// </summary>
-    public async Task SaveSearchHistoryAsync(SearchHistory history)
+    public async Task SaveSearchHistoryAsync(SearchHistory history, CancellationToken ct = default)
     {
         var existing = await _db.Queryable<SearchHistory>()
             .Where(h => h.UserId == history.UserId &&
@@ -167,7 +167,7 @@ public class SearchRepository : ISearchRepository
     /// <summary>
     /// 获取用户搜索历史
     /// </summary>
-    public async Task<IEnumerable<SearchHistory>> GetSearchHistoryAsync(string userId, int limit = 10)
+    public async Task<IEnumerable<SearchHistory>> GetSearchHistoryAsync(string userId, int limit = 10, CancellationToken ct = default)
     {
         return await _db.Queryable<SearchHistory>()
             .Where(h => h.UserId == userId)
@@ -179,7 +179,7 @@ public class SearchRepository : ISearchRepository
     /// <summary>
     /// 清除用户搜索历史
     /// </summary>
-    public async Task ClearSearchHistoryAsync(string userId)
+    public async Task ClearSearchHistoryAsync(string userId, CancellationToken ct = default)
     {
         await _db.Deleteable<SearchHistory>()
             .Where(h => h.UserId == userId)
@@ -189,7 +189,7 @@ public class SearchRepository : ISearchRepository
     /// <summary>
     /// 删除单条搜索历史
     /// </summary>
-    public async Task DeleteSearchHistoryItemAsync(string userId, string historyId)
+    public async Task DeleteSearchHistoryItemAsync(string userId, string historyId, CancellationToken ct = default)
     {
         await _db.Deleteable<SearchHistory>()
             .Where(h => h.Id == historyId && h.UserId == userId)

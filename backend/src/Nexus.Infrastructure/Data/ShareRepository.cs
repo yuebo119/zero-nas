@@ -19,7 +19,7 @@ public class ShareRepository : IShareRepository
     /// <summary>
     /// 根据 ID 获取分享链接
     /// </summary>
-    public async Task<ShareLink?> GetByIdAsync(string id)
+    public async Task<ShareLink?> GetByIdAsync(string id, CancellationToken ct = default)
     {
         return await _db.Queryable<ShareLink>()
             .FirstAsync(s => s.Id == id);
@@ -28,7 +28,7 @@ public class ShareRepository : IShareRepository
     /// <summary>
     /// 根据 Token 获取分享链接
     /// </summary>
-    public async Task<ShareLink?> GetByTokenAsync(string token)
+    public async Task<ShareLink?> GetByTokenAsync(string token, CancellationToken ct = default)
     {
         return await _db.Queryable<ShareLink>()
             .FirstAsync(s => s.Token == token);
@@ -37,7 +37,7 @@ public class ShareRepository : IShareRepository
     /// <summary>
     /// 根据 Token 获取分享链接（包含文件信息）
     /// </summary>
-    public async Task<ShareLink?> GetByTokenWithFileAsync(string token)
+    public async Task<ShareLink?> GetByTokenWithFileAsync(string token, CancellationToken ct = default)
     {
         return await _db.Queryable<ShareLink>()
             .FirstAsync(s => s.Token == token);
@@ -82,7 +82,7 @@ public class ShareRepository : IShareRepository
     /// <summary>
     /// 获取文件的分享列表
     /// </summary>
-    public async Task<IEnumerable<ShareLink>> GetByFileIdAsync(string fileId)
+    public async Task<IEnumerable<ShareLink>> GetByFileIdAsync(string fileId, CancellationToken ct = default)
     {
         return await _db.Queryable<ShareLink>()
             .Where(s => s.FileId == fileId)
@@ -93,7 +93,7 @@ public class ShareRepository : IShareRepository
     /// <summary>
     /// 创建分享链接
     /// </summary>
-    public async Task<ShareLink> CreateAsync(ShareLink shareLink)
+    public async Task<ShareLink> CreateAsync(ShareLink shareLink, CancellationToken ct = default)
     {
         await _db.Insertable(shareLink).ExecuteCommandAsync();
         return shareLink;
@@ -102,7 +102,7 @@ public class ShareRepository : IShareRepository
     /// <summary>
     /// 更新分享链接
     /// </summary>
-    public async Task UpdateAsync(ShareLink shareLink)
+    public async Task UpdateAsync(ShareLink shareLink, CancellationToken ct = default)
     {
         await _db.Updateable(shareLink).ExecuteCommandAsync();
     }
@@ -110,7 +110,7 @@ public class ShareRepository : IShareRepository
     /// <summary>
     /// 删除分享链接
     /// </summary>
-    public async Task DeleteAsync(string id)
+    public async Task DeleteAsync(string id, CancellationToken ct = default)
     {
         await _db.Deleteable<ShareLink>().In(id).ExecuteCommandAsync();
     }
@@ -118,7 +118,7 @@ public class ShareRepository : IShareRepository
     /// <summary>
     /// 增加访问计数
     /// </summary>
-    public async Task IncrementAccessCountAsync(string id)
+    public async Task IncrementAccessCountAsync(string id, CancellationToken ct = default)
     {
         await _db.Ado.ExecuteCommandAsync(
             "UPDATE ShareLinks SET AccessCount = AccessCount + 1 WHERE Id = @id",

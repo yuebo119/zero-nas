@@ -43,7 +43,7 @@ public class RoleRepository : IRoleRepository
     /// <summary>
     /// 获取所有角色定义
     /// </summary>
-    public async Task<IEnumerable<Role>> GetAllAsync()
+    public async Task<IEnumerable<Role>> GetAllAsync(CancellationToken ct = default)
     {
         if (_cache.TryGetValue(AllRolesCacheKey, out IEnumerable<Role>? cachedRoles) && cachedRoles != null)
         {
@@ -64,7 +64,7 @@ public class RoleRepository : IRoleRepository
     /// <summary>
     /// 根据 ID 获取角色
     /// </summary>
-    public async Task<Role?> GetByIdAsync(string id)
+    public async Task<Role?> GetByIdAsync(string id, CancellationToken ct = default)
     {
         var cacheKey = $"{RoleByIdCacheKeyPrefix}{id}";
 
@@ -89,7 +89,7 @@ public class RoleRepository : IRoleRepository
     /// <summary>
     /// 根据名称获取角色
     /// </summary>
-    public async Task<Role?> GetByNameAsync(string name)
+    public async Task<Role?> GetByNameAsync(string name, CancellationToken ct = default)
     {
         var cacheKey = $"{RoleByNameCacheKeyPrefix}{name.ToLower()}";
 
@@ -114,7 +114,7 @@ public class RoleRepository : IRoleRepository
     /// <summary>
     /// 根据枚举获取角色
     /// </summary>
-    public async Task<Role?> GetByEnumAsync(UserRole role)
+    public async Task<Role?> GetByEnumAsync(UserRole role, CancellationToken ct = default)
     {
         var cacheKey = $"{RoleByEnumCacheKeyPrefix}{role}";
 
@@ -140,7 +140,7 @@ public class RoleRepository : IRoleRepository
     /// <summary>
     /// 创建角色
     /// </summary>
-    public async Task<Role> CreateAsync(Role role)
+    public async Task<Role> CreateAsync(Role role, CancellationToken ct = default)
     {
         role.CreatedAt = DateTime.UtcNow;
         role.UpdatedAt = DateTime.UtcNow;
@@ -156,7 +156,7 @@ public class RoleRepository : IRoleRepository
     /// <summary>
     /// 更新角色
     /// </summary>
-    public async Task UpdateAsync(Role role)
+    public async Task UpdateAsync(Role role, CancellationToken ct = default)
     {
         role.UpdatedAt = DateTime.UtcNow;
 
@@ -169,7 +169,7 @@ public class RoleRepository : IRoleRepository
     /// <summary>
     /// 删除角色
     /// </summary>
-    public async Task<bool> DeleteAsync(string id)
+    public async Task<bool> DeleteAsync(string id, CancellationToken ct = default)
     {
         var role = await _db.Queryable<Role>()
             .FirstAsync(r => r.Id == id);
@@ -197,7 +197,7 @@ public class RoleRepository : IRoleRepository
     /// <summary>
     /// 检查角色是否存在
     /// </summary>
-    public async Task<bool> ExistsAsync(string id)
+    public async Task<bool> ExistsAsync(string id, CancellationToken ct = default)
     {
         return await _db.Queryable<Role>().AnyAsync(r => r.Id == id);
     }
@@ -205,7 +205,7 @@ public class RoleRepository : IRoleRepository
     /// <summary>
     /// 检查角色名称是否已存在
     /// </summary>
-    public async Task<bool> NameExistsAsync(string name, string? excludeId = null)
+    public async Task<bool> NameExistsAsync(string name, string? excludeId = null, CancellationToken ct = default)
     {
         var query = _db.Queryable<Role>().Where(r => r.Name.ToLower() == name.ToLower());
 
@@ -220,7 +220,7 @@ public class RoleRepository : IRoleRepository
     /// <summary>
     /// 获取系统角色列表
     /// </summary>
-    public async Task<IEnumerable<Role>> GetSystemRolesAsync()
+    public async Task<IEnumerable<Role>> GetSystemRolesAsync(CancellationToken ct = default)
     {
         return await _db.Queryable<Role>()
             .Where(r => r.IsSystem)
@@ -231,7 +231,7 @@ public class RoleRepository : IRoleRepository
     /// <summary>
     /// 初始化系统角色（如果不存在则创建）
     /// </summary>
-    public async Task InitializeSystemRolesAsync()
+    public async Task InitializeSystemRolesAsync(CancellationToken ct = default)
     {
         _logger.LogInformation("开始初始化系统角色");
 

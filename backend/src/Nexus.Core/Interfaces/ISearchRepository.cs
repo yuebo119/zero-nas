@@ -32,8 +32,7 @@ public interface ISearchRepository
     /// <param name="prefix">前缀</param>
     /// <param name="limit">返回数量限制</param>
     /// <returns>文件名建议列表</returns>
-    Task<IEnumerable<string>> GetFileNameSuggestionsAsync(string userId, string prefix, int limit = 10);
-    
+    Task<IEnumerable<string>> GetFileNameSuggestionsAsync(string userId, string prefix, int limit = 10, CancellationToken ct = default);
     /// <summary>
     /// 获取热门搜索词
     /// </summary>
@@ -45,26 +44,23 @@ public interface ISearchRepository
     /// 保存搜索历史
     /// </summary>
     /// <param name="history">搜索历史记录</param>
-    Task SaveSearchHistoryAsync(SearchHistory history);
-    
+    Task SaveSearchHistoryAsync(SearchHistory history, CancellationToken ct = default);
     /// <summary>
     /// 获取用户搜索历史
     /// </summary>
     /// <param name="userId">用户 ID</param>
     /// <param name="limit">返回数量限制</param>
     /// <returns>搜索历史列表</returns>
-    Task<IEnumerable<SearchHistory>> GetSearchHistoryAsync(string userId, int limit = 10);
-    
+    Task<IEnumerable<SearchHistory>> GetSearchHistoryAsync(string userId, int limit = 10, CancellationToken ct = default);
     /// <summary>
     /// 清除用户搜索历史
     /// </summary>
     /// <param name="userId">用户 ID</param>
-    Task ClearSearchHistoryAsync(string userId);
-    
+    Task ClearSearchHistoryAsync(string userId, CancellationToken ct = default);
     /// <summary>
     /// 删除单条搜索历史
     /// </summary>
     /// <param name="userId">用户 ID</param>
     /// <param name="historyId">历史记录 ID</param>
-    Task DeleteSearchHistoryItemAsync(string userId, string historyId);
+    Task DeleteSearchHistoryItemAsync(string userId, string historyId, CancellationToken ct = default);
 }

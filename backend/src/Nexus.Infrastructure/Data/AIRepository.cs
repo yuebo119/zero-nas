@@ -20,7 +20,7 @@ public class AIRepository : IAIRepository
     // ============ 文件/照片查询 ============
 
     /// <inheritdoc />
-    public async Task<FileItem?> GetFileWithMetadataAsync(string fileId)
+    public async Task<FileItem?> GetFileWithMetadataAsync(string fileId, CancellationToken ct = default)
     {
         var file = await _db.Queryable<FileItem>()
             .FirstAsync(f => f.Id == fileId);
@@ -35,14 +35,14 @@ public class AIRepository : IAIRepository
     }
 
     /// <inheritdoc />
-    public async Task<FileItem?> GetFileByIdAndOwnerAsync(string fileId, string userId)
+    public async Task<FileItem?> GetFileByIdAndOwnerAsync(string fileId, string userId, CancellationToken ct = default)
     {
         return await _db.Queryable<FileItem>()
             .FirstAsync(f => f.Id == fileId && f.OwnerId == userId && !f.IsDeleted);
     }
 
     /// <inheritdoc />
-    public async Task<FileItem?> GetFileWithMetadataByIdAndOwnerAsync(string fileId, string userId)
+    public async Task<FileItem?> GetFileWithMetadataByIdAndOwnerAsync(string fileId, string userId, CancellationToken ct = default)
     {
         var file = await _db.Queryable<FileItem>()
             .FirstAsync(f => f.Id == fileId && f.OwnerId == userId && !f.IsDeleted);
@@ -57,7 +57,7 @@ public class AIRepository : IAIRepository
     }
 
     /// <inheritdoc />
-    public async Task<List<FileItem>> GetPhotosByIdsPagedAsync(List<string> photoIds, int page, int pageSize)
+    public async Task<List<FileItem>> GetPhotosByIdsPagedAsync(List<string> photoIds, int page, int pageSize, CancellationToken ct = default)
     {
         var files = await _db.Queryable<FileItem>()
             .Where(f => photoIds.Contains(f.Id) && !f.IsDeleted)
@@ -85,7 +85,7 @@ public class AIRepository : IAIRepository
     }
 
     /// <inheritdoc />
-    public async Task<List<FileItem>> SearchPhotosByTagAsync(string userId, string query, int limit)
+    public async Task<List<FileItem>> SearchPhotosByTagAsync(string userId, string query, int limit, CancellationToken ct = default)
     {
         // 先获取有匹配 tag 的 MediaMetadata
         var matchingFileIds = await _db.Queryable<MediaMetadata>()
@@ -136,7 +136,7 @@ public class AIRepository : IAIRepository
     }
 
     /// <inheritdoc />
-    public async Task<List<Person>> GetPersonsByOwnerWithEmbeddingAsync(string ownerId)
+    public async Task<List<Person>> GetPersonsByOwnerWithEmbeddingAsync(string ownerId, CancellationToken ct = default)
     {
         return await _db.Queryable<Person>()
             .Where(p => p.OwnerId == ownerId && p.RepresentativeEmbedding != null)
@@ -144,7 +144,7 @@ public class AIRepository : IAIRepository
     }
 
     /// <inheritdoc />
-    public async Task<List<Person>> GetAllPersonsWithEmbeddingAsync()
+    public async Task<List<Person>> GetAllPersonsWithEmbeddingAsync(CancellationToken ct = default)
     {
         return await _db.Queryable<Person>()
             .Where(p => p.RepresentativeEmbedding != null)
@@ -152,14 +152,14 @@ public class AIRepository : IAIRepository
     }
 
     /// <inheritdoc />
-    public async Task<Person?> GetPersonByIdAndOwnerAsync(string personId, string userId)
+    public async Task<Person?> GetPersonByIdAndOwnerAsync(string personId, string userId, CancellationToken ct = default)
     {
         return await _db.Queryable<Person>()
             .FirstAsync(p => p.Id == personId && p.OwnerId == userId);
     }
 
     /// <inheritdoc />
-    public async Task<List<Person>> GetPersonsByIdsAndOwnerAsync(string[] personIds, string userId)
+    public async Task<List<Person>> GetPersonsByIdsAndOwnerAsync(string[] personIds, string userId, CancellationToken ct = default)
     {
         return await _db.Queryable<Person>()
             .Where(p => personIds.Contains(p.Id) && p.OwnerId == userId)
@@ -167,13 +167,13 @@ public class AIRepository : IAIRepository
     }
 
     /// <inheritdoc />
-    public async Task AddPersonAsync(Person person)
+    public async Task AddPersonAsync(Person person, CancellationToken ct = default)
     {
         await _db.Insertable(person).ExecuteCommandAsync();
     }
 
     /// <inheritdoc />
-    public async Task RemovePersonsAsync(IEnumerable<Person> persons)
+    public async Task RemovePersonsAsync(IEnumerable<Person> persons, CancellationToken ct = default)
     {
         var list = persons.ToList();
         if (list.Count > 0)
@@ -183,7 +183,7 @@ public class AIRepository : IAIRepository
     }
 
     /// <inheritdoc />
-    public async Task<int> GetPersonCountByOwnerAsync(string userId)
+    public async Task<int> GetPersonCountByOwnerAsync(string userId, CancellationToken ct = default)
     {
         return await _db.Queryable<Person>()
             .Where(p => p.OwnerId == userId)
@@ -193,13 +193,13 @@ public class AIRepository : IAIRepository
     // ============ 人脸查询 ============
 
     /// <inheritdoc />
-    public async Task AddFaceAsync(Face face)
+    public async Task AddFaceAsync(Face face, CancellationToken ct = default)
     {
         await _db.Insertable(face).ExecuteCommandAsync();
     }
 
     /// <inheritdoc />
-    public async Task<int> GetFaceCountByPersonIdAsync(string personId)
+    public async Task<int> GetFaceCountByPersonIdAsync(string personId, CancellationToken ct = default)
     {
         return await _db.Queryable<Face>()
             .Where(f => f.PersonId == personId)
@@ -207,7 +207,7 @@ public class AIRepository : IAIRepository
     }
 
     /// <inheritdoc />
-    public async Task<List<string>> GetPhotoIdsByPersonIdAsync(string personId)
+    public async Task<List<string>> GetPhotoIdsByPersonIdAsync(string personId, CancellationToken ct = default)
     {
         return await _db.Queryable<Face>()
             .Where(f => f.PersonId == personId)
@@ -217,7 +217,7 @@ public class AIRepository : IAIRepository
     }
 
     /// <inheritdoc />
-    public async Task<List<Face>> GetFacesByPersonIdsAsync(string[] personIds)
+    public async Task<List<Face>> GetFacesByPersonIdsAsync(string[] personIds, CancellationToken ct = default)
     {
         return await _db.Queryable<Face>()
             .Where(f => personIds.Contains(f.PersonId!))
@@ -225,7 +225,7 @@ public class AIRepository : IAIRepository
     }
 
     /// <inheritdoc />
-    public async Task<List<Face>> GetFacesByPhotoIdAsync(string photoId)
+    public async Task<List<Face>> GetFacesByPhotoIdAsync(string photoId, CancellationToken ct = default)
     {
         return await _db.Queryable<Face>()
             .Where(f => f.PhotoId == photoId)
@@ -233,7 +233,7 @@ public class AIRepository : IAIRepository
     }
 
     /// <inheritdoc />
-    public async Task<int> GetFaceCountByOwnerAsync(string userId)
+    public async Task<int> GetFaceCountByOwnerAsync(string userId, CancellationToken ct = default)
     {
         // 先获取用户的文件 ID
         var userFileIds = await _db.Queryable<FileItem>()
@@ -249,14 +249,14 @@ public class AIRepository : IAIRepository
     // ============ 图像嵌入 ============
 
     /// <inheritdoc />
-    public async Task<ImageEmbedding?> GetImageEmbeddingByFileIdAsync(string fileId)
+    public async Task<ImageEmbedding?> GetImageEmbeddingByFileIdAsync(string fileId, CancellationToken ct = default)
     {
         return await _db.Queryable<ImageEmbedding>()
             .FirstAsync(e => e.FileId == fileId);
     }
 
     /// <inheritdoc />
-    public async Task AddImageEmbeddingAsync(ImageEmbedding embedding)
+    public async Task AddImageEmbeddingAsync(ImageEmbedding embedding, CancellationToken ct = default)
     {
         await _db.Insertable(embedding).ExecuteCommandAsync();
     }
@@ -264,7 +264,7 @@ public class AIRepository : IAIRepository
     // ============ AI 状态查询 ============
 
     /// <inheritdoc />
-    public async Task<int> GetPhotoCountByOwnerAsync(string userId)
+    public async Task<int> GetPhotoCountByOwnerAsync(string userId, CancellationToken ct = default)
     {
         var userFileIds = await _db.Queryable<FileItem>()
             .Where(f => f.OwnerId == userId && !f.IsDeleted)
@@ -277,7 +277,7 @@ public class AIRepository : IAIRepository
     }
 
     /// <inheritdoc />
-    public async Task<int> GetProcessedPhotoCountByOwnerAsync(string userId)
+    public async Task<int> GetProcessedPhotoCountByOwnerAsync(string userId, CancellationToken ct = default)
     {
         var userFileIds = await _db.Queryable<FileItem>()
             .Where(f => f.OwnerId == userId && !f.IsDeleted)
@@ -292,7 +292,7 @@ public class AIRepository : IAIRepository
     // ============ 重置操作 ============
 
     /// <inheritdoc />
-    public async Task<int> ResetAIStatusForUserAsync(string userId)
+    public async Task<int> ResetAIStatusForUserAsync(string userId, CancellationToken ct = default)
     {
         // 获取用户所有照片的 FileId
         var photoFileIds = await _db.Queryable<FileItem>()
@@ -348,7 +348,7 @@ public class AIRepository : IAIRepository
     // ============ 批量处理/后台任务 ============
 
     /// <inheritdoc />
-    public async Task<List<FileItem>> GetPendingPhotosAsync(int batchSize)
+    public async Task<List<FileItem>> GetPendingPhotosAsync(int batchSize, CancellationToken ct = default)
     {
         // 获取未处理的照片 FileId
         var pendingFileIds = await _db.Queryable<MediaMetadata>()
@@ -380,7 +380,7 @@ public class AIRepository : IAIRepository
     }
 
     /// <inheritdoc />
-    public async Task<List<Face>> GetFacesByOwnerWithEmbeddingAsync(string userId)
+    public async Task<List<Face>> GetFacesByOwnerWithEmbeddingAsync(string userId, CancellationToken ct = default)
     {
         var userFileIds = await _db.Queryable<FileItem>()
             .Where(f => f.OwnerId == userId)
@@ -393,13 +393,13 @@ public class AIRepository : IAIRepository
     }
 
     /// <inheritdoc />
-    public async Task<Person?> GetPersonByIdAsync(string personId)
+    public async Task<Person?> GetPersonByIdAsync(string personId, CancellationToken ct = default)
     {
         return await _db.Queryable<Person>().InSingleAsync(personId);
     }
 
     /// <inheritdoc />
-    public async Task<List<Person>> GetOrphanedPersonsAsync()
+    public async Task<List<Person>> GetOrphanedPersonsAsync(CancellationToken ct = default)
     {
         var personIdsWithFaces = await _db.Queryable<Face>()
             .Where(f => f.PersonId != null)
@@ -413,7 +413,7 @@ public class AIRepository : IAIRepository
     }
 
     /// <inheritdoc />
-    public async Task SaveChangesAsync()
+    public async Task SaveChangesAsync(CancellationToken ct = default)
     {
         // SqlSugar 每次操作自动提交，无需显式 SaveChanges
         await Task.CompletedTask;

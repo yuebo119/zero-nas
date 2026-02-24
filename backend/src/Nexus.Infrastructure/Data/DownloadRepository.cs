@@ -17,14 +17,14 @@ public class DownloadRepository : IDownloadRepository
         _db = db;
     }
 
-    public async Task<List<DownloadTask>> GetByOwnerAsync(string userId)
+    public async Task<List<DownloadTask>> GetByOwnerAsync(string userId, CancellationToken ct = default)
     {
         return await _db.Queryable<DownloadTask>()
             .Where(t => t.OwnerId == userId)
             .ToListAsync();
     }
 
-    public async Task<List<DownloadTask>> GetByOwnerAsync(string userId, DownloadStatus? status)
+    public async Task<List<DownloadTask>> GetByOwnerAsync(string userId, DownloadStatus? status, CancellationToken ct = default)
     {
         var query = _db.Queryable<DownloadTask>()
             .Where(t => t.OwnerId == userId);
@@ -39,29 +39,29 @@ public class DownloadRepository : IDownloadRepository
             .ToListAsync();
     }
 
-    public async Task<DownloadTask?> GetByIdAndOwnerAsync(string taskId, string userId)
+    public async Task<DownloadTask?> GetByIdAndOwnerAsync(string taskId, string userId, CancellationToken ct = default)
     {
         return await _db.Queryable<DownloadTask>()
             .FirstAsync(t => t.Id == taskId && t.OwnerId == userId);
     }
 
-    public async Task<DownloadTask?> GetByIdAsync(string taskId)
+    public async Task<DownloadTask?> GetByIdAsync(string taskId, CancellationToken ct = default)
     {
         return await _db.Queryable<DownloadTask>()
             .InSingleAsync(taskId);
     }
 
-    public async Task AddAsync(DownloadTask task)
+    public async Task AddAsync(DownloadTask task, CancellationToken ct = default)
     {
         await _db.Insertable(task).ExecuteCommandAsync();
     }
 
-    public async Task UpdateAsync(DownloadTask task)
+    public async Task UpdateAsync(DownloadTask task, CancellationToken ct = default)
     {
         await _db.Updateable(task).ExecuteCommandAsync();
     }
 
-    public async Task DeleteAsync(DownloadTask task)
+    public async Task DeleteAsync(DownloadTask task, CancellationToken ct = default)
     {
         await _db.Deleteable(task).ExecuteCommandAsync();
     }

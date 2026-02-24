@@ -21,7 +21,7 @@ public class AuditRepository : IAuditRepository
     /// <summary>
     /// 添加审计日志
     /// </summary>
-    public async Task<string> AddAsync(AuditLog auditLog)
+    public async Task<string> AddAsync(AuditLog auditLog, CancellationToken ct = default)
     {
         await _db.Insertable(auditLog).ExecuteCommandAsync();
         return auditLog.Id;
@@ -30,18 +30,11 @@ public class AuditRepository : IAuditRepository
     /// <summary>
     /// 根据 ID 获取审计日志
     /// </summary>
-    public async Task<AuditLog?> GetByIdAsync(string id)
+    public async Task<AuditLog?> GetByIdAsync(string id, CancellationToken ct = default)
     {
-        var log = await _db.Queryable<AuditLog>()
+        return await _db.Queryable<AuditLog>()
+            .Mapper(a => a.User, a => a.UserId, a => a.User.Id)
             .FirstAsync(a => a.Id == id);
-
-        if (log?.UserId != null)
-        {
-            log.User = await _db.Queryable<User>()
-                .FirstAsync(u => u.Id == log.UserId);
-        }
-
-        return log;
     }
 
     /// <summary>
@@ -75,7 +68,7 @@ public class AuditRepository : IAuditRepository
     /// <summary>
     /// 获取所有日志（用于导出）
     /// </summary>
-    public async Task<IEnumerable<AuditLog>> GetAllForExportAsync(ExportAuditLogsRequest request)
+    public async Task<IEnumerable<AuditLog>> GetAllForExportAsync(ExportAuditLogsRequest request, CancellationToken ct = default)
     {
         var query = _db.Queryable<AuditLog>();
 
@@ -95,7 +88,7 @@ public class AuditRepository : IAuditRepository
     /// <summary>
     /// 获取总日志数
     /// </summary>
-    public async Task<long> GetTotalCountAsync()
+    public async Task<long> GetTotalCountAsync(CancellationToken ct = default)
     {
         return await _db.Queryable<AuditLog>().CountAsync();
     }
@@ -103,7 +96,7 @@ public class AuditRepository : IAuditRepository
     /// <summary>
     /// 获取指定时间范围内的日志数
     /// </summary>
-    public async Task<long> GetCountByTimeRangeAsync(DateTime startTime, DateTime endTime)
+    public async Task<long> GetCountByTimeRangeAsync(DateTime startTime, DateTime endTime, CancellationToken ct = default)
     {
         return await _db.Queryable<AuditLog>()
             .Where(a => a.CreatedAt >= startTime && a.CreatedAt < endTime)
@@ -139,7 +132,7 @@ public class AuditRepository : IAuditRepository
     /// <summary>
     /// 获取所有不同的操作类型
     /// </summary>
-    public async Task<IEnumerable<string>> GetDistinctActionsAsync()
+    public async Task<IEnumerable<string>> GetDistinctActionsAsync(CancellationToken ct = default)
     {
         return await _db.Queryable<AuditLog>()
             .Select(a => a.Action)
@@ -150,7 +143,7 @@ public class AuditRepository : IAuditRepository
     /// <summary>
     /// 获取所有不同的实体类型
     /// </summary>
-    public async Task<IEnumerable<string>> GetDistinctEntityTypesAsync()
+    public async Task<IEnumerable<string>> GetDistinctEntityTypesAsync(CancellationToken ct = default)
     {
         return await _db.Queryable<AuditLog>()
             .Select(a => a.EntityType)
@@ -161,7 +154,7 @@ public class AuditRepository : IAuditRepository
     /// <summary>
     /// 删除指定日期之前的日志
     /// </summary>
-    public async Task<long> DeleteBeforeDateAsync(DateTime beforeDate)
+    public async Task<long> DeleteBeforeDateAsync(DateTime beforeDate, CancellationToken ct = default)
     {
         return await _db.Deleteable<AuditLog>()
             .Where(a => a.CreatedAt < beforeDate)

@@ -10,8 +10,7 @@ public partial interface IMediaRepository
     /// <summary>
     /// 根据文件 ID 获取媒体元数据
     /// </summary>
-    Task<MediaMetadata?> GetByFileIdAsync(string fileId);
-
+    Task<MediaMetadata?> GetByFileIdAsync(string fileId, CancellationToken ct = default);
     /// <summary>
     /// 获取照片列表（分页）
     /// </summary>
@@ -43,66 +42,55 @@ public partial interface IMediaRepository
     /// <summary>
     /// 创建媒体元数据
     /// </summary>
-    Task<MediaMetadata> CreateAsync(MediaMetadata metadata);
-
+    Task<MediaMetadata> CreateAsync(MediaMetadata metadata, CancellationToken ct = default);
     /// <summary>
     /// 更新媒体元数据
     /// </summary>
-    Task UpdateAsync(MediaMetadata metadata);
-
+    Task UpdateAsync(MediaMetadata metadata, CancellationToken ct = default);
     /// <summary>
     /// 删除媒体元数据
     /// </summary>
-    Task DeleteAsync(string id);
-
+    Task DeleteAsync(string id, CancellationToken ct = default);
     /// <summary>
     /// 根据文件 ID 删除媒体元数据
     /// </summary>
-    Task DeleteByFileIdAsync(string fileId);
-
+    Task DeleteByFileIdAsync(string fileId, CancellationToken ct = default);
     /// <summary>
     /// 获取未处理的媒体文件
     /// </summary>
-    Task<IEnumerable<MediaMetadata>> GetUnprocessedAsync(int limit = 100);
-
+    Task<IEnumerable<MediaMetadata>> GetUnprocessedAsync(int limit = 100, CancellationToken ct = default);
     /// <summary>
     /// 标记为已处理
     /// </summary>
-    Task MarkAsProcessedAsync(string id);
-
+    Task MarkAsProcessedAsync(string id, CancellationToken ct = default);
     // ============ 相册 ============
 
     /// <summary>
     /// 获取用户的相册列表
     /// </summary>
-    Task<List<Album>> GetAlbumsByOwnerAsync(string ownerId);
-
+    Task<List<Album>> GetAlbumsByOwnerAsync(string ownerId, CancellationToken ct = default);
     /// <summary>
     /// 根据 ID 获取相册
     /// </summary>
-    Task<Album?> GetAlbumByIdAsync(string albumId);
-
+    Task<Album?> GetAlbumByIdAsync(string albumId, CancellationToken ct = default);
     /// <summary>
     /// 创建相册
     /// </summary>
-    Task<Album> CreateAlbumAsync(Album album);
-
+    Task<Album> CreateAlbumAsync(Album album, CancellationToken ct = default);
     /// <summary>
     /// 添加照片到相册
     /// </summary>
-    Task AddPhotosToAlbumAsync(string albumId, IEnumerable<AlbumPhoto> photos);
-
+    Task AddPhotosToAlbumAsync(string albumId, IEnumerable<AlbumPhoto> photos, CancellationToken ct = default);
     /// <summary>
     /// 获取相册照片数量
     /// </summary>
-    Task<int> GetAlbumPhotoCountAsync(string albumId);
-
+    Task<int> GetAlbumPhotoCountAsync(string albumId, CancellationToken ct = default);
     // ============ 语义搜索 ============
 
     /// <summary>
     /// 根据标签关键词搜索照片
     /// </summary>
-    Task<List<MediaMetadata>> GetPhotosWithTagAsync(string ownerId, string keyword, int limit);
+    Task<List<MediaMetadata>> GetPhotosWithTagAsync(string ownerId, string keyword, int limit, CancellationToken ct = default);
 }
 
 
@@ -116,27 +104,23 @@ public partial interface IMediaRepository
     /// <summary>
     /// 获取用户的媒体目录列表
     /// </summary>
-    Task<List<MediaDirectory>> GetMediaDirectoriesAsync(string userId);
-
+    Task<List<MediaDirectory>> GetMediaDirectoriesAsync(string userId, CancellationToken ct = default);
     /// <summary>
     /// 根据 ID 获取媒体目录
     /// </summary>
-    Task<MediaDirectory?> GetMediaDirectoryByIdAsync(string id);
-
+    Task<MediaDirectory?> GetMediaDirectoryByIdAsync(string id, CancellationToken ct = default);
     /// <summary>
     /// 添加媒体目录
     /// </summary>
-    Task AddMediaDirectoryAsync(MediaDirectory directory);
-
+    Task AddMediaDirectoryAsync(MediaDirectory directory, CancellationToken ct = default);
     /// <summary>
     /// 更新媒体目录
     /// </summary>
-    Task UpdateMediaDirectoryAsync(MediaDirectory directory);
-
+    Task UpdateMediaDirectoryAsync(MediaDirectory directory, CancellationToken ct = default);
     /// <summary>
     /// 删除媒体目录
     /// </summary>
-    Task DeleteMediaDirectoryAsync(string id);
+    Task DeleteMediaDirectoryAsync(string id, CancellationToken ct = default);
 }
 
 #endregion

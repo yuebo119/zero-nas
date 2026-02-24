@@ -31,14 +31,14 @@ public class FolderPermissionRepository : IFolderPermissionRepository
         _logger = logger;
     }
 
-    public async Task<FolderPermission?> GetByIdAsync(string id)
+    public async Task<FolderPermission?> GetByIdAsync(string id, CancellationToken ct = default)
     {
         var perm = await _db.Queryable<FolderPermission>().FirstAsync(p => p.Id == id);
         if (perm != null) await LoadNavigationProperties(perm);
         return perm;
     }
 
-    public async Task<IEnumerable<FolderPermission>> GetByFolderIdAsync(string folderId)
+    public async Task<IEnumerable<FolderPermission>> GetByFolderIdAsync(string folderId, CancellationToken ct = default)
     {
         var cacheKey = $"{PermissionByFolderCacheKeyPrefix}{folderId}";
         if (_cache.TryGetValue(cacheKey, out IEnumerable<FolderPermission>? cached) && cached != null)
@@ -54,7 +54,7 @@ public class FolderPermissionRepository : IFolderPermissionRepository
         return permissions;
     }
 
-    public async Task<FolderPermission?> GetByFolderAndUserAsync(string folderId, string userId)
+    public async Task<FolderPermission?> GetByFolderAndUserAsync(string folderId, string userId, CancellationToken ct = default)
     {
         var cacheKey = $"{PermissionByFolderUserCacheKeyPrefix}{folderId}:{userId}";
         if (_cache.TryGetValue(cacheKey, out FolderPermission? cached))
@@ -69,7 +69,7 @@ public class FolderPermissionRepository : IFolderPermissionRepository
         return permission;
     }
 
-    public async Task<IEnumerable<FolderPermission>> GetByUserIdAsync(string userId)
+    public async Task<IEnumerable<FolderPermission>> GetByUserIdAsync(string userId, CancellationToken ct = default)
     {
         var cacheKey = $"{PermissionByUserCacheKeyPrefix}{userId}";
         if (_cache.TryGetValue(cacheKey, out IEnumerable<FolderPermission>? cached) && cached != null)
@@ -96,7 +96,7 @@ public class FolderPermissionRepository : IFolderPermissionRepository
         return permissions;
     }
 
-    public async Task<FolderPermission> CreateAsync(FolderPermission permission)
+    public async Task<FolderPermission> CreateAsync(FolderPermission permission, CancellationToken ct = default)
     {
         permission.Id = string.IsNullOrEmpty(permission.Id) ? Guid.NewGuid().ToString() : permission.Id;
         permission.CreatedAt = DateTime.UtcNow;
@@ -109,7 +109,7 @@ public class FolderPermissionRepository : IFolderPermissionRepository
         return permission;
     }
 
-    public async Task UpdateAsync(FolderPermission permission)
+    public async Task UpdateAsync(FolderPermission permission, CancellationToken ct = default)
     {
         permission.UpdatedAt = DateTime.UtcNow;
         await _db.Updateable(permission).ExecuteCommandAsync();
@@ -117,7 +117,7 @@ public class FolderPermissionRepository : IFolderPermissionRepository
         InvalidateCache(permission.FolderId, permission.UserId);
     }
 
-    public async Task<bool> DeleteAsync(string id)
+    public async Task<bool> DeleteAsync(string id, CancellationToken ct = default)
     {
         var permission = await _db.Queryable<FolderPermission>().FirstAsync(p => p.Id == id);
         if (permission == null) return false;
@@ -128,7 +128,7 @@ public class FolderPermissionRepository : IFolderPermissionRepository
         return true;
     }
 
-    public async Task<int> DeleteByFolderIdAsync(string folderId)
+    public async Task<int> DeleteByFolderIdAsync(string folderId, CancellationToken ct = default)
     {
         var permissions = await _db.Queryable<FolderPermission>()
             .Where(p => p.FolderId == folderId).ToListAsync();
@@ -141,7 +141,7 @@ public class FolderPermissionRepository : IFolderPermissionRepository
         return permissions.Count;
     }
 
-    public async Task<bool> DeleteByFolderAndUserAsync(string folderId, string userId)
+    public async Task<bool> DeleteByFolderAndUserAsync(string folderId, string userId, CancellationToken ct = default)
     {
         var count = await _db.Deleteable<FolderPermission>()
             .Where(p => p.FolderId == folderId && p.UserId == userId)
@@ -152,7 +152,7 @@ public class FolderPermissionRepository : IFolderPermissionRepository
         return true;
     }
 
-    public async Task<int> DeleteByUserIdAsync(string userId)
+    public async Task<int> DeleteByUserIdAsync(string userId, CancellationToken ct = default)
     {
         var permissions = await _db.Queryable<FolderPermission>()
             .Where(p => p.UserId == userId).ToListAsync();
@@ -165,13 +165,13 @@ public class FolderPermissionRepository : IFolderPermissionRepository
         return permissions.Count;
     }
 
-    public async Task<bool> ExistsAsync(string folderId, string userId)
+    public async Task<bool> ExistsAsync(string folderId, string userId, CancellationToken ct = default)
     {
         return await _db.Queryable<FolderPermission>()
             .AnyAsync(p => p.FolderId == folderId && p.UserId == userId);
     }
 
-    public async Task CreateBatchAsync(IEnumerable<FolderPermission> permissions)
+    public async Task CreateBatchAsync(IEnumerable<FolderPermission> permissions, CancellationToken ct = default)
     {
         var list = permissions.ToList();
         var now = DateTime.UtcNow;
@@ -187,7 +187,7 @@ public class FolderPermissionRepository : IFolderPermissionRepository
         foreach (var p in list) InvalidateCache(p.FolderId, p.UserId);
     }
 
-    public async Task UpdateBatchAsync(IEnumerable<FolderPermission> permissions)
+    public async Task UpdateBatchAsync(IEnumerable<FolderPermission> permissions, CancellationToken ct = default)
     {
         var list = permissions.ToList();
         var now = DateTime.UtcNow;
@@ -198,7 +198,7 @@ public class FolderPermissionRepository : IFolderPermissionRepository
         foreach (var p in list) InvalidateCache(p.FolderId, p.UserId);
     }
 
-    public async Task<int> DeleteBatchAsync(IEnumerable<string> ids)
+    public async Task<int> DeleteBatchAsync(IEnumerable<string> ids, CancellationToken ct = default)
     {
         var idList = ids.ToList();
         var permissions = await _db.Queryable<FolderPermission>()
@@ -212,7 +212,7 @@ public class FolderPermissionRepository : IFolderPermissionRepository
         return permissions.Count;
     }
 
-    public async Task<IEnumerable<FolderPermission>> GetByGrantorAsync(string grantedBy)
+    public async Task<IEnumerable<FolderPermission>> GetByGrantorAsync(string grantedBy, CancellationToken ct = default)
     {
         var permissions = await _db.Queryable<FolderPermission>()
             .Where(p => p.GrantedBy == grantedBy).ToListAsync();
@@ -221,7 +221,7 @@ public class FolderPermissionRepository : IFolderPermissionRepository
         return permissions;
     }
 
-    public async Task<FolderPermissionStats> GetFolderPermissionStatsAsync(string folderId)
+    public async Task<FolderPermissionStats> GetFolderPermissionStatsAsync(string folderId, CancellationToken ct = default)
     {
         var permissions = await _db.Queryable<FolderPermission>()
             .Where(p => p.FolderId == folderId).ToListAsync();

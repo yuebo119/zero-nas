@@ -41,6 +41,9 @@ if not exist "frontend\node_modules" (
 )
 echo       √ 前端依赖已就绪
 
+:: 停止旧服务（避免 DLL 锁定）
+powershell -NoProfile -Command "Get-NetTCPConnection -LocalPort 5000,3200 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }"
+
 :: 构建后端
 echo [4/4] 构建后端项目...
 cd backend\src\Nexus.API

@@ -300,13 +300,13 @@ try
         },
         db =>
         {
-            // 开发环境启用 SQL 日志
+            // 开发环境启用 SQL 日志（通过 Serilog 输出，支持级别控制）
             if (builder.Environment.IsDevelopment())
             {
                 db.Aop.OnLogExecuting = (sql, pars) =>
                 {
-                    if (sql.Length > 200) return; // 跳过过长 SQL 避免刷屏
-                    Console.WriteLine($"[SqlSugar] {sql}");
+                    if (sql.Length > 200) return;
+                    Log.Debug("[SqlSugar] {Sql}", sql);
                 };
             }
         });

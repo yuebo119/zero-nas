@@ -1,10 +1,8 @@
 using System.Text;
-using Dapper;
-using Microsoft.Data.Sqlite;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.DTOs;
 using Nexus.Core.Interfaces;
+using SqlSugar;
 
 namespace Nexus.Infrastructure.Storage;
 
@@ -16,7 +14,7 @@ namespace Nexus.Infrastructure.Storage;
 public class ExecutionLogService : IExecutionLogService
 {
     private readonly ILogger<ExecutionLogService> _logger;
-    private readonly string _connectionString;
+    private readonly ISqlSugarClient _db;
     
     /// <summary>
     /// 有效的日志级别
@@ -36,11 +34,10 @@ public class ExecutionLogService : IExecutionLogService
 
     public ExecutionLogService(
         ILogger<ExecutionLogService> logger,
-        IConfiguration configuration)
+        ISqlSugarClient db)
     {
         _logger = logger;
-        _connectionString = configuration.GetConnectionString("DefaultConnection") 
-            ?? throw new InvalidOperationException("未配置数据库连接字符串");
+        _db = db;
         
         // 确保数据库表存在
         EnsureTableExists();
@@ -65,35 +62,23 @@ public class ExecutionLogService : IExecutionLogService
             return new List<ExecutionLogEntryDto>();
         }
         
-        await using var connection = new SqliteConnection(_connectionString);
-        await connection.OpenAsync(cancellationToken);
-        
-        string sql;
-        object parameters;
+        List<ExecutionLogEntryDto> logs;
         
         if (string.IsNullOrEmpty(level))
         {
-            sql = @"
-                SELECT Id, TaskId, Timestamp, Level, Message, Details
-                FROM ExecutionLogs
-                WHERE TaskId = @TaskId
-                ORDER BY Timestamp ASC";
-            parameters = new { TaskId = taskId };
+            logs = await _db.Ado.SqlQueryAsync<ExecutionLogEntryDto>(
+                "SELECT Id, TaskId, Timestamp, Level, Message, Details FROM ExecutionLogs WHERE TaskId = @TaskId ORDER BY Timestamp ASC",
+                new SugarParameter("@TaskId", taskId));
         }
         else
         {
-            sql = @"
-                SELECT Id, TaskId, Timestamp, Level, Message, Details
-                FROM ExecutionLogs
-                WHERE TaskId = @TaskId AND Level = @Level
-                ORDER BY Timestamp ASC";
-            parameters = new { TaskId = taskId, Level = level.ToLowerInvariant() };
+            logs = await _db.Ado.SqlQueryAsync<ExecutionLogEntryDto>(
+                "SELECT Id, TaskId, Timestamp, Level, Message, Details FROM ExecutionLogs WHERE TaskId = @TaskId AND Level = @Level ORDER BY Timestamp ASC",
+                new SugarParameter("@TaskId", taskId),
+                new SugarParameter("@Level", level.ToLowerInvariant()));
         }
         
-        var logs = await connection.QueryAsync<ExecutionLogEntryDto>(
-            new CommandDefinition(sql, parameters, cancellationToken: cancellationToken));
-        
-        return logs.ToList();
+        return logs;
     }
 
     /// <inheritdoc />
@@ -142,15 +127,16 @@ public class ExecutionLogService : IExecutionLogService
             CreatedAt = DateTime.UtcNow.ToString("O")
         };
         
-        await using var connection = new SqliteConnection(_connectionString);
-        await connection.OpenAsync(cancellationToken);
-        
-        const string sql = @"
-            INSERT INTO ExecutionLogs (Id, TaskId, TaskType, Timestamp, Level, Message, Details, CreatedAt)
-            VALUES (@Id, @TaskId, @TaskType, @Timestamp, @Level, @Message, @Details, @CreatedAt)";
-        
-        await connection.ExecuteAsync(
-            new CommandDefinition(sql, logEntry, cancellationToken: cancellationToken));
+        await _db.Ado.ExecuteCommandAsync(
+            "INSERT INTO ExecutionLogs (Id, TaskId, TaskType, Timestamp, Level, Message, Details, CreatedAt) VALUES (@Id, @TaskId, @TaskType, @Timestamp, @Level, @Message, @Details, @CreatedAt)",
+            new SugarParameter("@Id", logEntry.Id),
+            new SugarParameter("@TaskId", logEntry.TaskId),
+            new SugarParameter("@TaskType", logEntry.TaskType),
+            new SugarParameter("@Timestamp", logEntry.Timestamp),
+            new SugarParameter("@Level", logEntry.Level),
+            new SugarParameter("@Message", logEntry.Message),
+            new SugarParameter("@Details", logEntry.Details),
+            new SugarParameter("@CreatedAt", logEntry.CreatedAt));
         
         _logger.LogDebug(
             "添加执行日志: TaskId={TaskId}, Level={Level}, Message={Message}",
@@ -263,13 +249,9 @@ public class ExecutionLogService : IExecutionLogService
             return;
         }
         
-        await using var connection = new SqliteConnection(_connectionString);
-        await connection.OpenAsync(cancellationToken);
-        
-        const string sql = "DELETE FROM ExecutionLogs WHERE TaskId = @TaskId";
-        
-        var deletedCount = await connection.ExecuteAsync(
-            new CommandDefinition(sql, new { TaskId = taskId }, cancellationToken: cancellationToken));
+        var deletedCount = await _db.Ado.ExecuteCommandAsync(
+            "DELETE FROM ExecutionLogs WHERE TaskId = @TaskId",
+            new SugarParameter("@TaskId", taskId));
         
         _logger.LogInformation("删除任务 {TaskId} 的 {Count} 条执行日志", taskId, deletedCount);
     }
@@ -284,25 +266,15 @@ public class ExecutionLogService : IExecutionLogService
             return new ExecutionLogStatsDto();
         }
         
-        await using var connection = new SqliteConnection(_connectionString);
-        await connection.OpenAsync(cancellationToken);
-        
-        const string sql = @"
-            SELECT 
-                Level,
-                COUNT(*) as Count
-            FROM ExecutionLogs
-            WHERE TaskId = @TaskId
-            GROUP BY Level";
-        
-        var results = await connection.QueryAsync<(string Level, int Count)>(
-            new CommandDefinition(sql, new { TaskId = taskId }, cancellationToken: cancellationToken));
+        var results = await _db.Ado.SqlQueryAsync<dynamic>(
+            "SELECT Level, COUNT(*) as Count FROM ExecutionLogs WHERE TaskId = @TaskId GROUP BY Level",
+            new SugarParameter("@TaskId", taskId));
         
         var stats = new ExecutionLogStatsDto
         {
-            InfoCount = results.FirstOrDefault(r => r.Level == "info").Count,
-            WarningCount = results.FirstOrDefault(r => r.Level == "warning").Count,
-            ErrorCount = results.FirstOrDefault(r => r.Level == "error").Count
+            InfoCount = results.FirstOrDefault(r => (string)r.Level == "info")?.Count ?? 0,
+            WarningCount = results.FirstOrDefault(r => (string)r.Level == "warning")?.Count ?? 0,
+            ErrorCount = results.FirstOrDefault(r => (string)r.Level == "error")?.Count ?? 0
         };
         
         return stats;
@@ -315,10 +287,7 @@ public class ExecutionLogService : IExecutionLogService
     {
         try
         {
-            using var connection = new SqliteConnection(_connectionString);
-            connection.Open();
-            
-            const string sql = @"
+            _db.Ado.ExecuteCommand(@"
                 CREATE TABLE IF NOT EXISTS ExecutionLogs (
                     Id TEXT PRIMARY KEY,
                     TaskId TEXT NOT NULL,
@@ -329,12 +298,9 @@ public class ExecutionLogService : IExecutionLogService
                     Details TEXT,
                     CreatedAt TEXT NOT NULL DEFAULT (datetime('now'))
                 );
-                
                 CREATE INDEX IF NOT EXISTS IX_ExecutionLogs_TaskId ON ExecutionLogs(TaskId);
                 CREATE INDEX IF NOT EXISTS IX_ExecutionLogs_TaskId_Level ON ExecutionLogs(TaskId, Level);
-                CREATE INDEX IF NOT EXISTS IX_ExecutionLogs_Timestamp ON ExecutionLogs(Timestamp DESC);";
-            
-            connection.Execute(sql);
+                CREATE INDEX IF NOT EXISTS IX_ExecutionLogs_Timestamp ON ExecutionLogs(Timestamp DESC);");
             
             _logger.LogDebug("执行日志表已确保存在");
         }

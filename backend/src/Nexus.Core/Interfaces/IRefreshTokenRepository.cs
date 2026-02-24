@@ -11,30 +11,25 @@ public interface IRefreshTokenRepository
     /// <summary>
     /// 根据 Token 哈希查找 Refresh Token
     /// </summary>
-    Task<RefreshToken?> GetByTokenHashAsync(string tokenHash);
-
+    Task<RefreshToken?> GetByTokenHashAsync(string tokenHash, CancellationToken ct = default);
     /// <summary>
     /// 创建新的 Refresh Token
     /// </summary>
-    Task CreateAsync(RefreshToken refreshToken);
-
+    Task CreateAsync(RefreshToken refreshToken, CancellationToken ct = default);
     /// <summary>
     /// 更新 Refresh Token
     /// </summary>
-    Task UpdateAsync(RefreshToken refreshToken);
-
+    Task UpdateAsync(RefreshToken refreshToken, CancellationToken ct = default);
     /// <summary>
     /// 撤销某个 Token 家族的所有 Token（重放检测时调用）
     /// </summary>
-    Task RevokeTokenFamilyAsync(string familyId);
-
+    Task RevokeTokenFamilyAsync(string familyId, CancellationToken ct = default);
     /// <summary>
     /// 撤销用户的所有 Refresh Token（登出时调用）
     /// </summary>
-    Task RevokeAllUserTokensAsync(string userId);
-
+    Task RevokeAllUserTokensAsync(string userId, CancellationToken ct = default);
     /// <summary>
     /// 清理过期的 Refresh Token（定期维护）
     /// </summary>
-    Task<int> CleanupExpiredTokensAsync(DateTime cutoff);
+    Task<int> CleanupExpiredTokensAsync(DateTime cutoff, CancellationToken ct = default);
 }
