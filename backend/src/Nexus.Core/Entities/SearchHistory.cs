@@ -6,6 +6,7 @@ namespace Nexus.Core.Entities;
 /// 搜索历史记录实体
 /// </summary>
 [SugarTable("SearchHistories")]
+[SugarIndex("IX_SearchHistories_UserId_SearchedAt", nameof(UserId), OrderByType.Asc, nameof(SearchedAt), OrderByType.Desc)]
 public class SearchHistory
 {
     /// <summary>

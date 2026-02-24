@@ -38,6 +38,7 @@ public class BackupPlan
 /// 备份历史记录实体
 /// </summary>
 [SugarTable("BackupHistories")]
+[SugarIndex("IX_BackupHistories_PlanId_StartTime", nameof(PlanId), OrderByType.Asc, nameof(StartTime), OrderByType.Desc)]
 public class BackupHistory
 {
     [SugarColumn(IsPrimaryKey = true, Length = 36)]

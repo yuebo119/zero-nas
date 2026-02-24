@@ -6,6 +6,7 @@ namespace Nexus.Core.Entities;
 /// 媒体元数据实体
 /// </summary>
 [SugarTable("MediaMetadata")]
+[SugarIndex("UK_MediaMetadata_FileId", nameof(FileId), OrderByType.Asc, true)]
 public class MediaMetadata
 {
     /// <summary>

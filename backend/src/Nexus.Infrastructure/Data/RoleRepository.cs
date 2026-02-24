@@ -207,7 +207,7 @@ public class RoleRepository : IRoleRepository
     /// </summary>
     public async Task<bool> NameExistsAsync(string name, string? excludeId = null, CancellationToken ct = default)
     {
-        var query = _db.Queryable<Role>().Where(r => r.Name.ToLower() == name.ToLower());
+        var query = _db.Queryable<Role>().Where(r => r.Name == name);
 
         if (!string.IsNullOrEmpty(excludeId))
         {

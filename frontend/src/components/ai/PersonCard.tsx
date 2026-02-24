@@ -30,8 +30,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
-import { getAccessToken } from '@/lib/api';
-import { API_BASE_URL } from '@/lib/constants';
+import { getAuthenticatedThumbnailUrl } from '@/lib/ai-utils';
 import type { Person } from '@/types/ai';
 
 // ============================================================================
@@ -82,133 +81,40 @@ export interface PersonCardProps {
   className?: string;
 }
 
-// 生成带认证 token 的缩略图 URL
-function getAuthenticatedThumbnailUrl(thumbnailUrl: string): string {
-  const token = getAccessToken();
-  if (!token) return thumbnailUrl;
-  
-  // 判断是否为完整 URL
-  const isAbsoluteUrl = thumbnailUrl.startsWith('http://') || thumbnailUrl.startsWith('https://');
-  
-  let fullUrl: string;
-  if (isAbsoluteUrl) {
-    fullUrl = thumbnailUrl;
-  } else {
-    // 确保路径以 / 开头
-    const normalizedPath = thumbnailUrl.startsWith('/') ? thumbnailUrl : `/${thumbnailUrl}`;
-    
-    // 如果路径已经包含 /api/v1，则只使用基础域名
-    // API_BASE_URL 格式为 http://localhost:5000/api/v1
-    if (normalizedPath.startsWith('/api/v1')) {
-      // 从 API_BASE_URL 中提取基础域名（去掉 /api/v1 部分）
-      const baseOrigin = API_BASE_URL.replace(/\/api\/v1$/, '');
-      fullUrl = `${baseOrigin}${normalizedPath}`;
-    } else {
-      // 路径不包含 /api/v1，直接拼接
-      fullUrl = `${API_BASE_URL}${normalizedPath}`;
-    }
-  }
-  
-  const separator = fullUrl.includes('?') ? '&' : '?';
-  return `${fullUrl}${separator}token=${encodeURIComponent(token)}`;
-}
-
 // ============================================================================
-// 懒加载图片 Hook（内联实现，避免循环依赖）
+// 懒加载图片 Hook（内联轻量实现，避免循环依赖）
 // ============================================================================
 
-/**
- * 使用 Intersection Observer 实现图片懒加载
- * 只有当图片进入可视区域时才发起加载请求
- * 
- * @see 需求 10.2 - 图片懒加载
- * @see 属性 13 - 图片懒加载
- */
 function useLazyImageInternal(
   src: string | undefined,
-  options: {
-    rootMargin?: string;
-    threshold?: number;
-    disabled?: boolean;
-  } = {}
+  options: { rootMargin?: string; threshold?: number; disabled?: boolean } = {}
 ) {
-  const {
-    rootMargin = '100px',
-    threshold = 0,
-    disabled = false,
-  } = options;
+  const { rootMargin = '100px', threshold = 0, disabled = false } = options;
 
   const [isInView, setIsInView] = useState(disabled);
   const [loadState, setLoadState] = useState<LazyImageState>('idle');
   const containerRef = useRef<HTMLDivElement>(null);
   const observerRef = useRef<IntersectionObserver | null>(null);
 
-  // 设置 Intersection Observer
   useEffect(() => {
-    if (disabled) {
-      setIsInView(true);
-      return;
-    }
-
+    if (disabled) { setIsInView(true); return; }
     const element = containerRef.current;
-    if (!element) return;
-
-    if (!('IntersectionObserver' in window)) {
-      setIsInView(true);
-      return;
-    }
-
+    if (!element || !('IntersectionObserver' in window)) { setIsInView(true); return; }
     observerRef.current = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            setIsInView(true);
-            observerRef.current?.unobserve(entry.target);
-          }
-        });
-      },
+      (entries) => { entries.forEach((entry) => { if (entry.isIntersecting) { setIsInView(true); observerRef.current?.unobserve(entry.target); } }); },
       { rootMargin, threshold }
     );
-
     observerRef.current.observe(element);
-
-    return () => {
-      observerRef.current?.disconnect();
-      observerRef.current = null;
-    };
+    return () => { observerRef.current?.disconnect(); observerRef.current = null; };
   }, [disabled, rootMargin, threshold]);
 
-  // 处理图片加载
-  const handleLoad = useCallback(() => {
-    setLoadState('loaded');
-  }, []);
+  const handleLoad = useCallback(() => { setLoadState('loaded'); }, []);
+  const handleError = useCallback(() => { setLoadState('error'); }, []);
 
-  const handleError = useCallback(() => {
-    setLoadState('error');
-  }, []);
+  useEffect(() => { if (isInView && src && loadState === 'idle') setLoadState('loading'); }, [isInView, src, loadState]);
+  useEffect(() => { setLoadState('idle'); }, [src]);
 
-  // 当进入视口且有 src 时，开始加载
-  useEffect(() => {
-    if (isInView && src && loadState === 'idle') {
-      setLoadState('loading');
-    }
-  }, [isInView, src, loadState]);
-
-  // 当 src 变化时重置状态
-  useEffect(() => {
-    setLoadState('idle');
-  }, [src]);
-
-  return {
-    containerRef,
-    isInView,
-    loadState,
-    isLoaded: loadState === 'loaded',
-    isError: loadState === 'error',
-    shouldLoad: isInView && !!src,
-    handleLoad,
-    handleError,
-  };
+  return { containerRef, isInView, loadState, isLoaded: loadState === 'loaded', isError: loadState === 'error', shouldLoad: isInView && !!src, handleLoad, handleError };
 }
 
 /**

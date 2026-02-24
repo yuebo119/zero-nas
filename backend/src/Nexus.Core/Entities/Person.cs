@@ -6,6 +6,7 @@ namespace Nexus.Core.Entities;
 /// 人物实体 - 存储 AI 识别的人物信息
 /// </summary>
 [SugarTable("Persons")]
+[SugarIndex("IX_Persons_OwnerId", nameof(OwnerId), OrderByType.Asc)]
 public class Person
 {
     /// <summary>
@@ -58,6 +59,8 @@ public class Person
 /// 人脸实体 - 存储检测到的人脸信息
 /// </summary>
 [SugarTable("Faces")]
+[SugarIndex("IX_Faces_PersonId", nameof(PersonId), OrderByType.Asc)]
+[SugarIndex("IX_Faces_PhotoId", nameof(PhotoId), OrderByType.Asc)]
 public class Face
 {
     /// <summary>
@@ -124,6 +127,7 @@ public class Face
 /// 图像嵌入实体 - 存储图像的语义嵌入向量
 /// </summary>
 [SugarTable("ImageEmbeddings")]
+[SugarIndex("UK_ImageEmbeddings_FileId", nameof(FileId), OrderByType.Asc, true)]
 public class ImageEmbedding
 {
     /// <summary>

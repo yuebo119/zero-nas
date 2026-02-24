@@ -7,6 +7,7 @@ namespace Nexus.Core.Entities;
 /// 存储用户的存储配额和使用情况
 /// </summary>
 [SugarTable("UserQuotas")]
+[SugarIndex("UK_UserQuotas_UserId", nameof(UserId), OrderByType.Asc, true)]
 public class UserQuota
 {
     /// <summary>

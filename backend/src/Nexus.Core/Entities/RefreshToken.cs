@@ -7,6 +7,10 @@ namespace Nexus.Core.Entities;
 /// 独立存储 Refresh Token，支持 Token 家族追踪和重放检测
 /// </summary>
 [SugarTable("RefreshTokens")]
+[SugarIndex("UK_RefreshTokens_TokenHash", nameof(TokenHash), OrderByType.Asc, true)]
+[SugarIndex("IX_RefreshTokens_FamilyId_RevokedAt", nameof(FamilyId), OrderByType.Asc, nameof(RevokedAt), OrderByType.Asc)]
+[SugarIndex("IX_RefreshTokens_UserId_RevokedAt", nameof(UserId), OrderByType.Asc, nameof(RevokedAt), OrderByType.Asc)]
+[SugarIndex("IX_RefreshTokens_ExpiresAt", nameof(ExpiresAt), OrderByType.Asc)]
 public class RefreshToken
 {
     [SugarColumn(IsPrimaryKey = true, Length = 36)]

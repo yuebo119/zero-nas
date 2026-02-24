@@ -6,6 +6,10 @@ namespace Nexus.Core.Entities;
 /// 审计日志实体
 /// </summary>
 [SugarTable("AuditLogs")]
+[SugarIndex("IX_AuditLogs_CreatedAt", nameof(CreatedAt), OrderByType.Desc)]
+[SugarIndex("IX_AuditLogs_UserId_CreatedAt", nameof(UserId), OrderByType.Asc, nameof(CreatedAt), OrderByType.Desc)]
+[SugarIndex("IX_AuditLogs_Action", nameof(Action), OrderByType.Asc)]
+[SugarIndex("IX_AuditLogs_EntityType_EntityId", nameof(EntityType), OrderByType.Asc, nameof(EntityId), OrderByType.Asc)]
 public class AuditLog
 {
     /// <summary>

@@ -6,6 +6,9 @@ namespace Nexus.Core.Entities;
 /// 用户实体
 /// </summary>
 [SugarTable("Users")]
+[SugarIndex("UK_Users_Username", nameof(Username), OrderByType.Asc, true)]
+[SugarIndex("UK_Users_Email", nameof(Email), OrderByType.Asc, true)]
+[SugarIndex("IX_Users_RefreshToken", nameof(RefreshToken), OrderByType.Asc)]
 public class User
 {
     /// <summary>

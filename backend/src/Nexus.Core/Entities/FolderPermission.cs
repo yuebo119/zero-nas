@@ -7,6 +7,8 @@ namespace Nexus.Core.Entities;
 /// 存储用户对特定文件夹的访问权限
 /// </summary>
 [SugarTable("FolderPermissions")]
+[SugarIndex("IX_FolderPermissions_FolderId", nameof(FolderId), OrderByType.Asc)]
+[SugarIndex("IX_FolderPermissions_UserId", nameof(UserId), OrderByType.Asc)]
 public class FolderPermission
 {
     /// <summary>

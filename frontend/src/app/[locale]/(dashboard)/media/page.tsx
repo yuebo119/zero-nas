@@ -41,43 +41,10 @@ import {
   type MediaGroupItem,
 } from '@/hooks/useMedia';
 import { cn } from '@/lib/utils';
-import { getAccessToken } from '@/lib/api';
-import { API_BASE_URL } from '@/lib/constants';
+import { getAuthenticatedThumbnailUrl } from '@/lib/ai-utils';
 
 type MediaTab = 'photos' | 'videos' | 'albums';
 type GroupByMode = 'none' | 'date' | 'folder';
-
-// 生成带认证 token 的缩略图 URL
-function getAuthenticatedThumbnailUrl(thumbnailUrl: string): string {
-  const token = getAccessToken();
-  if (!token) return thumbnailUrl;
-  
-  // 判断是否为完整 URL
-  const isAbsoluteUrl = thumbnailUrl.startsWith('http://') || thumbnailUrl.startsWith('https://');
-  
-  let fullUrl: string;
-  if (isAbsoluteUrl) {
-    fullUrl = thumbnailUrl;
-  } else {
-    // 确保路径以 / 开头
-    const normalizedPath = thumbnailUrl.startsWith('/') ? thumbnailUrl : `/${thumbnailUrl}`;
-    
-    // 如果路径已经包含 /api/v1，则只使用基础域名
-    // API_BASE_URL 格式为 http://localhost:5000/api/v1
-    if (normalizedPath.startsWith('/api/v1')) {
-      // 从 API_BASE_URL 中提取基础域名（去掉 /api/v1 部分）
-      const baseOrigin = API_BASE_URL.replace(/\/api\/v1$/, '');
-      fullUrl = `${baseOrigin}${normalizedPath}`;
-    } else {
-      // 路径不包含 /api/v1，直接拼接
-      fullUrl = `${API_BASE_URL}${normalizedPath}`;
-    }
-  }
-  
-  // 添加 token 参数
-  const separator = fullUrl.includes('?') ? '&' : '?';
-  return `${fullUrl}${separator}token=${encodeURIComponent(token)}`;
-}
 
 interface Video {
   id: string;

@@ -7,6 +7,7 @@ namespace Nexus.Core.Entities;
 /// 用于记录用户存储使用量的历史数据，支持趋势统计
 /// </summary>
 [SugarTable("StorageUsageHistories")]
+[SugarIndex("IX_StorageUsageHistories_UserId_RecordedAt", nameof(UserId), OrderByType.Asc, nameof(RecordedAt), OrderByType.Desc)]
 public class StorageUsageHistory
 {
     /// <summary>

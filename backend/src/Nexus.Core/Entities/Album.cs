@@ -6,6 +6,7 @@ namespace Nexus.Core.Entities;
 /// 相册实体
 /// </summary>
 [SugarTable("Albums")]
+[SugarIndex("IX_Albums_OwnerId", nameof(OwnerId), OrderByType.Asc)]
 public class Album
 {
     [SugarColumn(IsPrimaryKey = true, Length = 36)]
@@ -30,6 +31,7 @@ public class Album
 /// 相册照片关联实体（多对多）
 /// </summary>
 [SugarTable("AlbumPhotos")]
+[SugarIndex("IX_AlbumPhotos_PhotoId", nameof(PhotoId), OrderByType.Asc)]
 public class AlbumPhoto
 {
     [SugarColumn(IsPrimaryKey = true)]

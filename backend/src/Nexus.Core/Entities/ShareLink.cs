@@ -6,6 +6,9 @@ namespace Nexus.Core.Entities;
 /// 分享链接实体
 /// </summary>
 [SugarTable("ShareLinks")]
+[SugarIndex("UK_ShareLinks_Token", nameof(Token), OrderByType.Asc, true)]
+[SugarIndex("IX_ShareLinks_FileId", nameof(FileId), OrderByType.Asc)]
+[SugarIndex("IX_ShareLinks_CreatedAt", nameof(CreatedAt), OrderByType.Desc)]
 public class ShareLink
 {
     /// <summary>

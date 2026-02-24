@@ -6,6 +6,11 @@ namespace Nexus.Core.Entities;
 /// 文件/文件夹实体
 /// </summary>
 [SugarTable("FileItems")]
+[SugarIndex("IX_FileItems_OwnerId_ParentId_IsDeleted", nameof(OwnerId), OrderByType.Asc, nameof(ParentId), OrderByType.Asc, nameof(IsDeleted), OrderByType.Asc)]
+[SugarIndex("IX_FileItems_OwnerId_IsDeleted_UpdatedAt", nameof(OwnerId), OrderByType.Asc, nameof(IsDeleted), OrderByType.Asc, nameof(UpdatedAt), OrderByType.Desc)]
+[SugarIndex("IX_FileItems_Path_OwnerId", nameof(Path), OrderByType.Asc, nameof(OwnerId), OrderByType.Asc)]
+[SugarIndex("IX_FileItems_Name_ParentId_OwnerId", nameof(Name), OrderByType.Asc, nameof(ParentId), OrderByType.Asc, nameof(OwnerId), OrderByType.Asc)]
+[SugarIndex("IX_FileItems_OwnerId_IsDirectory_Size", nameof(OwnerId), OrderByType.Asc, nameof(IsDirectory), OrderByType.Asc, nameof(Size), OrderByType.Desc)]
 public class FileItem
 {
     /// <summary>

@@ -10,6 +10,7 @@ namespace Nexus.Core.Entities;
 /// 下载任务实体
 /// </summary>
 [SugarTable("DownloadTasks")]
+[SugarIndex("IX_DownloadTasks_OwnerId", nameof(OwnerId), OrderByType.Asc)]
 public class DownloadTask
 {
     [SugarColumn(IsPrimaryKey = true, Length = 36)]

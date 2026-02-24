@@ -7,6 +7,8 @@ namespace Nexus.Core.Entities;
 /// 存储系统级别的配置项
 /// </summary>
 [SugarTable("SystemSettings")]
+[SugarIndex("UK_SystemSettings_Key", nameof(Key), OrderByType.Asc, true)]
+[SugarIndex("IX_SystemSettings_Category", nameof(Category), OrderByType.Asc)]
 public class SystemSetting
 {
     /// <summary>
