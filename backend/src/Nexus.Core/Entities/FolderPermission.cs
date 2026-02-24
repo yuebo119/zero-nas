@@ -1,14 +1,18 @@
+using SqlSugar;
+
 namespace Nexus.Core.Entities;
 
 /// <summary>
 /// 文件夹权限实体
 /// 存储用户对特定文件夹的访问权限
 /// </summary>
+[SugarTable("FolderPermissions")]
 public class FolderPermission
 {
     /// <summary>
     /// 权限记录唯一标识
     /// </summary>
+    [SugarColumn(IsPrimaryKey = true, Length = 36)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
@@ -46,16 +50,19 @@ public class FolderPermission
     /// <summary>
     /// 关联的文件夹
     /// </summary>
+    [SugarColumn(IsIgnore = true)]
     public FileItem Folder { get; set; } = null!;
 
     /// <summary>
     /// 被授权的用户
     /// </summary>
+    [SugarColumn(IsIgnore = true)]
     public User User { get; set; } = null!;
 
     /// <summary>
     /// 授权者
     /// </summary>
+    [SugarColumn(IsIgnore = true)]
     public User Grantor { get; set; } = null!;
 
     #endregion

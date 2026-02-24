@@ -1,14 +1,18 @@
+using SqlSugar;
+
 namespace Nexus.Core.Entities;
 
 /// <summary>
 /// 媒体目录实体
 /// 用于配置媒体文件扫描目录
 /// </summary>
+[SugarTable("MediaDirectories")]
 public class MediaDirectory
 {
     /// <summary>
     /// 目录唯一标识
     /// </summary>
+    [SugarColumn(IsPrimaryKey = true, Length = 36)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
@@ -52,6 +56,7 @@ public class MediaDirectory
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
     // 导航属性
+    [SugarColumn(IsIgnore = true)]
     public User Owner { get; set; } = null!;
 }
 

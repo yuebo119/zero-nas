@@ -9,7 +9,6 @@ using Nexus.Core.Interfaces;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
-using Microsoft.EntityFrameworkCore;
 
 namespace Nexus.Infrastructure.AI;
 

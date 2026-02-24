@@ -1,13 +1,17 @@
+using SqlSugar;
+
 namespace Nexus.Core.Entities;
 
 /// <summary>
 /// 人物实体 - 存储 AI 识别的人物信息
 /// </summary>
+[SugarTable("Persons")]
 public class Person
 {
     /// <summary>
     /// 人物唯一标识
     /// </summary>
+    [SugarColumn(IsPrimaryKey = true, Length = 36)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
@@ -41,18 +45,22 @@ public class Person
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
     // 导航属性
+    [SugarColumn(IsIgnore = true)]
     public User Owner { get; set; } = null!;
+    [SugarColumn(IsIgnore = true)]
     public ICollection<Face> Faces { get; set; } = new List<Face>();
 }
 
 /// <summary>
 /// 人脸实体 - 存储检测到的人脸信息
 /// </summary>
+[SugarTable("Faces")]
 public class Face
 {
     /// <summary>
     /// 人脸唯一标识
     /// </summary>
+    [SugarColumn(IsPrimaryKey = true, Length = 36)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
@@ -101,18 +109,22 @@ public class Face
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     // 导航属性
+    [SugarColumn(IsIgnore = true)]
     public FileItem Photo { get; set; } = null!;
+    [SugarColumn(IsIgnore = true)]
     public Person? Person { get; set; }
 }
 
 /// <summary>
 /// 图像嵌入实体 - 存储图像的语义嵌入向量
 /// </summary>
+[SugarTable("ImageEmbeddings")]
 public class ImageEmbedding
 {
     /// <summary>
     /// 唯一标识
     /// </summary>
+    [SugarColumn(IsPrimaryKey = true, Length = 36)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
@@ -131,5 +143,6 @@ public class ImageEmbedding
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     // 导航属性
+    [SugarColumn(IsIgnore = true)]
     public FileItem File { get; set; } = null!;
 }

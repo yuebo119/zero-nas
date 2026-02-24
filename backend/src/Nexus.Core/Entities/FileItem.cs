@@ -1,13 +1,17 @@
+using SqlSugar;
+
 namespace Nexus.Core.Entities;
 
 /// <summary>
 /// 文件/文件夹实体
 /// </summary>
+[SugarTable("FileItems")]
 public class FileItem
 {
     /// <summary>
     /// 文件唯一标识
     /// </summary>
+    [SugarColumn(IsPrimaryKey = true, Length = 36)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
@@ -85,26 +89,31 @@ public class FileItem
     /// <summary>
     /// 文件/文件夹所有者
     /// </summary>
+    [SugarColumn(IsIgnore = true)]
     public User Owner { get; set; } = null!;
 
     /// <summary>
     /// 父文件夹
     /// </summary>
+    [SugarColumn(IsIgnore = true)]
     public FileItem? Parent { get; set; }
 
     /// <summary>
     /// 子文件/文件夹集合
     /// </summary>
+    [SugarColumn(IsIgnore = true)]
     public ICollection<FileItem> Children { get; set; } = new List<FileItem>();
 
     /// <summary>
     /// 媒体元数据（仅媒体文件有）
     /// </summary>
+    [SugarColumn(IsIgnore = true)]
     public MediaMetadata? MediaMetadata { get; set; }
 
     /// <summary>
     /// 文件夹的权限设置集合（仅文件夹有）
     /// </summary>
+    [SugarColumn(IsIgnore = true)]
     public ICollection<FolderPermission> FolderPermissions { get; set; } = new List<FolderPermission>();
 
     #endregion

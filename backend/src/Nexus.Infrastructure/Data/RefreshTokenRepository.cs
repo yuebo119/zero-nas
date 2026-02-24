@@ -1,6 +1,6 @@
-using Microsoft.EntityFrameworkCore;
 using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
+using SqlSugar;
 
 namespace Nexus.Infrastructure.Data;
 
@@ -9,53 +9,59 @@ namespace Nexus.Infrastructure.Data;
 /// </summary>
 public class RefreshTokenRepository : IRefreshTokenRepository
 {
-    private readonly AppDbContext _context;
+    private readonly ISqlSugarClient _db;
 
-    public RefreshTokenRepository(AppDbContext context)
+    public RefreshTokenRepository(ISqlSugarClient db)
     {
-        _context = context;
+        _db = db;
     }
 
     public async Task<RefreshToken?> GetByTokenHashAsync(string tokenHash)
     {
-        // 不使用 AsNoTracking：返回的实体需要被 UpdateAsync 修改（撤销旧 Token）
-        return await _context.RefreshTokens
-            .Include(t => t.User)
-            .FirstOrDefaultAsync(t => t.TokenHash == tokenHash);
+        var token = await _db.Queryable<RefreshToken>()
+            .FirstAsync(t => t.TokenHash == tokenHash);
+
+        if (token?.UserId != null)
+        {
+            token.User = await _db.Queryable<User>()
+                .FirstAsync(u => u.Id == token.UserId);
+        }
+
+        return token;
     }
 
     public async Task CreateAsync(RefreshToken refreshToken)
     {
-        _context.RefreshTokens.Add(refreshToken);
-        await _context.SaveChangesAsync();
+        await _db.Insertable(refreshToken).ExecuteCommandAsync();
     }
 
     public async Task UpdateAsync(RefreshToken refreshToken)
     {
-        _context.RefreshTokens.Update(refreshToken);
-        await _context.SaveChangesAsync();
+        await _db.Updateable(refreshToken).ExecuteCommandAsync();
     }
 
     public async Task RevokeTokenFamilyAsync(string familyId)
     {
         var now = DateTime.UtcNow;
-        await _context.RefreshTokens
+        await _db.Updateable<RefreshToken>()
+            .SetColumns(t => t.RevokedAt == now)
             .Where(t => t.FamilyId == familyId && t.RevokedAt == null)
-            .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now));
+            .ExecuteCommandAsync();
     }
 
     public async Task RevokeAllUserTokensAsync(string userId)
     {
         var now = DateTime.UtcNow;
-        await _context.RefreshTokens
+        await _db.Updateable<RefreshToken>()
+            .SetColumns(t => t.RevokedAt == now)
             .Where(t => t.UserId == userId && t.RevokedAt == null)
-            .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now));
+            .ExecuteCommandAsync();
     }
 
     public async Task<int> CleanupExpiredTokensAsync(DateTime cutoff)
     {
-        return await _context.RefreshTokens
+        return await _db.Deleteable<RefreshToken>()
             .Where(t => t.ExpiresAt < cutoff || (t.RevokedAt != null && t.RevokedAt < cutoff))
-            .ExecuteDeleteAsync();
+            .ExecuteCommandAsync();
     }
 }

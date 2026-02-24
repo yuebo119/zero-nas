@@ -1,14 +1,18 @@
+using SqlSugar;
+
 namespace Nexus.Core.Entities;
 
 /// <summary>
 /// 系统设置实体
 /// 存储系统级别的配置项
 /// </summary>
+[SugarTable("SystemSettings")]
 public class SystemSetting
 {
     /// <summary>
     /// 设置项唯一标识
     /// </summary>
+    [SugarColumn(IsPrimaryKey = true, Length = 36)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
@@ -56,11 +60,13 @@ public class SystemSetting
 /// 用户偏好设置实体
 /// 存储用户个人偏好配置
 /// </summary>
+[SugarTable("UserPreferences")]
 public class UserPreference
 {
     /// <summary>
     /// 偏好设置唯一标识
     /// </summary>
+    [SugarColumn(IsPrimaryKey = true, Length = 36)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
@@ -124,6 +130,7 @@ public class UserPreference
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
     // 导航属性
+    [SugarColumn(IsIgnore = true)]
     public User User { get; set; } = null!;
 }
 

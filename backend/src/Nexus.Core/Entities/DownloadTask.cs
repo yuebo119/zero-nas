@@ -2,14 +2,17 @@
 // 下载任务实体
 
 using Nexus.Core.DTOs;
+using SqlSugar;
 
 namespace Nexus.Core.Entities;
 
 /// <summary>
 /// 下载任务实体
 /// </summary>
+[SugarTable("DownloadTasks")]
 public class DownloadTask
 {
+    [SugarColumn(IsPrimaryKey = true, Length = 36)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
     public string Name { get; set; } = string.Empty;
     public string Url { get; set; } = string.Empty;
@@ -34,10 +37,12 @@ public class DownloadTask
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
     
     // 导航属性
+    [SugarColumn(IsIgnore = true)]
     public User Owner { get; set; } = null!;
     
     /// <summary>
     /// 计算下载进度百分比
     /// </summary>
+    [SugarColumn(IsIgnore = true)]
     public double Progress => TotalSize > 0 ? (double)DownloadedSize / TotalSize * 100 : 0;
 }

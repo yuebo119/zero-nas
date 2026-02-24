@@ -1,8 +1,8 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
+using SqlSugar;
 
 namespace Nexus.Infrastructure.Data;
 
@@ -12,7 +12,7 @@ namespace Nexus.Infrastructure.Data;
 /// </summary>
 public class RoleRepository : IRoleRepository
 {
-    private readonly AppDbContext _dbContext;
+    private readonly ISqlSugarClient _db;
     private readonly IMemoryCache _cache;
     private readonly ILogger<RoleRepository> _logger;
 
@@ -31,11 +31,11 @@ public class RoleRepository : IRoleRepository
     private const long GB = MB * 1024;
 
     public RoleRepository(
-        AppDbContext dbContext,
+        ISqlSugarClient db,
         IMemoryCache cache,
         ILogger<RoleRepository> logger)
     {
-        _dbContext = dbContext;
+        _db = db;
         _cache = cache;
         _logger = logger;
     }
@@ -51,8 +51,7 @@ public class RoleRepository : IRoleRepository
             return cachedRoles;
         }
 
-        var roles = await _dbContext.Roles
-            .AsNoTracking()
+        var roles = await _db.Queryable<Role>()
             .OrderBy(r => r.Name)
             .ToListAsync();
 
@@ -75,9 +74,8 @@ public class RoleRepository : IRoleRepository
             return cachedRole;
         }
 
-        var role = await _dbContext.Roles
-            .AsNoTracking()
-            .FirstOrDefaultAsync(r => r.Id == id);
+        var role = await _db.Queryable<Role>()
+            .FirstAsync(r => r.Id == id);
 
         if (role != null)
         {
@@ -101,9 +99,8 @@ public class RoleRepository : IRoleRepository
             return cachedRole;
         }
 
-        var role = await _dbContext.Roles
-            .AsNoTracking()
-            .FirstOrDefaultAsync(r => r.Name.ToLower() == name.ToLower());
+        var role = await _db.Queryable<Role>()
+            .FirstAsync(r => r.Name.ToLower() == name.ToLower());
 
         if (role != null)
         {
@@ -128,9 +125,8 @@ public class RoleRepository : IRoleRepository
         }
 
         var roleName = role.ToString();
-        var roleEntity = await _dbContext.Roles
-            .AsNoTracking()
-            .FirstOrDefaultAsync(r => r.Name == roleName);
+        var roleEntity = await _db.Queryable<Role>()
+            .FirstAsync(r => r.Name == roleName);
 
         if (roleEntity != null)
         {
@@ -149,8 +145,7 @@ public class RoleRepository : IRoleRepository
         role.CreatedAt = DateTime.UtcNow;
         role.UpdatedAt = DateTime.UtcNow;
 
-        _dbContext.Roles.Add(role);
-        await _dbContext.SaveChangesAsync();
+        await _db.Insertable(role).ExecuteCommandAsync();
 
         InvalidateCache();
         _logger.LogInformation("创建角色: Id={Id}, Name={Name}", role.Id, role.Name);
@@ -165,8 +160,7 @@ public class RoleRepository : IRoleRepository
     {
         role.UpdatedAt = DateTime.UtcNow;
 
-        _dbContext.Roles.Update(role);
-        await _dbContext.SaveChangesAsync();
+        await _db.Updateable(role).ExecuteCommandAsync();
 
         InvalidateCache();
         _logger.LogInformation("更新角色: Id={Id}, Name={Name}", role.Id, role.Name);
@@ -177,7 +171,9 @@ public class RoleRepository : IRoleRepository
     /// </summary>
     public async Task<bool> DeleteAsync(string id)
     {
-        var role = await _dbContext.Roles.FindAsync(id);
+        var role = await _db.Queryable<Role>()
+            .FirstAsync(r => r.Id == id);
+
         if (role == null)
         {
             _logger.LogWarning("删除角色失败，角色不存在: Id={Id}", id);
@@ -190,8 +186,7 @@ public class RoleRepository : IRoleRepository
             return false;
         }
 
-        _dbContext.Roles.Remove(role);
-        await _dbContext.SaveChangesAsync();
+        await _db.Deleteable<Role>().In(id).ExecuteCommandAsync();
 
         InvalidateCache();
         _logger.LogInformation("删除角色: Id={Id}, Name={Name}", id, role.Name);
@@ -204,7 +199,7 @@ public class RoleRepository : IRoleRepository
     /// </summary>
     public async Task<bool> ExistsAsync(string id)
     {
-        return await _dbContext.Roles.AnyAsync(r => r.Id == id);
+        return await _db.Queryable<Role>().AnyAsync(r => r.Id == id);
     }
 
     /// <summary>
@@ -212,8 +207,8 @@ public class RoleRepository : IRoleRepository
     /// </summary>
     public async Task<bool> NameExistsAsync(string name, string? excludeId = null)
     {
-        var query = _dbContext.Roles.Where(r => r.Name.ToLower() == name.ToLower());
-        
+        var query = _db.Queryable<Role>().Where(r => r.Name.ToLower() == name.ToLower());
+
         if (!string.IsNullOrEmpty(excludeId))
         {
             query = query.Where(r => r.Id != excludeId);
@@ -227,8 +222,7 @@ public class RoleRepository : IRoleRepository
     /// </summary>
     public async Task<IEnumerable<Role>> GetSystemRolesAsync()
     {
-        return await _dbContext.Roles
-            .AsNoTracking()
+        return await _db.Queryable<Role>()
             .Where(r => r.IsSystem)
             .OrderBy(r => r.Name)
             .ToListAsync();
@@ -245,10 +239,10 @@ public class RoleRepository : IRoleRepository
 
         foreach (var role in systemRoles)
         {
-            var existingRole = await _dbContext.Roles.FirstOrDefaultAsync(r => r.Name == role.Name);
+            var existingRole = await _db.Queryable<Role>().FirstAsync(r => r.Name == role.Name);
             if (existingRole == null)
             {
-                _dbContext.Roles.Add(role);
+                await _db.Insertable(role).ExecuteCommandAsync();
                 _logger.LogInformation("创建系统角色: Name={Name}", role.Name);
             }
             else
@@ -257,9 +251,7 @@ public class RoleRepository : IRoleRepository
             }
         }
 
-        await _dbContext.SaveChangesAsync();
         InvalidateCache();
-
         _logger.LogInformation("系统角色初始化完成");
     }
 
@@ -325,8 +317,7 @@ public class RoleRepository : IRoleRepository
     private void InvalidateCache()
     {
         _cache.Remove(AllRolesCacheKey);
-        
-        // 清除所有角色相关的缓存
+
         foreach (var role in Enum.GetValues<UserRole>())
         {
             _cache.Remove($"{RoleByEnumCacheKeyPrefix}{role}");

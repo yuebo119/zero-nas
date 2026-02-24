@@ -1,6 +1,6 @@
-using Microsoft.EntityFrameworkCore;
 using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
+using SqlSugar;
 
 namespace Nexus.Infrastructure.Data;
 
@@ -9,61 +9,56 @@ namespace Nexus.Infrastructure.Data;
 /// </summary>
 public class ComposeRepository : IComposeRepository
 {
-    private readonly AppDbContext _dbContext;
+    private readonly ISqlSugarClient _db;
 
-    public ComposeRepository(AppDbContext dbContext)
+    public ComposeRepository(ISqlSugarClient db)
     {
-        _dbContext = dbContext;
+        _db = db;
     }
 
     public async Task<List<ComposeProject>> GetAllProjectsAsync()
     {
-        return await _dbContext.ComposeProjects
-            .AsNoTracking()
+        return await _db.Queryable<ComposeProject>()
             .OrderByDescending(p => p.UpdatedAt)
             .ToListAsync();
     }
 
     public async Task<ComposeProject?> GetProjectByIdAsync(string projectId)
     {
-        return await _dbContext.ComposeProjects
-            .FirstOrDefaultAsync(p => p.Id == projectId);
+        return await _db.Queryable<ComposeProject>()
+            .FirstAsync(p => p.Id == projectId);
     }
 
     public async Task<ComposeProject?> GetProjectByNameAsync(string name)
     {
-        return await _dbContext.ComposeProjects
-            .FirstOrDefaultAsync(p => p.Name == name);
+        return await _db.Queryable<ComposeProject>()
+            .FirstAsync(p => p.Name == name);
     }
 
     public async Task<ComposeProject?> GetProjectByNameExcludingAsync(string name, string excludeProjectId)
     {
-        return await _dbContext.ComposeProjects
-            .FirstOrDefaultAsync(p => p.Name == name && p.Id != excludeProjectId);
+        return await _db.Queryable<ComposeProject>()
+            .FirstAsync(p => p.Name == name && p.Id != excludeProjectId);
     }
 
     public async Task AddProjectAsync(ComposeProject project)
     {
-        await _dbContext.ComposeProjects.AddAsync(project);
-        await _dbContext.SaveChangesAsync();
+        await _db.Insertable(project).ExecuteCommandAsync();
     }
 
     public async Task UpdateProjectAsync(ComposeProject project)
     {
-        _dbContext.ComposeProjects.Update(project);
-        await _dbContext.SaveChangesAsync();
+        await _db.Updateable(project).ExecuteCommandAsync();
     }
 
     public async Task DeleteProjectAsync(ComposeProject project)
     {
-        _dbContext.ComposeProjects.Remove(project);
-        await _dbContext.SaveChangesAsync();
+        await _db.Deleteable(project).ExecuteCommandAsync();
     }
 
     public async Task<List<ComposeVersion>> GetVersionsByProjectIdAsync(string projectId)
     {
-        return await _dbContext.ComposeVersions
-            .AsNoTracking()
+        return await _db.Queryable<ComposeVersion>()
             .Where(v => v.ProjectId == projectId)
             .OrderByDescending(v => v.VersionNumber)
             .ToListAsync();
@@ -71,25 +66,27 @@ public class ComposeRepository : IComposeRepository
 
     public async Task<ComposeVersion?> GetVersionByIdAsync(string versionId, string projectId)
     {
-        return await _dbContext.ComposeVersions
-            .FirstOrDefaultAsync(v => v.Id == versionId && v.ProjectId == projectId);
+        return await _db.Queryable<ComposeVersion>()
+            .FirstAsync(v => v.Id == versionId && v.ProjectId == projectId);
     }
 
     public async Task AddVersionAsync(ComposeVersion version)
     {
-        await _dbContext.ComposeVersions.AddAsync(version);
-        await _dbContext.SaveChangesAsync();
+        await _db.Insertable(version).ExecuteCommandAsync();
     }
 
     public async Task RemoveVersionsAsync(IEnumerable<ComposeVersion> versions)
     {
-        _dbContext.ComposeVersions.RemoveRange(versions);
-        await _dbContext.SaveChangesAsync();
+        var versionList = versions.ToList();
+        if (versionList.Count > 0)
+        {
+            await _db.Deleteable(versionList).ExecuteCommandAsync();
+        }
     }
 
     public async Task<List<ComposeVersion>> GetOldVersionsAsync(string projectId, int keepCount)
     {
-        return await _dbContext.ComposeVersions
+        return await _db.Queryable<ComposeVersion>()
             .Where(v => v.ProjectId == projectId)
             .OrderByDescending(v => v.VersionNumber)
             .Skip(keepCount)
@@ -100,8 +97,7 @@ public class ComposeRepository : IComposeRepository
 
     public async Task<List<ComposeEnvironment>> GetEnvironmentsByProjectIdAsync(string projectId)
     {
-        return await _dbContext.ComposeEnvironments
-            .AsNoTracking()
+        return await _db.Queryable<ComposeEnvironment>()
             .Where(e => e.ProjectId == projectId)
             .OrderBy(e => e.Key)
             .ToListAsync();
@@ -109,61 +105,53 @@ public class ComposeRepository : IComposeRepository
 
     public async Task<ComposeEnvironment?> GetEnvironmentByKeyAsync(string projectId, string key)
     {
-        return await _dbContext.ComposeEnvironments
-            .FirstOrDefaultAsync(e => e.ProjectId == projectId && e.Key == key);
+        return await _db.Queryable<ComposeEnvironment>()
+            .FirstAsync(e => e.ProjectId == projectId && e.Key == key);
     }
 
     public async Task SetEnvironmentsAsync(string projectId, IEnumerable<ComposeEnvironment> entities)
     {
-        var existing = await _dbContext.ComposeEnvironments
+        await _db.Deleteable<ComposeEnvironment>()
             .Where(e => e.ProjectId == projectId)
-            .ToListAsync();
+            .ExecuteCommandAsync();
 
-        _dbContext.ComposeEnvironments.RemoveRange(existing);
-        await _dbContext.ComposeEnvironments.AddRangeAsync(entities);
-        await _dbContext.SaveChangesAsync();
+        var entityList = entities.ToList();
+        if (entityList.Count > 0)
+        {
+            await _db.Insertable(entityList).ExecuteCommandAsync();
+        }
     }
 
     public async Task AddEnvironmentAsync(ComposeEnvironment entity)
     {
-        await _dbContext.ComposeEnvironments.AddAsync(entity);
-        await _dbContext.SaveChangesAsync();
+        await _db.Insertable(entity).ExecuteCommandAsync();
     }
 
     public async Task RemoveEnvironmentAsync(ComposeEnvironment entity)
     {
-        _dbContext.ComposeEnvironments.Remove(entity);
-        await _dbContext.SaveChangesAsync();
+        await _db.Deleteable(entity).ExecuteCommandAsync();
     }
 
     public async Task RemoveEnvironmentsByProjectIdAsync(string projectId)
     {
-        var entities = await _dbContext.ComposeEnvironments
+        await _db.Deleteable<ComposeEnvironment>()
             .Where(e => e.ProjectId == projectId)
-            .ToListAsync();
-
-        if (entities.Count > 0)
-        {
-            _dbContext.ComposeEnvironments.RemoveRange(entities);
-            await _dbContext.SaveChangesAsync();
-        }
+            .ExecuteCommandAsync();
     }
 
     // ============ 模板 ============
 
     public async Task<List<ComposeTemplate>> GetAllTemplatesAsync()
     {
-        return await _dbContext.ComposeTemplates
-            .AsNoTracking()
+        return await _db.Queryable<ComposeTemplate>()
             .OrderBy(t => t.Category)
-            .ThenBy(t => t.Name)
+            .OrderBy(t => t.Name)
             .ToListAsync();
     }
 
     public async Task<List<ComposeTemplate>> GetTemplatesByCategoryAsync(string category)
     {
-        return await _dbContext.ComposeTemplates
-            .AsNoTracking()
+        return await _db.Queryable<ComposeTemplate>()
             .Where(t => t.Category == category)
             .OrderBy(t => t.Name)
             .ToListAsync();
@@ -171,13 +159,12 @@ public class ComposeRepository : IComposeRepository
 
     public async Task<ComposeTemplate?> GetTemplateByIdAsync(string templateId)
     {
-        return await _dbContext.ComposeTemplates
-            .AsNoTracking()
-            .FirstOrDefaultAsync(t => t.Id == templateId);
+        return await _db.Queryable<ComposeTemplate>()
+            .FirstAsync(t => t.Id == templateId);
     }
 
     public async Task SaveChangesAsync()
     {
-        await _dbContext.SaveChangesAsync();
+        // SqlSugar 每次操作自动提交，无需显式 SaveChanges
     }
 }

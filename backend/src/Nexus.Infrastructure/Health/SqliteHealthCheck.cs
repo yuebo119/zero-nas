@@ -1,39 +1,37 @@
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
-using Nexus.Infrastructure.Data;
+using SqlSugar;
 
 namespace Nexus.Infrastructure.Health;
 
 /// <summary>
 /// SQLite 数据库健康检查
-/// 通过 AppDbContext 验证数据库连接是否可用
+/// 通过 SqlSugar 验证数据库连接是否可用
 /// </summary>
 public class SqliteHealthCheck : IHealthCheck
 {
-    private readonly AppDbContext _dbContext;
+    private readonly ISqlSugarClient _db;
     private readonly ILogger<SqliteHealthCheck> _logger;
 
-    public SqliteHealthCheck(AppDbContext dbContext, ILogger<SqliteHealthCheck> logger)
+    public SqliteHealthCheck(ISqlSugarClient db, ILogger<SqliteHealthCheck> logger)
     {
-        _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
+        _db = db ?? throw new ArgumentNullException(nameof(db));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
     /// <summary>
     /// 执行 SQLite 数据库健康检查
     /// </summary>
-    /// <param name="context">健康检查上下文</param>
-    /// <param name="cancellationToken">取消令牌，用于超时控制</param>
-    /// <returns>健康检查结果：连接成功返回 Healthy，失败返回 Unhealthy</returns>
     public async Task<HealthCheckResult> CheckHealthAsync(
         HealthCheckContext context,
         CancellationToken cancellationToken = default)
     {
         try
         {
-            var canConnect = await _dbContext.Database.CanConnectAsync(cancellationToken);
+            // 使用简单 SQL 查询验证连接
+            var result = await _db.Ado.GetScalarAsync("SELECT 1");
 
-            if (canConnect)
+            if (result != null)
             {
                 _logger.LogDebug("SQLite 数据库连接正常");
                 return HealthCheckResult.Healthy("SQLite 数据库连接正常");

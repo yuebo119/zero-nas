@@ -1,13 +1,17 @@
+using SqlSugar;
+
 namespace Nexus.Core.Entities;
 
 /// <summary>
 /// 用户实体
 /// </summary>
+[SugarTable("Users")]
 public class User
 {
     /// <summary>
     /// 用户唯一标识
     /// </summary>
+    [SugarColumn(IsPrimaryKey = true, Length = 36)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
@@ -96,31 +100,37 @@ public class User
     /// <summary>
     /// 用户拥有的文件集合
     /// </summary>
+    [SugarColumn(IsIgnore = true)]
     public ICollection<FileItem> Files { get; set; } = new List<FileItem>();
 
     /// <summary>
     /// 用户的审计日志集合
     /// </summary>
+    [SugarColumn(IsIgnore = true)]
     public ICollection<AuditLog> AuditLogs { get; set; } = new List<AuditLog>();
 
     /// <summary>
     /// 用户的配额信息
     /// </summary>
+    [SugarColumn(IsIgnore = true)]
     public UserQuota? Quota { get; set; }
 
     /// <summary>
     /// 用户被授予的文件夹权限集合
     /// </summary>
+    [SugarColumn(IsIgnore = true)]
     public ICollection<FolderPermission> FolderPermissions { get; set; } = new List<FolderPermission>();
 
     /// <summary>
     /// 用户授予他人的文件夹权限集合
     /// </summary>
+    [SugarColumn(IsIgnore = true)]
     public ICollection<FolderPermission> GrantedPermissions { get; set; } = new List<FolderPermission>();
 
     /// <summary>
     /// 用户的存储使用历史记录
     /// </summary>
+    [SugarColumn(IsIgnore = true)]
     public ICollection<StorageUsageHistory> StorageUsageHistories { get; set; } = new List<StorageUsageHistory>();
 
     #endregion
@@ -128,11 +138,13 @@ public class User
     /// <summary>
     /// 检查账号是否被锁定
     /// </summary>
+    [SugarColumn(IsIgnore = true)]
     public bool IsLockedOut => LockoutEnd.HasValue && LockoutEnd.Value > DateTime.UtcNow;
 
     /// <summary>
     /// 获取锁定剩余时间（分钟）
     /// </summary>
+    [SugarColumn(IsIgnore = true)]
     public int? LockoutRemainingMinutes => IsLockedOut 
         ? (int)Math.Ceiling((LockoutEnd!.Value - DateTime.UtcNow).TotalMinutes) 
         : null;

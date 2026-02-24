@@ -5,7 +5,7 @@ using Hangfire.Storage.SQLite;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.EntityFrameworkCore;
+using SqlSugar;
 using Microsoft.IdentityModel.Tokens;
 using Nexus.API.Endpoints;
 using Nexus.API.Hubs;
@@ -284,29 +284,34 @@ try
     builder.Services.AddNexusOpenTelemetry(builder.Configuration);
 
     // ========================================
-    // SQLite + EF Core 10 配置
+    // SQLite + SqlSugar 配置
     // ========================================
     var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") 
-        ?? "Data Source=nexus.db";
+        ?? "Data Source=nexus_dev.db";
     
-    builder.Services.AddDbContextPool<AppDbContext>(options =>
+    builder.Services.AddSingleton<ISqlSugarClient>(sp =>
     {
-        options.UseSqlite(connectionString, sqliteOptions =>
+        var sqlSugar = new SqlSugarScope(new ConnectionConfig
         {
-            // SQLite 性能优化：降低命令超时，快速失败
-            sqliteOptions.CommandTimeout(10);
+            DbType = DbType.Sqlite,
+            ConnectionString = connectionString,
+            IsAutoCloseConnection = true,
+            InitKeyType = InitKeyType.Attribute,
+        },
+        db =>
+        {
+            // 开发环境启用 SQL 日志
+            if (builder.Environment.IsDevelopment())
+            {
+                db.Aop.OnLogExecuting = (sql, pars) =>
+                {
+                    if (sql.Length > 200) return; // 跳过过长 SQL 避免刷屏
+                    Console.WriteLine($"[SqlSugar] {sql}");
+                };
+            }
         });
-        
-        // 开发环境启用敏感数据日志
-        if (builder.Environment.IsDevelopment())
-        {
-            options.EnableSensitiveDataLogging();
-            options.EnableDetailedErrors();
-        }
+        return sqlSugar;
     });
-    
-    // 注册 DbContext 基类，供 DownloadService 等服务使用
-    builder.Services.AddScoped<DbContext>(sp => sp.GetRequiredService<AppDbContext>());
 
     // ========================================
     // JWT 认证配置

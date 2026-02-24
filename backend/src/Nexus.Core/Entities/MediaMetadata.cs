@@ -1,13 +1,17 @@
+using SqlSugar;
+
 namespace Nexus.Core.Entities;
 
 /// <summary>
 /// 媒体元数据实体
 /// </summary>
+[SugarTable("MediaMetadata")]
 public class MediaMetadata
 {
     /// <summary>
     /// 元数据唯一标识
     /// </summary>
+    [SugarColumn(IsPrimaryKey = true, Length = 36)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
@@ -66,6 +70,7 @@ public class MediaMetadata
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     // 导航属性
+    [SugarColumn(IsIgnore = true)]
     public FileItem File { get; set; } = null!;
 }
 

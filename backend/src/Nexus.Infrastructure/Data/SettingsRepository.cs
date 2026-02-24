@@ -1,7 +1,7 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
+using SqlSugar;
 
 namespace Nexus.Infrastructure.Data;
 
@@ -11,12 +11,12 @@ namespace Nexus.Infrastructure.Data;
 /// </summary>
 public class SettingsRepository : ISettingsRepository
 {
-    private readonly AppDbContext _context;
+    private readonly ISqlSugarClient _db;
     private readonly ILogger<SettingsRepository> _logger;
 
-    public SettingsRepository(AppDbContext context, ILogger<SettingsRepository> logger)
+    public SettingsRepository(ISqlSugarClient db, ILogger<SettingsRepository> logger)
     {
-        _context = context;
+        _db = db;
         _logger = logger;
     }
 
@@ -27,10 +27,9 @@ public class SettingsRepository : ISettingsRepository
     /// </summary>
     public async Task<IEnumerable<SystemSetting>> GetAllSettingsAsync()
     {
-        return await _context.SystemSettings
-            .AsNoTracking()
+        return await _db.Queryable<SystemSetting>()
             .OrderBy(s => s.Category)
-            .ThenBy(s => s.Key)
+            .OrderBy(s => s.Key)
             .ToListAsync();
     }
 
@@ -39,8 +38,7 @@ public class SettingsRepository : ISettingsRepository
     /// </summary>
     public async Task<IEnumerable<SystemSetting>> GetSettingsByCategoryAsync(string category)
     {
-        return await _context.SystemSettings
-            .AsNoTracking()
+        return await _db.Queryable<SystemSetting>()
             .Where(s => s.Category == category)
             .OrderBy(s => s.Key)
             .ToListAsync();
@@ -51,9 +49,8 @@ public class SettingsRepository : ISettingsRepository
     /// </summary>
     public async Task<SystemSetting?> GetSettingByKeyAsync(string key)
     {
-        return await _context.SystemSettings
-            .AsNoTracking()
-            .FirstOrDefaultAsync(s => s.Key == key);
+        return await _db.Queryable<SystemSetting>()
+            .FirstAsync(s => s.Key == key);
     }
 
     /// <summary>
@@ -62,8 +59,7 @@ public class SettingsRepository : ISettingsRepository
     public async Task<Dictionary<string, SystemSetting>> GetSettingsByKeysAsync(IEnumerable<string> keys)
     {
         var keyList = keys.ToList();
-        var settings = await _context.SystemSettings
-            .AsNoTracking()
+        var settings = await _db.Queryable<SystemSetting>()
             .Where(s => keyList.Contains(s.Key))
             .ToListAsync();
 
@@ -75,12 +71,11 @@ public class SettingsRepository : ISettingsRepository
     /// </summary>
     public async Task<SystemSetting> UpsertSettingAsync(SystemSetting setting)
     {
-        var existing = await _context.SystemSettings
-            .FirstOrDefaultAsync(s => s.Key == setting.Key);
+        var existing = await _db.Queryable<SystemSetting>()
+            .FirstAsync(s => s.Key == setting.Key);
 
         if (existing != null)
         {
-            // 更新现有设置
             existing.Value = setting.Value;
             existing.ValueType = setting.ValueType;
             existing.Description = setting.Description;
@@ -88,20 +83,17 @@ public class SettingsRepository : ISettingsRepository
             existing.IsSensitive = setting.IsSensitive;
             existing.UpdatedAt = DateTime.UtcNow;
 
-            _context.SystemSettings.Update(existing);
-            await _context.SaveChangesAsync();
+            await _db.Updateable(existing).ExecuteCommandAsync();
 
             _logger.LogDebug("更新系统设置: {Key}", setting.Key);
             return existing;
         }
         else
         {
-            // 创建新设置
             setting.CreatedAt = DateTime.UtcNow;
             setting.UpdatedAt = DateTime.UtcNow;
 
-            _context.SystemSettings.Add(setting);
-            await _context.SaveChangesAsync();
+            await _db.Insertable(setting).ExecuteCommandAsync();
 
             _logger.LogDebug("创建系统设置: {Key}", setting.Key);
             return setting;
@@ -116,32 +108,41 @@ public class SettingsRepository : ISettingsRepository
         var settingsList = settings.ToList();
         var keys = settingsList.Select(s => s.Key).ToList();
 
-        var existingSettings = await _context.SystemSettings
+        var existingSettings = await _db.Queryable<SystemSetting>()
             .Where(s => keys.Contains(s.Key))
-            .ToDictionaryAsync(s => s.Key, s => s);
+            .ToListAsync();
+
+        var existingDict = existingSettings.ToDictionary(s => s.Key, s => s);
+
+        var toInsert = new List<SystemSetting>();
+        var toUpdate = new List<SystemSetting>();
 
         foreach (var setting in settingsList)
         {
-            if (existingSettings.TryGetValue(setting.Key, out var existing))
+            if (existingDict.TryGetValue(setting.Key, out var existing))
             {
-                // 更新现有设置
                 existing.Value = setting.Value;
                 existing.ValueType = setting.ValueType;
                 existing.Description = setting.Description;
                 existing.Category = setting.Category;
                 existing.IsSensitive = setting.IsSensitive;
                 existing.UpdatedAt = DateTime.UtcNow;
+                toUpdate.Add(existing);
             }
             else
             {
-                // 创建新设置
                 setting.CreatedAt = DateTime.UtcNow;
                 setting.UpdatedAt = DateTime.UtcNow;
-                _context.SystemSettings.Add(setting);
+                toInsert.Add(setting);
             }
         }
 
-        await _context.SaveChangesAsync();
+        if (toUpdate.Count > 0)
+            await _db.Updateable(toUpdate).ExecuteCommandAsync();
+
+        if (toInsert.Count > 0)
+            await _db.Insertable(toInsert).ExecuteCommandAsync();
+
         _logger.LogDebug("批量更新系统设置: {Count} 项", settingsList.Count);
     }
 
@@ -150,15 +151,11 @@ public class SettingsRepository : ISettingsRepository
     /// </summary>
     public async Task DeleteSettingAsync(string key)
     {
-        var setting = await _context.SystemSettings
-            .FirstOrDefaultAsync(s => s.Key == key);
+        await _db.Deleteable<SystemSetting>()
+            .Where(s => s.Key == key)
+            .ExecuteCommandAsync();
 
-        if (setting != null)
-        {
-            _context.SystemSettings.Remove(setting);
-            await _context.SaveChangesAsync();
-            _logger.LogDebug("删除系统设置: {Key}", key);
-        }
+        _logger.LogDebug("删除系统设置: {Key}", key);
     }
 
     #endregion
@@ -170,9 +167,8 @@ public class SettingsRepository : ISettingsRepository
     /// </summary>
     public async Task<UserPreference?> GetUserPreferenceAsync(string userId)
     {
-        return await _context.UserPreferences
-            .AsNoTracking()
-            .FirstOrDefaultAsync(p => p.UserId == userId);
+        return await _db.Queryable<UserPreference>()
+            .FirstAsync(p => p.UserId == userId);
     }
 
     /// <summary>
@@ -183,8 +179,7 @@ public class SettingsRepository : ISettingsRepository
         preference.CreatedAt = DateTime.UtcNow;
         preference.UpdatedAt = DateTime.UtcNow;
 
-        _context.UserPreferences.Add(preference);
-        await _context.SaveChangesAsync();
+        await _db.Insertable(preference).ExecuteCommandAsync();
 
         _logger.LogDebug("创建用户偏好设置: UserId={UserId}", preference.UserId);
         return preference;
@@ -197,8 +192,7 @@ public class SettingsRepository : ISettingsRepository
     {
         preference.UpdatedAt = DateTime.UtcNow;
 
-        _context.UserPreferences.Update(preference);
-        await _context.SaveChangesAsync();
+        await _db.Updateable(preference).ExecuteCommandAsync();
 
         _logger.LogDebug("更新用户偏好设置: UserId={UserId}", preference.UserId);
         return preference;
@@ -209,15 +203,11 @@ public class SettingsRepository : ISettingsRepository
     /// </summary>
     public async Task DeleteUserPreferenceAsync(string userId)
     {
-        var preference = await _context.UserPreferences
-            .FirstOrDefaultAsync(p => p.UserId == userId);
+        await _db.Deleteable<UserPreference>()
+            .Where(p => p.UserId == userId)
+            .ExecuteCommandAsync();
 
-        if (preference != null)
-        {
-            _context.UserPreferences.Remove(preference);
-            await _context.SaveChangesAsync();
-            _logger.LogDebug("删除用户偏好设置: UserId={UserId}", userId);
-        }
+        _logger.LogDebug("删除用户偏好设置: UserId={UserId}", userId);
     }
 
     #endregion

@@ -1,6 +1,6 @@
-using Microsoft.EntityFrameworkCore;
 using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
+using SqlSugar;
 
 namespace Nexus.Infrastructure.Data;
 
@@ -9,11 +9,11 @@ namespace Nexus.Infrastructure.Data;
 /// </summary>
 public class ShareRepository : IShareRepository
 {
-    private readonly AppDbContext _context;
+    private readonly ISqlSugarClient _db;
 
-    public ShareRepository(AppDbContext context)
+    public ShareRepository(ISqlSugarClient db)
     {
-        _context = context;
+        _db = db;
     }
 
     /// <summary>
@@ -21,9 +21,8 @@ public class ShareRepository : IShareRepository
     /// </summary>
     public async Task<ShareLink?> GetByIdAsync(string id)
     {
-        return await _context.ShareLinks
-            .AsNoTracking()
-            .FirstOrDefaultAsync(s => s.Id == id);
+        return await _db.Queryable<ShareLink>()
+            .FirstAsync(s => s.Id == id);
     }
 
     /// <summary>
@@ -31,49 +30,39 @@ public class ShareRepository : IShareRepository
     /// </summary>
     public async Task<ShareLink?> GetByTokenAsync(string token)
     {
-        return await _context.ShareLinks
-            .AsNoTracking()
-            .FirstOrDefaultAsync(s => s.Token == token);
+        return await _db.Queryable<ShareLink>()
+            .FirstAsync(s => s.Token == token);
     }
 
     /// <summary>
     /// 根据 Token 获取分享链接（包含文件信息）
-    /// 注意：由于批量分享支持，File 导航属性已被忽略，此方法仅返回 ShareLink
     /// </summary>
     public async Task<ShareLink?> GetByTokenWithFileAsync(string token)
     {
-        return await _context.ShareLinks
-            .AsNoTracking()
-            .FirstOrDefaultAsync(s => s.Token == token);
+        return await _db.Queryable<ShareLink>()
+            .FirstAsync(s => s.Token == token);
     }
 
     /// <summary>
     /// 获取用户的分享列表
-    /// 注意：由于批量分享支持，不再使用 File 导航属性，改为在 Service 层处理
     /// </summary>
     public async Task<(IEnumerable<ShareLink> Items, int Total)> GetUserSharesAsync(
         string userId, int page, int pageSize)
     {
-        // 获取用户拥有的所有文件 ID（HashSet 加速查找）
-        var userFileIds = (await _context.FileItems
-            .AsNoTracking()
+        // 获取用户拥有的所有文件 ID
+        var userFileIds = (await _db.Queryable<FileItem>()
             .Where(f => f.OwnerId == userId && !f.IsDeleted)
             .Select(f => f.Id)
             .ToListAsync())
             .ToHashSet();
 
-        // 数据库端先按用户单文件分享精确匹配过滤（覆盖大部分场景）
-        // 对于逗号分隔的批量分享，使用 LIKE 匹配用户任一文件 ID 开头
-        // 注意：SQLite 不支持数组操作，只能用字符串匹配
-        var candidateShares = await _context.ShareLinks
-            .AsNoTracking()
-            .Where(s => userFileIds.Contains(s.FileId) || 
-                        _context.FileItems.Any(f => f.OwnerId == userId && !f.IsDeleted && s.FileId.StartsWith(f.Id)))
+        // 获取所有分享链接，在内存中过滤
+        var allShares = await _db.Queryable<ShareLink>()
             .OrderByDescending(s => s.CreatedAt)
             .ToListAsync();
 
-        // 内存端精确验证（处理误匹配，如 ID 前缀重叠）
-        var userShares = candidateShares.Where(s =>
+        // 内存端精确验证
+        var userShares = allShares.Where(s =>
         {
             var firstFileId = s.FileId.Split(',', StringSplitOptions.RemoveEmptyEntries)
                 .FirstOrDefault()?.Trim();
@@ -95,8 +84,7 @@ public class ShareRepository : IShareRepository
     /// </summary>
     public async Task<IEnumerable<ShareLink>> GetByFileIdAsync(string fileId)
     {
-        return await _context.ShareLinks
-            .AsNoTracking()
+        return await _db.Queryable<ShareLink>()
             .Where(s => s.FileId == fileId)
             .OrderByDescending(s => s.CreatedAt)
             .ToListAsync();
@@ -107,8 +95,7 @@ public class ShareRepository : IShareRepository
     /// </summary>
     public async Task<ShareLink> CreateAsync(ShareLink shareLink)
     {
-        _context.ShareLinks.Add(shareLink);
-        await _context.SaveChangesAsync();
+        await _db.Insertable(shareLink).ExecuteCommandAsync();
         return shareLink;
     }
 
@@ -117,8 +104,7 @@ public class ShareRepository : IShareRepository
     /// </summary>
     public async Task UpdateAsync(ShareLink shareLink)
     {
-        _context.ShareLinks.Update(shareLink);
-        await _context.SaveChangesAsync();
+        await _db.Updateable(shareLink).ExecuteCommandAsync();
     }
 
     /// <summary>
@@ -126,12 +112,7 @@ public class ShareRepository : IShareRepository
     /// </summary>
     public async Task DeleteAsync(string id)
     {
-        var shareLink = await _context.ShareLinks.FindAsync(id);
-        if (shareLink != null)
-        {
-            _context.ShareLinks.Remove(shareLink);
-            await _context.SaveChangesAsync();
-        }
+        await _db.Deleteable<ShareLink>().In(id).ExecuteCommandAsync();
     }
 
     /// <summary>
@@ -139,11 +120,8 @@ public class ShareRepository : IShareRepository
     /// </summary>
     public async Task IncrementAccessCountAsync(string id)
     {
-        var shareLink = await _context.ShareLinks.FindAsync(id);
-        if (shareLink != null)
-        {
-            shareLink.AccessCount++;
-            await _context.SaveChangesAsync();
-        }
+        await _db.Ado.ExecuteCommandAsync(
+            "UPDATE ShareLinks SET AccessCount = AccessCount + 1 WHERE Id = @id",
+            new SugarParameter("@id", id));
     }
 }

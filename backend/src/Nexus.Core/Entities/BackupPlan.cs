@@ -1,10 +1,14 @@
+using SqlSugar;
+
 namespace Nexus.Core.Entities;
 
 /// <summary>
 /// 备份计划实体
 /// </summary>
+[SugarTable("BackupPlans")]
 public class BackupPlan
 {
+    [SugarColumn(IsPrimaryKey = true, Length = 36)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
     public string Name { get; set; } = string.Empty;
     public string SourcePath { get; set; } = string.Empty;
@@ -23,14 +27,17 @@ public class BackupPlan
     public string CreatedBy { get; set; } = string.Empty;
     
     // 导航属性
+    [SugarColumn(IsIgnore = true)]
     public ICollection<BackupHistory> Histories { get; set; } = new List<BackupHistory>();
 }
 
 /// <summary>
 /// 备份历史记录实体
 /// </summary>
+[SugarTable("BackupHistories")]
 public class BackupHistory
 {
+    [SugarColumn(IsPrimaryKey = true, Length = 36)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
     public string PlanId { get; set; } = string.Empty;
     public string Type { get; set; } = "Full";
@@ -44,5 +51,6 @@ public class BackupHistory
     public int VersionNumber { get; set; }
     
     // 导航属性
+    [SugarColumn(IsIgnore = true)]
     public BackupPlan? Plan { get; set; }
 }

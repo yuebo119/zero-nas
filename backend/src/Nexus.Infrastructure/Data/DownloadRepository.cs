@@ -1,7 +1,7 @@
-using Microsoft.EntityFrameworkCore;
 using Nexus.Core.DTOs;
 using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
+using SqlSugar;
 
 namespace Nexus.Infrastructure.Data;
 
@@ -10,25 +10,23 @@ namespace Nexus.Infrastructure.Data;
 /// </summary>
 public class DownloadRepository : IDownloadRepository
 {
-    private readonly AppDbContext _dbContext;
+    private readonly ISqlSugarClient _db;
 
-    public DownloadRepository(AppDbContext dbContext)
+    public DownloadRepository(ISqlSugarClient db)
     {
-        _dbContext = dbContext;
+        _db = db;
     }
 
     public async Task<List<DownloadTask>> GetByOwnerAsync(string userId)
     {
-        return await _dbContext.Set<DownloadTask>()
-            .AsNoTracking()
+        return await _db.Queryable<DownloadTask>()
             .Where(t => t.OwnerId == userId)
             .ToListAsync();
     }
 
     public async Task<List<DownloadTask>> GetByOwnerAsync(string userId, DownloadStatus? status)
     {
-        var query = _dbContext.Set<DownloadTask>()
-            .AsNoTracking()
+        var query = _db.Queryable<DownloadTask>()
             .Where(t => t.OwnerId == userId);
 
         if (status.HasValue)
@@ -43,30 +41,28 @@ public class DownloadRepository : IDownloadRepository
 
     public async Task<DownloadTask?> GetByIdAndOwnerAsync(string taskId, string userId)
     {
-        return await _dbContext.Set<DownloadTask>()
-            .FirstOrDefaultAsync(t => t.Id == taskId && t.OwnerId == userId);
+        return await _db.Queryable<DownloadTask>()
+            .FirstAsync(t => t.Id == taskId && t.OwnerId == userId);
     }
 
     public async Task<DownloadTask?> GetByIdAsync(string taskId)
     {
-        return await _dbContext.Set<DownloadTask>().FindAsync(taskId);
+        return await _db.Queryable<DownloadTask>()
+            .InSingleAsync(taskId);
     }
 
     public async Task AddAsync(DownloadTask task)
     {
-        _dbContext.Set<DownloadTask>().Add(task);
-        await _dbContext.SaveChangesAsync();
+        await _db.Insertable(task).ExecuteCommandAsync();
     }
 
     public async Task UpdateAsync(DownloadTask task)
     {
-        _dbContext.Set<DownloadTask>().Update(task);
-        await _dbContext.SaveChangesAsync();
+        await _db.Updateable(task).ExecuteCommandAsync();
     }
 
     public async Task DeleteAsync(DownloadTask task)
     {
-        _dbContext.Set<DownloadTask>().Remove(task);
-        await _dbContext.SaveChangesAsync();
+        await _db.Deleteable(task).ExecuteCommandAsync();
     }
 }

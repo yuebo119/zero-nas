@@ -1,13 +1,17 @@
+using SqlSugar;
+
 namespace Nexus.Core.Entities;
 
 /// <summary>
 /// 搜索历史记录实体
 /// </summary>
+[SugarTable("SearchHistories")]
 public class SearchHistory
 {
     /// <summary>
     /// 记录 ID
     /// </summary>
+    [SugarColumn(IsPrimaryKey = true, Length = 36)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
     
     /// <summary>
@@ -33,5 +37,6 @@ public class SearchHistory
     /// <summary>
     /// 导航属性 - 用户
     /// </summary>
+    [SugarColumn(IsIgnore = true)]
     public User User { get; set; } = null!;
 }

@@ -6,6 +6,7 @@ using Nexus.Core.Services;
 using Nexus.Infrastructure.AI;
 using Nexus.Infrastructure.Data;
 using Nexus.Infrastructure.Storage;
+using SqlSugar;
 
 namespace Nexus.API.Extensions;
 
@@ -41,10 +42,14 @@ public static class CoreServiceExtensions
             var fileRepository = sp.GetRequiredService<IFileRepository>();
             var userRepository = sp.GetRequiredService<IUserRepository>();
             var logger = sp.GetRequiredService<ILogger<SystemService>>();
-            var dbContext = sp.GetRequiredService<AppDbContext>();
+            var db = sp.GetRequiredService<ISqlSugarClient>();
             var modelManager = sp.GetRequiredService<OnnxModelManager>();
 
-            Func<Task<bool>> checkDatabaseConnection = async () => await dbContext.Database.CanConnectAsync();
+            Func<Task<bool>> checkDatabaseConnection = async () =>
+            {
+                try { var r = await db.Ado.GetScalarAsync("SELECT 1"); return r != null; }
+                catch { return false; }
+            };
             Func<bool> checkAiServiceStatus = () => modelManager.IsInitialized;
 
             return new SystemService(fileRepository, userRepository, logger, checkDatabaseConnection, checkAiServiceStatus);

@@ -22,13 +22,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- EF Core 10 + SQLite -->
-    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.2" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.2" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.2">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-    </PackageReference>
+    <!-- SqlSugarCore ORM + SQLite -->
+    <PackageReference Include="SqlSugarCore" Version="5.1.4.211" />
     
     <!-- Dapper 高性能查询 -->
     <PackageReference Include="Dapper" Version="2.1.66" />

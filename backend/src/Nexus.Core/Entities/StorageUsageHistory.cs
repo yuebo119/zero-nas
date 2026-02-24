@@ -1,14 +1,18 @@
+using SqlSugar;
+
 namespace Nexus.Core.Entities;
 
 /// <summary>
 /// 存储使用历史记录实体
 /// 用于记录用户存储使用量的历史数据，支持趋势统计
 /// </summary>
+[SugarTable("StorageUsageHistories")]
 public class StorageUsageHistory
 {
     /// <summary>
     /// 记录唯一标识
     /// </summary>
+    [SugarColumn(IsPrimaryKey = true, Length = 36)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
@@ -31,6 +35,7 @@ public class StorageUsageHistory
     /// <summary>
     /// 关联的用户
     /// </summary>
+    [SugarColumn(IsIgnore = true)]
     public User User { get; set; } = null!;
 
     #endregion

@@ -87,9 +87,6 @@ public static class OpenTelemetryExtensions
                         !httpContext.Request.Path.StartsWithSegments("/metrics");
                 });
 
-                // EF Core 数据库查询追踪（自动捕获 SQL 语句）
-                tracing.AddEntityFrameworkCoreInstrumentation();
-
                 // HTTP 出站请求追踪（HttpClient 调用）
                 tracing.AddHttpClientInstrumentation();
 

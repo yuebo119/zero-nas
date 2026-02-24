@@ -1,13 +1,17 @@
+using SqlSugar;
+
 namespace Nexus.Core.Entities;
 
 /// <summary>
 /// 分享链接实体
 /// </summary>
+[SugarTable("ShareLinks")]
 public class ShareLink
 {
     /// <summary>
     /// 分享链接唯一标识
     /// </summary>
+    [SugarColumn(IsPrimaryKey = true, Length = 36)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
@@ -51,5 +55,6 @@ public class ShareLink
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     // 导航属性（单文件分享时有效）
+    [SugarColumn(IsIgnore = true)]
     public FileItem? File { get; set; }
 }

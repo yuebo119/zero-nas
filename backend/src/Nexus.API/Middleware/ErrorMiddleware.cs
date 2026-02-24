@@ -184,8 +184,8 @@ public class ErrorMiddleware
                 null
             ),
 
-            // 数据库相关异常
-            Microsoft.EntityFrameworkCore.DbUpdateException => (
+            // 数据库相关异常（SqlSugar 数据库操作异常）
+            _ when exception.GetType().Name.Contains("Sql") || exception.GetType().Name.Contains("Db") => (
                 (int)HttpStatusCode.Conflict,
                 "DATABASE_ERROR",
                 GetLocalizedMessage("DATABASE_ERROR", "数据库操作失败"),

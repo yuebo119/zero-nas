@@ -1,14 +1,18 @@
+using SqlSugar;
+
 namespace Nexus.Core.Entities;
 
 /// <summary>
 /// 用户配额实体
 /// 存储用户的存储配额和使用情况
 /// </summary>
+[SugarTable("UserQuotas")]
 public class UserQuota
 {
     /// <summary>
     /// 配额记录唯一标识
     /// </summary>
+    [SugarColumn(IsPrimaryKey = true, Length = 36)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
@@ -65,6 +69,7 @@ public class UserQuota
     /// <summary>
     /// 关联的用户
     /// </summary>
+    [SugarColumn(IsIgnore = true)]
     public User User { get; set; } = null!;
 
     #endregion
@@ -75,6 +80,7 @@ public class UserQuota
     /// 可用存储空间（字节）
     /// 如果是无限存储或配额为 -1，返回 long.MaxValue
     /// </summary>
+    [SugarColumn(IsIgnore = true)]
     public long StorageAvailable => UnlimitedStorage || StorageLimit < 0
         ? long.MaxValue
         : Math.Max(0, StorageLimit - StorageUsed);
@@ -83,6 +89,7 @@ public class UserQuota
     /// 存储使用百分比
     /// 如果是无限存储或配额 <= 0，返回 0
     /// </summary>
+    [SugarColumn(IsIgnore = true)]
     public double UsagePercent => UnlimitedStorage || StorageLimit <= 0
         ? 0
         : (double)StorageUsed / StorageLimit * 100;
@@ -90,11 +97,13 @@ public class UserQuota
     /// <summary>
     /// 是否接近配额限制（使用量 >= 80%）
     /// </summary>
+    [SugarColumn(IsIgnore = true)]
     public bool IsNearLimit => !UnlimitedStorage && StorageLimit > 0 && UsagePercent >= 80;
 
     /// <summary>
     /// 是否达到配额限制（使用量 >= 95%）
     /// </summary>
+    [SugarColumn(IsIgnore = true)]
     public bool IsAtLimit => !UnlimitedStorage && StorageLimit > 0 && UsagePercent >= 95;
 
     #endregion

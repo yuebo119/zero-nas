@@ -1,6 +1,6 @@
-using Microsoft.EntityFrameworkCore;
 using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
+using SqlSugar;
 
 namespace Nexus.Infrastructure.Data;
 
@@ -9,11 +9,11 @@ namespace Nexus.Infrastructure.Data;
 /// </summary>
 public partial class MediaRepository : IMediaRepository
 {
-    private readonly AppDbContext _context;
+    private readonly ISqlSugarClient _db;
 
-    public MediaRepository(AppDbContext context)
+    public MediaRepository(ISqlSugarClient db)
     {
-        _context = context;
+        _db = db;
     }
 
     /// <summary>
@@ -21,10 +21,16 @@ public partial class MediaRepository : IMediaRepository
     /// </summary>
     public async Task<MediaMetadata?> GetByFileIdAsync(string fileId)
     {
-        return await _context.MediaMetadata
-            .AsNoTracking()
-            .Include(m => m.File)
-            .FirstOrDefaultAsync(m => m.FileId == fileId);
+        var metadata = await _db.Queryable<MediaMetadata>()
+            .FirstAsync(m => m.FileId == fileId);
+
+        if (metadata != null)
+        {
+            metadata.File = await _db.Queryable<FileItem>()
+                .FirstAsync(f => f.Id == metadata.FileId);
+        }
+
+        return metadata;
     }
 
     /// <summary>
@@ -39,27 +45,26 @@ public partial class MediaRepository : IMediaRepository
         int page,
         int pageSize)
     {
-        var query = _context.MediaMetadata
-            .AsNoTracking()
-            .Include(m => m.File)
-            .Where(m => m.Type == MediaType.Photo)
-            .Where(m => m.File.OwnerId == ownerId)
-            .Where(m => !m.File.IsDeleted);
+        // 先获取用户的照片文件 ID
+        var photoFileIds = await _db.Queryable<FileItem>()
+            .Where(f => f.OwnerId == ownerId && !f.IsDeleted)
+            .Select(f => f.Id)
+            .ToListAsync();
 
-        // 日期范围筛选
+        var query = _db.Queryable<MediaMetadata>()
+            .Where(m => m.Type == MediaType.Photo)
+            .Where(m => photoFileIds.Contains(m.FileId));
+
         if (startDate.HasValue)
         {
-            query = query.Where(m => m.TakenAt >= startDate.Value || 
-                (m.TakenAt == null && m.File.CreatedAt >= startDate.Value));
+            query = query.Where(m => m.TakenAt >= startDate.Value || m.CreatedAt >= startDate.Value);
         }
 
         if (endDate.HasValue)
         {
-            query = query.Where(m => m.TakenAt <= endDate.Value || 
-                (m.TakenAt == null && m.File.CreatedAt <= endDate.Value));
+            query = query.Where(m => m.TakenAt <= endDate.Value || m.CreatedAt <= endDate.Value);
         }
 
-        // 人物筛选（通过 Faces JSON 字段）
         if (!string.IsNullOrEmpty(personId))
         {
             query = query.Where(m => m.Faces != null && m.Faces.Contains(personId));
@@ -68,14 +73,16 @@ public partial class MediaRepository : IMediaRepository
         var total = await query.CountAsync();
 
         var items = await query
-            .OrderByDescending(m => m.TakenAt ?? m.File.CreatedAt)
+            .OrderByDescending(m => m.TakenAt ?? m.CreatedAt)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync();
 
+        // 加载 File 导航属性
+        await LoadFilesForMetadata(items);
+
         return (items, total);
     }
-
 
     /// <summary>
     /// 获取视频列表（分页）
@@ -85,20 +92,24 @@ public partial class MediaRepository : IMediaRepository
         int page,
         int pageSize)
     {
-        var query = _context.MediaMetadata
-            .AsNoTracking()
-            .Include(m => m.File)
+        var videoFileIds = await _db.Queryable<FileItem>()
+            .Where(f => f.OwnerId == ownerId && !f.IsDeleted)
+            .Select(f => f.Id)
+            .ToListAsync();
+
+        var query = _db.Queryable<MediaMetadata>()
             .Where(m => m.Type == MediaType.Video)
-            .Where(m => m.File.OwnerId == ownerId)
-            .Where(m => !m.File.IsDeleted);
+            .Where(m => videoFileIds.Contains(m.FileId));
 
         var total = await query.CountAsync();
 
         var items = await query
-            .OrderByDescending(m => m.File.CreatedAt)
+            .OrderByDescending(m => m.CreatedAt)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync();
+
+        await LoadFilesForMetadata(items);
 
         return (items, total);
     }
@@ -111,30 +122,31 @@ public partial class MediaRepository : IMediaRepository
         DateTime? startDate,
         DateTime? endDate)
     {
-        var query = _context.MediaMetadata
-            .AsNoTracking()
-            .Include(m => m.File)
+        var photoFileIds = await _db.Queryable<FileItem>()
+            .Where(f => f.OwnerId == ownerId && !f.IsDeleted)
+            .Select(f => f.Id)
+            .ToListAsync();
+
+        var query = _db.Queryable<MediaMetadata>()
             .Where(m => m.Type == MediaType.Photo)
-            .Where(m => m.File.OwnerId == ownerId)
-            .Where(m => !m.File.IsDeleted);
+            .Where(m => photoFileIds.Contains(m.FileId));
 
         if (startDate.HasValue)
         {
-            query = query.Where(m => m.TakenAt >= startDate.Value || 
-                (m.TakenAt == null && m.File.CreatedAt >= startDate.Value));
+            query = query.Where(m => m.TakenAt >= startDate.Value || m.CreatedAt >= startDate.Value);
         }
 
         if (endDate.HasValue)
         {
-            query = query.Where(m => m.TakenAt <= endDate.Value || 
-                (m.TakenAt == null && m.File.CreatedAt <= endDate.Value));
+            query = query.Where(m => m.TakenAt <= endDate.Value || m.CreatedAt <= endDate.Value);
         }
 
         var photos = await query
-            .OrderByDescending(m => m.TakenAt ?? m.File.CreatedAt)
+            .OrderByDescending(m => m.TakenAt ?? m.CreatedAt)
             .ToListAsync();
 
-        // 按日期分组
+        await LoadFilesForMetadata(photos);
+
         var grouped = photos
             .GroupBy(m => (m.TakenAt ?? m.File.CreatedAt).Date)
             .Select(g => (Date: g.Key, Photos: g.AsEnumerable()))
@@ -148,8 +160,7 @@ public partial class MediaRepository : IMediaRepository
     /// </summary>
     public async Task<MediaMetadata> CreateAsync(MediaMetadata metadata)
     {
-        _context.MediaMetadata.Add(metadata);
-        await _context.SaveChangesAsync();
+        await _db.Insertable(metadata).ExecuteCommandAsync();
         return metadata;
     }
 
@@ -158,8 +169,7 @@ public partial class MediaRepository : IMediaRepository
     /// </summary>
     public async Task UpdateAsync(MediaMetadata metadata)
     {
-        _context.MediaMetadata.Update(metadata);
-        await _context.SaveChangesAsync();
+        await _db.Updateable(metadata).ExecuteCommandAsync();
     }
 
     /// <summary>
@@ -167,12 +177,7 @@ public partial class MediaRepository : IMediaRepository
     /// </summary>
     public async Task DeleteAsync(string id)
     {
-        var metadata = await _context.MediaMetadata.FindAsync(id);
-        if (metadata != null)
-        {
-            _context.MediaMetadata.Remove(metadata);
-            await _context.SaveChangesAsync();
-        }
+        await _db.Deleteable<MediaMetadata>().In(id).ExecuteCommandAsync();
     }
 
     /// <summary>
@@ -180,14 +185,9 @@ public partial class MediaRepository : IMediaRepository
     /// </summary>
     public async Task DeleteByFileIdAsync(string fileId)
     {
-        var metadata = await _context.MediaMetadata
-            .FirstOrDefaultAsync(m => m.FileId == fileId);
-        
-        if (metadata != null)
-        {
-            _context.MediaMetadata.Remove(metadata);
-            await _context.SaveChangesAsync();
-        }
+        await _db.Deleteable<MediaMetadata>()
+            .Where(m => m.FileId == fileId)
+            .ExecuteCommandAsync();
     }
 
     /// <summary>
@@ -195,12 +195,13 @@ public partial class MediaRepository : IMediaRepository
     /// </summary>
     public async Task<IEnumerable<MediaMetadata>> GetUnprocessedAsync(int limit = 100)
     {
-        return await _context.MediaMetadata
-            .AsNoTracking()
-            .Include(m => m.File)
+        var items = await _db.Queryable<MediaMetadata>()
             .Where(m => !m.IsProcessed)
             .Take(limit)
             .ToListAsync();
+
+        await LoadFilesForMetadata(items);
+        return items;
     }
 
     /// <summary>
@@ -208,68 +209,116 @@ public partial class MediaRepository : IMediaRepository
     /// </summary>
     public async Task MarkAsProcessedAsync(string id)
     {
-        var metadata = await _context.MediaMetadata.FindAsync(id);
-        if (metadata != null)
-        {
-            metadata.IsProcessed = true;
-            await _context.SaveChangesAsync();
-        }
+        await _db.Updateable<MediaMetadata>()
+            .SetColumns(m => m.IsProcessed == true)
+            .Where(m => m.Id == id)
+            .ExecuteCommandAsync();
     }
 
     // ============ 相册 ============
 
     public async Task<List<Album>> GetAlbumsByOwnerAsync(string ownerId)
     {
-        return await _context.Albums
-            .AsNoTracking()
-            .Include(a => a.Photos)
+        var albums = await _db.Queryable<Album>()
             .Where(a => a.OwnerId == ownerId)
             .OrderByDescending(a => a.UpdatedAt)
             .ToListAsync();
+
+        // 加载 Photos 导航属性
+        if (albums.Count > 0)
+        {
+            var albumIds = albums.Select(a => a.Id).ToList();
+            var allPhotos = await _db.Queryable<AlbumPhoto>()
+                .Where(ap => albumIds.Contains(ap.AlbumId))
+                .ToListAsync();
+
+            var photosByAlbum = allPhotos.GroupBy(ap => ap.AlbumId).ToDictionary(g => g.Key, g => g.ToList());
+            foreach (var album in albums)
+            {
+                if (photosByAlbum.TryGetValue(album.Id, out var photos))
+                    album.Photos = photos;
+            }
+        }
+
+        return albums;
     }
 
     public async Task<Album?> GetAlbumByIdAsync(string albumId)
     {
-        return await _context.Albums
-            .Include(a => a.Photos)
-            .FirstOrDefaultAsync(a => a.Id == albumId);
+        var album = await _db.Queryable<Album>().FirstAsync(a => a.Id == albumId);
+        if (album != null)
+        {
+            album.Photos = await _db.Queryable<AlbumPhoto>()
+                .Where(ap => ap.AlbumId == albumId)
+                .ToListAsync();
+        }
+        return album;
     }
 
     public async Task<Album> CreateAlbumAsync(Album album)
     {
-        _context.Albums.Add(album);
-        await _context.SaveChangesAsync();
+        await _db.Insertable(album).ExecuteCommandAsync();
         return album;
     }
 
     public async Task AddPhotosToAlbumAsync(string albumId, IEnumerable<AlbumPhoto> photos)
     {
-        _context.AlbumPhotos.AddRange(photos);
-        await _context.SaveChangesAsync();
+        var photoList = photos.ToList();
+        if (photoList.Count > 0)
+        {
+            await _db.Insertable(photoList).ExecuteCommandAsync();
+        }
     }
 
     public async Task<int> GetAlbumPhotoCountAsync(string albumId)
     {
-        return await _context.AlbumPhotos
-            .CountAsync(ap => ap.AlbumId == albumId);
+        return await _db.Queryable<AlbumPhoto>()
+            .Where(ap => ap.AlbumId == albumId)
+            .CountAsync();
     }
 
     // ============ 语义搜索 ============
 
     public async Task<List<MediaMetadata>> GetPhotosWithTagAsync(string ownerId, string keyword, int limit)
     {
-        return await _context.MediaMetadata
-            .AsNoTracking()
-            .Include(m => m.File)
+        var photoFileIds = await _db.Queryable<FileItem>()
+            .Where(f => f.OwnerId == ownerId && !f.IsDeleted)
+            .Select(f => f.Id)
+            .ToListAsync();
+
+        var items = await _db.Queryable<MediaMetadata>()
             .Where(m => m.Type == MediaType.Photo &&
-                        m.File.OwnerId == ownerId &&
-                        !m.File.IsDeleted &&
+                        photoFileIds.Contains(m.FileId) &&
                         m.Tags != null &&
                         m.Tags.Contains(keyword))
-            .OrderByDescending(m => m.TakenAt ?? m.File.CreatedAt)
+            .OrderByDescending(m => m.TakenAt ?? m.CreatedAt)
             .Take(limit)
             .ToListAsync();
+
+        await LoadFilesForMetadata(items);
+        return items;
     }
+
+    #region 辅助方法
+
+    private async Task LoadFilesForMetadata(List<MediaMetadata> items)
+    {
+        if (items.Count == 0) return;
+
+        var fileIds = items.Select(m => m.FileId).Distinct().ToList();
+        var files = await _db.Queryable<FileItem>()
+            .Where(f => fileIds.Contains(f.Id))
+            .ToListAsync();
+        var fileDict = files.ToDictionary(f => f.Id);
+
+        foreach (var item in items)
+        {
+            if (fileDict.TryGetValue(item.FileId, out var file))
+                item.File = file;
+        }
+    }
+
+    #endregion
 }
 
 
@@ -282,8 +331,7 @@ public partial class MediaRepository
     /// </summary>
     public async Task<List<MediaDirectory>> GetMediaDirectoriesAsync(string userId)
     {
-        return await _context.MediaDirectories
-            .AsNoTracking()
+        return await _db.Queryable<MediaDirectory>()
             .Where(d => d.OwnerId == userId && d.IsEnabled)
             .OrderBy(d => d.CreatedAt)
             .ToListAsync();
@@ -294,7 +342,7 @@ public partial class MediaRepository
     /// </summary>
     public async Task<MediaDirectory?> GetMediaDirectoryByIdAsync(string id)
     {
-        return await _context.MediaDirectories.FindAsync(id);
+        return await _db.Queryable<MediaDirectory>().InSingleAsync(id);
     }
 
     /// <summary>
@@ -302,8 +350,7 @@ public partial class MediaRepository
     /// </summary>
     public async Task AddMediaDirectoryAsync(MediaDirectory directory)
     {
-        _context.MediaDirectories.Add(directory);
-        await _context.SaveChangesAsync();
+        await _db.Insertable(directory).ExecuteCommandAsync();
     }
 
     /// <summary>
@@ -311,8 +358,7 @@ public partial class MediaRepository
     /// </summary>
     public async Task UpdateMediaDirectoryAsync(MediaDirectory directory)
     {
-        _context.MediaDirectories.Update(directory);
-        await _context.SaveChangesAsync();
+        await _db.Updateable(directory).ExecuteCommandAsync();
     }
 
     /// <summary>
@@ -320,12 +366,7 @@ public partial class MediaRepository
     /// </summary>
     public async Task DeleteMediaDirectoryAsync(string id)
     {
-        var directory = await _context.MediaDirectories.FindAsync(id);
-        if (directory != null)
-        {
-            _context.MediaDirectories.Remove(directory);
-            await _context.SaveChangesAsync();
-        }
+        await _db.Deleteable<MediaDirectory>().In(id).ExecuteCommandAsync();
     }
 }
 

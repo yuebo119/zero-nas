@@ -1,16 +1,20 @@
 // Nexus.Core/Entities/ComposeEnvironment.cs
 // Docker Compose 环境变量实体
 
+using SqlSugar;
+
 namespace Nexus.Core.Entities;
 
 /// <summary>
 /// Docker Compose 环境变量实体
 /// </summary>
+[SugarTable("ComposeEnvironments")]
 public class ComposeEnvironment
 {
     /// <summary>
     /// 环境变量记录唯一标识（GUID）
     /// </summary>
+    [SugarColumn(IsPrimaryKey = true, Length = 36)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
@@ -48,6 +52,7 @@ public class ComposeEnvironment
     /// <summary>
     /// 关联的 Compose 项目
     /// </summary>
+    [SugarColumn(IsIgnore = true)]
     public ComposeProject Project { get; set; } = null!;
 
     #endregion

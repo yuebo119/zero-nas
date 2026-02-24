@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+using SqlSugar;
 
 namespace Nexus.Core.Entities;
 
@@ -6,28 +6,26 @@ namespace Nexus.Core.Entities;
 /// Refresh Token 实体
 /// 独立存储 Refresh Token，支持 Token 家族追踪和重放检测
 /// </summary>
+[SugarTable("RefreshTokens")]
 public class RefreshToken
 {
-    [Key]
+    [SugarColumn(IsPrimaryKey = true, Length = 36)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
     /// 关联用户 ID
     /// </summary>
-    [Required]
     public string UserId { get; set; } = string.Empty;
 
     /// <summary>
     /// Token 值（哈希存储）
     /// </summary>
-    [Required]
     public string TokenHash { get; set; } = string.Empty;
 
     /// <summary>
     /// Token 家族 ID（用于重放检测）
     /// 同一登录会话产生的所有 Token 共享一个 FamilyId
     /// </summary>
-    [Required]
     public string FamilyId { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
@@ -64,10 +62,12 @@ public class RefreshToken
     /// <summary>
     /// Token 是否有效（未过期且未撤销）
     /// </summary>
+    [SugarColumn(IsIgnore = true)]
     public bool IsActive => RevokedAt == null && DateTime.UtcNow < ExpiresAt;
 
     /// <summary>
     /// 导航属性
     /// </summary>
+    [SugarColumn(IsIgnore = true)]
     public User? User { get; set; }
 }

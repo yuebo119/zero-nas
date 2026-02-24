@@ -1,7 +1,7 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
+using SqlSugar;
 
 namespace Nexus.Infrastructure.Data;
 
@@ -11,12 +11,12 @@ namespace Nexus.Infrastructure.Data;
 /// </summary>
 public class SearchRepository : ISearchRepository
 {
-    private readonly AppDbContext _context;
+    private readonly ISqlSugarClient _db;
     private readonly ILogger<SearchRepository> _logger;
 
-    public SearchRepository(AppDbContext context, ILogger<SearchRepository> logger)
+    public SearchRepository(ISqlSugarClient db, ILogger<SearchRepository> logger)
     {
-        _context = context;
+        _db = db;
         _logger = logger;
     }
 
@@ -31,27 +31,22 @@ public class SearchRepository : ISearchRepository
         int pageSize,
         bool includeDeleted = false)
     {
-        var queryable = _context.FileItems
-            .AsNoTracking()
-            .Include(f => f.Owner)
+        var queryable = _db.Queryable<FileItem>()
             .Where(f => f.OwnerId == userId);
 
-        // 是否包含已删除的文件
         if (!includeDeleted)
         {
             queryable = queryable.Where(f => !f.IsDeleted);
         }
 
-        // 搜索关键词匹配（文件名、路径）
         if (!string.IsNullOrWhiteSpace(query))
         {
             var lowerQuery = query.ToLower();
-            queryable = queryable.Where(f => 
+            queryable = queryable.Where(f =>
                 f.Name.ToLower().Contains(lowerQuery) ||
                 f.Path.ToLower().Contains(lowerQuery));
         }
 
-        // 类型过滤
         if (!string.IsNullOrEmpty(type))
         {
             queryable = type switch
@@ -65,17 +60,28 @@ public class SearchRepository : ISearchRepository
             };
         }
 
-        // 获取总数
         var total = await queryable.CountAsync();
 
-        // 按相关性排序（名称匹配优先，然后按更新时间）
         var items = await queryable
-            .OrderByDescending(f => f.Name.ToLower().StartsWith(query.ToLower()))
-            .ThenByDescending(f => f.Name.ToLower().Contains(query.ToLower()))
-            .ThenByDescending(f => f.UpdatedAt)
+            .OrderByDescending(f => f.UpdatedAt)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync();
+
+        // 加载 Owner
+        if (items.Count > 0)
+        {
+            var ownerIds = items.Select(f => f.OwnerId).Distinct().ToList();
+            var owners = await _db.Queryable<User>()
+                .Where(u => ownerIds.Contains(u.Id))
+                .ToListAsync();
+            var ownerDict = owners.ToDictionary(u => u.Id);
+            foreach (var item in items)
+            {
+                if (ownerDict.TryGetValue(item.OwnerId, out var owner))
+                    item.Owner = owner;
+            }
+        }
 
         return (items, total);
     }
@@ -84,8 +90,8 @@ public class SearchRepository : ISearchRepository
     /// 获取文件名建议（自动补全）
     /// </summary>
     public async Task<IEnumerable<string>> GetFileNameSuggestionsAsync(
-        string userId, 
-        string prefix, 
+        string userId,
+        string prefix,
         int limit = 10)
     {
         if (string.IsNullOrWhiteSpace(prefix))
@@ -94,9 +100,8 @@ public class SearchRepository : ISearchRepository
         }
 
         var lowerPrefix = prefix.ToLower();
-        
-        var suggestions = await _context.FileItems
-            .AsNoTracking()
+
+        return await _db.Queryable<FileItem>()
             .Where(f => f.OwnerId == userId && !f.IsDeleted)
             .Where(f => f.Name.ToLower().StartsWith(lowerPrefix))
             .Select(f => f.Name)
@@ -104,8 +109,6 @@ public class SearchRepository : ISearchRepository
             .OrderBy(n => n)
             .Take(limit)
             .ToListAsync();
-
-        return suggestions;
     }
 
     /// <summary>
@@ -113,10 +116,9 @@ public class SearchRepository : ISearchRepository
     /// </summary>
     public async Task<IEnumerable<(string Query, int Count)>> GetPopularSearchesAsync(int limit = 10)
     {
-        var popularSearches = await _context.SearchHistories
-            .AsNoTracking()
-            .GroupBy(h => h.Query.ToLower())
-            .Select(g => new { Query = g.Key, Count = g.Count() })
+        var popularSearches = await _db.Queryable<SearchHistory>()
+            .GroupBy(h => h.Query)
+            .Select(h => new { Query = h.Query, Count = SqlFunc.AggregateCount(h.Id) })
             .OrderByDescending(x => x.Count)
             .Take(limit)
             .ToListAsync();
@@ -129,39 +131,37 @@ public class SearchRepository : ISearchRepository
     /// </summary>
     public async Task SaveSearchHistoryAsync(SearchHistory history)
     {
-        // 检查是否已存在相同的搜索记录（同一用户、同一关键词）
-        var existing = await _context.SearchHistories
-            .Where(h => h.UserId == history.UserId && 
+        var existing = await _db.Queryable<SearchHistory>()
+            .Where(h => h.UserId == history.UserId &&
                        h.Query.ToLower() == history.Query.ToLower())
             .OrderByDescending(h => h.SearchedAt)
-            .FirstOrDefaultAsync();
+            .FirstAsync();
 
         if (existing != null)
         {
-            // 更新现有记录
             existing.SearchedAt = history.SearchedAt;
             existing.ResultCount = history.ResultCount;
-            _context.SearchHistories.Update(existing);
+            await _db.Updateable(existing).ExecuteCommandAsync();
         }
         else
         {
-            // 创建新记录
-            await _context.SearchHistories.AddAsync(history);
-            
+            await _db.Insertable(history).ExecuteCommandAsync();
+
             // 限制每个用户的历史记录数量（最多保留 100 条）
-            var oldRecords = await _context.SearchHistories
+            var oldRecords = await _db.Queryable<SearchHistory>()
                 .Where(h => h.UserId == history.UserId)
                 .OrderByDescending(h => h.SearchedAt)
                 .Skip(100)
                 .ToListAsync();
-            
-            if (oldRecords.Any())
+
+            if (oldRecords.Count > 0)
             {
-                _context.SearchHistories.RemoveRange(oldRecords);
+                var oldIds = oldRecords.Select(r => r.Id).ToList();
+                await _db.Deleteable<SearchHistory>()
+                    .Where(h => oldIds.Contains(h.Id))
+                    .ExecuteCommandAsync();
             }
         }
-
-        await _context.SaveChangesAsync();
     }
 
     /// <summary>
@@ -169,8 +169,7 @@ public class SearchRepository : ISearchRepository
     /// </summary>
     public async Task<IEnumerable<SearchHistory>> GetSearchHistoryAsync(string userId, int limit = 10)
     {
-        return await _context.SearchHistories
-            .AsNoTracking()
+        return await _db.Queryable<SearchHistory>()
             .Where(h => h.UserId == userId)
             .OrderByDescending(h => h.SearchedAt)
             .Take(limit)
@@ -182,15 +181,9 @@ public class SearchRepository : ISearchRepository
     /// </summary>
     public async Task ClearSearchHistoryAsync(string userId)
     {
-        var histories = await _context.SearchHistories
+        await _db.Deleteable<SearchHistory>()
             .Where(h => h.UserId == userId)
-            .ToListAsync();
-
-        if (histories.Any())
-        {
-            _context.SearchHistories.RemoveRange(histories);
-            await _context.SaveChangesAsync();
-        }
+            .ExecuteCommandAsync();
     }
 
     /// <summary>
@@ -198,13 +191,8 @@ public class SearchRepository : ISearchRepository
     /// </summary>
     public async Task DeleteSearchHistoryItemAsync(string userId, string historyId)
     {
-        var history = await _context.SearchHistories
-            .FirstOrDefaultAsync(h => h.Id == historyId && h.UserId == userId);
-
-        if (history != null)
-        {
-            _context.SearchHistories.Remove(history);
-            await _context.SaveChangesAsync();
-        }
+        await _db.Deleteable<SearchHistory>()
+            .Where(h => h.Id == historyId && h.UserId == userId)
+            .ExecuteCommandAsync();
     }
 }

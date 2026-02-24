@@ -1,13 +1,17 @@
+using SqlSugar;
+
 namespace Nexus.Core.Entities;
 
 /// <summary>
 /// 审计日志实体
 /// </summary>
+[SugarTable("AuditLogs")]
 public class AuditLog
 {
     /// <summary>
     /// 日志唯一标识
     /// </summary>
+    [SugarColumn(IsPrimaryKey = true, Length = 36)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
@@ -51,5 +55,6 @@ public class AuditLog
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     // 导航属性
+    [SugarColumn(IsIgnore = true)]
     public User User { get; set; } = null!;
 }

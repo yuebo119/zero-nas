@@ -1,14 +1,18 @@
+using SqlSugar;
+
 namespace Nexus.Core.Entities;
 
 /// <summary>
 /// 角色实体
 /// 定义系统中的角色及其默认权限和配额设置
 /// </summary>
+[SugarTable("Roles")]
 public class Role
 {
     /// <summary>
     /// 角色唯一标识
     /// </summary>
+    [SugarColumn(IsPrimaryKey = true, Length = 36)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
