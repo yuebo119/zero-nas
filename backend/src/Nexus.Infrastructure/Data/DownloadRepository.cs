@@ -61,6 +61,16 @@ public class DownloadRepository : IDownloadRepository
         await _db.Updateable(task).ExecuteCommandAsync();
     }
 
+    public async Task UpdateProgressAsync(string taskId, long downloadedSize, long totalSize, CancellationToken ct = default)
+    {
+        await _db.Updateable<DownloadTask>()
+            .SetColumns(t => t.DownloadedSize == downloadedSize)
+            .SetColumns(t => t.TotalSize == totalSize)
+            .SetColumns(t => t.UpdatedAt == DateTime.UtcNow)
+            .Where(t => t.Id == taskId)
+            .ExecuteCommandAsync();
+    }
+
     public async Task DeleteAsync(DownloadTask task, CancellationToken ct = default)
     {
         await _db.Deleteable(task).ExecuteCommandAsync();

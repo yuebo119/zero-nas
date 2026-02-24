@@ -1,6 +1,7 @@
 // Nexus.Core/Services/DownloadService.cs
 // 下载服务实现 - 支持数据库持久化
 
+using System.Buffers;
 using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -466,42 +467,42 @@ public class DownloadService : IDownloadService
         await using var fileStream = new FileStream(task.SavePath, fileMode, FileAccess.Write, FileShare.None, 81920, true);
         await using var contentStream = await response.Content.ReadAsStreamAsync(cancellationToken);
         
-        var buffer = new byte[81920]; // 80KB 缓冲区
-        int bytesRead;
-        var lastUpdate = DateTime.UtcNow;
-        var lastBytes = task.DownloadedSize;
-        var lastDbUpdate = DateTime.UtcNow;
-        
-        while ((bytesRead = await contentStream.ReadAsync(buffer, cancellationToken)) > 0)
+        var buffer = ArrayPool<byte>.Shared.Rent(81920); // 80KB 缓冲区
+        try
         {
-            await fileStream.WriteAsync(buffer.AsMemory(0, bytesRead), cancellationToken);
-            task.DownloadedSize += bytesRead;
+            int bytesRead;
+            var lastUpdate = DateTime.UtcNow;
+            var lastBytes = task.DownloadedSize;
+            var lastDbUpdate = DateTime.UtcNow;
             
-            // 每 500ms 更新一次速度
-            var now = DateTime.UtcNow;
-            var elapsed = (now - lastUpdate).TotalMilliseconds;
-            if (elapsed >= 500)
+            while ((bytesRead = await contentStream.ReadAsync(buffer, cancellationToken)) > 0)
             {
-                runtime.CurrentSpeed = (long)((task.DownloadedSize - lastBytes) / (elapsed / 1000.0));
-                lastUpdate = now;
-                lastBytes = task.DownloadedSize;
-            }
-            
-            // 每 2 秒更新一次数据库（减少数据库压力）
-            if ((now - lastDbUpdate).TotalSeconds >= 2)
-            {
-                using var scope = _scopeFactory.CreateScope();
-                var repo = scope.ServiceProvider.GetRequiredService<IDownloadRepository>();
-                var dbTask = await repo.GetByIdAsync(taskId);
-                if (dbTask != null)
+                await fileStream.WriteAsync(buffer.AsMemory(0, bytesRead), cancellationToken);
+                task.DownloadedSize += bytesRead;
+                
+                // 每 500ms 更新一次速度
+                var now = DateTime.UtcNow;
+                var elapsed = (now - lastUpdate).TotalMilliseconds;
+                if (elapsed >= 500)
                 {
-                    dbTask.DownloadedSize = task.DownloadedSize;
-                    dbTask.TotalSize = task.TotalSize;
-                    dbTask.UpdatedAt = now;
-                    await repo.UpdateAsync(dbTask);
+                    runtime.CurrentSpeed = (long)((task.DownloadedSize - lastBytes) / (elapsed / 1000.0));
+                    lastUpdate = now;
+                    lastBytes = task.DownloadedSize;
                 }
-                lastDbUpdate = now;
+                
+                // 每 2 秒更新一次数据库（减少数据库压力）
+                if ((now - lastDbUpdate).TotalSeconds >= 2)
+                {
+                    using var scope = _scopeFactory.CreateScope();
+                    var repo = scope.ServiceProvider.GetRequiredService<IDownloadRepository>();
+                    await repo.UpdateProgressAsync(taskId, task.DownloadedSize, task.TotalSize);
+                    lastDbUpdate = now;
+                }
             }
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
         }
         
         // 下载完成

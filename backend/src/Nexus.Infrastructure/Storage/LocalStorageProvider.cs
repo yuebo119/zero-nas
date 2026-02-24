@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.Helpers;
@@ -106,20 +107,27 @@ public class LocalStorageProvider : IStorageProvider
             BufferSize,
             FileOptions.Asynchronous | FileOptions.SequentialScan);
 
-        var buffer = new byte[BufferSize];
-        int bytesRead;
-
-        while ((bytesRead = await sourceStream.ReadAsync(buffer)) > 0)
+        var buffer = ArrayPool<byte>.Shared.Rent(BufferSize);
+        try
         {
-            await destStream.WriteAsync(buffer.AsMemory(0, bytesRead));
-            copiedBytes += bytesRead;
+            int bytesRead;
 
-            // 报告进度
-            if (progress != null && totalBytes > 0)
+            while ((bytesRead = await sourceStream.ReadAsync(buffer)) > 0)
             {
-                var percentage = (double)copiedBytes / totalBytes * 100;
-                progress.Report(percentage);
+                await destStream.WriteAsync(buffer.AsMemory(0, bytesRead));
+                copiedBytes += bytesRead;
+
+                // 报告进度
+                if (progress != null && totalBytes > 0)
+                {
+                    var percentage = (double)copiedBytes / totalBytes * 100;
+                    progress.Report(percentage);
+                }
             }
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
         }
 
         _logger.LogInformation("文件复制成功: {Source} -> {Dest}, 大小: {Size} bytes", source, dest, totalBytes);

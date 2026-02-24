@@ -109,12 +109,19 @@ public class ComposeExecutor : IComposeExecutor
     }
 
     /// <inheritdoc />
+    // 默认超时时间：防止 Docker 进程挂起导致永久等待
+    private static readonly TimeSpan DefaultTimeout = TimeSpan.FromMinutes(5);
+
     public async Task<ComposeExecutionResult> ExecuteAsync(
         string workingDirectory,
         string[] arguments,
         Action<string>? onOutput = null,
         CancellationToken cancellationToken = default)
     {
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeoutCts.CancelAfter(DefaultTimeout);
+        var linkedToken = timeoutCts.Token;
+
         var stopwatch = Stopwatch.StartNew();
         var outputBuilder = new StringBuilder();
         var errorBuilder = new StringBuilder();
@@ -176,7 +183,7 @@ public class ComposeExecutor : IComposeExecutor
             // 等待进程完成或取消
             try
             {
-                await process.WaitForExitAsync(cancellationToken);
+                await process.WaitForExitAsync(linkedToken);
             }
             catch (OperationCanceledException)
             {

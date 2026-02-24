@@ -250,11 +250,17 @@ public class PermissionMiddleware
     /// </summary>
     private static FeaturePermission GetRequiredPermission(string path, string method)
     {
-        // 查找匹配的路径
-        var matchedPath = PathPermissionMap.Keys
-            .Where(p => path.StartsWith(p, StringComparison.OrdinalIgnoreCase))
-            .OrderByDescending(p => p.Length)
-            .FirstOrDefault();
+        // 零分配查找最长匹配路径
+        string? matchedPath = null;
+        var matchedLength = 0;
+        foreach (var key in PathPermissionMap.Keys)
+        {
+            if (key.Length > matchedLength && path.StartsWith(key, StringComparison.OrdinalIgnoreCase))
+            {
+                matchedPath = key;
+                matchedLength = key.Length;
+            }
+        }
 
         if (matchedPath == null)
         {

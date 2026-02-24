@@ -14,5 +14,6 @@ public interface IDownloadRepository
     Task<DownloadTask?> GetByIdAsync(string taskId, CancellationToken ct = default);
     Task AddAsync(DownloadTask task, CancellationToken ct = default);
     Task UpdateAsync(DownloadTask task, CancellationToken ct = default);
+    Task UpdateProgressAsync(string taskId, long downloadedSize, long totalSize, CancellationToken ct = default);
     Task DeleteAsync(DownloadTask task, CancellationToken ct = default);
 }

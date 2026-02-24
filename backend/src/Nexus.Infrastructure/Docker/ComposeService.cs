@@ -428,59 +428,31 @@ public class ComposeService : IComposeService
         // 如果项目未部署，返回基本信息
         if (project.Status == "stopped")
         {
-            return servicePreviews.Select(s => new ComposeServiceDto(
-                Name: s.Name,
-                Image: s.Image,
-                Status: "stopped",
-                Replicas: 1,
-                RunningReplicas: 0,
-                Ports: s.Ports,
-                CpuPercent: null,
-                MemoryUsage: null
-            )).ToList();
+            return BuildDefaultServiceDtos(servicePreviews, "stopped");
         }
 
         // 获取实时状态
         var workDir = GetProjectWorkDir(projectId);
         if (!Directory.Exists(workDir))
         {
-            return servicePreviews.Select(s => new ComposeServiceDto(
-                Name: s.Name,
-                Image: s.Image,
-                Status: "unknown",
-                Replicas: 1,
-                RunningReplicas: 0,
-                Ports: s.Ports,
-                CpuPercent: null,
-                MemoryUsage: null
-            )).ToList();
+            return BuildDefaultServiceDtos(servicePreviews, "unknown");
         }
 
         var psResult = await _executor.PsAsync(workDir, project.Name);
         if (!psResult.Success)
         {
-            return servicePreviews.Select(s => new ComposeServiceDto(
-                Name: s.Name,
-                Image: s.Image,
-                Status: "unknown",
-                Replicas: 1,
-                RunningReplicas: 0,
-                Ports: s.Ports,
-                CpuPercent: null,
-                MemoryUsage: null
-            )).ToList();
+            return BuildDefaultServiceDtos(servicePreviews, "unknown");
         }
 
         // 解析 JSON 输出
-        var services = new List<ComposeServiceDto>();
         try
         {
             var containers = ParsePsOutput(psResult.Output);
             
-            foreach (var preview in servicePreviews)
+            return servicePreviews.Select(preview =>
             {
                 var container = containers.FirstOrDefault(c => c.Service == preview.Name);
-                services.Add(new ComposeServiceDto(
+                return new ComposeServiceDto(
                     Name: preview.Name,
                     Image: preview.Image,
                     Status: container?.State ?? "stopped",
@@ -489,25 +461,14 @@ public class ComposeService : IComposeService
                     Ports: preview.Ports,
                     CpuPercent: null,
                     MemoryUsage: null
-                ));
-            }
+                );
+            }).ToList();
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "解析 docker compose ps 输出失败");
-            return servicePreviews.Select(s => new ComposeServiceDto(
-                Name: s.Name,
-                Image: s.Image,
-                Status: "unknown",
-                Replicas: 1,
-                RunningReplicas: 0,
-                Ports: s.Ports,
-                CpuPercent: null,
-                MemoryUsage: null
-            )).ToList();
+            return BuildDefaultServiceDtos(servicePreviews, "unknown");
         }
-
-        return services;
     }
 
     /// <inheritdoc />
@@ -771,6 +732,24 @@ public class ComposeService : IComposeService
         }
     }
 
+
+    /// <summary>
+    /// 根据服务预览信息构建默认状态的 ServiceDto 列表
+    /// </summary>
+    private static IReadOnlyList<ComposeServiceDto> BuildDefaultServiceDtos(
+        IEnumerable<ComposeServicePreview> previews, string status)
+    {
+        return previews.Select(s => new ComposeServiceDto(
+            Name: s.Name,
+            Image: s.Image,
+            Status: status,
+            Replicas: 1,
+            RunningReplicas: 0,
+            Ports: s.Ports,
+            CpuPercent: null,
+            MemoryUsage: null
+        )).ToList();
+    }
 
     /// <summary>
     /// 解析 docker compose ps 输出

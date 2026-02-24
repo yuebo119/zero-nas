@@ -286,7 +286,8 @@ public class DockerService : IDockerService, IDisposable
     {
         try
         {
-            var stats = await GetContainerStatsOnceAsync(containerId);
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            var stats = await GetContainerStatsOnceAsync(containerId, cts.Token);
             if (stats == null) return null;
             
             // 计算 CPU 使用率
@@ -328,7 +329,7 @@ public class DockerService : IDockerService, IDisposable
         }
     }
 
-    private async Task<ContainerStatsResponse?> GetContainerStatsOnceAsync(string containerId)
+    private async Task<ContainerStatsResponse?> GetContainerStatsOnceAsync(string containerId, CancellationToken ct = default)
     {
         ContainerStatsResponse? result = null;
         
@@ -336,7 +337,7 @@ public class DockerService : IDockerService, IDisposable
             containerId,
             new ContainerStatsParameters { Stream = false },
             new Progress<ContainerStatsResponse>(stats => result = stats),
-            CancellationToken.None
+            ct
         );
         
         return result;
