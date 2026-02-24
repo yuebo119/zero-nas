@@ -164,12 +164,6 @@ public interface IFileRepository
     Task<IEnumerable<FileItem>> GetAllByOwnerAsync(string ownerId, bool includeDeleted = false);
 
     /// <summary>
-    /// 清除 DbContext 的变更跟踪器
-    /// 用于在发生错误后重置状态
-    /// </summary>
-    Task ClearChangeTrackerAsync();
-
-    /// <summary>
     /// 删除用户的所有文件记录（使用原生 SQL）
     /// 用于文件同步时的完全重建
     /// </summary>

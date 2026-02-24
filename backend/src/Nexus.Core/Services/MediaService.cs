@@ -660,7 +660,7 @@ public class MediaService : IMediaService
 
             _logger.LogInformation("开始执行媒体扫描: TaskId={TaskId}", taskId);
 
-            // 创建新的作用域以获取新的 DbContext 实例
+            // 创建新的作用域以获取新的 Repository 实例
             using var scope = _serviceScopeFactory.CreateScope();
             var mediaRepository = scope.ServiceProvider.GetRequiredService<IMediaRepository>();
             var fileRepository = scope.ServiceProvider.GetRequiredService<IFileRepository>();

@@ -5,6 +5,7 @@ using Nexus.Core.Entities;
 using Nexus.Core.Exceptions;
 using Nexus.Core.Interfaces;
 using Nexus.Core.Services;
+using Nexus.Infrastructure.Data;
 using Nexus.Tests.Unit.Helpers;
 using SqlSugar;
 
@@ -78,10 +79,6 @@ public class PermissionServicePropertyTests : IDisposable
     public PermissionServicePropertyTests()
     {
         // 使用内存数据库进行测试
-        var options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
-            .Options;
-
         _db = TestDbHelper.CreateMemoryDb();
         _cache = new MemoryCache(new MemoryCacheOptions());
         _logger = Substitute.For<ILogger<PermissionService>>();

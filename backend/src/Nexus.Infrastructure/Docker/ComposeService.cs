@@ -249,7 +249,7 @@ public class ComposeService : IComposeService
             return new DockerOperationResult(false, "无法删除运行中的项目，请先停止项目");
         }
 
-        // 删除关联数据（EF Core 会级联删除 Versions 和 Environments）
+        // 删除关联数据（Repository 内部处理级联删除）
         await _composeRepository.DeleteProjectAsync(project);
 
         // 清理工作目录

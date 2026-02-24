@@ -20,7 +20,7 @@ public static class OpenTelemetryExtensions
     /// - ObservabilityOptions 配置绑定
     /// - IMetricsService 单例注册
     /// - Metrics: ASP.NET Core / Runtime / Process instrumentation + Prometheus exporter
-    /// - Tracing: ASP.NET Core / EF Core / HTTP Client instrumentation + OTLP exporter
+    /// - Tracing: ASP.NET Core / HTTP Client instrumentation + OTLP exporter
     /// </summary>
     /// <param name="services">服务集合</param>
     /// <param name="configuration">应用配置</param>

@@ -364,7 +364,7 @@ public class RoleDefaultsTests
         var db = CreateInMemoryDb();
 
         // Act
-        var roles = await context.Roles.Where(r => r.IsSystem).ToListAsync();
+        var roles = await db.Queryable<Role>().Where(r => r.IsSystem).ToListAsync();
 
         // Assert
         roles.Should().HaveCount(4, "应该有 4 个系统内置角色");
@@ -380,7 +380,7 @@ public class RoleDefaultsTests
         var db = CreateInMemoryDb();
 
         // Act
-        var roles = await context.Roles.Where(r => r.IsSystem).ToListAsync();
+        var roles = await db.Queryable<Role>().Where(r => r.IsSystem).ToListAsync();
         var ids = roles.Select(r => r.Id).ToList();
 
         // Assert
@@ -394,7 +394,7 @@ public class RoleDefaultsTests
         var db = CreateInMemoryDb();
 
         // Act
-        var roles = await context.Roles.Where(r => r.IsSystem).ToListAsync();
+        var roles = await db.Queryable<Role>().Where(r => r.IsSystem).ToListAsync();
         var names = roles.Select(r => r.Name).ToList();
 
         // Assert
@@ -408,7 +408,7 @@ public class RoleDefaultsTests
         var db = CreateInMemoryDb();
 
         // Act
-        var roles = await context.Roles.Where(r => r.IsSystem).ToListAsync();
+        var roles = await db.Queryable<Role>().Where(r => r.IsSystem).ToListAsync();
 
         // Assert
         foreach (var role in roles)
@@ -429,10 +429,10 @@ public class RoleDefaultsTests
         var db = CreateInMemoryDb();
 
         // Act
-        var adminRole = await context.Roles.FirstAsync(r => r.Name == "Admin");
-        var powerRole = await context.Roles.FirstAsync(r => r.Name == "Power");
-        var userRole = await context.Roles.FirstAsync(r => r.Name == "User");
-        var guestRole = await context.Roles.FirstAsync(r => r.Name == "Guest");
+        var adminRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Admin");
+        var powerRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Power");
+        var userRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "User");
+        var guestRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Guest");
 
         // Assert - Admin 是无限的，所以跳过与 Admin 的比较
         powerRole.DefaultStorageLimit.Should().BeGreaterThan(userRole.DefaultStorageLimit,
@@ -448,10 +448,10 @@ public class RoleDefaultsTests
         var db = CreateInMemoryDb();
 
         // Act
-        var adminRole = await context.Roles.FirstAsync(r => r.Name == "Admin");
-        var powerRole = await context.Roles.FirstAsync(r => r.Name == "Power");
-        var userRole = await context.Roles.FirstAsync(r => r.Name == "User");
-        var guestRole = await context.Roles.FirstAsync(r => r.Name == "Guest");
+        var adminRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Admin");
+        var powerRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Power");
+        var userRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "User");
+        var guestRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Guest");
 
         // Assert - Admin 是无限的，所以跳过与 Admin 的比较
         powerRole.DefaultSingleFileLimit.Should().BeGreaterThan(userRole.DefaultSingleFileLimit,

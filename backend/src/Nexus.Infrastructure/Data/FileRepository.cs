@@ -535,14 +535,6 @@ public class FileRepository : IFileRepository
         return await query.ToListAsync();
     }
 
-    /// <summary>
-    /// 清除变更跟踪器（SqlSugar 无需此操作）
-    /// </summary>
-    public Task ClearChangeTrackerAsync()
-    {
-        return Task.CompletedTask;
-    }
-
     #region 辅助方法
 
     private async Task LoadOwners(List<FileItem> items)

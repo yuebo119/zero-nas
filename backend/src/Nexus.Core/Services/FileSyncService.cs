@@ -78,7 +78,7 @@ public class FileSyncService : IFileSyncService
 
         _syncTasks[taskId] = taskState;
 
-        // 异步执行同步任务（使用新的作用域避免 DbContext 生命周期问题）
+        // 异步执行同步任务（使用新的作用域获取独立的 Repository 实例）
         _ = Task.Run(async () =>
         {
             using var scope = _serviceScopeFactory.CreateScope();
@@ -274,7 +274,7 @@ public class FileSyncService : IFileSyncService
     {
         taskState.CurrentOperation = "清理旧记录";
         
-        // 1. 使用原生 SQL 删除该用户的所有文件记录（绕过 EF Core 跟踪器）
+        // 1. 删除该用户的所有文件记录
         _logger.LogInformation("开始删除用户 {UserId} 的所有文件记录", taskState.UserId);
         await fileRepository.DeleteAllByOwnerAsync(taskState.UserId);
         _logger.LogInformation("已删除用户 {UserId} 的所有文件记录", taskState.UserId);
