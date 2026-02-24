@@ -71,33 +71,17 @@ public class SettingsRepository : ISettingsRepository
     /// </summary>
     public async Task<SystemSetting> UpsertSettingAsync(SystemSetting setting, CancellationToken ct = default)
     {
-        var existing = await _db.Queryable<SystemSetting>()
-            .FirstAsync(s => s.Key == setting.Key);
-
-        if (existing != null)
-        {
-            existing.Value = setting.Value;
-            existing.ValueType = setting.ValueType;
-            existing.Description = setting.Description;
-            existing.Category = setting.Category;
-            existing.IsSensitive = setting.IsSensitive;
-            existing.UpdatedAt = DateTime.UtcNow;
-
-            await _db.Updateable(existing).ExecuteCommandAsync();
-
-            _logger.LogDebug("更新系统设置: {Key}", setting.Key);
-            return existing;
-        }
-        else
-        {
+        setting.UpdatedAt = DateTime.UtcNow;
+        if (string.IsNullOrEmpty(setting.Id))
             setting.CreatedAt = DateTime.UtcNow;
-            setting.UpdatedAt = DateTime.UtcNow;
 
-            await _db.Insertable(setting).ExecuteCommandAsync();
+        // 使用 Storageable 原子操作：存在则更新，不存在则插入
+        await _db.Storageable(setting)
+            .WhereColumns(s => s.Key)
+            .ExecuteCommandAsync();
 
-            _logger.LogDebug("创建系统设置: {Key}", setting.Key);
-            return setting;
-        }
+        _logger.LogDebug("Upsert 系统设置: {Key}", setting.Key);
+        return setting;
     }
 
     /// <summary>

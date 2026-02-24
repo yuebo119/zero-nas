@@ -22,16 +22,9 @@ public class AIRepository : IAIRepository
     /// <inheritdoc />
     public async Task<FileItem?> GetFileWithMetadataAsync(string fileId, CancellationToken ct = default)
     {
-        var file = await _db.Queryable<FileItem>()
+        return await _db.Queryable<FileItem>()
+            .Mapper(f => f.MediaMetadata, f => f.Id, f => f.MediaMetadata!.FileId)
             .FirstAsync(f => f.Id == fileId);
-
-        if (file != null)
-        {
-            file.MediaMetadata = await _db.Queryable<MediaMetadata>()
-                .FirstAsync(m => m.FileId == fileId);
-        }
-
-        return file;
     }
 
     /// <inheritdoc />
@@ -44,16 +37,9 @@ public class AIRepository : IAIRepository
     /// <inheritdoc />
     public async Task<FileItem?> GetFileWithMetadataByIdAndOwnerAsync(string fileId, string userId, CancellationToken ct = default)
     {
-        var file = await _db.Queryable<FileItem>()
+        return await _db.Queryable<FileItem>()
+            .Mapper(f => f.MediaMetadata, f => f.Id, f => f.MediaMetadata!.FileId)
             .FirstAsync(f => f.Id == fileId && f.OwnerId == userId && !f.IsDeleted);
-
-        if (file != null)
-        {
-            file.MediaMetadata = await _db.Queryable<MediaMetadata>()
-                .FirstAsync(m => m.FileId == fileId);
-        }
-
-        return file;
     }
 
     /// <inheritdoc />
@@ -66,21 +52,7 @@ public class AIRepository : IAIRepository
             .Take(pageSize)
             .ToListAsync();
 
-        // 加载 MediaMetadata
-        if (files.Count > 0)
-        {
-            var fileIds = files.Select(f => f.Id).ToList();
-            var metadataList = await _db.Queryable<MediaMetadata>()
-                .Where(m => fileIds.Contains(m.FileId))
-                .ToListAsync();
-            var metaDict = metadataList.ToDictionary(m => m.FileId);
-            foreach (var file in files)
-            {
-                if (metaDict.TryGetValue(file.Id, out var meta))
-                    file.MediaMetadata = meta;
-            }
-        }
-
+        await LoadMediaMetadataBatch(files);
         return files;
     }
 
@@ -98,21 +70,7 @@ public class AIRepository : IAIRepository
             .Take(limit)
             .ToListAsync();
 
-        // 加载 MediaMetadata
-        if (files.Count > 0)
-        {
-            var fileIds = files.Select(f => f.Id).ToList();
-            var metadataList = await _db.Queryable<MediaMetadata>()
-                .Where(m => fileIds.Contains(m.FileId))
-                .ToListAsync();
-            var metaDict = metadataList.ToDictionary(m => m.FileId);
-            foreach (var file in files)
-            {
-                if (metaDict.TryGetValue(file.Id, out var meta))
-                    file.MediaMetadata = meta;
-            }
-        }
-
+        await LoadMediaMetadataBatch(files);
         return files;
     }
 
@@ -300,37 +258,20 @@ public class AIRepository : IAIRepository
             .Select(f => f.Id)
             .ToListAsync();
 
-        // 重置 MediaMetadata
-        var mediaMetadataToReset = await _db.Queryable<MediaMetadata>()
+        if (photoFileIds.Count == 0) return 0;
+
+        // 用 SQL 直接更新 MediaMetadata，避免加载到内存
+        var count = await _db.Updateable<MediaMetadata>()
+            .SetColumns(m => m.IsProcessed == false)
+            .SetColumns(m => m.Tags == null)
+            .SetColumns(m => m.Faces == null)
             .Where(m => photoFileIds.Contains(m.FileId) && m.Type == MediaType.Photo)
-            .ToListAsync();
+            .ExecuteCommandAsync();
 
-        var count = 0;
-        foreach (var metadata in mediaMetadataToReset)
-        {
-            metadata.IsProcessed = false;
-            metadata.Tags = null;
-            metadata.Faces = null;
-            count++;
-        }
-
-        if (mediaMetadataToReset.Count > 0)
-        {
-            await _db.Updateable(mediaMetadataToReset).ExecuteCommandAsync();
-        }
-
-        // 删除人脸数据
-        var facePhotoIds = await _db.Queryable<Face>()
+        // 直接删除人脸数据（无需先查 ID 再删）
+        await _db.Deleteable<Face>()
             .Where(f => photoFileIds.Contains(f.PhotoId))
-            .Select(f => f.Id)
-            .ToListAsync();
-
-        if (facePhotoIds.Count > 0)
-        {
-            await _db.Deleteable<Face>()
-                .Where(f => facePhotoIds.Contains(f.Id))
-                .ExecuteCommandAsync();
-        }
+            .ExecuteCommandAsync();
 
         // 删除图像嵌入向量
         await _db.Deleteable<ImageEmbedding>()
@@ -361,21 +302,7 @@ public class AIRepository : IAIRepository
             .Where(f => pendingFileIds.Contains(f.Id) && !f.IsDeleted)
             .ToListAsync();
 
-        // 加载 MediaMetadata
-        if (files.Count > 0)
-        {
-            var fileIds = files.Select(f => f.Id).ToList();
-            var metadataList = await _db.Queryable<MediaMetadata>()
-                .Where(m => fileIds.Contains(m.FileId))
-                .ToListAsync();
-            var metaDict = metadataList.ToDictionary(m => m.FileId);
-            foreach (var file in files)
-            {
-                if (metaDict.TryGetValue(file.Id, out var meta))
-                    file.MediaMetadata = meta;
-            }
-        }
-
+        await LoadMediaMetadataBatch(files);
         return files;
     }
 
@@ -417,5 +344,26 @@ public class AIRepository : IAIRepository
     {
         // SqlSugar 每次操作自动提交，无需显式 SaveChanges
         await Task.CompletedTask;
+    }
+
+    // ============ 私有辅助方法 ============
+
+    /// <summary>
+    /// 批量加载 MediaMetadata 导航属性
+    /// </summary>
+    private async Task LoadMediaMetadataBatch(List<FileItem> files)
+    {
+        if (files.Count == 0) return;
+
+        var fileIds = files.Select(f => f.Id).ToList();
+        var metadataList = await _db.Queryable<MediaMetadata>()
+            .Where(m => fileIds.Contains(m.FileId))
+            .ToListAsync();
+        var metaDict = metadataList.ToDictionary(m => m.FileId);
+        foreach (var file in files)
+        {
+            if (metaDict.TryGetValue(file.Id, out var meta))
+                file.MediaMetadata = meta;
+        }
     }
 }

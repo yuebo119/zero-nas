@@ -34,7 +34,7 @@ public class FolderPermissionRepository : IFolderPermissionRepository
     public async Task<FolderPermission?> GetByIdAsync(string id, CancellationToken ct = default)
     {
         var perm = await _db.Queryable<FolderPermission>().FirstAsync(p => p.Id == id);
-        if (perm != null) await LoadNavigationProperties(perm);
+        if (perm != null) await LoadNavigationPropertiesBatch(new List<FolderPermission> { perm });
         return perm;
     }
 
@@ -237,12 +237,6 @@ public class FolderPermissionRepository : IFolderPermissionRepository
     }
 
     #region 辅助方法
-
-    private async Task LoadNavigationProperties(FolderPermission perm)
-    {
-        perm.User = await _db.Queryable<User>().FirstAsync(u => u.Id == perm.UserId);
-        perm.Grantor = await _db.Queryable<User>().FirstAsync(u => u.Id == perm.GrantedBy);
-    }
 
     private async Task LoadNavigationPropertiesBatch(List<FolderPermission> permissions)
     {

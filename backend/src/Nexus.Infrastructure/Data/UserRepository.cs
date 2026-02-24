@@ -32,7 +32,7 @@ public class UserRepository : IUserRepository
     public async Task<User?> GetByUsernameAsync(string username, CancellationToken cancellationToken = default)
     {
         return await _db.Queryable<User>()
-            .FirstAsync(u => u.Username.ToLower() == username.ToLower());
+            .FirstAsync(u => u.Username == username);
     }
 
     /// <summary>
@@ -41,7 +41,7 @@ public class UserRepository : IUserRepository
     public async Task<User?> GetByEmailAsync(string email, CancellationToken cancellationToken = default)
     {
         return await _db.Queryable<User>()
-            .FirstAsync(u => u.Email.ToLower() == email.ToLower());
+            .FirstAsync(u => u.Email == email);
     }
 
     /// <summary>
@@ -59,7 +59,7 @@ public class UserRepository : IUserRepository
     public async Task<bool> ExistsByUsernameAsync(string username, CancellationToken cancellationToken = default)
     {
         return await _db.Queryable<User>()
-            .AnyAsync(u => u.Username.ToLower() == username.ToLower());
+            .AnyAsync(u => u.Username == username);
     }
 
     /// <summary>
@@ -68,7 +68,7 @@ public class UserRepository : IUserRepository
     public async Task<bool> ExistsByEmailAsync(string email, CancellationToken cancellationToken = default)
     {
         return await _db.Queryable<User>()
-            .AnyAsync(u => u.Email.ToLower() == email.ToLower());
+            .AnyAsync(u => u.Email == email);
     }
 
     /// <summary>

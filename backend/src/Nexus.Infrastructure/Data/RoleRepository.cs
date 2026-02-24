@@ -47,7 +47,7 @@ public class RoleRepository : IRoleRepository
     {
         if (_cache.TryGetValue(AllRolesCacheKey, out IEnumerable<Role>? cachedRoles) && cachedRoles != null)
         {
-            _logger.LogDebug("从缓存获取所有角色");
+            _logger.LogTrace("从缓存获取所有角色");
             return cachedRoles;
         }
 
@@ -70,7 +70,7 @@ public class RoleRepository : IRoleRepository
 
         if (_cache.TryGetValue(cacheKey, out Role? cachedRole))
         {
-            _logger.LogDebug("从缓存获取角色: Id={Id}", id);
+            _logger.LogTrace("从缓存获取角色: Id={Id}", id);
             return cachedRole;
         }
 
@@ -95,7 +95,7 @@ public class RoleRepository : IRoleRepository
 
         if (_cache.TryGetValue(cacheKey, out Role? cachedRole))
         {
-            _logger.LogDebug("从缓存获取角色: Name={Name}", name);
+            _logger.LogTrace("从缓存获取角色: Name={Name}", name);
             return cachedRole;
         }
 
@@ -120,7 +120,7 @@ public class RoleRepository : IRoleRepository
 
         if (_cache.TryGetValue(cacheKey, out Role? cachedRole))
         {
-            _logger.LogDebug("从缓存获取角色: Enum={Enum}", role);
+            _logger.LogTrace("从缓存获取角色: Enum={Enum}", role);
             return cachedRole;
         }
 

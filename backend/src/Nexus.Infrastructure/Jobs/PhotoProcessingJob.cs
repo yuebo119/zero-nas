@@ -81,37 +81,32 @@ public class PhotoProcessingJob
                 await _notifier.NotifyProcessingStartedAsync(userId, totalCount);
             }
             
+            // 循环外只查一次初始人物数量，用已知 PersonId 集合跟踪新增
+            var knownPersonIds = new HashSet<string>();
+            
             foreach (var photo in pendingPhotos)
             {
                 try
                 {
-                    // 处理照片前获取当前人物数量
-                    var personCountBefore = await _aiRepository.GetPersonCountByOwnerAsync(userId);
-                    
                     await _aiService.ProcessNewPhotoAsync(photo.Id);
                     processedCount++;
                     
-                    // 获取处理后的人脸数量
-                    var facesInPhoto = await _aiRepository.GetFaceCountByPersonIdAsync(photo.Id);
+                    // 一次查询获取该照片的所有人脸信息（替代 3 次独立查询）
+                    var faceList = await _aiRepository.GetFacesByPhotoIdAsync(photo.Id);
+                    var facesInPhoto = faceList.Count;
                     totalFaces += facesInPhoto;
                     
-                    // 检查是否有新人物被创建
-                    var personCountAfter = await _aiRepository.GetPersonCountByOwnerAsync(userId);
+                    // 检测新人物：不在已知集合中的 PersonId 即为新增
+                    var personIdsInPhoto = faceList
+                        .Where(f => f.PersonId != null)
+                        .Select(f => f.PersonId!)
+                        .Distinct()
+                        .ToList();
                     
-                    var newPersonsInPhoto = new List<string>();
-                    if (personCountAfter > personCountBefore)
-                    {
-                        // 获取新创建的人物 ID
-                        var faceList = await _aiRepository.GetFacesByPhotoIdAsync(photo.Id);
-                        var newPersons = faceList
-                            .Where(f => f.PersonId != null)
-                            .Select(f => f.PersonId!)
-                            .Distinct()
-                            .ToList();
-                        
-                        newPersonsInPhoto.AddRange(newPersons);
-                        newPersonIds.AddRange(newPersons);
-                    }
+                    var newPersonsInPhoto = personIdsInPhoto
+                        .Where(pid => knownPersonIds.Add(pid))
+                        .ToList();
+                    newPersonIds.AddRange(newPersonsInPhoto);
                     
                     // 发送处理进度通知
                     if (_notifier != null)
@@ -135,14 +130,14 @@ public class PhotoProcessingJob
                             var person = await _aiRepository.GetPersonByIdAsync(personId);
                             if (person != null)
                             {
-                                var faceCount = await _aiRepository.GetFaceCountByPersonIdAsync(personId);
+                                var faceCountForPerson = faceList.Count(f => f.PersonId == personId);
                                 
                                 await _notifier.NotifyNewPersonDetectedAsync(
                                     userId,
                                     personId,
                                     person.Name,
                                     $"/api/ai/persons/{personId}/cover",
-                                    faceCount
+                                    faceCountForPerson
                                 );
                             }
                         }

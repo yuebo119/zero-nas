@@ -38,7 +38,7 @@ public class QuotaRepository : IQuotaRepository
 
         if (_cache.TryGetValue(cacheKey, out UserQuota? cachedQuota))
         {
-            _logger.LogDebug("从缓存获取用户配额: UserId={UserId}", userId);
+            _logger.LogTrace("从缓存获取用户配额: UserId={UserId}", userId);
             return cachedQuota;
         }
 

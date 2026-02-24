@@ -50,31 +50,26 @@ public class ShareRepository : IShareRepository
         string userId, int page, int pageSize)
     {
         // 获取用户拥有的所有文件 ID
-        var userFileIds = (await _db.Queryable<FileItem>()
+        var userFileIds = await _db.Queryable<FileItem>()
             .Where(f => f.OwnerId == userId && !f.IsDeleted)
             .Select(f => f.Id)
-            .ToListAsync())
-            .ToHashSet();
-
-        // 获取所有分享链接，在内存中过滤
-        var allShares = await _db.Queryable<ShareLink>()
-            .OrderByDescending(s => s.CreatedAt)
             .ToListAsync();
 
-        // 内存端精确验证
-        var userShares = allShares.Where(s =>
-        {
-            var firstFileId = s.FileId.Split(',', StringSplitOptions.RemoveEmptyEntries)
-                .FirstOrDefault()?.Trim();
-            return !string.IsNullOrEmpty(firstFileId) && userFileIds.Contains(firstFileId);
-        }).ToList();
+        if (userFileIds.Count == 0)
+            return (Enumerable.Empty<ShareLink>(), 0);
 
-        var total = userShares.Count;
+        // 在数据库层过滤：FileId 包含用户文件 ID（支持逗号分隔的多文件分享）
+        var query = _db.Queryable<ShareLink>()
+            .Where(s => userFileIds.Contains(s.FileId) ||
+                        userFileIds.Any(fid => s.FileId.StartsWith(fid + ",")))
+            .OrderByDescending(s => s.CreatedAt);
 
-        var items = userShares
+        var total = await query.CountAsync();
+
+        var items = await query
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .ToList();
+            .ToListAsync();
 
         return (items, total);
     }

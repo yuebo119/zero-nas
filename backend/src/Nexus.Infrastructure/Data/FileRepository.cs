@@ -122,25 +122,16 @@ public class FileRepository : IFileRepository
 
         var total = await query.CountAsync();
 
-        // 排序（文件夹优先）
-        var isDescending = sortOrder.ToLower() == "desc";
-
-        query = sortBy.ToLower() switch
+        // 排序（文件夹优先 + 动态字段）
+        var sortColumn = sortBy.ToLower() switch
         {
-            "name" => isDescending
-                ? query.OrderByDescending(f => f.IsDirectory).OrderByDescending(f => f.Name)
-                : query.OrderByDescending(f => f.IsDirectory).OrderBy(f => f.Name),
-            "size" => isDescending
-                ? query.OrderByDescending(f => f.IsDirectory).OrderByDescending(f => f.Size)
-                : query.OrderByDescending(f => f.IsDirectory).OrderBy(f => f.Size),
-            "createdat" => isDescending
-                ? query.OrderByDescending(f => f.IsDirectory).OrderByDescending(f => f.CreatedAt)
-                : query.OrderByDescending(f => f.IsDirectory).OrderBy(f => f.CreatedAt),
-            "updatedat" => isDescending
-                ? query.OrderByDescending(f => f.IsDirectory).OrderByDescending(f => f.UpdatedAt)
-                : query.OrderByDescending(f => f.IsDirectory).OrderBy(f => f.UpdatedAt),
-            _ => query.OrderByDescending(f => f.IsDirectory).OrderBy(f => f.Name)
+            "size" => "Size",
+            "createdat" => "CreatedAt",
+            "updatedat" => "UpdatedAt",
+            _ => "Name"
         };
+        var direction = sortOrder.Equals("desc", StringComparison.OrdinalIgnoreCase) ? "desc" : "asc";
+        query = query.OrderByDescending(f => f.IsDirectory).OrderBy($"{sortColumn} {direction}");
 
         var items = await query
             .Skip((page - 1) * pageSize)
