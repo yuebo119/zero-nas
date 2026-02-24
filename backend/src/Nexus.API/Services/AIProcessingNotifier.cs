@@ -16,9 +16,9 @@ public class AIProcessingNotifier : IAIProcessingNotifier
         _notificationService = notificationService;
     }
 
-    public async Task NotifyProcessingStartedAsync(string userId, int totalPhotos)
+    public Task NotifyProcessingStartedAsync(string userId, int totalPhotos)
     {
-        await _notificationService.NotifyProcessingStartedAsync(userId, totalPhotos);
+        return _notificationService.NotifyProcessingStartedAsync(userId, totalPhotos);
     }
 
     public async Task NotifyProcessingProgressAsync(string userId, AIProcessingProgressInfo progress)
@@ -37,34 +37,34 @@ public class AIProcessingNotifier : IAIProcessingNotifier
         await _notificationService.NotifyProcessingProgressAsync(userId, hubProgress);
     }
 
-    public async Task NotifyNewPersonDetectedAsync(
+    public Task NotifyNewPersonDetectedAsync(
         string userId, 
         string personId, 
         string? personName, 
         string coverPhotoUrl, 
         int faceCount)
     {
-        await _notificationService.NotifyNewPersonDetectedAsync(
+        return _notificationService.NotifyNewPersonDetectedAsync(
             userId, personId, personName, coverPhotoUrl, faceCount);
     }
 
-    public async Task NotifyProcessingCompletedAsync(
+    public Task NotifyProcessingCompletedAsync(
         string userId, 
         int totalProcessed, 
         int totalFaces, 
         int totalPersons, 
         int newPersons)
     {
-        await _notificationService.NotifyProcessingCompletedAsync(
+        return _notificationService.NotifyProcessingCompletedAsync(
             userId, totalProcessed, totalFaces, totalPersons, newPersons);
     }
 
-    public async Task NotifyProcessingErrorAsync(
+    public Task NotifyProcessingErrorAsync(
         string userId, 
         string photoId, 
         string photoName, 
         string error)
     {
-        await _notificationService.NotifyProcessingErrorAsync(userId, photoId, photoName, error);
+        return _notificationService.NotifyProcessingErrorAsync(userId, photoId, photoName, error);
     }
 }

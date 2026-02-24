@@ -423,15 +423,10 @@ public class DownloadService : IDownloadService
                 task.TotalSize = headResponse.Content.Headers.ContentLength.Value;
                 _logger.LogInformation("HEAD 请求获取文件大小: {Size} bytes", task.TotalSize);
                 
-                // 更新数据库
+                // 单次 SQL 更新 TotalSize
                 using var scope = _scopeFactory.CreateScope();
                 var repo = scope.ServiceProvider.GetRequiredService<IDownloadRepository>();
-                var dbTask = await repo.GetByIdAsync(taskId);
-                if (dbTask != null)
-                {
-                    dbTask.TotalSize = task.TotalSize;
-                    await repo.UpdateAsync(dbTask);
-                }
+                await repo.UpdateProgressAsync(taskId, task.DownloadedSize, task.TotalSize);
             }
         }
         catch (Exception ex)

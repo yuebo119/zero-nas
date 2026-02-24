@@ -815,9 +815,9 @@ public class FileService : IFileService
 
             await _fileRepository.CreateAsync(newFolder);
 
-            // 递归复制子项
-            var children = await _fileRepository.GetAllChildrenAsync(item.Id);
-            foreach (var child in children.Where(c => c.ParentId == item.Id))
+            // 递归复制直接子项（每层只查直接子项，递归自然处理深层）
+            var children = await _fileRepository.GetChildrenAsync(item.Id, userId);
+            foreach (var child in children)
             {
                 await CopyItemAsync(child, newFolder.Id, newVirtualPath, userId, null);
             }

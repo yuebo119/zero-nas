@@ -217,7 +217,7 @@ public class FileRepository : IFileRepository
     public async Task<bool> ExistsByNameInParentAsync(string name, string? parentId, string ownerId, string? excludeId = null)
     {
         var query = _db.Queryable<FileItem>()
-            .Where(f => f.Name.ToLower() == name.ToLower()
+            .Where(f => f.Name == name
                 && f.OwnerId == ownerId
                 && !f.IsDeleted);
 
@@ -472,10 +472,23 @@ public class FileRepository : IFileRepository
     /// </summary>
     public async Task<Dictionary<string, long>> GetStorageDistributionAsync()
     {
-        var files = await _db.Queryable<FileItem>()
-            .Where(f => !f.IsDirectory && !f.IsDeleted)
-            .Select(f => new { f.MimeType, f.Size })
-            .ToListAsync();
+        var sql = @"
+            SELECT
+                CASE
+                    WHEN MimeType LIKE 'image/%' THEN 'images'
+                    WHEN MimeType LIKE 'video/%' THEN 'videos'
+                    WHEN MimeType LIKE 'application/pdf%'
+                      OR MimeType LIKE 'application/msword%'
+                      OR MimeType LIKE 'application/vnd.openxmlformats%'
+                      OR MimeType LIKE 'text/%' THEN 'documents'
+                    ELSE 'others'
+                END AS Category,
+                COALESCE(SUM(Size), 0) AS TotalSize
+            FROM FileItems
+            WHERE IsDirectory = 0 AND IsDeleted = 0
+            GROUP BY Category";
+
+        var rows = await _db.Ado.SqlQueryAsync<StorageDistributionRow>(sql);
 
         var result = new Dictionary<string, long>
         {
@@ -485,13 +498,19 @@ public class FileRepository : IFileRepository
             { "others", 0 }
         };
 
-        foreach (var file in files)
+        foreach (var row in rows)
         {
-            var category = GetFileCategory(file.MimeType);
-            result[category] += file.Size;
+            if (result.ContainsKey(row.Category))
+                result[row.Category] = row.TotalSize;
         }
 
         return result;
+    }
+
+    private class StorageDistributionRow
+    {
+        public string Category { get; set; } = "";
+        public long TotalSize { get; set; }
     }
 
     /// <summary>
@@ -536,18 +555,6 @@ public class FileRepository : IFileRepository
             if (ownerDict.TryGetValue(item.OwnerId, out var owner))
                 item.Owner = owner;
         }
-    }
-
-    private static string GetFileCategory(string? mimeType)
-    {
-        if (string.IsNullOrEmpty(mimeType)) return "others";
-        if (mimeType.StartsWith("image/")) return "images";
-        if (mimeType.StartsWith("video/")) return "videos";
-        if (mimeType.StartsWith("application/pdf") ||
-            mimeType.StartsWith("application/msword") ||
-            mimeType.StartsWith("application/vnd.openxmlformats") ||
-            mimeType.StartsWith("text/")) return "documents";
-        return "others";
     }
 
     #endregion
