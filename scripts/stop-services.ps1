@@ -15,11 +15,11 @@ foreach ($svc in $ports) {
     $connections = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue
     if ($connections) {
         foreach ($conn in $connections) {
-            $pid = $conn.OwningProcess
-            $proc = Get-Process -Id $pid -ErrorAction SilentlyContinue
+            $procId = $conn.OwningProcess
+            $proc = Get-Process -Id $procId -ErrorAction SilentlyContinue
             if ($proc) {
-                Write-Host "  停止 $name : PID $pid ($($proc.ProcessName))" -ForegroundColor Yellow
-                Stop-Process -Id $pid -Force -ErrorAction SilentlyContinue
+                Write-Host "  停止 $name : PID $procId ($($proc.ProcessName))" -ForegroundColor Yellow
+                Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
                 $killed = $true
             }
         }
