@@ -53,6 +53,7 @@ import {
   usePullImage,
   usePruneImages,
 } from '@/hooks/useDocker';
+import { DockerServiceStatus } from '@/components/docker/DockerServiceStatus';
 import { CreateComposeProjectDialog } from '@/components/docker/compose/CreateComposeProjectDialog';
 import { ComposeTemplateGallery, ComposeTemplateDeployDialog } from '@/components/docker/compose';
 import type { ComposeTemplate } from '@/types/compose';
@@ -202,22 +203,14 @@ export default function DockerPage() {
     setSelectedTemplate(null);
   }, []);
 
-  // ---- Docker 不可用时显示提示 ----
+  // ---- Docker 不可用时显示服务状态面板（含启动按钮） ----
   if (status && !status.available) {
     return (
       <div className="flex flex-col gap-6">
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-bold">{t('title')}</h1>
         </div>
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center py-12">
-            <AlertCircle className="h-12 w-12 text-muted-foreground mb-4" />
-            <h3 className="text-lg font-medium mb-2">{t('unavailable.title')}</h3>
-            <p className="text-muted-foreground text-center max-w-md">
-              {t('unavailable.description')}
-            </p>
-          </CardContent>
-        </Card>
+        <DockerServiceStatus />
       </div>
     );
   }

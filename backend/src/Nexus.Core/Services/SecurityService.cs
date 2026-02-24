@@ -376,6 +376,7 @@ public class SecurityService : ISecurityService
             Description = description,
             IpAddress = ipAddress,
             UserId = userId,
+            Username = userId,
             Level = level,
             OccurredAt = DateTime.UtcNow,
             IsResolved = false

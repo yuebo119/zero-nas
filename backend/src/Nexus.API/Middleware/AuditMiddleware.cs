@@ -35,9 +35,14 @@ public class AuditMiddleware
         "/api/v1/auth/refresh",  // Token 刷新太频繁
         "/api/v1/files/upload/chunk",  // 分片上传太频繁
         "/api/health",
-        "/api/v1",
         "/api/v1/public",
         "/api/v1/search/suggestions",  // 搜索建议太频繁
+    ];
+
+    // 精确匹配排除的路径（不使用 StartsWith）
+    private static readonly string[] ExactExcludedPaths =
+    [
+        "/api/v1",  // 版本信息端点
     ];
 
     // HTTP 方法到操作类型的映射
@@ -82,6 +87,12 @@ public class AuditMiddleware
         // 请求完成后记录审计日志
         try
         {
+            // 对认证端点，登录成功后重新读取 userId（登录前 userId 为 null）
+            if (string.IsNullOrEmpty(userId) && IsAuthEndpoint(path))
+            {
+                userId = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            }
+
             // 只有已认证用户的请求才记录（除了登录/注册）
             if (string.IsNullOrEmpty(userId) && !IsAuthEndpoint(path))
             {
@@ -115,7 +126,7 @@ public class AuditMiddleware
 
             // 记录审计日志
             await auditService.LogAsync(new CreateAuditLogRequest(
-                UserId: userId ?? "anonymous",
+                UserId: userId,
                 Action: action,
                 EntityType: entityType,
                 EntityId: entityId,
@@ -143,7 +154,16 @@ public class AuditMiddleware
             return false;
         }
 
-        // 检查排除路径
+        // 检查精确匹配排除路径
+        foreach (var exact in ExactExcludedPaths)
+        {
+            if (path.Equals(exact, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+        }
+
+        // 检查前缀排除路径
         foreach (var excluded in ExcludedPaths)
         {
             if (path.StartsWith(excluded, StringComparison.OrdinalIgnoreCase))

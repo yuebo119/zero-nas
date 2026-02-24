@@ -175,6 +175,31 @@ public static class DatabaseMigrationExtensions
         // 迁移：添加 Users.PreferredLocale 列
         await AddColumnIfNotExistsAsync(connection, "Users", "PreferredLocale",
             "ALTER TABLE Users ADD COLUMN PreferredLocale TEXT NOT NULL DEFAULT 'zh-CN'");
+
+        // 迁移：修复 AuditLogs.UserId 为可空（SQLite 不支持 ALTER COLUMN，需要重建表）
+        // 需要独立连接执行 DDL，避免 EF Core 连接锁定数据库
+        var connString = dbContext.Database.GetConnectionString()!;
+        await connection.CloseAsync(); // 释放 EF Core 连接，避免 database is locked
+        await MigrateAuditLogsNullableUserIdAsync(connString);
+        await connection.OpenAsync(); // 重新打开供后续迁移使用
+
+        // 迁移：创建 UserQuotas 表
+        await CreateTableIfNotExistsAsync(connection, "UserQuotas", @"
+            CREATE TABLE UserQuotas (
+                Id TEXT PRIMARY KEY NOT NULL,
+                UserId TEXT NOT NULL,
+                StorageLimit INTEGER NOT NULL DEFAULT 0,
+                StorageUsed INTEGER NOT NULL DEFAULT 0,
+                SingleFileLimit INTEGER NOT NULL DEFAULT 0,
+                FileCountLimit INTEGER,
+                UnlimitedStorage INTEGER NOT NULL DEFAULT 0,
+                LastCalculatedAt TEXT,
+                CreatedAt TEXT NOT NULL,
+                UpdatedAt TEXT NOT NULL,
+                FOREIGN KEY (UserId) REFERENCES Users(Id) ON DELETE CASCADE
+            );
+            CREATE UNIQUE INDEX IX_UserQuotas_UserId ON UserQuotas(UserId);
+        ");
     }
 
     /// <summary>
@@ -226,6 +251,76 @@ public static class DatabaseMigrationExtensions
         catch (Exception ex)
         {
             Log.Warning(ex, "检查/创建 {Table} 表时出错", table);
+        }
+    }
+
+    /// <summary>
+    /// 迁移 AuditLogs 表，使 UserId 可为 null
+    /// SQLite 不支持 ALTER COLUMN，需要重建表
+    /// </summary>
+    private static async Task MigrateAuditLogsNullableUserIdAsync(string connectionString)
+    {
+        try
+        {
+            // 使用独立连接，避免 EF Core 连接锁定数据库
+            using var connection = new Microsoft.Data.Sqlite.SqliteConnection(connectionString);
+            await connection.OpenAsync();
+
+            // 检查 AuditLogs 表是否存在
+            using var checkCmd = connection.CreateCommand();
+            checkCmd.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='AuditLogs'";
+            var exists = Convert.ToInt32(await checkCmd.ExecuteScalarAsync()) > 0;
+            if (!exists) return;
+
+            // 检查 UserId 列是否已为 NOT NULL（需要迁移）
+            using var infoCmd = connection.CreateCommand();
+            infoCmd.CommandText = "SELECT \"notnull\" FROM pragma_table_info('AuditLogs') WHERE name='UserId'";
+            var notNull = Convert.ToInt32(await infoCmd.ExecuteScalarAsync() ?? 0);
+            if (notNull == 0) return; // 已经是 nullable，无需迁移
+
+            Log.Information("数据库迁移：重建 AuditLogs 表使 UserId 可为 null");
+
+            // 逐条执行 DDL 语句
+            string[] statements =
+            [
+                "PRAGMA foreign_keys=OFF",
+                "ALTER TABLE AuditLogs RENAME TO AuditLogs_old",
+                """
+                CREATE TABLE AuditLogs (
+                    Id TEXT PRIMARY KEY NOT NULL,
+                    UserId TEXT,
+                    Action TEXT NOT NULL,
+                    EntityType TEXT NOT NULL,
+                    EntityId TEXT,
+                    Details TEXT,
+                    IpAddress TEXT,
+                    UserAgent TEXT,
+                    CreatedAt TEXT NOT NULL,
+                    FOREIGN KEY (UserId) REFERENCES Users(Id) ON DELETE SET NULL
+                )
+                """,
+                "CREATE INDEX IX_AuditLogs_UserId ON AuditLogs(UserId)",
+                "CREATE INDEX IX_AuditLogs_Action ON AuditLogs(Action)",
+                "CREATE INDEX IX_AuditLogs_CreatedAt ON AuditLogs(CreatedAt)",
+                "CREATE INDEX IX_AuditLogs_EntityType_EntityId ON AuditLogs(EntityType, EntityId)",
+                "CREATE INDEX IX_AuditLogs_UserId_CreatedAt ON AuditLogs(UserId, CreatedAt)",
+                "INSERT INTO AuditLogs SELECT * FROM AuditLogs_old",
+                "DROP TABLE AuditLogs_old",
+                "PRAGMA foreign_keys=ON",
+            ];
+
+            foreach (var sql in statements)
+            {
+                using var cmd = connection.CreateCommand();
+                cmd.CommandText = sql;
+                await cmd.ExecuteNonQueryAsync();
+            }
+
+            Log.Information("数据库迁移：AuditLogs 表重建完成");
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "迁移 AuditLogs 表时出错");
         }
     }
 

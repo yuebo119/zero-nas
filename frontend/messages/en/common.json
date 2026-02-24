@@ -17,6 +17,7 @@
     "backup": "Backup",
     "users": "Users",
     "audit": "Audit Log",
+    "scheduler": "Scheduler",
     "security": "Security",
     "settings": "Settings",
     "health": "Health Check",

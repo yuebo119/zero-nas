@@ -33,7 +33,12 @@ public record SystemSettingsResponse(
     /// <summary>
     /// 通知设置
     /// </summary>
-    NotificationSettings Notification
+    NotificationSettings Notification,
+    
+    /// <summary>
+    /// 时区和时间设置
+    /// </summary>
+    TimeZoneSettings TimeZone
 );
 
 /// <summary>
@@ -157,6 +162,41 @@ public record NotificationSettings(
 );
 
 /// <summary>
+/// 时区和时间设置
+/// </summary>
+public record TimeZoneSettings(
+    /// <summary>
+    /// IANA 时区标识符（如 Asia/Shanghai）
+    /// </summary>
+    string TimeZoneId,
+    
+    /// <summary>
+    /// 时间格式：24h 或 12h
+    /// </summary>
+    string TimeFormat,
+    
+    /// <summary>
+    /// 是否启用 NTP 时间同步
+    /// </summary>
+    bool NtpEnabled,
+    
+    /// <summary>
+    /// NTP 服务器地址
+    /// </summary>
+    string NtpServer,
+    
+    /// <summary>
+    /// 当前服务器时间（UTC）
+    /// </summary>
+    string ServerTimeUtc,
+    
+    /// <summary>
+    /// 当前服务器本地时间（按时区转换）
+    /// </summary>
+    string ServerTimeLocal
+);
+
+/// <summary>
 /// 更新系统设置请求
 /// </summary>
 public record UpdateSystemSettingsRequest(
@@ -188,7 +228,12 @@ public record UpdateSystemSettingsRequest(
     /// <summary>
     /// 通知设置
     /// </summary>
-    UpdateNotificationSettingsRequest? Notification = null
+    UpdateNotificationSettingsRequest? Notification = null,
+    
+    /// <summary>
+    /// 时区设置
+    /// </summary>
+    UpdateTimeZoneSettingsRequest? TimeZone = null
 );
 
 /// <summary>
@@ -245,6 +290,31 @@ public record UpdateNotificationSettingsRequest(
     string? SmtpPassword = null,
     string? FromEmail = null,
     string? FromName = null
+);
+
+/// <summary>
+/// 更新时区设置请求
+/// </summary>
+public record UpdateTimeZoneSettingsRequest(
+    /// <summary>
+    /// IANA 时区标识符
+    /// </summary>
+    string? TimeZoneId = null,
+    
+    /// <summary>
+    /// 时间格式：24h 或 12h
+    /// </summary>
+    string? TimeFormat = null,
+    
+    /// <summary>
+    /// 是否启用 NTP 时间同步
+    /// </summary>
+    bool? NtpEnabled = null,
+    
+    /// <summary>
+    /// NTP 服务器地址
+    /// </summary>
+    string? NtpServer = null
 );
 
 /// <summary>

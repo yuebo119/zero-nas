@@ -19,6 +19,7 @@
     "signalr": "SignalR Real-time",
     "disk_space": "Disk Storage",
     "ai_model": "AI Model Service",
+    "liveness": "Process Liveness",
     "duration": "Check duration",
     "description": "Description"
   },

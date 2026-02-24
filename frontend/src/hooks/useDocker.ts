@@ -27,6 +27,7 @@ import type {
 // 查询键
 const DOCKER_KEYS = {
   status: ['docker', 'status'] as const,
+  serviceInfo: ['docker', 'service', 'info'] as const,
   stats: ['docker', 'stats'] as const,
   containers: ['docker', 'containers'] as const,
   container: (id: string) => ['docker', 'container', id] as const,
@@ -50,6 +51,46 @@ export function useDockerStatus() {
       return data;
     },
     staleTime: 30 * 1000, // 30 秒
+  });
+}
+
+// Docker 服务详细信息
+interface DockerServiceInfo {
+  available: boolean;
+  platform: string;
+  version: string | null;
+  status: 'running' | 'stopped';
+}
+
+export function useDockerServiceInfo() {
+  return useQuery({
+    queryKey: DOCKER_KEYS.serviceInfo,
+    queryFn: async () => {
+      const { data } = await api.get<{ data: DockerServiceInfo }>('/docker/service/info');
+      return data.data;
+    },
+    staleTime: 15 * 1000,
+    refetchInterval: (query) => {
+      // Docker 未运行时每 5 秒轮询，运行中时不轮询
+      return query.state.data?.available ? false : 5000;
+    },
+  });
+}
+
+// 启动 Docker 服务
+export function useStartDockerService() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async () => {
+      const { data } = await api.post<{ data: { started: boolean }; success: boolean; message: string }>('/docker/service/start');
+      return data;
+    },
+    onSuccess: () => {
+      // 启动后刷新服务状态
+      queryClient.invalidateQueries({ queryKey: DOCKER_KEYS.status });
+      queryClient.invalidateQueries({ queryKey: DOCKER_KEYS.serviceInfo });
+    },
   });
 }
 

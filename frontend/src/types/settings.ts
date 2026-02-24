@@ -75,6 +75,24 @@ export interface NotificationSettingsConfig {
 }
 
 /**
+ * 时区和时间设置
+ */
+export interface TimeZoneSettings {
+  /** IANA 时区标识符（如 Asia/Shanghai） */
+  timeZoneId: string;
+  /** 时间格式：24h 或 12h */
+  timeFormat: string;
+  /** 是否启用 NTP 时间同步 */
+  ntpEnabled: boolean;
+  /** NTP 服务器地址 */
+  ntpServer: string;
+  /** 当前服务器时间（UTC） */
+  serverTimeUtc: string;
+  /** 当前服务器本地时间（按时区转换） */
+  serverTimeLocal: string;
+}
+
+/**
  * 系统设置响应
  */
 export interface SystemSettingsResponse {
@@ -90,6 +108,8 @@ export interface SystemSettingsResponse {
   maintenance: MaintenanceSettings;
   /** 通知设置 */
   notification: NotificationSettingsConfig;
+  /** 时区和时间设置 */
+  timeZone: TimeZoneSettings;
 }
 
 /**
@@ -149,6 +169,16 @@ export interface UpdateNotificationSettingsRequest {
 }
 
 /**
+ * 更新时区设置请求
+ */
+export interface UpdateTimeZoneSettingsRequest {
+  timeZoneId?: string;
+  timeFormat?: string;
+  ntpEnabled?: boolean;
+  ntpServer?: string;
+}
+
+/**
  * 更新系统设置请求
  */
 export interface UpdateSystemSettingsRequest {
@@ -158,6 +188,7 @@ export interface UpdateSystemSettingsRequest {
   security?: UpdateSecuritySettingsRequest;
   maintenance?: UpdateMaintenanceSettingsRequest;
   notification?: UpdateNotificationSettingsRequest;
+  timeZone?: UpdateTimeZoneSettingsRequest;
 }
 
 /**

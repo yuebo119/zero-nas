@@ -3,7 +3,7 @@
 // 安全中心 Hook
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { api } from '@/lib/api';
+import { get, post, put, del } from '@/lib/api';
 import type {
   SecurityStatus,
   FirewallRule,
@@ -32,10 +32,7 @@ const SECURITY_KEYS = {
 export function useSecurityStatus() {
   return useQuery({
     queryKey: SECURITY_KEYS.status,
-    queryFn: async () => {
-      const response = await api.get<{ data: SecurityStatus }>('/security/status');
-      return response.data.data;
-    },
+    queryFn: () => get<SecurityStatus>('/security/status'),
   });
 }
 
@@ -43,10 +40,7 @@ export function useSecurityStatus() {
 export function useFirewallRules() {
   return useQuery({
     queryKey: SECURITY_KEYS.firewall,
-    queryFn: async () => {
-      const response = await api.get<{ data: FirewallRule[] }>('/security/firewall');
-      return response.data.data;
-    },
+    queryFn: () => get<FirewallRule[]>('/security/firewall'),
   });
 }
 
@@ -55,10 +49,7 @@ export function useCreateFirewallRule() {
   const queryClient = useQueryClient();
   
   return useMutation({
-    mutationFn: async (request: CreateFirewallRuleRequest) => {
-      const response = await api.post<{ data: FirewallRule }>('/security/firewall', request);
-      return response.data.data;
-    },
+    mutationFn: (request: CreateFirewallRuleRequest) => post<FirewallRule>('/security/firewall', request),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: SECURITY_KEYS.firewall });
       queryClient.invalidateQueries({ queryKey: SECURITY_KEYS.status });
@@ -71,10 +62,7 @@ export function useUpdateFirewallRule() {
   const queryClient = useQueryClient();
   
   return useMutation({
-    mutationFn: async ({ id, request }: { id: string; request: UpdateFirewallRuleRequest }) => {
-      const response = await api.put<{ data: FirewallRule }>(`/security/firewall/${id}`, request);
-      return response.data.data;
-    },
+    mutationFn: ({ id, request }: { id: string; request: UpdateFirewallRuleRequest }) => put<FirewallRule>(`/security/firewall/${id}`, request),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: SECURITY_KEYS.firewall });
     },
@@ -86,9 +74,7 @@ export function useDeleteFirewallRule() {
   const queryClient = useQueryClient();
   
   return useMutation({
-    mutationFn: async (id: string) => {
-      await api.delete(`/security/firewall/${id}`);
-    },
+    mutationFn: (id: string) => del(`/security/firewall/${id}`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: SECURITY_KEYS.firewall });
       queryClient.invalidateQueries({ queryKey: SECURITY_KEYS.status });
@@ -100,10 +86,7 @@ export function useDeleteFirewallRule() {
 export function useLoginProtection() {
   return useQuery({
     queryKey: SECURITY_KEYS.loginProtection,
-    queryFn: async () => {
-      const response = await api.get<{ data: LoginProtection }>('/security/login-protection');
-      return response.data.data;
-    },
+    queryFn: () => get<LoginProtection>('/security/login-protection'),
   });
 }
 
@@ -112,10 +95,7 @@ export function useUpdateLoginProtection() {
   const queryClient = useQueryClient();
   
   return useMutation({
-    mutationFn: async (request: UpdateLoginProtectionRequest) => {
-      const response = await api.put<{ data: LoginProtection }>('/security/login-protection', request);
-      return response.data.data;
-    },
+    mutationFn: (request: UpdateLoginProtectionRequest) => put<LoginProtection>('/security/login-protection', request),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: SECURITY_KEYS.loginProtection });
       queryClient.invalidateQueries({ queryKey: SECURITY_KEYS.status });
@@ -127,20 +107,14 @@ export function useUpdateLoginProtection() {
 export function useTwoFactorSettings() {
   return useQuery({
     queryKey: SECURITY_KEYS.twoFactor,
-    queryFn: async () => {
-      const response = await api.get<{ data: TwoFactorSettings }>('/security/2fa');
-      return response.data.data;
-    },
+    queryFn: () => get<TwoFactorSettings>('/security/2fa'),
   });
 }
 
 // 启用两步验证
 export function useEnableTwoFactor() {
   return useMutation({
-    mutationFn: async (request: EnableTwoFactorRequest) => {
-      const response = await api.post<{ data: TwoFactorSetupResponse }>('/security/2fa/enable', request);
-      return response.data.data;
-    },
+    mutationFn: (request: EnableTwoFactorRequest) => post<TwoFactorSetupResponse>('/security/2fa/enable', request),
   });
 }
 
@@ -149,9 +123,7 @@ export function useVerifyTwoFactor() {
   const queryClient = useQueryClient();
   
   return useMutation({
-    mutationFn: async (code: string) => {
-      await api.post('/security/2fa/verify', { code });
-    },
+    mutationFn: (code: string) => post<object>('/security/2fa/verify', { code }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: SECURITY_KEYS.twoFactor });
       queryClient.invalidateQueries({ queryKey: SECURITY_KEYS.status });
@@ -164,9 +136,7 @@ export function useDisableTwoFactor() {
   const queryClient = useQueryClient();
   
   return useMutation({
-    mutationFn: async () => {
-      await api.post('/security/2fa/disable');
-    },
+    mutationFn: () => post<object>('/security/2fa/disable'),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: SECURITY_KEYS.twoFactor });
       queryClient.invalidateQueries({ queryKey: SECURITY_KEYS.status });
@@ -178,10 +148,7 @@ export function useDisableTwoFactor() {
 export function useSecurityEvents(page = 1, pageSize = 50) {
   return useQuery({
     queryKey: [...SECURITY_KEYS.events, page, pageSize],
-    queryFn: async () => {
-      const response = await api.get<{ data: SecurityEvent[] }>(`/security/events?page=${page}&pageSize=${pageSize}`);
-      return response.data.data;
-    },
+    queryFn: () => get<SecurityEvent[]>('/security/events', { page, pageSize }),
   });
 }
 
@@ -189,10 +156,7 @@ export function useSecurityEvents(page = 1, pageSize = 50) {
 export function useActiveSessions() {
   return useQuery({
     queryKey: SECURITY_KEYS.sessions,
-    queryFn: async () => {
-      const response = await api.get<{ data: ActiveSession[] }>('/security/sessions');
-      return response.data.data;
-    },
+    queryFn: () => get<ActiveSession[]>('/security/sessions'),
   });
 }
 
@@ -201,9 +165,7 @@ export function useTerminateSession() {
   const queryClient = useQueryClient();
   
   return useMutation({
-    mutationFn: async (sessionId: string) => {
-      await api.delete(`/security/sessions/${sessionId}`);
-    },
+    mutationFn: (sessionId: string) => del(`/security/sessions/${sessionId}`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: SECURITY_KEYS.sessions });
       queryClient.invalidateQueries({ queryKey: SECURITY_KEYS.status });
@@ -216,9 +178,7 @@ export function useTerminateAllSessions() {
   const queryClient = useQueryClient();
   
   return useMutation({
-    mutationFn: async () => {
-      await api.post('/security/sessions/terminate-all');
-    },
+    mutationFn: () => post<object>('/security/sessions/terminate-all'),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: SECURITY_KEYS.sessions });
       queryClient.invalidateQueries({ queryKey: SECURITY_KEYS.status });

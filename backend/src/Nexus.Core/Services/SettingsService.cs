@@ -110,7 +110,8 @@ public class SettingsService : ISettingsService
                 SmtpPort: GetSettingValue(settingsDict, SystemSettingKeys.SmtpPort, 587),
                 FromEmail: GetSettingValue<string?>(settingsDict, SystemSettingKeys.SmtpFromEmail, null),
                 FromName: GetSettingValue<string?>(settingsDict, SystemSettingKeys.SmtpFromName, null)
-            )
+            ),
+            TimeZone: BuildTimeZoneSettings(settingsDict)
         );
 
         // 缓存结果
@@ -196,6 +197,19 @@ public class SettingsService : ISettingsService
                 settingsToUpdate.Add(CreateSetting(SystemSettingKeys.SmtpFromEmail, request.Notification.FromEmail, "notification"));
             if (request.Notification.FromName != null)
                 settingsToUpdate.Add(CreateSetting(SystemSettingKeys.SmtpFromName, request.Notification.FromName, "notification"));
+        }
+
+        // 更新时区设置
+        if (request.TimeZone != null)
+        {
+            if (request.TimeZone.TimeZoneId != null)
+                settingsToUpdate.Add(CreateSetting(SystemSettingKeys.TimeZone, request.TimeZone.TimeZoneId, "system"));
+            if (request.TimeZone.TimeFormat != null)
+                settingsToUpdate.Add(CreateSetting(SystemSettingKeys.TimeFormat, request.TimeZone.TimeFormat, "system"));
+            if (request.TimeZone.NtpEnabled.HasValue)
+                settingsToUpdate.Add(CreateSetting(SystemSettingKeys.NtpEnabled, request.TimeZone.NtpEnabled.Value, "system"));
+            if (request.TimeZone.NtpServer != null)
+                settingsToUpdate.Add(CreateSetting(SystemSettingKeys.NtpServer, request.TimeZone.NtpServer, "system"));
         }
 
         // 批量保存设置
@@ -694,6 +708,41 @@ public class SettingsService : ISettingsService
     {
         var parts = key.Split('.');
         return parts.Length > 0 ? parts[0] : "general";
+    }
+
+    /// <summary>
+    /// 构建时区设置响应
+    /// </summary>
+    private static TimeZoneSettings BuildTimeZoneSettings(Dictionary<string, string> settingsDict)
+    {
+        var timeZoneId = GetSettingValue(settingsDict, SystemSettingKeys.TimeZone, "Asia/Shanghai");
+        var timeFormat = GetSettingValue(settingsDict, SystemSettingKeys.TimeFormat, "24h");
+        var ntpEnabled = GetSettingValue(settingsDict, SystemSettingKeys.NtpEnabled, false);
+        var ntpServer = GetSettingValue(settingsDict, SystemSettingKeys.NtpServer, "ntp.aliyun.com");
+
+        // 计算服务器本地时间
+        var utcNow = DateTime.UtcNow;
+        string serverTimeLocal;
+        try
+        {
+            var tz = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
+            var localTime = TimeZoneInfo.ConvertTimeFromUtc(utcNow, tz);
+            serverTimeLocal = localTime.ToString("yyyy-MM-ddTHH:mm:ssK");
+        }
+        catch
+        {
+            // 如果时区无效，回退到 UTC
+            serverTimeLocal = utcNow.ToString("yyyy-MM-ddTHH:mm:ssZ");
+        }
+
+        return new TimeZoneSettings(
+            TimeZoneId: timeZoneId,
+            TimeFormat: timeFormat,
+            NtpEnabled: ntpEnabled,
+            NtpServer: ntpServer,
+            ServerTimeUtc: utcNow.ToString("yyyy-MM-ddTHH:mm:ssZ"),
+            ServerTimeLocal: serverTimeLocal
+        );
     }
 
     /// <summary>

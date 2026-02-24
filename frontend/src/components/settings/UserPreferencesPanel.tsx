@@ -22,6 +22,13 @@ import {
   useUpdateUserPreferences,
 } from "@/hooks/useSettings";
 import { useThemeStore } from "@/stores/themeStore";
+import {
+  useLocaleStore,
+  SUPPORTED_LOCALES,
+  LOCALE_NAMES,
+  type SupportedLocale,
+} from "@/stores/localeStore";
+import { useRouter, usePathname } from "@/i18n/navigation";
 import type { UpdateUserPreferencesRequest } from "@/types/settings";
 
 // 主题类型
@@ -29,13 +36,11 @@ type ThemeType = "spaceos" | "apple" | "minimal";
 type ColorModeType = "light" | "dark" | "system";
 type FileViewType = "list" | "grid";
 
-// 语言选项配置
-const LANGUAGE_OPTIONS = [
-  { value: "zh-CN", label: "简体中文" },
-  { value: "zh-TW", label: "繁體中文" },
-  { value: "en-US", label: "English" },
-  { value: "ja-JP", label: "日本語" },
-] as const;
+// 语言选项配置（与 localeStore 支持的 locale 保持一致）
+const LANGUAGE_OPTIONS = SUPPORTED_LOCALES.map((locale) => ({
+  value: locale,
+  label: LOCALE_NAMES[locale],
+}));
 
 /**
  * 主题选择按钮组件
@@ -111,11 +116,14 @@ export function UserPreferencesPanel() {
   const { data: preferences, isLoading, error } = useUserPreferences();
   const updatePreferences = useUpdateUserPreferences();
   const { setTheme, setColorMode } = useThemeStore();
+  const router = useRouter();
+  const pathname = usePathname();
+  const setLocale = useLocaleStore((s) => s.setLocale);
 
   // 表单状态
   const [theme, setThemeState] = useState<ThemeType>("spaceos");
   const [colorMode, setColorModeState] = useState<ColorModeType>("dark");
-  const [language, setLanguage] = useState("zh-CN");
+  const [language, setLanguage] = useState<SupportedLocale>("zh-CN");
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [emailNotificationsEnabled, setEmailNotificationsEnabled] = useState(false);
   const [desktopNotificationsEnabled, setDesktopNotificationsEnabled] = useState(true);
@@ -126,7 +134,11 @@ export function UserPreferencesPanel() {
     if (preferences) {
       setThemeState(preferences.theme);
       setColorModeState(preferences.colorMode);
-      setLanguage(preferences.language);
+      // 将后端存储的语言映射到支持的 locale
+      const lang = SUPPORTED_LOCALES.includes(preferences.language as SupportedLocale)
+        ? (preferences.language as SupportedLocale)
+        : "zh-CN";
+      setLanguage(lang);
       setNotificationsEnabled(preferences.notifications.enabled);
       setEmailNotificationsEnabled(preferences.notifications.emailEnabled);
       setDesktopNotificationsEnabled(preferences.notifications.desktopEnabled);
@@ -134,20 +146,24 @@ export function UserPreferencesPanel() {
     }
   }, [preferences]);
 
-  // 主题选择处理
+  // 主题选择处理（即时预览）
   const handleThemeChange = useCallback((value: ThemeType) => {
     setThemeState(value);
-  }, []);
+    setTheme(value);
+  }, [setTheme]);
 
-  // 颜色模式选择处理
+  // 颜色模式选择处理（即时预览）
   const handleColorModeChange = useCallback((value: ColorModeType) => {
     setColorModeState(value);
-  }, []);
+    setColorMode(value);
+  }, [setColorMode]);
 
-  // 语言选择处理
-  const handleLanguageChange = useCallback((value: string) => {
+  // 语言选择处理（即时切换）
+  const handleLanguageChange = useCallback((value: SupportedLocale) => {
     setLanguage(value);
-  }, []);
+    setLocale(value);
+    router.replace(pathname, { locale: value });
+  }, [setLocale, router, pathname]);
 
   // 文件视图选择处理
   const handleFileViewChange = useCallback((value: FileViewType) => {
@@ -168,9 +184,6 @@ export function UserPreferencesPanel() {
 
     try {
       await updatePreferences.mutateAsync(request);
-      // 同步更新本地主题状态
-      setTheme(theme);
-      setColorMode(colorMode);
       toast.success(t('preferences.toast.saved'));
     } catch {
       toast.error(t('preferences.toast.saveFailed'));
@@ -184,8 +197,6 @@ export function UserPreferencesPanel() {
     desktopNotificationsEnabled,
     defaultFileView,
     updatePreferences,
-    setTheme,
-    setColorMode,
     t,
   ]);
 

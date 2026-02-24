@@ -38,12 +38,14 @@ public sealed class HealthCheckOpenApiTransformer : IOpenApiDocumentTransformer
         string path,
         string operationId)
     {
-        if (!document.Paths.TryGetValue(path, out var pathItem))
+        if (!document.Paths.TryGetValue(path, out var pathItem) || pathItem is null)
             return;
 
         // OpenApi v2 使用 HttpMethod 作为 Key
-        if (!pathItem!.Operations.TryGetValue(HttpMethod.Get, out var operation))
+#pragma warning disable CS8602 // Operations 由 TryGetValue guard 保证非 null
+        if (!pathItem.Operations.TryGetValue(HttpMethod.Get, out var operation))
             return;
+#pragma warning restore CS8602
 
         // 构建健康检查响应 Schema（匹配 UIResponseWriter 输出格式）
         var healthReportSchema = CreateHealthReportSchema();
@@ -92,11 +94,13 @@ public sealed class HealthCheckOpenApiTransformer : IOpenApiDocumentTransformer
     /// </summary>
     private static void EnrichMetricsEndpoint(OpenApiDocument document)
     {
-        if (!document.Paths.TryGetValue("/metrics", out var pathItem))
+        if (!document.Paths.TryGetValue("/metrics", out var pathItem) || pathItem is null)
             return;
 
-        if (!pathItem!.Operations.TryGetValue(HttpMethod.Get, out var operation))
+#pragma warning disable CS8602
+        if (!pathItem.Operations.TryGetValue(HttpMethod.Get, out var operation))
             return;
+#pragma warning restore CS8602
 
         operation.Responses ??= new OpenApiResponses();
 

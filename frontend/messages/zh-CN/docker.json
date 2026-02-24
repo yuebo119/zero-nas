@@ -26,7 +26,8 @@
     "containers": "容器",
     "images": "镜像",
     "networks": "网络",
-    "volumes": "卷"
+    "volumes": "卷",
+    "compose": "Compose"
   },
   "stats": {
     "running": "运行中",
@@ -221,5 +222,34 @@
     "noImages": "暂无镜像",
     "confirmDelete": "确认删除镜像",
     "confirmDeleteDesc": "确定要删除镜像 \"{name}\" 吗？此操作不可撤销。"
+  },
+  "compose": {
+    "createProject": "创建 Compose 项目",
+    "createProjectDesc": "创建新的 Docker Compose 项目，定义多容器应用",
+    "projectName": "项目名称",
+    "projectNamePlaceholder": "输入项目名称，如 my-app",
+    "description": "项目描述",
+    "descriptionPlaceholder": "可选，简要描述项目用途",
+    "composeFile": "Compose 文件内容",
+    "cancel": "取消",
+    "create": "创建项目",
+    "deployFromTemplate": "从模板部署"
+  },
+  "service": {
+    "title": "Docker 服务",
+    "notRunning": "Docker 服务未运行",
+    "notRunningDesc": "Docker 守护进程未启动，部分功能不可用。请启动 Docker 服务以使用容器管理功能。",
+    "starting": "正在启动 Docker 服务...",
+    "startSuccess": "Docker 服务已启动",
+    "startFailed": "启动 Docker 服务失败",
+    "startButton": "启动 Docker",
+    "retryButton": "重试检测",
+    "status": "服务状态",
+    "statusRunning": "运行中",
+    "statusStopped": "已停止",
+    "statusUnknown": "未知",
+    "version": "Docker 版本",
+    "platform": "运行平台",
+    "tip": "如果自动启动失败，请手动启动 Docker Desktop（Windows/macOS）或运行 sudo systemctl start docker（Linux）。"
   }
 }

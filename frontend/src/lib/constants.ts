@@ -195,4 +195,5 @@ export const ROUTES = {
   SECURITY: "/security",
   SETTINGS: "/settings",
   HEALTH: "/health",
+  SCHEDULER: "/scheduler",
 } as const;

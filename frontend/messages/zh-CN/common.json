@@ -17,6 +17,7 @@
     "backup": "备份恢复",
     "users": "用户管理",
     "audit": "审计日志",
+    "scheduler": "计划任务",
     "security": "安全中心",
     "settings": "系统设置",
     "health": "健康检查",

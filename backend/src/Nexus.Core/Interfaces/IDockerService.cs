@@ -14,6 +14,11 @@ public interface IDockerService
     /// 检查 Docker 是否可用
     /// </summary>
     Task<bool> IsDockerAvailableAsync();
+
+    /// <summary>
+    /// 清除 Docker 可用性缓存，强制下次检查时重新探测
+    /// </summary>
+    void InvalidateAvailabilityCache();
     
     /// <summary>
     /// 获取 Docker 统计概览

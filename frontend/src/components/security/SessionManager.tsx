@@ -39,61 +39,49 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { useActiveSessions, useTerminateSession, useTerminateAllSessions } from '@/hooks/useSecurity';
+import type { ActiveSession } from '@/types/security';
+
+type DeviceType = 'desktop' | 'mobile' | 'tablet' | 'unknown';
 
 /**
- * 会话信息接口
+ * 从 userAgent 解析设备类型
  */
-interface Session {
-  id: string;
-  deviceType: 'desktop' | 'mobile' | 'tablet' | 'unknown';
-  browser: string;
-  os: string;
-  ipAddress: string;
-  location?: string;
-  lastActive: string;
-  isCurrent: boolean;
+function parseDeviceType(userAgent: string): DeviceType {
+  const ua = userAgent.toLowerCase();
+  if (ua.includes('ipad') || ua.includes('tablet')) return 'tablet';
+  if (ua.includes('mobile') || ua.includes('iphone') || ua.includes('android')) return 'mobile';
+  if (ua.includes('windows') || ua.includes('macintosh') || ua.includes('linux')) return 'desktop';
+  return 'unknown';
 }
 
 /**
- * 模拟会话数据（实际应从 API 获取）
+ * 从 userAgent 解析浏览器和操作系统简要描述
  */
-const mockSessions: Session[] = [
-  {
-    id: '1',
-    deviceType: 'desktop',
-    browser: 'Chrome 120',
-    os: 'Windows 11',
-    ipAddress: '192.168.1.100',
-    location: '北京',
-    lastActive: new Date().toISOString(),
-    isCurrent: true,
-  },
-  {
-    id: '2',
-    deviceType: 'mobile',
-    browser: 'Safari 17',
-    os: 'iOS 17',
-    ipAddress: '192.168.1.101',
-    location: '上海',
-    lastActive: new Date(Date.now() - 3600000).toISOString(),
-    isCurrent: false,
-  },
-  {
-    id: '3',
-    deviceType: 'tablet',
-    browser: 'Firefox 121',
-    os: 'iPadOS 17',
-    ipAddress: '192.168.1.102',
-    location: '广州',
-    lastActive: new Date(Date.now() - 86400000).toISOString(),
-    isCurrent: false,
-  },
-];
+function parseUserAgent(userAgent: string): { browser: string; os: string } {
+  let browser = 'Unknown';
+  let os = 'Unknown';
+
+  // 浏览器
+  if (userAgent.includes('Edg/')) browser = 'Edge';
+  else if (userAgent.includes('Chrome/')) browser = 'Chrome';
+  else if (userAgent.includes('Safari/') && !userAgent.includes('Chrome')) browser = 'Safari';
+  else if (userAgent.includes('Firefox/')) browser = 'Firefox';
+
+  // 操作系统
+  if (userAgent.includes('Windows')) os = 'Windows';
+  else if (userAgent.includes('Mac OS X') || userAgent.includes('Macintosh')) os = 'macOS';
+  else if (userAgent.includes('Linux')) os = 'Linux';
+  else if (userAgent.includes('Android')) os = 'Android';
+  else if (userAgent.includes('iPhone') || userAgent.includes('iPad')) os = 'iOS';
+
+  return { browser, os };
+}
 
 /**
  * 获取设备图标
  */
-function getDeviceIcon(deviceType: Session['deviceType']) {
+function getDeviceIcon(deviceType: DeviceType) {
   switch (deviceType) {
     case 'desktop':
       return Monitor;
@@ -113,12 +101,12 @@ export function SessionManager() {
   const t = useTranslations('security.sessions');
   const tCommon = useTranslations('common.actions');
 
-  // 状态管理
-  const [sessions, setSessions] = useState<Session[]>(mockSessions);
-  const [isLoading, setIsLoading] = useState(false);
-  const [terminatingId, setTerminatingId] = useState<string | null>(null);
+  const { data: sessions = [], isLoading } = useActiveSessions();
+  const terminateSession = useTerminateSession();
+  const terminateAll = useTerminateAllSessions();
+
   const [terminateAllOpen, setTerminateAllOpen] = useState(false);
-  const [terminateSingleOpen, setTerminateSingleOpen] = useState<Session | null>(null);
+  const [terminateSingleOpen, setTerminateSingleOpen] = useState<ActiveSession | null>(null);
 
   // 计算其他会话数量
   const otherSessionsCount = useMemo(() => {
@@ -145,35 +133,19 @@ export function SessionManager() {
 
   /**
    * 终止单个会话
-   * @see 需求 13.3 - 用户可以终止单个会话
    */
   const handleTerminateSession = useCallback(async (sessionId: string) => {
-    setTerminatingId(sessionId);
-    try {
-      // 模拟 API 调用
-      await new Promise(resolve => setTimeout(resolve, 500));
-      setSessions(prev => prev.filter(s => s.id !== sessionId));
-    } finally {
-      setTerminatingId(null);
-      setTerminateSingleOpen(null);
-    }
-  }, []);
+    await terminateSession.mutateAsync(sessionId);
+    setTerminateSingleOpen(null);
+  }, [terminateSession]);
 
   /**
    * 终止所有其他会话
-   * @see 需求 13.4 - 用户可以一键终止所有其他会话
    */
   const handleTerminateAllOthers = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      // 模拟 API 调用
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      setSessions(prev => prev.filter(s => s.isCurrent));
-    } finally {
-      setIsLoading(false);
-      setTerminateAllOpen(false);
-    }
-  }, []);
+    await terminateAll.mutateAsync();
+    setTerminateAllOpen(false);
+  }, [terminateAll]);
 
   return (
     <>
@@ -194,10 +166,10 @@ export function SessionManager() {
                 variant="destructive"
                 size="sm"
                 onClick={() => setTerminateAllOpen(true)}
-                disabled={isLoading}
+                disabled={terminateAll.isPending}
                 className="shrink-0"
               >
-                {isLoading ? (
+                {terminateAll.isPending ? (
                   <Loader2 className="h-4 w-4 sm:mr-2 animate-spin" />
                 ) : (
                   <LogOut className="h-4 w-4 sm:mr-2" />
@@ -209,7 +181,13 @@ export function SessionManager() {
           </div>
         </CardHeader>
         <CardContent>
-          {sessions.length === 0 ? (
+          {isLoading ? (
+            <div className="space-y-4">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="h-20 bg-muted animate-pulse rounded-lg" />
+              ))}
+            </div>
+          ) : sessions.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
               <Globe className="h-12 w-12 mx-auto mb-4 opacity-50" />
               <p>{t('noSessions')}</p>
@@ -217,8 +195,10 @@ export function SessionManager() {
           ) : (
             <div className="space-y-3 sm:space-y-4">
               {sessions.map((session) => {
-                const DeviceIcon = getDeviceIcon(session.deviceType);
-                const isTerminating = terminatingId === session.id;
+                const deviceType = parseDeviceType(session.userAgent);
+                const { browser, os } = parseUserAgent(session.userAgent);
+                const DeviceIcon = getDeviceIcon(deviceType);
+                const isTerminating = terminateSession.isPending && terminateSession.variables === session.id;
 
                 return (
                   <div
@@ -240,16 +220,14 @@ export function SessionManager() {
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-medium text-sm sm:text-base truncate">
-                            {session.browser} · {session.os}
+                            {browser} · {os}
                           </span>
-                          {/* 需求 13.2 - 当前会话应有明显标识 */}
                           {session.isCurrent && (
                             <Badge variant="default" className="text-xs shrink-0">
                               {t('currentSession')}
                             </Badge>
                           )}
                         </div>
-                        {/* 移动端：垂直排列信息 */}
                         <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4 text-xs sm:text-sm text-muted-foreground mt-1">
                           <span className="flex items-center gap-1">
                             <Globe className="h-3 w-3 shrink-0" />
@@ -263,7 +241,7 @@ export function SessionManager() {
                           )}
                           <span className="flex items-center gap-1">
                             <Clock className="h-3 w-3 shrink-0" />
-                            {formatLastActive(session.lastActive)}
+                            {formatLastActive(session.lastActivityTime)}
                           </span>
                         </div>
                       </div>
@@ -314,13 +292,15 @@ export function SessionManager() {
             <AlertDialogDescription asChild>
               <div>
                 <span>{t('terminateSessionDesc')}</span>
-                <div className="mt-2 p-3 bg-muted rounded-lg text-sm space-y-1">
-                  <div><strong>{t('device')}</strong>{terminateSingleOpen?.browser} · {terminateSingleOpen?.os}</div>
-                  <div><strong>{t('ip')}</strong>{terminateSingleOpen?.ipAddress}</div>
-                  {terminateSingleOpen?.location && (
-                    <div><strong>{t('location')}</strong>{terminateSingleOpen.location}</div>
-                  )}
-                </div>
+                {terminateSingleOpen && (
+                  <div className="mt-2 p-3 bg-muted rounded-lg text-sm space-y-1">
+                    <div><strong>{t('device')}</strong>{parseUserAgent(terminateSingleOpen.userAgent).browser} · {parseUserAgent(terminateSingleOpen.userAgent).os}</div>
+                    <div><strong>{t('ip')}</strong>{terminateSingleOpen.ipAddress}</div>
+                    {terminateSingleOpen.location && (
+                      <div><strong>{t('location')}</strong>{terminateSingleOpen.location}</div>
+                    )}
+                  </div>
+                )}
               </div>
             </AlertDialogDescription>
           </AlertDialogHeader>

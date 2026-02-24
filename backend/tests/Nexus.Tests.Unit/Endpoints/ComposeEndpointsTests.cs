@@ -32,7 +32,7 @@ public class ComposeEndpointsTests
     /// <summary>
     /// 通过反射调用 ComposeEndpoints 的私有静态方法
     /// </summary>
-    private static async Task<IResult> InvokeEndpoint(string methodName, params object[] args)
+    private static async Task<IResult> InvokeEndpoint(string methodName, params object?[] args)
     {
         var method = typeof(ComposeEndpoints)
             .GetMethod(methodName, BindingFlags.NonPublic | BindingFlags.Static)
@@ -49,7 +49,7 @@ public class ComposeEndpointsTests
                 var paramType = parameters[i].ParameterType;
                 if (argIdx < args.Length && (args[argIdx] == null
                         ? !paramType.IsValueType || Nullable.GetUnderlyingType(paramType) != null
-                        : paramType.IsAssignableFrom(args[argIdx].GetType())))
+                        : paramType.IsAssignableFrom(args[argIdx]!.GetType())))
                 {
                     alignedArgs[i] = args[argIdx++];
                 }

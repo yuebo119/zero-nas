@@ -11,6 +11,10 @@
       "label": "目录配置",
       "shortLabel": "目录"
     },
+    "timezone": {
+      "label": "时间设置",
+      "shortLabel": "时间"
+    },
     "security": {
       "label": "安全设置",
       "shortLabel": "安全"
@@ -201,5 +205,27 @@
       "saved": "偏好设置已保存",
       "saveFailed": "保存失败，请重试"
     }
+  },
+  "timeZone": {
+    "currentTime": "当前时间",
+    "refresh": "刷新",
+    "localTime": "本地时间",
+    "utcTime": "UTC 时间",
+    "timezoneConfig": "时区配置",
+    "timezoneConfigDesc": "设置系统使用的时区和时间显示格式，影响所有时间相关的显示",
+    "timezone": "系统时区",
+    "selectTimezone": "选择时区",
+    "timeFormat": "时间格式",
+    "format24h": "24 小时制（14:30）",
+    "format12h": "12 小时制（2:30 PM）",
+    "ntpSync": "NTP 时间同步",
+    "ntpSyncDesc": "通过网络时间协议自动校准服务器时钟，确保系统时间准确",
+    "enableNtp": "启用 NTP 同步",
+    "enableNtpDesc": "自动从 NTP 服务器校准系统时间",
+    "ntpServer": "NTP 服务器",
+    "ntpServerHint": "选择距离最近的 NTP 服务器以获得最佳同步精度",
+    "saveSuccess": "时区设置已保存",
+    "saveFailed": "保存时区设置失败，请重试",
+    "timeRefreshed": "服务器时间已刷新"
   }
 }

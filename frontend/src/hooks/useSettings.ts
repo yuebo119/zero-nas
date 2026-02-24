@@ -4,7 +4,7 @@
  */
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { api } from "@/lib/api";
+import { get, put, post } from "@/lib/api";
 import type {
   SystemSettingsResponse,
   UpdateSystemSettingsRequest,
@@ -35,12 +35,7 @@ const QUERY_KEYS = {
 export function useSystemSettings() {
   return useQuery({
     queryKey: QUERY_KEYS.systemSettings,
-    queryFn: async () => {
-      const response = await api.get<{ data: SystemSettingsResponse }>(
-        "/system/settings"
-      );
-      return response.data.data;
-    },
+    queryFn: () => get<SystemSettingsResponse>("/system/settings"),
     staleTime: 5 * 60 * 1000, // 5 分钟
     retry: 1,
   });
@@ -53,17 +48,10 @@ export function useUpdateSystemSettings() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (request: UpdateSystemSettingsRequest) => {
-      const response = await api.put<{ data: SystemSettingsResponse }>(
-        "/system/settings",
-        request
-      );
-      return response.data.data;
-    },
+    mutationFn: (request: UpdateSystemSettingsRequest) =>
+      put<SystemSettingsResponse>("/system/settings", request),
     onSuccess: (data) => {
-      // 更新缓存
       queryClient.setQueryData(QUERY_KEYS.systemSettings, data);
-      // 同时更新公开设置缓存
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.publicSiteSettings });
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.maintenanceStatus });
     },
@@ -76,12 +64,7 @@ export function useUpdateSystemSettings() {
 export function useUserPreferences() {
   return useQuery({
     queryKey: QUERY_KEYS.userPreferences,
-    queryFn: async () => {
-      const response = await api.get<{ data: UserPreferencesResponse }>(
-        "/users/me/preferences"
-      );
-      return response.data.data;
-    },
+    queryFn: () => get<UserPreferencesResponse>("/users/me/preferences"),
     staleTime: 5 * 60 * 1000, // 5 分钟
   });
 }
@@ -93,15 +76,9 @@ export function useUpdateUserPreferences() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (request: UpdateUserPreferencesRequest) => {
-      const response = await api.put<{ data: UserPreferencesResponse }>(
-        "/users/me/preferences",
-        request
-      );
-      return response.data.data;
-    },
+    mutationFn: (request: UpdateUserPreferencesRequest) =>
+      put<UserPreferencesResponse>("/users/me/preferences", request),
     onSuccess: (data) => {
-      // 更新缓存
       queryClient.setQueryData(QUERY_KEYS.userPreferences, data);
     },
   });
@@ -113,12 +90,7 @@ export function useUpdateUserPreferences() {
 export function usePublicSiteSettings() {
   return useQuery({
     queryKey: QUERY_KEYS.publicSiteSettings,
-    queryFn: async () => {
-      const response = await api.get<{ data: PublicSiteSettingsResponse }>(
-        "/public/settings/site"
-      );
-      return response.data.data;
-    },
+    queryFn: () => get<PublicSiteSettingsResponse>("/public/settings/site"),
     staleTime: 10 * 60 * 1000, // 10 分钟
   });
 }
@@ -129,12 +101,7 @@ export function usePublicSiteSettings() {
 export function useMaintenanceStatus() {
   return useQuery({
     queryKey: QUERY_KEYS.maintenanceStatus,
-    queryFn: async () => {
-      const response = await api.get<{ data: MaintenanceStatusResponse }>(
-        "/public/settings/maintenance"
-      );
-      return response.data.data;
-    },
+    queryFn: () => get<MaintenanceStatusResponse>("/public/settings/maintenance"),
     staleTime: 1 * 60 * 1000, // 1 分钟
     refetchInterval: 5 * 60 * 1000, // 每 5 分钟自动刷新
   });
@@ -146,12 +113,7 @@ export function useMaintenanceStatus() {
 export function useRootDirectory() {
   return useQuery({
     queryKey: QUERY_KEYS.rootDirectory,
-    queryFn: async () => {
-      const response = await api.get<{ data: RootDirectoryResponse }>(
-        "/settings/root-directory"
-      );
-      return response.data.data;
-    },
+    queryFn: () => get<RootDirectoryResponse>("/settings/root-directory"),
     staleTime: 5 * 60 * 1000, // 5 分钟
   });
 }
@@ -163,13 +125,8 @@ export function useSetRootDirectory() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (request: SetRootDirectoryRequest) => {
-      const response = await api.post<{ data: RootDirectoryResponse }>(
-        "/settings/root-directory",
-        request
-      );
-      return response.data.data;
-    },
+    mutationFn: (request: SetRootDirectoryRequest) =>
+      post<RootDirectoryResponse>("/settings/root-directory", request),
     onSuccess: (data) => {
       // 更新缓存
       queryClient.setQueryData(QUERY_KEYS.rootDirectory, data);
@@ -184,13 +141,8 @@ export function useSetRootDirectory() {
  */
 export function useValidatePath() {
   return useMutation({
-    mutationFn: async (request: ValidatePathRequest) => {
-      const response = await api.post<{ data: ValidatePathResponse }>(
-        "/settings/validate-path",
-        request
-      );
-      return response.data.data;
-    },
+    mutationFn: (request: ValidatePathRequest) =>
+      post<ValidatePathResponse>("/settings/validate-path", request),
   });
 }
 
@@ -199,13 +151,8 @@ export function useValidatePath() {
  */
 export function useBrowseDirectory() {
   return useMutation({
-    mutationFn: async (request: BrowseDirectoryRequest) => {
-      const response = await api.post<{ data: BrowseDirectoryResponse }>(
-        "/settings/browse-directory",
-        request
-      );
-      return response.data.data;
-    },
+    mutationFn: (request: BrowseDirectoryRequest) =>
+      post<BrowseDirectoryResponse>("/settings/browse-directory", request),
   });
 }
 

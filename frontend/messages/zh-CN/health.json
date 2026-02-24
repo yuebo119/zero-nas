@@ -19,6 +19,7 @@
     "signalr": "SignalR 实时通信",
     "disk_space": "磁盘存储空间",
     "ai_model": "AI 模型服务",
+    "liveness": "进程存活检查",
     "duration": "检查耗时",
     "description": "描述"
   },

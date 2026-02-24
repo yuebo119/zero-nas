@@ -125,12 +125,12 @@ export function LanguageSwitcher({
           /* compact 变体：紧凑按钮，仅图标 + 语言短标签 */
           <Button
             variant="ghost"
-            size="icon"
-            className={cn('h-9 w-9 relative', className)}
+            size="sm"
+            className={cn('h-9 gap-1 px-2', className)}
             aria-label={`当前语言: ${LOCALE_NAMES[currentLocale]}`}
           >
-            <Globe className="h-4 w-4" />
-            <span className="absolute -bottom-0.5 -right-0.5 text-[10px] font-medium leading-none">
+            <Globe className="h-4 w-4 shrink-0" />
+            <span className="text-xs font-medium">
               {LOCALE_SHORT_LABELS[currentLocale]}
             </span>
           </Button>

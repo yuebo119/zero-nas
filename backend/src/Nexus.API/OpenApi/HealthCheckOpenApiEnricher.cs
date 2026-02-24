@@ -27,10 +27,12 @@ public static class HealthCheckOpenApiEnricher
     private static void EnrichHealthEndpoint(
         OpenApiDocument document, string path, string operationId)
     {
-        if (!document.Paths.TryGetValue(path, out var pathItem))
+        if (!document.Paths.TryGetValue(path, out var pathItem) || pathItem is null)
             return;
-        if (!pathItem!.Operations.TryGetValue(HttpMethod.Get, out var operation))
+#pragma warning disable CS8602 // Operations 由 TryGetValue guard 保证非 null
+        if (!pathItem.Operations.TryGetValue(HttpMethod.Get, out var operation))
             return;
+#pragma warning restore CS8602
 
         var schema = CreateHealthReportSchema();
 
@@ -71,10 +73,12 @@ public static class HealthCheckOpenApiEnricher
 
     private static void EnrichMetricsEndpoint(OpenApiDocument document)
     {
-        if (!document.Paths.TryGetValue("/metrics", out var pathItem))
+        if (!document.Paths.TryGetValue("/metrics", out var pathItem) || pathItem is null)
             return;
-        if (!pathItem!.Operations.TryGetValue(HttpMethod.Get, out var operation))
+#pragma warning disable CS8602
+        if (!pathItem.Operations.TryGetValue(HttpMethod.Get, out var operation))
             return;
+#pragma warning restore CS8602
 
         operation.Responses ??= [];
         operation.Responses["200"] = new OpenApiResponse

@@ -108,7 +108,9 @@ public record SearchResultItem(
             item.Path,
             item.MimeType,
             item.Size,
-            item.ThumbnailPath != null ? $"{thumbnailBaseUrl}/{item.Id}/thumbnail" : null,
+            !item.IsDirectory && item.MimeType != null && item.MimeType.StartsWith("image/")
+                ? $"{thumbnailBaseUrl}/{item.Id}/thumbnail"
+                : null,
             highlight,
             score,
             item.UpdatedAt

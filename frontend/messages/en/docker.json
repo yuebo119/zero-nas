@@ -26,7 +26,8 @@
     "containers": "Containers",
     "images": "Images",
     "networks": "Networks",
-    "volumes": "Volumes"
+    "volumes": "Volumes",
+    "compose": "Compose"
   },
   "stats": {
     "running": "Running",
@@ -221,5 +222,34 @@
     "noImages": "No Images",
     "confirmDelete": "Confirm Delete Image",
     "confirmDeleteDesc": "Are you sure you want to delete image \"{name}\"? This action cannot be undone."
+  },
+  "compose": {
+    "createProject": "Create Compose Project",
+    "createProjectDesc": "Create a new Docker Compose project to define multi-container applications",
+    "projectName": "Project Name",
+    "projectNamePlaceholder": "Enter project name, e.g. my-app",
+    "description": "Description",
+    "descriptionPlaceholder": "Optional, briefly describe the project",
+    "composeFile": "Compose File Content",
+    "cancel": "Cancel",
+    "create": "Create Project",
+    "deployFromTemplate": "Deploy from Template"
+  },
+  "service": {
+    "title": "Docker Service",
+    "notRunning": "Docker Service Not Running",
+    "notRunningDesc": "Docker daemon is not started. Some features are unavailable. Please start Docker service to use container management.",
+    "starting": "Starting Docker service...",
+    "startSuccess": "Docker service started",
+    "startFailed": "Failed to start Docker service",
+    "startButton": "Start Docker",
+    "retryButton": "Retry Detection",
+    "status": "Service Status",
+    "statusRunning": "Running",
+    "statusStopped": "Stopped",
+    "statusUnknown": "Unknown",
+    "version": "Docker Version",
+    "platform": "Platform",
+    "tip": "If auto-start fails, please manually start Docker Desktop (Windows/macOS) or run sudo systemctl start docker (Linux)."
   }
 }

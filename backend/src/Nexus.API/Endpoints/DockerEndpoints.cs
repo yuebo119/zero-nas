@@ -128,6 +128,15 @@ public static class DockerEndpoints
         group.MapPost("/containers/batch", BatchContainerOperation)
             .WithName("BatchContainerOperation")
             .WithSummary("批量操作容器（启动/停止/重启/删除）");
+
+        // Docker 服务管理
+        group.MapGet("/service/info", GetDockerServiceInfo)
+            .WithName("GetDockerServiceInfo")
+            .WithSummary("获取 Docker 服务详细信息（版本、平台、运行状态）");
+
+        group.MapPost("/service/start", StartDockerService)
+            .WithName("StartDockerService")
+            .WithSummary("尝试启动 Docker 服务（兼容 Windows/Linux）");
     }
 
     private static async Task<IResult> GetDockerStatus(IDockerService dockerService)
@@ -463,5 +472,170 @@ public static class DockerEndpoints
         return result.SuccessCount > 0 || result.TotalCount == 0
             ? Results.Ok(result) 
             : Results.BadRequest(result);
+    }
+
+    private static async Task<IResult> GetDockerServiceInfo(IDockerService dockerService)
+    {
+        var available = await dockerService.IsDockerAvailableAsync();
+        var platform = System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(
+            System.Runtime.InteropServices.OSPlatform.Windows) ? "windows" : "linux";
+
+        string? version = null;
+        if (available)
+        {
+            try
+            {
+                var process = new System.Diagnostics.Process
+                {
+                    StartInfo = new System.Diagnostics.ProcessStartInfo
+                    {
+                        FileName = "docker",
+                        Arguments = "version --format {{.Server.Version}}",
+                        RedirectStandardOutput = true,
+                        UseShellExecute = false,
+                        CreateNoWindow = true,
+                    }
+                };
+                process.Start();
+                version = (await process.StandardOutput.ReadToEndAsync()).Trim();
+                await process.WaitForExitAsync();
+            }
+            catch
+            {
+                // 忽略版本获取失败
+            }
+        }
+
+        return Results.Ok(ApiResponse<object>.Ok(new
+        {
+            available,
+            platform,
+            version,
+            status = available ? "running" : "stopped"
+        }));
+    }
+
+    private static async Task<IResult> StartDockerService(
+        IDockerService dockerService,
+        ILoggerFactory loggerFactory)
+    {
+        var logger = loggerFactory.CreateLogger("DockerService");
+        var isWindows = System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(
+            System.Runtime.InteropServices.OSPlatform.Windows);
+
+        try
+        {
+            System.Diagnostics.Process process;
+
+            if (isWindows)
+            {
+                // Windows: 尝试启动 Docker Desktop
+                var dockerDesktopPath = FindDockerDesktopPath();
+                if (dockerDesktopPath == null)
+                {
+                    return Results.Ok(ApiResponse<object>.Fail("NOT_FOUND",
+                        "未找到 Docker Desktop，请手动安装或启动 Docker Desktop"));
+                }
+
+                process = new System.Diagnostics.Process
+                {
+                    StartInfo = new System.Diagnostics.ProcessStartInfo
+                    {
+                        FileName = dockerDesktopPath,
+                        UseShellExecute = true,
+                        CreateNoWindow = false,
+                    }
+                };
+                process.Start();
+                logger.LogInformation("已启动 Docker Desktop: {Path}", dockerDesktopPath);
+            }
+            else
+            {
+                // Linux: 使用 systemctl 启动 docker 服务
+                process = new System.Diagnostics.Process
+                {
+                    StartInfo = new System.Diagnostics.ProcessStartInfo
+                    {
+                        FileName = "systemctl",
+                        Arguments = "start docker",
+                        RedirectStandardOutput = true,
+                        RedirectStandardError = true,
+                        UseShellExecute = false,
+                        CreateNoWindow = true,
+                    }
+                };
+                process.Start();
+                await process.WaitForExitAsync();
+
+                if (process.ExitCode != 0)
+                {
+                    var stderr = await process.StandardError.ReadToEndAsync();
+                    logger.LogWarning("systemctl start docker 失败: {Error}", stderr);
+                    return Results.Ok(ApiResponse<object>.Fail("START_FAILED",
+                        $"启动 Docker 服务失败: {stderr.Trim()}"));
+                }
+
+                logger.LogInformation("已通过 systemctl 启动 Docker 服务");
+            }
+
+            // 等待 Docker 就绪（最多 30 秒）
+            for (var i = 0; i < 15; i++)
+            {
+                await Task.Delay(2000);
+                try
+                {
+                    var checkProcess = new System.Diagnostics.Process
+                    {
+                        StartInfo = new System.Diagnostics.ProcessStartInfo
+                        {
+                            FileName = "docker",
+                            Arguments = "info",
+                            RedirectStandardOutput = true,
+                            RedirectStandardError = true,
+                            UseShellExecute = false,
+                            CreateNoWindow = true,
+                        }
+                    };
+                    checkProcess.Start();
+                    await checkProcess.WaitForExitAsync();
+                    if (checkProcess.ExitCode == 0)
+                    {
+                        // 清除可用性缓存，使后续请求立即检测到 Docker 已启动
+                        dockerService.InvalidateAvailabilityCache();
+                        return Results.Ok(ApiResponse<object>.Ok(new { started = true }, "Docker 服务已启动"));
+                    }
+                }
+                catch
+                {
+                    // 继续等待
+                }
+            }
+
+            // Docker 仍在启动中，也清除缓存以便前端轮询时能尽快检测到
+            dockerService.InvalidateAvailabilityCache();
+            return Results.Ok(ApiResponse<object>.Ok(new { started = false },
+                "Docker 服务启动中，请稍后刷新页面检查状态"));
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "启动 Docker 服务失败");
+            return Results.Ok(ApiResponse<object>.Fail("START_FAILED",
+                $"启动 Docker 服务失败: {ex.Message}"));
+        }
+    }
+
+    /// <summary>
+    /// 在 Windows 上查找 Docker Desktop 可执行文件路径
+    /// </summary>
+    private static string? FindDockerDesktopPath()
+    {
+        var candidates = new[]
+        {
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Docker", "Docker", "Docker Desktop.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Docker", "Docker", "Docker Desktop.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Docker", "Docker Desktop.exe"),
+        };
+
+        return candidates.FirstOrDefault(File.Exists);
     }
 }

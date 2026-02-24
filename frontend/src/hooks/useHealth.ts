@@ -110,8 +110,10 @@ export function useHealth(options?: UseHealthOptions) {
   const query = useQuery({
     queryKey: ['health'],
     queryFn: async (): Promise<HealthCheckData> => {
-      // 健康检查端点直接返回数据，不使用 ApiResponse 包装
-      const response = await api.get<HealthCheckData>('/health');
+      // 健康检查端点在 /health（不在 /api/v1 下），直接返回数据，不使用 ApiResponse 包装
+      // 使用 api 实例（带认证 cookie）+ 绝对 URL 绕过 baseURL
+      const baseOrigin = process.env.NEXT_PUBLIC_API_URL?.replace(/\/api\/v1\/?$/, '') || 'http://localhost:5000';
+      const response = await api.get<HealthCheckData>(`${baseOrigin}/health`);
       return response.data;
     },
     refetchInterval: options?.interval ?? 30000,

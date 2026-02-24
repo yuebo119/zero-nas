@@ -139,11 +139,11 @@ export function AuditLogList({
                         <Tooltip>
                           <TooltipTrigger asChild>
                             <span className="cursor-help truncate max-w-[100px] inline-block">
-                              {log.username || log.userId.slice(0, 8)}
+                              {log.username || log.userId?.slice(0, 8) || '-'}
                             </span>
                           </TooltipTrigger>
                           <TooltipContent>
-                            <p>{tDetails('userId', { id: log.userId })}</p>
+                            <p>{tDetails('userId', { id: log.userId || '-' })}</p>
                             {log.username && <p>{tDetails('username', { name: log.username })}</p>}
                           </TooltipContent>
                         </Tooltip>

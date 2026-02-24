@@ -94,7 +94,7 @@ public static class SecurityEndpoints
     {
         var userId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
         var status = await securityService.GetSecurityStatusAsync(userId, cancellationToken);
-        return Results.Ok(new ApiResponse<SecurityStatusDto> { Data = status });
+        return Results.Ok(ApiResponse<SecurityStatusDto>.Ok(status));
     }
 
     private static async Task<IResult> GetFirewallRules(
@@ -102,7 +102,7 @@ public static class SecurityEndpoints
         CancellationToken cancellationToken)
     {
         var rules = await securityService.GetFirewallRulesAsync(cancellationToken);
-        return Results.Ok(new ApiResponse<List<FirewallRuleDto>> { Data = rules });
+        return Results.Ok(ApiResponse<List<FirewallRuleDto>>.Ok(rules));
     }
 
     private static async Task<IResult> GetFirewallRuleById(
@@ -112,9 +112,9 @@ public static class SecurityEndpoints
     {
         var rule = await securityService.GetFirewallRuleByIdAsync(id, cancellationToken);
         if (rule == null)
-            return Results.NotFound(new ApiResponse<object> { Success = false, Message = "防火墙规则不存在" });
+            return Results.NotFound(ApiResponse<object>.Fail("NOT_FOUND", "防火墙规则不存在"));
         
-        return Results.Ok(new ApiResponse<FirewallRuleDto> { Data = rule });
+        return Results.Ok(ApiResponse<FirewallRuleDto>.Ok(rule));
     }
 
     private static async Task<IResult> CreateFirewallRule(
@@ -123,7 +123,7 @@ public static class SecurityEndpoints
         CancellationToken cancellationToken)
     {
         var rule = await securityService.CreateFirewallRuleAsync(request, cancellationToken);
-        return Results.Created($"/api/v1/security/firewall/{rule.Id}", new ApiResponse<FirewallRuleDto> { Data = rule });
+        return Results.Created($"/api/v1/security/firewall/{rule.Id}", ApiResponse<FirewallRuleDto>.Ok(rule));
     }
 
     private static async Task<IResult> UpdateFirewallRule(
@@ -135,11 +135,11 @@ public static class SecurityEndpoints
         try
         {
             var rule = await securityService.UpdateFirewallRuleAsync(id, request, cancellationToken);
-            return Results.Ok(new ApiResponse<FirewallRuleDto> { Data = rule });
+            return Results.Ok(ApiResponse<FirewallRuleDto>.Ok(rule));
         }
         catch (InvalidOperationException ex)
         {
-            return Results.NotFound(new ApiResponse<object> { Success = false, Message = ex.Message });
+            return Results.NotFound(ApiResponse<object>.Fail("NOT_FOUND", ex.Message));
         }
     }
 
@@ -149,7 +149,7 @@ public static class SecurityEndpoints
         CancellationToken cancellationToken)
     {
         await securityService.DeleteFirewallRuleAsync(id, cancellationToken);
-        return Results.Ok(new ApiResponse<object> { Message = "防火墙规则已删除" });
+        return Results.Ok(ApiResponse<object>.Ok(new { }, "防火墙规则已删除"));
     }
 
     private static async Task<IResult> GetLoginProtection(
@@ -157,7 +157,7 @@ public static class SecurityEndpoints
         CancellationToken cancellationToken)
     {
         var settings = await securityService.GetLoginProtectionAsync(cancellationToken);
-        return Results.Ok(new ApiResponse<LoginProtectionDto> { Data = settings });
+        return Results.Ok(ApiResponse<LoginProtectionDto>.Ok(settings));
     }
 
     private static async Task<IResult> UpdateLoginProtection(
@@ -166,7 +166,7 @@ public static class SecurityEndpoints
         CancellationToken cancellationToken)
     {
         var settings = await securityService.UpdateLoginProtectionAsync(request, cancellationToken);
-        return Results.Ok(new ApiResponse<LoginProtectionDto> { Data = settings });
+        return Results.Ok(ApiResponse<LoginProtectionDto>.Ok(settings));
     }
 
     private static async Task<IResult> GetTwoFactorSettings(
@@ -176,7 +176,7 @@ public static class SecurityEndpoints
     {
         var userId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
         var settings = await securityService.GetTwoFactorSettingsAsync(userId, cancellationToken);
-        return Results.Ok(new ApiResponse<TwoFactorSettingsDto> { Data = settings });
+        return Results.Ok(ApiResponse<TwoFactorSettingsDto>.Ok(settings));
     }
 
     private static async Task<IResult> EnableTwoFactor(
@@ -187,7 +187,7 @@ public static class SecurityEndpoints
     {
         var userId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
         var response = await securityService.EnableTwoFactorAsync(userId, request, cancellationToken);
-        return Results.Ok(new ApiResponse<TwoFactorSetupResponse> { Data = response });
+        return Results.Ok(ApiResponse<TwoFactorSetupResponse>.Ok(response));
     }
 
     private static async Task<IResult> VerifyTwoFactor(
@@ -200,9 +200,9 @@ public static class SecurityEndpoints
         var isValid = await securityService.VerifyTwoFactorCodeAsync(userId, request.Code, cancellationToken);
         
         if (!isValid)
-            return Results.BadRequest(new ApiResponse<object> { Success = false, Message = "验证码无效" });
+            return Results.BadRequest(ApiResponse<object>.Fail("INVALID_CODE", "验证码无效"));
         
-        return Results.Ok(new ApiResponse<object> { Message = "验证成功" });
+        return Results.Ok(ApiResponse<object>.Ok(new { }, "验证成功"));
     }
 
     private static async Task<IResult> DisableTwoFactor(
@@ -212,7 +212,7 @@ public static class SecurityEndpoints
     {
         var userId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
         await securityService.DisableTwoFactorAsync(userId, cancellationToken);
-        return Results.Ok(new ApiResponse<object> { Message = "两步验证已禁用" });
+        return Results.Ok(ApiResponse<object>.Ok(new { }, "两步验证已禁用"));
     }
 
     private static async Task<IResult> GetSecurityEvents(
@@ -224,7 +224,7 @@ public static class SecurityEndpoints
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
         var events = await securityService.GetSecurityEventsAsync(page, pageSize, cancellationToken);
-        return Results.Ok(new ApiResponse<List<SecurityEventDto>> { Data = events });
+        return Results.Ok(ApiResponse<List<SecurityEventDto>>.Ok(events));
     }
 
     private static async Task<IResult> GetActiveSessions(
@@ -234,7 +234,7 @@ public static class SecurityEndpoints
     {
         var userId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
         var sessions = await securityService.GetActiveSessionsAsync(userId, cancellationToken);
-        return Results.Ok(new ApiResponse<List<ActiveSessionDto>> { Data = sessions });
+        return Results.Ok(ApiResponse<List<ActiveSessionDto>>.Ok(sessions));
     }
 
     private static async Task<IResult> TerminateSession(
@@ -245,7 +245,7 @@ public static class SecurityEndpoints
     {
         var userId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
         await securityService.TerminateSessionAsync(sessionId, userId, cancellationToken);
-        return Results.Ok(new ApiResponse<object> { Message = "会话已终止" });
+        return Results.Ok(ApiResponse<object>.Ok(new { }, "会话已终止"));
     }
 
     private static async Task<IResult> TerminateAllSessions(
@@ -257,6 +257,6 @@ public static class SecurityEndpoints
         var userId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
         var currentSessionId = httpContext.Request.Headers["X-Session-Id"].FirstOrDefault();
         await securityService.TerminateAllSessionsAsync(userId, currentSessionId, cancellationToken);
-        return Results.Ok(new ApiResponse<object> { Message = "所有其他会话已终止" });
+        return Results.Ok(ApiResponse<object>.Ok(new { }, "所有其他会话已终止"));
     }
 }

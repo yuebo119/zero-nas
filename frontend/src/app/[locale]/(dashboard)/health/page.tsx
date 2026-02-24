@@ -150,6 +150,7 @@ function getComponentTranslationKey(componentName: string): string {
     diskspace: 'disk_space',
     ai_model: 'ai_model',
     aimodel: 'ai_model',
+    liveness: 'liveness',
   };
   return keyMap[normalized] || componentName;
 }

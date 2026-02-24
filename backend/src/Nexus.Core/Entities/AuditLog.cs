@@ -11,9 +11,9 @@ public class AuditLog
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
-    /// 操作用户 ID
+    /// 操作用户 ID（匿名操作可为 null）
     /// </summary>
-    public string UserId { get; set; } = string.Empty;
+    public string? UserId { get; set; }
 
     /// <summary>
     /// 操作类型

@@ -164,6 +164,12 @@ public static class SystemSettingKeys
     public const string SmtpFromEmail = "notification.smtp_from_email";
     public const string SmtpFromName = "notification.smtp_from_name";
     
+    // 时区和时间设置
+    public const string TimeZone = "system.timezone";
+    public const string TimeFormat = "system.time_format";
+    public const string NtpEnabled = "system.ntp_enabled";
+    public const string NtpServer = "system.ntp_server";
+    
     // 文件管理设置
     public const string RootDirectory = "files.root_directory";
 }

@@ -11,6 +11,10 @@
       "label": "Directory Configuration",
       "shortLabel": "Directories"
     },
+    "timezone": {
+      "label": "Time Settings",
+      "shortLabel": "Time"
+    },
     "security": {
       "label": "Security Settings",
       "shortLabel": "Security"
@@ -201,5 +205,27 @@
       "saved": "Preferences saved",
       "saveFailed": "Save failed, please try again"
     }
+  },
+  "timeZone": {
+    "currentTime": "Current Time",
+    "refresh": "Refresh",
+    "localTime": "Local Time",
+    "utcTime": "UTC Time",
+    "timezoneConfig": "Timezone Configuration",
+    "timezoneConfigDesc": "Set the system timezone and time display format, affecting all time-related displays",
+    "timezone": "System Timezone",
+    "selectTimezone": "Select timezone",
+    "timeFormat": "Time Format",
+    "format24h": "24-hour (14:30)",
+    "format12h": "12-hour (2:30 PM)",
+    "ntpSync": "NTP Time Synchronization",
+    "ntpSyncDesc": "Automatically calibrate the server clock via Network Time Protocol to ensure accurate system time",
+    "enableNtp": "Enable NTP Sync",
+    "enableNtpDesc": "Automatically synchronize system time from NTP server",
+    "ntpServer": "NTP Server",
+    "ntpServerHint": "Select the nearest NTP server for best synchronization accuracy",
+    "saveSuccess": "Timezone settings saved",
+    "saveFailed": "Failed to save timezone settings, please try again",
+    "timeRefreshed": "Server time refreshed"
   }
 }

@@ -60,7 +60,7 @@ echo   启动服务中...
 echo ══════════════════════════════════════════════════════════════
 echo.
 echo   后端 API:  http://localhost:5000
-echo   前端应用:  http://localhost:3000
+echo   前端应用:  http://localhost:3200
 echo   API 文档:  http://localhost:5000/scalar
 echo.
 echo   按 Ctrl+C 停止所有服务
@@ -68,20 +68,20 @@ echo ═════════════════════════
 echo.
 
 :: 启动后端（新窗口）
-start "Nexus API" cmd /c "cd backend\src\Nexus.API && dotnet run --no-build"
+start "Nexus API" cmd /k "cd backend\src\Nexus.API && dotnet run --no-build"
 
 :: 等待后端启动
 timeout /t 3 /nobreak >nul
 
 :: 启动前端（新窗口）
-start "Nexus Frontend" cmd /c "cd frontend && npm run dev"
+start "Nexus Frontend" cmd /k "cd frontend && npm run dev"
 
 :: 等待前端启动
 timeout /t 5 /nobreak >nul
 
 :: 打开浏览器
 echo 正在打开浏览器...
-start http://localhost:3000
+start http://localhost:3200
 
 echo.
 echo 服务已启动！关闭此窗口不会停止服务。

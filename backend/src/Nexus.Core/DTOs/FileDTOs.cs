@@ -46,7 +46,9 @@ public record FileItemDto(
         item.Extension,
         item.ParentId,
         item.Path,
-        item.ThumbnailPath != null ? $"{thumbnailBaseUrl}/{item.Id}" : null,
+        !item.IsDirectory && thumbnailBaseUrl != null && item.MimeType != null && item.MimeType.StartsWith("image/")
+            ? $"{thumbnailBaseUrl}/{item.Id}/thumbnail"
+            : null,
         isShared,
         item.CreatedAt,
         item.UpdatedAt,

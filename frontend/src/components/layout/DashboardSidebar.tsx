@@ -118,6 +118,13 @@ const systemNavItems: NavItemConfig[] = [
     permissions: [FeaturePermission.AuditView],
   },
   { 
+    href: ROUTES.SCHEDULER, 
+    icon: '⏱️', 
+    labelKey: 'scheduler', 
+    adminOnly: true,
+    permissions: [FeaturePermission.SettingsView],
+  },
+  { 
     href: ROUTES.SECURITY, 
     icon: '🔒', 
     labelKey: 'security', 

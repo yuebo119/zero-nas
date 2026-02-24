@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Tailwind CSS 4: 启用 class-based dark mode（通过 .dark 类切换） */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* ========================================
    Nexus NAS 全局样式 - Tailwind CSS 4
    ======================================== */

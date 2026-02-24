@@ -29,13 +29,13 @@ public static class HealthCheckEndpoints
     public static IEndpointRouteBuilder MapHealthCheckEndpoints(
         this IEndpointRouteBuilder app)
     {
-        // /health — 聚合所有检查，需要管理员认证，返回详细组件状态
+        // /health — 聚合所有检查，允许匿名访问（前端页面已有路由守卫），返回详细组件状态
         app.MapHealthChecks("/health", new HealthCheckEndpointOptions
         {
             // 不过滤，包含所有已注册的健康检查
             ResponseWriter = UIResponseWriter.WriteHealthCheckUIResponse
         })
-        .RequireAuthorization("AdminOnly")
+        .AllowAnonymous()
         .WithTags("健康检查")
         .WithName("HealthCheckAll")
         .WithSummary("聚合健康检查")
@@ -44,16 +44,16 @@ public static class HealthCheckEndpoints
             "- 所有组件 Healthy → 整体 Healthy（200）\n" +
             "- 存在 Degraded 组件 → 整体 Degraded（200）\n" +
             "- 存在 Unhealthy 组件 → 整体 Unhealthy（503）\n\n" +
-            "需要管理员认证（AdminOnly 策略）。");
+            "允许匿名访问，前端页面已有路由守卫控制权限。");
 
-        // /health/ready — 就绪探针，需要管理员认证
+        // /health/ready — 就绪探针，允许匿名访问
         // 过滤 tag="ready" 的检查：SQLite + Hangfire + 磁盘空间
         app.MapHealthChecks("/health/ready", new HealthCheckEndpointOptions
         {
             Predicate = registration => registration.Tags.Contains("ready"),
             ResponseWriter = UIResponseWriter.WriteHealthCheckUIResponse
         })
-        .RequireAuthorization("AdminOnly")
+        .AllowAnonymous()
         .WithTags("健康检查")
         .WithName("HealthCheckReady")
         .WithSummary("就绪探针")
@@ -61,7 +61,7 @@ public static class HealthCheckEndpoints
             "检查系统是否准备好处理业务请求。\n\n" +
             "检查组件：SQLite 数据库连接、Hangfire 后台任务服务、磁盘存储空间。\n\n" +
             "适用于 Kubernetes readinessProbe 或负载均衡器健康检查。\n" +
-            "需要管理员认证（AdminOnly 策略）。");
+            "允许匿名访问。");
 
         // /health/live — 存活探针，匿名访问
         // 过滤 tag="live" 的检查：仅进程存活

@@ -1,7 +1,7 @@
 // 下载中心相关 Hooks
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { api } from '@/lib/api';
+import { get, post, put, del } from '@/lib/api';
 import type {
   DownloadStats,
   DownloadTask,
@@ -21,12 +21,8 @@ const DOWNLOAD_KEYS = {
 export function useDownloadStats() {
   return useQuery({
     queryKey: DOWNLOAD_KEYS.stats,
-    queryFn: async (): Promise<DownloadStats> => {
-      const response = await api.get<DownloadStats>('/downloads/stats');
-      // 后端直接返回数据，不是 ApiResponse 包装
-      return response.data;
-    },
-    refetchInterval: 1000, // 每秒刷新，实时显示下载速度
+    queryFn: () => get<DownloadStats>('/downloads/stats'),
+    refetchInterval: 1000,
   });
 }
 
@@ -34,14 +30,7 @@ export function useDownloadStats() {
 export function useDownloadTasks(status?: DownloadStatus) {
   return useQuery({
     queryKey: [...DOWNLOAD_KEYS.tasks, { status }],
-    queryFn: async (): Promise<DownloadTask[]> => {
-      const response = await api.get<DownloadTask[]>('/downloads', {
-        params: status ? { status } : undefined,
-      });
-      // 后端直接返回数据，不是 ApiResponse 包装
-      return response.data;
-    },
-    // 下载中的任务每秒刷新，其他状态每 3 秒刷新
+    queryFn: () => get<DownloadTask[]>('/downloads', status ? { status } : undefined),
     refetchInterval: status === 'Downloading' || !status ? 1000 : 3000,
   });
 }
@@ -50,12 +39,9 @@ export function useDownloadTasks(status?: DownloadStatus) {
 export function useDownloadTask(id: string) {
   return useQuery({
     queryKey: DOWNLOAD_KEYS.task(id),
-    queryFn: async (): Promise<DownloadTask> => {
-      const response = await api.get<DownloadTask>(`/downloads/${id}`);
-      return response.data;
-    },
+    queryFn: () => get<DownloadTask>(`/downloads/${id}`),
     enabled: !!id,
-    refetchInterval: 1 * 1000, // 每秒刷新
+    refetchInterval: 1000,
   });
 }
 
@@ -64,10 +50,7 @@ export function useCreateDownload() {
   const queryClient = useQueryClient();
   
   return useMutation({
-    mutationFn: async (request: CreateDownloadRequest): Promise<DownloadOperationResult> => {
-      const response = await api.post<DownloadOperationResult>('/downloads', request);
-      return response.data;
-    },
+    mutationFn: (request: CreateDownloadRequest) => post<DownloadOperationResult>('/downloads', request),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: DOWNLOAD_KEYS.tasks });
       queryClient.invalidateQueries({ queryKey: DOWNLOAD_KEYS.stats });
@@ -80,10 +63,7 @@ export function usePauseDownload() {
   const queryClient = useQueryClient();
   
   return useMutation({
-    mutationFn: async (id: string): Promise<DownloadOperationResult> => {
-      const response = await api.put<DownloadOperationResult>(`/downloads/${id}/pause`);
-      return response.data;
-    },
+    mutationFn: (id: string) => put<DownloadOperationResult>(`/downloads/${id}/pause`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: DOWNLOAD_KEYS.tasks });
       queryClient.invalidateQueries({ queryKey: DOWNLOAD_KEYS.stats });
@@ -96,10 +76,7 @@ export function useResumeDownload() {
   const queryClient = useQueryClient();
   
   return useMutation({
-    mutationFn: async (id: string): Promise<DownloadOperationResult> => {
-      const response = await api.put<DownloadOperationResult>(`/downloads/${id}/resume`);
-      return response.data;
-    },
+    mutationFn: (id: string) => put<DownloadOperationResult>(`/downloads/${id}/resume`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: DOWNLOAD_KEYS.tasks });
       queryClient.invalidateQueries({ queryKey: DOWNLOAD_KEYS.stats });
@@ -112,10 +89,7 @@ export function useCancelDownload() {
   const queryClient = useQueryClient();
   
   return useMutation({
-    mutationFn: async (id: string): Promise<DownloadOperationResult> => {
-      const response = await api.put<DownloadOperationResult>(`/downloads/${id}/cancel`);
-      return response.data;
-    },
+    mutationFn: (id: string) => put<DownloadOperationResult>(`/downloads/${id}/cancel`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: DOWNLOAD_KEYS.tasks });
       queryClient.invalidateQueries({ queryKey: DOWNLOAD_KEYS.stats });
@@ -128,10 +102,7 @@ export function useRetryDownload() {
   const queryClient = useQueryClient();
   
   return useMutation({
-    mutationFn: async (id: string): Promise<DownloadOperationResult> => {
-      const response = await api.put<DownloadOperationResult>(`/downloads/${id}/retry`);
-      return response.data;
-    },
+    mutationFn: (id: string) => put<DownloadOperationResult>(`/downloads/${id}/retry`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: DOWNLOAD_KEYS.tasks });
       queryClient.invalidateQueries({ queryKey: DOWNLOAD_KEYS.stats });
@@ -144,12 +115,8 @@ export function useDeleteDownload() {
   const queryClient = useQueryClient();
   
   return useMutation({
-    mutationFn: async ({ id, deleteFile = false }: { id: string; deleteFile?: boolean }): Promise<DownloadOperationResult> => {
-      const response = await api.delete<DownloadOperationResult>(`/downloads/${id}`, {
-        params: { deleteFile },
-      });
-      return response.data;
-    },
+    mutationFn: ({ id, deleteFile = false }: { id: string; deleteFile?: boolean }) =>
+      del<DownloadOperationResult>(`/downloads/${id}`, { deleteFile }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: DOWNLOAD_KEYS.tasks });
       queryClient.invalidateQueries({ queryKey: DOWNLOAD_KEYS.stats });

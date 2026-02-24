@@ -3,54 +3,44 @@
 /**
  * 审计日志页面
  * 提供审计日志的查看、筛选、导出功能
- * 
+ *
  * 验收标准:
  * - 15.3: 能够按时间范围、用户、操作类型筛选日志
  * - 15.4: 能够导出日志为 CSV 格式
  */
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
-import { Download, Settings, Trash2, RefreshCw } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
+  Download, Settings, Trash2, RefreshCw, Shield, Activity,
+  Clock, AlertTriangle, Search, SlidersHorizontal, X,
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import { Separator } from '@/components/ui/separator';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel,
+  AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
+  AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
+  Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger,
 } from '@/components/ui/sheet';
-import { Label } from '@/components/ui/label';
-import { Input } from '@/components/ui/input';
-import { Switch } from '@/components/ui/switch';
 import {
-  AuditLogList,
-  AuditLogFilters,
-  AuditLogDetails,
-  AuditStatsCards,
+  Popover, PopoverContent, PopoverTrigger,
+} from '@/components/ui/popover';
+import {
+  AuditLogList, AuditLogFilters, AuditLogDetails, AuditStatsCards,
 } from '@/components/audit';
 import {
-  useAuditLogs,
-  useAuditStats,
-  useActionTypes,
-  useEntityTypes,
-  useCleanupSettings,
-  useUpdateCleanupSettings,
-  useExecuteCleanup,
+  useAuditLogs, useAuditStats, useActionTypes, useEntityTypes,
+  useCleanupSettings, useUpdateCleanupSettings, useExecuteCleanup,
   useExportAuditLogs,
 } from '@/hooks/useAudit';
 import type { AuditLog, GetAuditLogsParams } from '@/types/audit';
@@ -59,49 +49,64 @@ export default function AuditPage() {
   const t = useTranslations('audit');
   const tCommon = useTranslations('common.actions');
 
-  // 筛选参数
-  const [filters, setFilters] = useState<GetAuditLogsParams>({
-    page: 1,
-    pageSize: 20,
-  });
-
-  // 详情弹窗
+  const [filters, setFilters] = useState<GetAuditLogsParams>({ page: 1, pageSize: 20 });
   const [selectedLog, setSelectedLog] = useState<AuditLog | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
-
-  // 设置面板
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [retentionDays, setRetentionDays] = useState<number>(90);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeTab, setActiveTab] = useState('all');
+  const [filtersVisible, setFiltersVisible] = useState(false);
 
-  // 数据查询
   const { data: logsData, isLoading: logsLoading, refetch: refetchLogs } = useAuditLogs(filters);
   const { data: stats, isLoading: statsLoading } = useAuditStats();
   const { data: actionTypes } = useActionTypes();
   const { data: entityTypes } = useEntityTypes();
   const { data: cleanupSettings, isLoading: settingsLoading } = useCleanupSettings();
 
-  // 操作
   const updateSettings = useUpdateCleanupSettings();
   const executeCleanup = useExecuteCleanup();
   const exportLogs = useExportAuditLogs();
 
-  // 处理页码变化
-  const handlePageChange = (page: number) => {
-    setFilters((prev) => ({ ...prev, page }));
-  };
+  // 活跃筛选条件数
+  const activeFilterCount = useMemo(() => {
+    let count = 0;
+    if (filters.userId) count++;
+    if (filters.action) count++;
+    if (filters.entityType) count++;
+    if (filters.startTime) count++;
+    if (filters.endTime) count++;
+    return count;
+  }, [filters]);
 
-  // 处理筛选变化
-  const handleFiltersChange = (newFilters: GetAuditLogsParams) => {
-    setFilters(newFilters);
-  };
+  const handlePageChange = (page: number) => setFilters((prev) => ({ ...prev, page }));
 
-  // 查看详情
+  const handleFiltersChange = (newFilters: GetAuditLogsParams) => setFilters(newFilters);
+
   const handleViewDetails = (log: AuditLog) => {
     setSelectedLog(log);
     setDetailsOpen(true);
   };
 
-  // 导出日志
+  const handleSearch = () => {
+    setFilters((prev) => ({ ...prev, search: searchQuery || undefined, page: 1 }));
+  };
+
+  const handleTabChange = (tab: string) => {
+    setActiveTab(tab);
+    if (tab === 'all') {
+      setFilters((prev) => ({ ...prev, entityType: undefined, page: 1 }));
+    } else {
+      setFilters((prev) => ({ ...prev, entityType: tab, page: 1 }));
+    }
+  };
+
+  const handleClearFilters = () => {
+    setFilters({ page: 1, pageSize: 20 });
+    setSearchQuery('');
+    setActiveTab('all');
+  };
+
   const handleExport = async () => {
     try {
       await exportLogs.mutateAsync({
@@ -111,17 +116,12 @@ export default function AuditPage() {
         startTime: filters.startTime,
         endTime: filters.endTime,
       });
-      toast.success(t('actions.exportSuccess'), {
-        description: t('actions.exportSuccessDesc'),
-      });
+      toast.success(t('actions.exportSuccess'), { description: t('actions.exportSuccessDesc') });
     } catch {
-      toast.error(t('actions.exportFailed'), {
-        description: t('actions.exportFailedDesc'),
-      });
+      toast.error(t('actions.exportFailed'), { description: t('actions.exportFailedDesc') });
     }
   };
 
-  // 更新清理设置
   const handleUpdateSettings = async (enabled: boolean) => {
     try {
       await updateSettings.mutateAsync({ enabled });
@@ -131,12 +131,8 @@ export default function AuditPage() {
     }
   };
 
-  // 更新保留天数
   const handleUpdateRetentionDays = async () => {
-    if (retentionDays < 1) {
-      toast.error(t('cleanup.retentionMinError'));
-      return;
-    }
+    if (retentionDays < 1) { toast.error(t('cleanup.retentionMinError')); return; }
     try {
       await updateSettings.mutateAsync({ retentionDays });
       toast.success(t('cleanup.retentionUpdated'));
@@ -145,7 +141,6 @@ export default function AuditPage() {
     }
   };
 
-  // 执行清理
   const handleCleanup = async () => {
     try {
       const result = await executeCleanup.mutateAsync(undefined);
@@ -154,70 +149,54 @@ export default function AuditPage() {
       });
       refetchLogs();
     } catch {
-      toast.error(t('cleanup.cleanupFailed'), {
-        description: t('cleanup.cleanupFailedDesc'),
-      });
+      toast.error(t('cleanup.cleanupFailed'), { description: t('cleanup.cleanupFailedDesc') });
     }
   };
 
-  // 初始化保留天数
   if (cleanupSettings && retentionDays !== cleanupSettings.retentionDays) {
     setRetentionDays(cleanupSettings.retentionDays);
   }
 
   return (
     <div className="flex-1 space-y-6 p-6">
-      {/* 页面标题 */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">{t('title')}</h1>
-          <p className="text-muted-foreground">
-            {t('description')}
-          </p>
+      {/* ===== 页面 Header ===== */}
+      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <div className="space-y-1">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
+              <Shield className="h-5 w-5 text-primary" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight">{t('title')}</h1>
+              <p className="text-sm text-muted-foreground">{t('description')}</p>
+            </div>
+          </div>
         </div>
         <div className="flex items-center gap-2">
-          {/* 刷新按钮 */}
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={() => refetchLogs()}
-            disabled={logsLoading}
-          >
-            <RefreshCw className={`h-4 w-4 ${logsLoading ? 'animate-spin' : ''}`} />
+          <Button variant="outline" size="sm" onClick={() => refetchLogs()} disabled={logsLoading}>
+            <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${logsLoading ? 'animate-spin' : ''}`} />
+            {tCommon('refresh')}
           </Button>
-
-          {/* 导出按钮 */}
-          <Button
-            variant="outline"
-            onClick={handleExport}
-            disabled={exportLogs.isPending}
-          >
-            <Download className="mr-2 h-4 w-4" />
+          <Button variant="outline" size="sm" onClick={handleExport} disabled={exportLogs.isPending}>
+            <Download className="mr-1.5 h-3.5 w-3.5" />
             {t('actions.exportCsv')}
           </Button>
-
-          {/* 设置按钮 */}
           <Sheet open={settingsOpen} onOpenChange={setSettingsOpen}>
             <SheetTrigger asChild>
-              <Button variant="outline" size="icon">
-                <Settings className="h-4 w-4" />
+              <Button variant="outline" size="icon" className="h-8 w-8">
+                <Settings className="h-3.5 w-3.5" />
               </Button>
             </SheetTrigger>
             <SheetContent>
               <SheetHeader>
                 <SheetTitle>{t('cleanup.title')}</SheetTitle>
-                <SheetDescription>
-                  {t('cleanup.description')}
-                </SheetDescription>
+                <SheetDescription>{t('cleanup.description')}</SheetDescription>
               </SheetHeader>
               <div className="mt-6 space-y-6">
-                {/* 自动清理开关 */}
                 <div className="flex items-center justify-between">
                   <div className="space-y-0.5">
                     <Label>{t('cleanup.autoCleanup')}</Label>
-                    <p className="text-sm text-muted-foreground">
-                      {t('cleanup.autoCleanupDesc')}
-                    </p>
+                    <p className="text-xs text-muted-foreground">{t('cleanup.autoCleanupDesc')}</p>
                   </div>
                   <Switch
                     checked={cleanupSettings?.enabled ?? true}
@@ -225,102 +204,184 @@ export default function AuditPage() {
                     disabled={settingsLoading || updateSettings.isPending}
                   />
                 </div>
-
-                {/* 保留天数 */}
+                <Separator />
                 <div className="space-y-2">
                   <Label>{t('cleanup.retentionDays')}</Label>
                   <div className="flex gap-2">
-                    <Input
-                      type="number"
-                      min={1}
-                      value={retentionDays}
-                      onChange={(e) => setRetentionDays(parseInt(e.target.value) || 90)}
-                      className="w-24"
-                    />
-                    <Button
-                      variant="outline"
-                      onClick={handleUpdateRetentionDays}
-                      disabled={updateSettings.isPending}
-                    >
-                      {tCommon('save')}
-                    </Button>
+                    <Input type="number" min={1} value={retentionDays}
+                      onChange={(e) => setRetentionDays(parseInt(e.target.value) || 90)} className="w-24" />
+                    <Button variant="outline" size="sm" onClick={handleUpdateRetentionDays}
+                      disabled={updateSettings.isPending}>{tCommon('save')}</Button>
                   </div>
-                  <p className="text-sm text-muted-foreground">
-                    {t('cleanup.retentionDaysHint')}
-                  </p>
+                  <p className="text-xs text-muted-foreground">{t('cleanup.retentionDaysHint')}</p>
                 </div>
-
-                {/* 上次清理信息 */}
                 {cleanupSettings?.lastCleanupTime && (
-                  <div className="rounded-md bg-muted p-4 space-y-1">
+                  <div className="rounded-lg border bg-muted/30 p-4 space-y-1">
                     <p className="text-sm font-medium">{t('cleanup.lastCleanup')}</p>
-                    <p className="text-sm text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                       {t('cleanup.lastCleanupTime', { time: new Date(cleanupSettings.lastCleanupTime).toLocaleString() })}
                     </p>
                     {cleanupSettings.lastCleanupCount !== undefined && (
-                      <p className="text-sm text-muted-foreground">
+                      <p className="text-xs text-muted-foreground">
                         {t('cleanup.lastCleanupCount', { count: cleanupSettings.lastCleanupCount })}
                       </p>
                     )}
                   </div>
                 )}
-
-                {/* 手动清理 */}
-                <div className="pt-4 border-t">
-                  <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                      <Button variant="destructive" className="w-full">
-                        <Trash2 className="mr-2 h-4 w-4" />
-                        {t('cleanup.executeCleanup')}
-                      </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                      <AlertDialogHeader>
-                        <AlertDialogTitle>{t('cleanup.confirmCleanup')}</AlertDialogTitle>
-                        <AlertDialogDescription>
-                          {t('cleanup.confirmCleanupDesc', { days: retentionDays })}
-                        </AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel>{tCommon('cancel')}</AlertDialogCancel>
-                        <AlertDialogAction
-                          onClick={handleCleanup}
-                          className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                        >
-                          {t('cleanup.confirmAction')}
-                        </AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
-                </div>
+                <Separator />
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button variant="destructive" size="sm" className="w-full">
+                      <Trash2 className="mr-2 h-3.5 w-3.5" />
+                      {t('cleanup.executeCleanup')}
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>{t('cleanup.confirmCleanup')}</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        {t('cleanup.confirmCleanupDesc', { days: retentionDays })}
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>{tCommon('cancel')}</AlertDialogCancel>
+                      <AlertDialogAction onClick={handleCleanup}
+                        className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                        {t('cleanup.confirmAction')}
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
               </div>
             </SheetContent>
           </Sheet>
         </div>
       </div>
 
-      {/* 统计卡片 */}
-      <AuditStatsCards stats={stats} isLoading={statsLoading} />
+      {/* ===== 统计概览 ===== */}
+      <div className="grid gap-4 md:grid-cols-4">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">总记录数</CardTitle>
+            <Activity className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{statsLoading ? '...' : (stats?.totalCount ?? 0).toLocaleString()}</div>
+            <p className="mt-1 text-xs text-muted-foreground">全部审计事件</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">今日事件</CardTitle>
+            <Clock className="h-4 w-4 text-blue-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-blue-600">{statsLoading ? '...' : (stats?.todayCount ?? 0).toLocaleString()}</div>
+            <p className="mt-1 text-xs text-muted-foreground">过去 24 小时</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">本周事件</CardTitle>
+            <Shield className="h-4 w-4 text-green-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-green-600">{statsLoading ? '...' : (stats?.weekCount ?? 0).toLocaleString()}</div>
+            <p className="mt-1 text-xs text-muted-foreground">过去 7 天</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">操作类型</CardTitle>
+            <AlertTriangle className="h-4 w-4 text-amber-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-amber-600">
+              {statsLoading ? '...' : Object.keys(stats?.byAction ?? {}).length}
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">不同事件类型</p>
+          </CardContent>
+        </Card>
+      </div>
 
-      {/* 日志列表卡片 */}
+      {/* ===== 命令栏：搜索 + 筛选 + 标签 ===== */}
       <Card>
-        <CardHeader>
-          <CardTitle>{t('list.title')}</CardTitle>
-          <CardDescription>
-            {t('list.description')}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {/* 筛选器 */}
-          <AuditLogFilters
-            filters={filters}
-            onFiltersChange={handleFiltersChange}
-            actionTypes={actionTypes}
-            entityTypes={entityTypes}
-            isLoading={logsLoading}
-          />
+        <CardContent className="p-4">
+          <div className="flex flex-col gap-3">
+            {/* 搜索栏 + 操作 */}
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  placeholder="搜索用户、操作、IP 地址..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+                  className="pl-9 h-9"
+                />
+              </div>
+              <Popover open={filtersVisible} onOpenChange={setFiltersVisible}>
+                <PopoverTrigger asChild>
+                  <Button variant="outline" size="sm" className="relative">
+                    <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" />
+                    筛选
+                    {activeFilterCount > 0 && (
+                      <Badge variant="secondary" className="ml-1.5 h-5 w-5 rounded-full p-0 text-[10px]">
+                        {activeFilterCount}
+                      </Badge>
+                    )}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-80 p-0" align="end">
+                  <div className="p-4">
+                    <AuditLogFilters
+                      filters={filters}
+                      onFiltersChange={(f) => { handleFiltersChange(f); setFiltersVisible(false); }}
+                      actionTypes={actionTypes}
+                      entityTypes={entityTypes}
+                      isLoading={logsLoading}
+                    />
+                  </div>
+                </PopoverContent>
+              </Popover>
+              {activeFilterCount > 0 && (
+                <Button variant="ghost" size="sm" onClick={handleClearFilters} className="text-muted-foreground">
+                  <X className="mr-1 h-3.5 w-3.5" />
+                  清除筛选
+                </Button>
+              )}
+            </div>
 
-          {/* 日志列表 */}
+            {/* 实体类型标签页 */}
+            <Tabs value={activeTab} onValueChange={handleTabChange}>
+              <TabsList className="h-8">
+                <TabsTrigger value="all" className="text-xs px-3 h-7">全部</TabsTrigger>
+                <TabsTrigger value="User" className="text-xs px-3 h-7">用户</TabsTrigger>
+                <TabsTrigger value="File" className="text-xs px-3 h-7">文件</TabsTrigger>
+                <TabsTrigger value="ShareLink" className="text-xs px-3 h-7">分享</TabsTrigger>
+                <TabsTrigger value="System" className="text-xs px-3 h-7">系统</TabsTrigger>
+                <TabsTrigger value="Setting" className="text-xs px-3 h-7">设置</TabsTrigger>
+              </TabsList>
+            </Tabs>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* ===== 日志列表 ===== */}
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-base">
+              事件记录
+              {logsData?.pagination && (
+                <Badge variant="outline" className="ml-2 font-normal">
+                  {logsData.pagination.total.toLocaleString()} 条
+                </Badge>
+              )}
+            </CardTitle>
+          </div>
+        </CardHeader>
+        <CardContent className="pt-0">
           <AuditLogList
             logs={logsData?.items ?? []}
             pagination={logsData?.pagination ?? { page: 1, pageSize: 20, total: 0, totalPages: 0 }}

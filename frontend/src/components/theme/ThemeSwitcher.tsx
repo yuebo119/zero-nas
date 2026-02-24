@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { Palette, Sun, Moon, Monitor, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -21,30 +22,31 @@ import type { ThemeType, ColorMode } from '@/types/user';
 export function ThemeSwitcher() {
   const [isOpen, setIsOpen] = useState(false);
   const { theme, colorMode, setTheme, setColorMode } = useThemeStore();
+  const t = useTranslations('settings.preferences.theme');
 
   // 颜色模式选项
-  const colorModes: { value: ColorMode; label: string; icon: React.ReactNode }[] = [
-    { value: 'light', label: '浅色', icon: <Sun className="h-4 w-4" /> },
-    { value: 'dark', label: '深色', icon: <Moon className="h-4 w-4" /> },
-    { value: 'system', label: '跟随系统', icon: <Monitor className="h-4 w-4" /> },
-  ];
+  const colorModes = useMemo(() => [
+    { value: 'light' as ColorMode, label: t('light'), icon: <Sun className="h-4 w-4" /> },
+    { value: 'dark' as ColorMode, label: t('dark'), icon: <Moon className="h-4 w-4" /> },
+    { value: 'system' as ColorMode, label: t('system'), icon: <Monitor className="h-4 w-4" /> },
+  ], [t]);
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
-        <Button variant="ghost" size="icon" title="主题设置">
+        <Button variant="ghost" size="icon" title={t('title')}>
           <Palette className="h-5 w-5" />
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>主题设置</DialogTitle>
+          <DialogTitle>{t('title')}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-6">
           {/* 主题选择 */}
           <div className="space-y-3">
-            <h4 className="text-sm font-medium">选择主题</h4>
+            <h4 className="text-sm font-medium">{t('themeStyle')}</h4>
             <div className="grid grid-cols-3 gap-3">
               {(Object.keys(themes) as ThemeType[]).map((themeKey) => {
                 const themeConfig = themes[themeKey];
@@ -83,7 +85,7 @@ export function ThemeSwitcher() {
 
           {/* 颜色模式选择 */}
           <div className="space-y-3">
-            <h4 className="text-sm font-medium">颜色模式</h4>
+            <h4 className="text-sm font-medium">{t('colorMode')}</h4>
             <div className="flex gap-2">
               {colorModes.map((mode) => {
                 const isSelected = colorMode === mode.value;

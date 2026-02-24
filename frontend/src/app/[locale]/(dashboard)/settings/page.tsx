@@ -14,6 +14,7 @@ import {
   User,
   Server,
   FolderCog,
+  Clock,
 } from "lucide-react";
 import { useAuthStore } from "@/stores/authStore";
 import {
@@ -22,9 +23,10 @@ import {
   NotificationSettingsPanel,
   UserPreferencesPanel,
   DirectoryConfigPanel,
+  TimeZoneSettingsPanel,
 } from "@/components/settings";
 
-type TabValue = 'system' | 'directories' | 'security' | 'notification' | 'preferences';
+type TabValue = 'system' | 'directories' | 'timezone' | 'security' | 'notification' | 'preferences';
 
 /**
  * 系统设置页面组件
@@ -45,6 +47,7 @@ export default function SettingsPage() {
   const adminTabs = useMemo(() => [
     { value: 'system' as const, label: t('tabs.system.label'), shortLabel: t('tabs.system.shortLabel'), icon: Server },
     { value: 'directories' as const, label: t('tabs.directories.label'), shortLabel: t('tabs.directories.shortLabel'), icon: FolderCog },
+    { value: 'timezone' as const, label: t('tabs.timezone.label'), shortLabel: t('tabs.timezone.shortLabel'), icon: Clock },
     { value: 'security' as const, label: t('tabs.security.label'), shortLabel: t('tabs.security.shortLabel'), icon: Shield },
     { value: 'notification' as const, label: t('tabs.notification.label'), shortLabel: t('tabs.notification.shortLabel'), icon: Bell },
   ], [t]);
@@ -63,7 +66,9 @@ export default function SettingsPage() {
     const count = tabs.length;
     if (count <= 2) return 'grid-cols-2';
     if (count <= 3) return 'grid-cols-3';
-    return 'grid-cols-4';
+    if (count <= 4) return 'grid-cols-4';
+    if (count <= 5) return 'grid-cols-5';
+    return 'grid-cols-6';
   }, [tabs.length]);
 
   /**
@@ -118,6 +123,13 @@ export default function SettingsPage() {
         {isAdmin && (
           <TabsContent value="directories" className="mt-0">
             <DirectoryConfigPanel />
+          </TabsContent>
+        )}
+
+        {/* 时区设置面板（管理员） */}
+        {isAdmin && (
+          <TabsContent value="timezone" className="mt-0">
+            <TimeZoneSettingsPanel />
           </TabsContent>
         )}
 

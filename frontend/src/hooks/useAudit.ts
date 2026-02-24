@@ -4,7 +4,7 @@
  */
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { api } from '@/lib/api';
+import { api, get, post, put } from '@/lib/api';
 import type {
   AuditLog,
   AuditLogListResponse,
@@ -29,29 +29,28 @@ const AUDIT_KEYS = {
 };
 
 /**
+ * 构建审计日志查询参数（过滤 undefined 值）
+ */
+function buildAuditParams(params: GetAuditLogsParams): Record<string, unknown> {
+  const result: Record<string, unknown> = {};
+  if (params.userId) result.userId = params.userId;
+  if (params.action) result.action = params.action;
+  if (params.entityType) result.entityType = params.entityType;
+  if (params.startTime) result.startTime = params.startTime;
+  if (params.endTime) result.endTime = params.endTime;
+  if (params.search) result.search = params.search;
+  if (params.page) result.page = params.page;
+  if (params.pageSize) result.pageSize = params.pageSize;
+  return result;
+}
+
+/**
  * 获取审计日志列表
  */
 export function useAuditLogs(params: GetAuditLogsParams = {}) {
   return useQuery({
     queryKey: AUDIT_KEYS.logs(params),
-    queryFn: async () => {
-      const searchParams = new URLSearchParams();
-      
-      if (params.userId) searchParams.set('userId', params.userId);
-      if (params.action) searchParams.set('action', params.action);
-      if (params.entityType) searchParams.set('entityType', params.entityType);
-      if (params.startTime) searchParams.set('startTime', params.startTime);
-      if (params.endTime) searchParams.set('endTime', params.endTime);
-      if (params.search) searchParams.set('search', params.search);
-      if (params.page) searchParams.set('page', params.page.toString());
-      if (params.pageSize) searchParams.set('pageSize', params.pageSize.toString());
-
-      const queryString = searchParams.toString();
-      const url = `/audit/logs${queryString ? `?${queryString}` : ''}`;
-      
-      const response = await api.get<{ data: AuditLogListResponse }>(url);
-      return response.data.data;
-    },
+    queryFn: () => get<AuditLogListResponse>('/audit/logs', buildAuditParams(params)),
   });
 }
 
@@ -61,10 +60,7 @@ export function useAuditLogs(params: GetAuditLogsParams = {}) {
 export function useAuditLog(id: string) {
   return useQuery({
     queryKey: AUDIT_KEYS.log(id),
-    queryFn: async () => {
-      const response = await api.get<{ data: AuditLog }>(`/audit/logs/${id}`);
-      return response.data.data;
-    },
+    queryFn: () => get<AuditLog>(`/audit/logs/${id}`),
     enabled: !!id,
   });
 }
@@ -75,10 +71,7 @@ export function useAuditLog(id: string) {
 export function useAuditStats() {
   return useQuery({
     queryKey: AUDIT_KEYS.stats(),
-    queryFn: async () => {
-      const response = await api.get<{ data: AuditLogStats }>('/audit/stats');
-      return response.data.data;
-    },
+    queryFn: () => get<AuditLogStats>('/audit/stats'),
   });
 }
 
@@ -88,11 +81,8 @@ export function useAuditStats() {
 export function useActionTypes() {
   return useQuery({
     queryKey: AUDIT_KEYS.actionTypes(),
-    queryFn: async () => {
-      const response = await api.get<{ data: ActionTypeInfo[] }>('/audit/action-types');
-      return response.data.data;
-    },
-    staleTime: 1000 * 60 * 60, // 1 小时缓存
+    queryFn: () => get<ActionTypeInfo[]>('/audit/action-types'),
+    staleTime: 1000 * 60 * 60,
   });
 }
 
@@ -102,11 +92,8 @@ export function useActionTypes() {
 export function useEntityTypes() {
   return useQuery({
     queryKey: AUDIT_KEYS.entityTypes(),
-    queryFn: async () => {
-      const response = await api.get<{ data: string[] }>('/audit/entity-types');
-      return response.data.data;
-    },
-    staleTime: 1000 * 60 * 60, // 1 小时缓存
+    queryFn: () => get<string[]>('/audit/entity-types'),
+    staleTime: 1000 * 60 * 60,
   });
 }
 
@@ -116,10 +103,7 @@ export function useEntityTypes() {
 export function useCleanupSettings() {
   return useQuery({
     queryKey: AUDIT_KEYS.cleanupSettings(),
-    queryFn: async () => {
-      const response = await api.get<{ data: AuditCleanupSettings }>('/audit/cleanup/settings');
-      return response.data.data;
-    },
+    queryFn: () => get<AuditCleanupSettings>('/audit/cleanup/settings'),
   });
 }
 
@@ -130,13 +114,8 @@ export function useUpdateCleanupSettings() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (request: UpdateCleanupSettingsRequest) => {
-      const response = await api.put<{ data: AuditCleanupSettings }>(
-        '/audit/cleanup/settings',
-        request
-      );
-      return response.data.data;
-    },
+    mutationFn: (request: UpdateCleanupSettingsRequest) =>
+      put<AuditCleanupSettings>('/audit/cleanup/settings', request),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: AUDIT_KEYS.cleanupSettings() });
     },
@@ -150,28 +129,25 @@ export function useExecuteCleanup() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (retentionDays?: number) => {
-      const url = retentionDays 
+    mutationFn: (retentionDays?: number) => {
+      const url = retentionDays
         ? `/audit/cleanup?retentionDays=${retentionDays}`
         : '/audit/cleanup';
-      const response = await api.post<{ data: CleanupResultResponse }>(url);
-      return response.data.data;
+      return post<CleanupResultResponse>(url);
     },
     onSuccess: () => {
-      // 清理后刷新日志列表和统计
       queryClient.invalidateQueries({ queryKey: AUDIT_KEYS.all });
     },
   });
 }
 
 /**
- * 导出审计日志
+ * 导出审计日志（blob 下载，保留原始 api 调用）
  */
 export function useExportAuditLogs() {
   return useMutation({
     mutationFn: async (params: ExportAuditLogsParams) => {
       const searchParams = new URLSearchParams();
-      
       if (params.userId) searchParams.set('userId', params.userId);
       if (params.action) searchParams.set('action', params.action);
       if (params.entityType) searchParams.set('entityType', params.entityType);
@@ -180,12 +156,9 @@ export function useExportAuditLogs() {
 
       const queryString = searchParams.toString();
       const url = `/audit/logs/export${queryString ? `?${queryString}` : ''}`;
-      
-      const response = await api.get(url, {
-        responseType: 'blob',
-      });
 
-      // 创建下载链接
+      const response = await api.get(url, { responseType: 'blob' });
+
       const blob = new Blob([response.data], { type: 'text/csv;charset=utf-8' });
       const downloadUrl = window.URL.createObjectURL(blob);
       const link = document.createElement('a');

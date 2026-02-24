@@ -352,24 +352,46 @@ export const useThemeStore = create<ThemeStore>()(
         const state = get();
         const { theme, resolvedColorMode } = state;
         const root = document.documentElement;
+        const vars = themes[theme].variables[resolvedColorMode];
 
         // 移除所有主题类
         root.classList.remove("theme-spaceos", "theme-apple", "theme-minimal");
         root.classList.remove("light", "dark");
 
-        // 添加当前主题和颜色模式类
+        // 添加当前主题和颜色模式类（dark: prefix 和 CSS 选择器仍需要）
         root.classList.add(`theme-${theme}`);
         root.classList.add(resolvedColorMode);
 
         // 设置数据属性
         root.setAttribute("data-theme", theme);
         root.setAttribute("data-color-mode", resolvedColorMode);
-        
-        // 强制触发重绘以确保样式更新
-        root.style.display = 'none';
-        // eslint-disable-next-line @typescript-eslint/no-unused-expressions
-        root.offsetHeight; // 触发重排
-        root.style.display = '';
+
+        // 内联设置 CSS 变量（最高优先级，解决 Tailwind CSS 4 @layer 级联问题）
+        const varMap: Record<string, string> = {
+          "--background": vars.background,
+          "--foreground": vars.foreground,
+          "--card": vars.card,
+          "--card-foreground": vars.cardForeground,
+          "--popover": vars.popover,
+          "--popover-foreground": vars.popoverForeground,
+          "--primary": vars.primary,
+          "--primary-foreground": vars.primaryForeground,
+          "--secondary": vars.secondary,
+          "--secondary-foreground": vars.secondaryForeground,
+          "--muted": vars.muted,
+          "--muted-foreground": vars.mutedForeground,
+          "--accent": vars.accent,
+          "--accent-foreground": vars.accentForeground,
+          "--border": vars.border,
+          "--input": vars.input,
+          "--ring": vars.ring,
+          "--sidebar-background": vars.sidebar,
+          "--sidebar-foreground": vars.sidebarForeground,
+          "--radius": vars.radius,
+        };
+        Object.entries(varMap).forEach(([key, value]) => {
+          root.style.setProperty(key, value);
+        });
       },
     }),
     {

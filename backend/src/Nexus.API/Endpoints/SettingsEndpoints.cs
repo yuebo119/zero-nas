@@ -663,7 +663,7 @@ public static class SettingsEndpoints
         // 验证语言
         if (request.Language != null)
         {
-            var validLanguages = new[] { "zh-CN", "zh-TW", "en-US", "ja-JP", "en" };
+            var validLanguages = new[] { "zh-CN", "en" };
             if (!validLanguages.Contains(request.Language))
             {
                 errors["language"] = "无效的语言设置";

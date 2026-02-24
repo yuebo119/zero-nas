@@ -267,7 +267,7 @@ public class AppDbContext : DbContext
             entity.HasKey(e => e.Id);
             
             entity.Property(e => e.Id).HasMaxLength(36);
-            entity.Property(e => e.UserId).IsRequired().HasMaxLength(36);
+            entity.Property(e => e.UserId).HasMaxLength(36);
             entity.Property(e => e.Action).IsRequired().HasMaxLength(50);
             entity.Property(e => e.EntityType).IsRequired().HasMaxLength(50);
             entity.Property(e => e.EntityId).HasMaxLength(36);
@@ -282,10 +282,11 @@ public class AppDbContext : DbContext
             entity.HasIndex(e => new { e.EntityType, e.EntityId });
             entity.HasIndex(e => new { e.UserId, e.CreatedAt });
             
-            // 关系配置
+            // 关系配置（UserId 可为 null，支持匿名操作审计）
             entity.HasOne(e => e.User)
                   .WithMany(u => u.AuditLogs)
                   .HasForeignKey(e => e.UserId)
+                  .IsRequired(false)
                   .OnDelete(DeleteBehavior.SetNull);
         });
 

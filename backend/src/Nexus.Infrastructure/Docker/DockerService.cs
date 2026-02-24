@@ -18,6 +18,12 @@ public class DockerService : IDockerService, IDisposable
     private readonly ILogger<DockerService> _logger;
     private bool _disposed;
 
+    // Docker 可用性缓存（避免 Docker 未运行时反复触发 named pipe 超时）
+    private bool? _cachedAvailability;
+    private DateTime _cacheExpiry = DateTime.MinValue;
+    private static readonly TimeSpan UnavailableCacheDuration = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan AvailableCacheDuration = TimeSpan.FromSeconds(10);
+
     public DockerService(ILogger<DockerService> logger)
     {
         _logger = logger;
@@ -33,16 +39,33 @@ public class DockerService : IDockerService, IDisposable
     /// <inheritdoc />
     public async Task<bool> IsDockerAvailableAsync()
     {
+        // 使用缓存避免 Docker 未运行时反复触发 named pipe 超时
+        if (_cachedAvailability.HasValue && DateTime.UtcNow < _cacheExpiry)
+        {
+            return _cachedAvailability.Value;
+        }
+
         try
         {
             await _client.System.PingAsync();
+            _cachedAvailability = true;
+            _cacheExpiry = DateTime.UtcNow + AvailableCacheDuration;
             return true;
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Docker 服务不可用");
+            _logger.LogWarning("Docker 服务不可用: {Message}", ex.GetType().Name);
+            _cachedAvailability = false;
+            _cacheExpiry = DateTime.UtcNow + UnavailableCacheDuration;
             return false;
         }
+    }
+
+    /// <inheritdoc />
+    public void InvalidateAvailabilityCache()
+    {
+        _cachedAvailability = null;
+        _cacheExpiry = DateTime.MinValue;
     }
 
     /// <inheritdoc />

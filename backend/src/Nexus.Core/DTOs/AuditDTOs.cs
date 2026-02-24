@@ -180,9 +180,9 @@ public record AuditLogStats(
 /// </summary>
 public record CreateAuditLogRequest(
     /// <summary>
-    /// 操作用户 ID
+    /// 操作用户 ID（匿名操作可为 null）
     /// </summary>
-    string UserId,
+    string? UserId,
     
     /// <summary>
     /// 操作类型
