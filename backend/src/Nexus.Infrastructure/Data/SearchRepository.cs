@@ -41,10 +41,9 @@ public class SearchRepository : ISearchRepository
 
         if (!string.IsNullOrWhiteSpace(query))
         {
-            var lowerQuery = query.ToLower();
             queryable = queryable.Where(f =>
-                f.Name.ToLower().Contains(lowerQuery) ||
-                f.Path.ToLower().Contains(lowerQuery));
+                f.Name.Contains(query) ||
+                f.Path.Contains(query));
         }
 
         if (!string.IsNullOrEmpty(type))
@@ -99,11 +98,9 @@ public class SearchRepository : ISearchRepository
             return Enumerable.Empty<string>();
         }
 
-        var lowerPrefix = prefix.ToLower();
-
         return await _db.Queryable<FileItem>()
             .Where(f => f.OwnerId == userId && !f.IsDeleted)
-            .Where(f => f.Name.ToLower().StartsWith(lowerPrefix))
+            .Where(f => f.Name.StartsWith(prefix))
             .Select(f => f.Name)
             .Distinct()
             .OrderBy(n => n)
@@ -133,7 +130,7 @@ public class SearchRepository : ISearchRepository
     {
         var existing = await _db.Queryable<SearchHistory>()
             .Where(h => h.UserId == history.UserId &&
-                       h.Query.ToLower() == history.Query.ToLower())
+                       h.Query == history.Query)
             .OrderByDescending(h => h.SearchedAt)
             .FirstAsync();
 
@@ -147,20 +144,12 @@ public class SearchRepository : ISearchRepository
         {
             await _db.Insertable(history).ExecuteCommandAsync();
 
-            // 限制每个用户的历史记录数量（最多保留 100 条）
-            var oldRecords = await _db.Queryable<SearchHistory>()
-                .Where(h => h.UserId == history.UserId)
-                .OrderByDescending(h => h.SearchedAt)
-                .Skip(100)
-                .ToListAsync();
-
-            if (oldRecords.Count > 0)
-            {
-                var oldIds = oldRecords.Select(r => r.Id).ToList();
-                await _db.Deleteable<SearchHistory>()
-                    .Where(h => oldIds.Contains(h.Id))
-                    .ExecuteCommandAsync();
-            }
+            // 限制每个用户的历史记录数量（最多保留 100 条），单条 SQL 完成
+            await _db.Ado.ExecuteCommandAsync(
+                @"DELETE FROM SearchHistories WHERE UserId = @userId AND Id NOT IN (
+                    SELECT Id FROM SearchHistories WHERE UserId = @userId ORDER BY SearchedAt DESC LIMIT 100
+                )",
+                new SugarParameter("@userId", history.UserId));
         }
     }
 

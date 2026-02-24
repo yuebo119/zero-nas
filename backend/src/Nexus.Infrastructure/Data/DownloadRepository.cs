@@ -21,6 +21,8 @@ public class DownloadRepository : IDownloadRepository
     {
         return await _db.Queryable<DownloadTask>()
             .Where(t => t.OwnerId == userId)
+            .OrderByDescending(t => t.CreatedAt)
+            .Take(500)
             .ToListAsync();
     }
 

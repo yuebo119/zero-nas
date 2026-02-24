@@ -108,59 +108,58 @@ public class QuotaRepository : IQuotaRepository
 
     public async Task UpdateStorageUsedAsync(string userId, long storageUsed, CancellationToken ct = default)
     {
-        var quota = await _db.Queryable<UserQuota>().FirstAsync(q => q.UserId == userId);
-        if (quota == null)
+        var now = DateTime.UtcNow;
+        var affected = await _db.Updateable<UserQuota>()
+            .SetColumns(q => q.StorageUsed == storageUsed)
+            .SetColumns(q => q.LastCalculatedAt == now)
+            .SetColumns(q => q.UpdatedAt == now)
+            .Where(q => q.UserId == userId)
+            .ExecuteCommandAsync();
+
+        if (affected == 0)
         {
             _logger.LogWarning("更新存储使用量失败，配额不存在: UserId={UserId}", userId);
             return;
         }
 
-        quota.StorageUsed = storageUsed;
-        quota.LastCalculatedAt = DateTime.UtcNow;
-        quota.UpdatedAt = DateTime.UtcNow;
-
-        await _db.Updateable(quota).ExecuteCommandAsync();
         InvalidateCache(userId);
-
         _logger.LogDebug("更新存储使用量: UserId={UserId}, StorageUsed={StorageUsed}", userId, storageUsed);
     }
 
     public async Task IncrementStorageUsedAsync(string userId, long bytes, CancellationToken ct = default)
     {
-        var quota = await _db.Queryable<UserQuota>().FirstAsync(q => q.UserId == userId);
-        if (quota == null)
+        var affected = await _db.Ado.ExecuteCommandAsync(
+            "UPDATE UserQuotas SET StorageUsed = StorageUsed + @bytes, UpdatedAt = @now WHERE UserId = @userId",
+            new SugarParameter("@bytes", bytes),
+            new SugarParameter("@now", DateTime.UtcNow),
+            new SugarParameter("@userId", userId));
+
+        if (affected == 0)
         {
             _logger.LogWarning("增加存储使用量失败，配额不存在: UserId={UserId}", userId);
             return;
         }
 
-        quota.StorageUsed += bytes;
-        quota.UpdatedAt = DateTime.UtcNow;
-
-        await _db.Updateable(quota).ExecuteCommandAsync();
         InvalidateCache(userId);
-
-        _logger.LogDebug("增加存储使用量: UserId={UserId}, Bytes={Bytes}, NewUsed={NewUsed}",
-            userId, bytes, quota.StorageUsed);
+        _logger.LogDebug("增加存储使用量: UserId={UserId}, Bytes={Bytes}", userId, bytes);
     }
 
     public async Task DecrementStorageUsedAsync(string userId, long bytes, CancellationToken ct = default)
     {
-        var quota = await _db.Queryable<UserQuota>().FirstAsync(q => q.UserId == userId);
-        if (quota == null)
+        var affected = await _db.Ado.ExecuteCommandAsync(
+            "UPDATE UserQuotas SET StorageUsed = MAX(0, StorageUsed - @bytes), UpdatedAt = @now WHERE UserId = @userId",
+            new SugarParameter("@bytes", bytes),
+            new SugarParameter("@now", DateTime.UtcNow),
+            new SugarParameter("@userId", userId));
+
+        if (affected == 0)
         {
             _logger.LogWarning("减少存储使用量失败，配额不存在: UserId={UserId}", userId);
             return;
         }
 
-        quota.StorageUsed = Math.Max(0, quota.StorageUsed - bytes);
-        quota.UpdatedAt = DateTime.UtcNow;
-
-        await _db.Updateable(quota).ExecuteCommandAsync();
         InvalidateCache(userId);
-
-        _logger.LogDebug("减少存储使用量: UserId={UserId}, Bytes={Bytes}, NewUsed={NewUsed}",
-            userId, bytes, quota.StorageUsed);
+        _logger.LogDebug("减少存储使用量: UserId={UserId}, Bytes={Bytes}", userId, bytes);
     }
 
     public async Task<IEnumerable<UserQuota>> GetAllAsync(CancellationToken ct = default)
@@ -172,20 +171,19 @@ public class QuotaRepository : IQuotaRepository
     {
         var upperThreshold = 95.0;
 
-        var quotas = await _db.Queryable<UserQuota>()
+        return await _db.Queryable<UserQuota>()
             .Where(q => !q.UnlimitedStorage && q.StorageLimit > 0)
+            .Where(q => SqlFunc.MappingColumn<double>("CAST(StorageUsed AS REAL) / StorageLimit * 100") >= thresholdPercent)
+            .Where(q => SqlFunc.MappingColumn<double>("CAST(StorageUsed AS REAL) / StorageLimit * 100") < upperThreshold)
             .ToListAsync();
-
-        return quotas.Where(q => q.UsagePercent >= thresholdPercent && q.UsagePercent < upperThreshold).ToList();
     }
 
     public async Task<IEnumerable<UserQuota>> GetAtLimitQuotasAsync(double thresholdPercent, CancellationToken ct = default)
     {
-        var quotas = await _db.Queryable<UserQuota>()
+        return await _db.Queryable<UserQuota>()
             .Where(q => !q.UnlimitedStorage && q.StorageLimit > 0)
+            .Where(q => SqlFunc.MappingColumn<double>("CAST(StorageUsed AS REAL) / StorageLimit * 100") >= thresholdPercent)
             .ToListAsync();
-
-        return quotas.Where(q => q.UsagePercent >= thresholdPercent).ToList();
     }
 
     public async Task RecordStorageUsageHistoryAsync(StorageUsageHistory history, CancellationToken ct = default)

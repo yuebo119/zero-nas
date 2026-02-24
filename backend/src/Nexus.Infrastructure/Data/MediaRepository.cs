@@ -38,15 +38,9 @@ public partial class MediaRepository : IMediaRepository
         int page,
         int pageSize)
     {
-        // 先获取用户的照片文件 ID
-        var photoFileIds = await _db.Queryable<FileItem>()
-            .Where(f => f.OwnerId == ownerId && !f.IsDeleted)
-            .Select(f => f.Id)
-            .ToListAsync();
-
         var query = _db.Queryable<MediaMetadata>()
-            .Where(m => m.Type == MediaType.Photo)
-            .Where(m => photoFileIds.Contains(m.FileId));
+            .InnerJoin<FileItem>((m, f) => m.FileId == f.Id && f.OwnerId == ownerId && !f.IsDeleted)
+            .Where(m => m.Type == MediaType.Photo);
 
         if (startDate.HasValue)
         {
@@ -85,14 +79,9 @@ public partial class MediaRepository : IMediaRepository
         int page,
         int pageSize)
     {
-        var videoFileIds = await _db.Queryable<FileItem>()
-            .Where(f => f.OwnerId == ownerId && !f.IsDeleted)
-            .Select(f => f.Id)
-            .ToListAsync();
-
         var query = _db.Queryable<MediaMetadata>()
-            .Where(m => m.Type == MediaType.Video)
-            .Where(m => videoFileIds.Contains(m.FileId));
+            .InnerJoin<FileItem>((m, f) => m.FileId == f.Id && f.OwnerId == ownerId && !f.IsDeleted)
+            .Where(m => m.Type == MediaType.Video);
 
         var total = await query.CountAsync();
 
@@ -115,14 +104,9 @@ public partial class MediaRepository : IMediaRepository
         DateTime? startDate,
         DateTime? endDate)
     {
-        var photoFileIds = await _db.Queryable<FileItem>()
-            .Where(f => f.OwnerId == ownerId && !f.IsDeleted)
-            .Select(f => f.Id)
-            .ToListAsync();
-
         var query = _db.Queryable<MediaMetadata>()
-            .Where(m => m.Type == MediaType.Photo)
-            .Where(m => photoFileIds.Contains(m.FileId));
+            .InnerJoin<FileItem>((m, f) => m.FileId == f.Id && f.OwnerId == ownerId && !f.IsDeleted)
+            .Where(m => m.Type == MediaType.Photo);
 
         if (startDate.HasValue)
         {
@@ -136,6 +120,7 @@ public partial class MediaRepository : IMediaRepository
 
         var photos = await query
             .OrderByDescending(m => m.TakenAt ?? m.CreatedAt)
+            .Take(1000)
             .ToListAsync();
 
         await LoadFilesForMetadata(photos);
@@ -274,14 +259,9 @@ public partial class MediaRepository : IMediaRepository
 
     public async Task<List<MediaMetadata>> GetPhotosWithTagAsync(string ownerId, string keyword, int limit, CancellationToken ct = default)
     {
-        var photoFileIds = await _db.Queryable<FileItem>()
-            .Where(f => f.OwnerId == ownerId && !f.IsDeleted)
-            .Select(f => f.Id)
-            .ToListAsync();
-
         var items = await _db.Queryable<MediaMetadata>()
+            .InnerJoin<FileItem>((m, f) => m.FileId == f.Id && f.OwnerId == ownerId && !f.IsDeleted)
             .Where(m => m.Type == MediaType.Photo &&
-                        photoFileIds.Contains(m.FileId) &&
                         m.Tags != null &&
                         m.Tags.Contains(keyword))
             .OrderByDescending(m => m.TakenAt ?? m.CreatedAt)
