@@ -41,22 +41,26 @@ public class RefreshToken
     /// <summary>
     /// 撤销时间（null 表示有效）
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public DateTime? RevokedAt { get; set; }
 
     /// <summary>
     /// 被替换为新 Token 的 ID
     /// 用于追踪 Token 轮换链
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public string? ReplacedByTokenId { get; set; }
 
     /// <summary>
     /// 设备信息（User-Agent）
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public string? DeviceInfo { get; set; }
 
     /// <summary>
     /// IP 地址
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public string? IpAddress { get; set; }
 
     /// <summary>

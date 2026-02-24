@@ -17,6 +17,7 @@ public class Person
     /// <summary>
     /// 人物名称（用户命名）
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public string? Name { get; set; }
 
     /// <summary>
@@ -27,11 +28,13 @@ public class Person
     /// <summary>
     /// 封面照片 ID
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public string? CoverPhotoId { get; set; }
 
     /// <summary>
     /// 代表性人脸特征向量（JSON 数组）
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public string? RepresentativeEmbedding { get; set; }
 
     /// <summary>
@@ -71,6 +74,7 @@ public class Face
     /// <summary>
     /// 关联的人物 ID
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public string? PersonId { get; set; }
 
     /// <summary>
@@ -101,6 +105,7 @@ public class Face
     /// <summary>
     /// 人脸特征向量（JSON 数组）
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public string? Embedding { get; set; }
 
     /// <summary>

@@ -27,16 +27,19 @@ public class ShareLink
     /// <summary>
     /// 访问密码（可选）
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public string? Password { get; set; }
 
     /// <summary>
     /// 过期时间（可选）
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public DateTime? ExpiresAt { get; set; }
 
     /// <summary>
     /// 最大下载次数（可选）
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public int? MaxDownloads { get; set; }
 
     /// <summary>

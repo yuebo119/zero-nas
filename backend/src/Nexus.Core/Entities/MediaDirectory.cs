@@ -23,6 +23,7 @@ public class MediaDirectory
     /// <summary>
     /// 目录名称（可选，用于显示）
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public string? Name { get; set; }
 
     /// <summary>
@@ -43,6 +44,7 @@ public class MediaDirectory
     /// <summary>
     /// 最后扫描时间
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public DateTime? LastScannedAt { get; set; }
 
     /// <summary>

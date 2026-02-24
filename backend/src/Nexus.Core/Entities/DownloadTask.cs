@@ -21,11 +21,15 @@ public class DownloadTask
     public long TotalSize { get; set; }
     public long DownloadedSize { get; set; }
     public string SavePath { get; set; } = string.Empty;
+    [SugarColumn(IsNullable = true)]
     public string? ErrorMessage { get; set; }
     
     // BT 特有属性
+    [SugarColumn(IsNullable = true)]
     public int? Seeds { get; set; }
+    [SugarColumn(IsNullable = true)]
     public int? Peers { get; set; }
+    [SugarColumn(IsNullable = true)]
     public double? Ratio { get; set; }
     
     // 所有者
@@ -33,6 +37,7 @@ public class DownloadTask
     
     // 时间戳
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    [SugarColumn(IsNullable = true)]
     public DateTime? CompletedAt { get; set; }
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
     

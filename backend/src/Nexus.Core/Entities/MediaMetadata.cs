@@ -27,36 +27,43 @@ public class MediaMetadata
     /// <summary>
     /// 宽度（像素）
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public int? Width { get; set; }
 
     /// <summary>
     /// 高度（像素）
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public int? Height { get; set; }
 
     /// <summary>
     /// 时长（秒，仅视频/音频）
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public int? Duration { get; set; }
 
     /// <summary>
     /// 拍摄时间
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public DateTime? TakenAt { get; set; }
 
     /// <summary>
     /// 拍摄位置（JSON: { lat, lng, name }）
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public string? Location { get; set; }
 
     /// <summary>
     /// 标签（JSON 数组）
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public string? Tags { get; set; }
 
     /// <summary>
     /// 人脸特征向量（JSON 数组）
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public string? Faces { get; set; }
 
     /// <summary>

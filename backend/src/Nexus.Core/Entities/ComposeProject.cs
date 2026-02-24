@@ -25,6 +25,7 @@ public class ComposeProject
     /// <summary>
     /// 项目描述
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public string? Description { get; set; }
 
     /// <summary>
@@ -55,6 +56,7 @@ public class ComposeProject
     /// <summary>
     /// 最后部署时间
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public DateTime? LastDeployedAt { get; set; }
 
     #region 导航属性

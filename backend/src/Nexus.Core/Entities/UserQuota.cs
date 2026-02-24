@@ -41,6 +41,7 @@ public class UserQuota
     /// 文件数量限制
     /// null 表示无限制
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public int? FileCountLimit { get; set; }
 
     /// <summary>
@@ -52,6 +53,7 @@ public class UserQuota
     /// <summary>
     /// 最后一次计算存储使用量的时间
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public DateTime? LastCalculatedAt { get; set; }
 
     /// <summary>

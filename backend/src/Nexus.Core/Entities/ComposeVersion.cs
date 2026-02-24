@@ -35,11 +35,13 @@ public class ComposeVersion
     /// <summary>
     /// 该版本的环境变量快照（JSON 格式）
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public string? EnvSnapshot { get; set; }
 
     /// <summary>
     /// 修改摘要
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public string? ChangeSummary { get; set; }
 
     /// <summary>

@@ -37,11 +37,13 @@ public class FileItem
     /// <summary>
     /// MIME 类型
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public string? MimeType { get; set; }
 
     /// <summary>
     /// 文件扩展名
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public string? Extension { get; set; }
 
     /// <summary>
@@ -52,6 +54,7 @@ public class FileItem
     /// <summary>
     /// 父文件夹 ID
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public string? ParentId { get; set; }
 
     /// <summary>
@@ -62,6 +65,7 @@ public class FileItem
     /// <summary>
     /// 缩略图路径
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public string? ThumbnailPath { get; set; }
 
     /// <summary>
@@ -72,6 +76,7 @@ public class FileItem
     /// <summary>
     /// 删除时间
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public DateTime? DeletedAt { get; set; }
 
     /// <summary>

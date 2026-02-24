@@ -18,9 +18,12 @@ public class BackupPlan
     public bool IsEnabled { get; set; } = true;
     public int RetentionDays { get; set; } = 30;
     public int MaxVersions { get; set; } = 10;
+    [SugarColumn(IsNullable = true)]
     public DateTime? LastRunTime { get; set; }
+    [SugarColumn(IsNullable = true)]
     public DateTime? NextRunTime { get; set; }
     public string LastStatus { get; set; } = "Pending";
+    [SugarColumn(IsNullable = true)]
     public string? LastErrorMessage { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
@@ -43,9 +46,11 @@ public class BackupHistory
     public string Type { get; set; } = "Full";
     public string Status { get; set; } = "Pending";
     public DateTime StartTime { get; set; } = DateTime.UtcNow;
+    [SugarColumn(IsNullable = true)]
     public DateTime? EndTime { get; set; }
     public long TotalSize { get; set; }
     public int FileCount { get; set; }
+    [SugarColumn(IsNullable = true)]
     public string? ErrorMessage { get; set; }
     public string BackupPath { get; set; } = string.Empty;
     public int VersionNumber { get; set; }

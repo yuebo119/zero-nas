@@ -32,6 +32,7 @@ public class User
     /// <summary>
     /// 头像路径
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public string? Avatar { get; set; }
 
     /// <summary>
@@ -62,21 +63,25 @@ public class User
     /// <summary>
     /// 账号锁定截止时间
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public DateTime? LockoutEnd { get; set; }
 
     /// <summary>
     /// 最后登录时间
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public DateTime? LastLoginAt { get; set; }
 
     /// <summary>
     /// 当前 Refresh Token
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public string? RefreshToken { get; set; }
 
     /// <summary>
     /// Refresh Token 过期时间
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public DateTime? RefreshTokenExpiresAt { get; set; }
 
     /// <summary>

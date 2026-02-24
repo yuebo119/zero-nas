@@ -28,6 +28,7 @@ public class Role
     /// <summary>
     /// 角色描述
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public string? Description { get; set; }
 
     /// <summary>

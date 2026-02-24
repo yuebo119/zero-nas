@@ -45,11 +45,13 @@ public class ComposeTemplate
     /// <summary>
     /// 默认环境变量（JSON 格式）
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public string? DefaultEnv { get; set; }
 
     /// <summary>
     /// 可配置参数定义（JSON 格式）
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public string? Parameters { get; set; }
 
     /// <summary>

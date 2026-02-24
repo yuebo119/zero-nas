@@ -33,6 +33,7 @@ public class SystemSetting
     /// <summary>
     /// 设置描述
     /// </summary>
+    [SugarColumn(IsNullable = true)]
     public string? Description { get; set; }
 
     /// <summary>
