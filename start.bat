@@ -43,15 +43,16 @@ echo       √ 前端依赖已就绪
 
 :: 构建后端
 echo [4/4] 构建后端项目...
-cd backend\src
-dotnet build Nexus.slnx -c Debug --nologo -v q
+cd backend\src\Nexus.API
+dotnet build -c Debug --nologo -v q
 if errorlevel 1 (
     echo [错误] 后端构建失败
-    cd ..\..
+    cd ..\..\..
     pause
     exit /b 1
 )
-cd ..\..
+cd ..\..\..
+
 echo       √ 后端构建成功
 
 echo.
