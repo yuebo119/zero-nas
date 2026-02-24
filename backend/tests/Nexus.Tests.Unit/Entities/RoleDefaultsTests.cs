@@ -1,8 +1,8 @@
 namespace Nexus.Tests.Unit.Entities;
 
-using Microsoft.EntityFrameworkCore;
 using Nexus.Core.Entities;
-using Nexus.Infrastructure.Data;
+using Nexus.Tests.Unit.Helpers;
+using SqlSugar;
 
 /// <summary>
 /// 角色默认配额测试
@@ -38,17 +38,11 @@ public class RoleDefaultsTests
     #region 辅助方法
 
     /// <summary>
-    /// 创建内存数据库上下文用于测试
+    /// 创建内存数据库用于测试
     /// </summary>
-    private static AppDbContext CreateInMemoryContext()
+    private static ISqlSugarClient CreateInMemoryDb()
     {
-        var options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
-            .Options;
-
-        var context = new AppDbContext(options);
-        context.Database.EnsureCreated();
-        return context;
+        return TestDbHelper.CreateMemoryDb();
     }
 
     #endregion
@@ -59,10 +53,10 @@ public class RoleDefaultsTests
     public async Task AdminRole_ShouldHaveUnlimitedStorage()
     {
         // Arrange
-        using var context = CreateInMemoryContext();
+        var db = CreateInMemoryDb();
 
         // Act
-        var adminRole = await context.Roles.FirstOrDefaultAsync(r => r.Name == "Admin");
+        var adminRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Admin");
 
         // Assert
         adminRole.Should().NotBeNull("Admin 角色应该存在");
@@ -74,10 +68,10 @@ public class RoleDefaultsTests
     public async Task AdminRole_ShouldHaveUnlimitedSingleFileLimit()
     {
         // Arrange
-        using var context = CreateInMemoryContext();
+        var db = CreateInMemoryDb();
 
         // Act
-        var adminRole = await context.Roles.FirstOrDefaultAsync(r => r.Name == "Admin");
+        var adminRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Admin");
 
         // Assert
         adminRole.Should().NotBeNull();
@@ -89,10 +83,10 @@ public class RoleDefaultsTests
     public async Task AdminRole_ShouldHaveAllPermissions()
     {
         // Arrange
-        using var context = CreateInMemoryContext();
+        var db = CreateInMemoryDb();
 
         // Act
-        var adminRole = await context.Roles.FirstOrDefaultAsync(r => r.Name == "Admin");
+        var adminRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Admin");
 
         // Assert
         adminRole.Should().NotBeNull();
@@ -104,10 +98,10 @@ public class RoleDefaultsTests
     public async Task AdminRole_ShouldBeSystemRole()
     {
         // Arrange
-        using var context = CreateInMemoryContext();
+        var db = CreateInMemoryDb();
 
         // Act
-        var adminRole = await context.Roles.FirstOrDefaultAsync(r => r.Name == "Admin");
+        var adminRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Admin");
 
         // Assert
         adminRole.Should().NotBeNull();
@@ -118,10 +112,10 @@ public class RoleDefaultsTests
     public async Task AdminRole_ShouldHaveCorrectDisplayName()
     {
         // Arrange
-        using var context = CreateInMemoryContext();
+        var db = CreateInMemoryDb();
 
         // Act
-        var adminRole = await context.Roles.FirstOrDefaultAsync(r => r.Name == "Admin");
+        var adminRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Admin");
 
         // Assert
         adminRole.Should().NotBeNull();
@@ -136,10 +130,10 @@ public class RoleDefaultsTests
     public async Task PowerRole_ShouldHave500GBStorage()
     {
         // Arrange
-        using var context = CreateInMemoryContext();
+        var db = CreateInMemoryDb();
 
         // Act
-        var powerRole = await context.Roles.FirstOrDefaultAsync(r => r.Name == "Power");
+        var powerRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Power");
 
         // Assert
         powerRole.Should().NotBeNull("Power 角色应该存在");
@@ -151,10 +145,10 @@ public class RoleDefaultsTests
     public async Task PowerRole_ShouldHave10GBSingleFileLimit()
     {
         // Arrange
-        using var context = CreateInMemoryContext();
+        var db = CreateInMemoryDb();
 
         // Act
-        var powerRole = await context.Roles.FirstOrDefaultAsync(r => r.Name == "Power");
+        var powerRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Power");
 
         // Assert
         powerRole.Should().NotBeNull();
@@ -166,10 +160,10 @@ public class RoleDefaultsTests
     public async Task PowerRole_ShouldHavePowerUserPermissions()
     {
         // Arrange
-        using var context = CreateInMemoryContext();
+        var db = CreateInMemoryDb();
 
         // Act
-        var powerRole = await context.Roles.FirstOrDefaultAsync(r => r.Name == "Power");
+        var powerRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Power");
 
         // Assert
         powerRole.Should().NotBeNull();
@@ -181,10 +175,10 @@ public class RoleDefaultsTests
     public async Task PowerRole_ShouldBeSystemRole()
     {
         // Arrange
-        using var context = CreateInMemoryContext();
+        var db = CreateInMemoryDb();
 
         // Act
-        var powerRole = await context.Roles.FirstOrDefaultAsync(r => r.Name == "Power");
+        var powerRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Power");
 
         // Assert
         powerRole.Should().NotBeNull();
@@ -195,10 +189,10 @@ public class RoleDefaultsTests
     public async Task PowerRole_ShouldHaveCorrectDisplayName()
     {
         // Arrange
-        using var context = CreateInMemoryContext();
+        var db = CreateInMemoryDb();
 
         // Act
-        var powerRole = await context.Roles.FirstOrDefaultAsync(r => r.Name == "Power");
+        var powerRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Power");
 
         // Assert
         powerRole.Should().NotBeNull();
@@ -213,10 +207,10 @@ public class RoleDefaultsTests
     public async Task UserRole_ShouldHave100GBStorage()
     {
         // Arrange
-        using var context = CreateInMemoryContext();
+        var db = CreateInMemoryDb();
 
         // Act
-        var userRole = await context.Roles.FirstOrDefaultAsync(r => r.Name == "User");
+        var userRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "User");
 
         // Assert
         userRole.Should().NotBeNull("User 角色应该存在");
@@ -228,10 +222,10 @@ public class RoleDefaultsTests
     public async Task UserRole_ShouldHave2GBSingleFileLimit()
     {
         // Arrange
-        using var context = CreateInMemoryContext();
+        var db = CreateInMemoryDb();
 
         // Act
-        var userRole = await context.Roles.FirstOrDefaultAsync(r => r.Name == "User");
+        var userRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "User");
 
         // Assert
         userRole.Should().NotBeNull();
@@ -243,10 +237,10 @@ public class RoleDefaultsTests
     public async Task UserRole_ShouldHaveStandardUserPermissions()
     {
         // Arrange
-        using var context = CreateInMemoryContext();
+        var db = CreateInMemoryDb();
 
         // Act
-        var userRole = await context.Roles.FirstOrDefaultAsync(r => r.Name == "User");
+        var userRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "User");
 
         // Assert
         userRole.Should().NotBeNull();
@@ -258,10 +252,10 @@ public class RoleDefaultsTests
     public async Task UserRole_ShouldBeSystemRole()
     {
         // Arrange
-        using var context = CreateInMemoryContext();
+        var db = CreateInMemoryDb();
 
         // Act
-        var userRole = await context.Roles.FirstOrDefaultAsync(r => r.Name == "User");
+        var userRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "User");
 
         // Assert
         userRole.Should().NotBeNull();
@@ -272,10 +266,10 @@ public class RoleDefaultsTests
     public async Task UserRole_ShouldHaveCorrectDisplayName()
     {
         // Arrange
-        using var context = CreateInMemoryContext();
+        var db = CreateInMemoryDb();
 
         // Act
-        var userRole = await context.Roles.FirstOrDefaultAsync(r => r.Name == "User");
+        var userRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "User");
 
         // Assert
         userRole.Should().NotBeNull();
@@ -290,10 +284,10 @@ public class RoleDefaultsTests
     public async Task GuestRole_ShouldHave1GBStorage()
     {
         // Arrange
-        using var context = CreateInMemoryContext();
+        var db = CreateInMemoryDb();
 
         // Act
-        var guestRole = await context.Roles.FirstOrDefaultAsync(r => r.Name == "Guest");
+        var guestRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Guest");
 
         // Assert
         guestRole.Should().NotBeNull("Guest 角色应该存在");
@@ -305,10 +299,10 @@ public class RoleDefaultsTests
     public async Task GuestRole_ShouldHave100MBSingleFileLimit()
     {
         // Arrange
-        using var context = CreateInMemoryContext();
+        var db = CreateInMemoryDb();
 
         // Act
-        var guestRole = await context.Roles.FirstOrDefaultAsync(r => r.Name == "Guest");
+        var guestRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Guest");
 
         // Assert
         guestRole.Should().NotBeNull();
@@ -320,10 +314,10 @@ public class RoleDefaultsTests
     public async Task GuestRole_ShouldHaveGuestUserPermissions()
     {
         // Arrange
-        using var context = CreateInMemoryContext();
+        var db = CreateInMemoryDb();
 
         // Act
-        var guestRole = await context.Roles.FirstOrDefaultAsync(r => r.Name == "Guest");
+        var guestRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Guest");
 
         // Assert
         guestRole.Should().NotBeNull();
@@ -335,10 +329,10 @@ public class RoleDefaultsTests
     public async Task GuestRole_ShouldBeSystemRole()
     {
         // Arrange
-        using var context = CreateInMemoryContext();
+        var db = CreateInMemoryDb();
 
         // Act
-        var guestRole = await context.Roles.FirstOrDefaultAsync(r => r.Name == "Guest");
+        var guestRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Guest");
 
         // Assert
         guestRole.Should().NotBeNull();
@@ -349,10 +343,10 @@ public class RoleDefaultsTests
     public async Task GuestRole_ShouldHaveCorrectDisplayName()
     {
         // Arrange
-        using var context = CreateInMemoryContext();
+        var db = CreateInMemoryDb();
 
         // Act
-        var guestRole = await context.Roles.FirstOrDefaultAsync(r => r.Name == "Guest");
+        var guestRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Guest");
 
         // Assert
         guestRole.Should().NotBeNull();
@@ -367,7 +361,7 @@ public class RoleDefaultsTests
     public async Task AllSystemRoles_ShouldExist()
     {
         // Arrange
-        using var context = CreateInMemoryContext();
+        var db = CreateInMemoryDb();
 
         // Act
         var roles = await context.Roles.Where(r => r.IsSystem).ToListAsync();
@@ -383,7 +377,7 @@ public class RoleDefaultsTests
     public async Task AllSystemRoles_ShouldHaveUniqueIds()
     {
         // Arrange
-        using var context = CreateInMemoryContext();
+        var db = CreateInMemoryDb();
 
         // Act
         var roles = await context.Roles.Where(r => r.IsSystem).ToListAsync();
@@ -397,7 +391,7 @@ public class RoleDefaultsTests
     public async Task AllSystemRoles_ShouldHaveUniqueNames()
     {
         // Arrange
-        using var context = CreateInMemoryContext();
+        var db = CreateInMemoryDb();
 
         // Act
         var roles = await context.Roles.Where(r => r.IsSystem).ToListAsync();
@@ -411,7 +405,7 @@ public class RoleDefaultsTests
     public async Task AllSystemRoles_ShouldHaveDescriptions()
     {
         // Arrange
-        using var context = CreateInMemoryContext();
+        var db = CreateInMemoryDb();
 
         // Act
         var roles = await context.Roles.Where(r => r.IsSystem).ToListAsync();
@@ -432,7 +426,7 @@ public class RoleDefaultsTests
     public async Task StorageQuota_ShouldDecreaseWithLowerRoles()
     {
         // Arrange
-        using var context = CreateInMemoryContext();
+        var db = CreateInMemoryDb();
 
         // Act
         var adminRole = await context.Roles.FirstAsync(r => r.Name == "Admin");
@@ -451,7 +445,7 @@ public class RoleDefaultsTests
     public async Task SingleFileLimit_ShouldDecreaseWithLowerRoles()
     {
         // Arrange
-        using var context = CreateInMemoryContext();
+        var db = CreateInMemoryDb();
 
         // Act
         var adminRole = await context.Roles.FirstAsync(r => r.Name == "Admin");
@@ -479,10 +473,10 @@ public class RoleDefaultsTests
         string roleName, long expectedStorageLimit, long expectedSingleFileLimit)
     {
         // Arrange
-        using var context = CreateInMemoryContext();
+        var db = CreateInMemoryDb();
 
         // Act
-        var role = await context.Roles.FirstOrDefaultAsync(r => r.Name == roleName);
+        var role = await db.Queryable<Role>().FirstAsync(r => r.Name == roleName);
 
         // Assert
         role.Should().NotBeNull($"角色 {roleName} 应该存在");

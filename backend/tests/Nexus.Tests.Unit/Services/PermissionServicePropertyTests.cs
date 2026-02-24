@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.DTOs;
@@ -6,7 +5,8 @@ using Nexus.Core.Entities;
 using Nexus.Core.Exceptions;
 using Nexus.Core.Interfaces;
 using Nexus.Core.Services;
-using Nexus.Infrastructure.Data;
+using Nexus.Tests.Unit.Helpers;
+using SqlSugar;
 
 namespace Nexus.Tests.Unit.Services;
 
@@ -17,7 +17,7 @@ namespace Nexus.Tests.Unit.Services;
 /// </summary>
 public class PermissionServicePropertyTests : IDisposable
 {
-    private readonly AppDbContext _dbContext;
+    private readonly ISqlSugarClient _db;
     private readonly IRoleService _roleService;
     private readonly IMemoryCache _cache;
     private readonly ILogger<PermissionService> _logger;
@@ -82,7 +82,7 @@ public class PermissionServicePropertyTests : IDisposable
             .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
             .Options;
 
-        _dbContext = new AppDbContext(options);
+        _db = TestDbHelper.CreateMemoryDb();
         _cache = new MemoryCache(new MemoryCacheOptions());
         _logger = Substitute.For<ILogger<PermissionService>>();
 
@@ -90,9 +90,9 @@ public class PermissionServicePropertyTests : IDisposable
         var roleServiceLogger = Substitute.For<ILogger<RoleService>>();
         _roleService = new RoleService(_cache, roleServiceLogger);
 
-        var userRepo = new UserRepository(_dbContext);
-        var fileRepo = new FileRepository(_dbContext);
-        var folderPermRepo = new FolderPermissionRepository(_dbContext, _cache, Substitute.For<ILogger<FolderPermissionRepository>>());
+        var userRepo = new UserRepository(_db);
+        var fileRepo = new FileRepository(_db);
+        var folderPermRepo = new FolderPermissionRepository(_db, _cache, Substitute.For<ILogger<FolderPermissionRepository>>());
 
         _permissionService = new PermissionService(
             userRepo,
@@ -105,7 +105,7 @@ public class PermissionServicePropertyTests : IDisposable
 
     public void Dispose()
     {
-        _dbContext.Dispose();
+        if (_db is IDisposable d) d.Dispose();
         _cache.Dispose();
     }
 
@@ -134,8 +134,8 @@ public class PermissionServicePropertyTests : IDisposable
             Role = UserRole.Admin,
             IsActive = true
         };
-        _dbContext.Users.Add(adminUser);
-        await _dbContext.SaveChangesAsync();
+        _db.Insertable(adminUser);
+        
 
         for (int i = 0; i < 100; i++)
         {
@@ -175,8 +175,8 @@ public class PermissionServicePropertyTests : IDisposable
             Role = UserRole.Power,
             IsActive = true
         };
-        _dbContext.Users.Add(powerUser);
-        await _dbContext.SaveChangesAsync();
+        _db.Insertable(powerUser);
+        
 
         // Power 角色应该拥有的权限
         var powerShouldHave = new[]
@@ -252,8 +252,8 @@ public class PermissionServicePropertyTests : IDisposable
             Role = UserRole.User,
             IsActive = true
         };
-        _dbContext.Users.Add(standardUser);
-        await _dbContext.SaveChangesAsync();
+        _db.Insertable(standardUser);
+        
 
         // User 角色应该拥有的权限
         var userShouldHave = new[]
@@ -328,8 +328,8 @@ public class PermissionServicePropertyTests : IDisposable
             Role = UserRole.Guest,
             IsActive = true
         };
-        _dbContext.Users.Add(guestUser);
-        await _dbContext.SaveChangesAsync();
+        _db.Insertable(guestUser);
+        
 
         // Guest 角色应该拥有的权限
         var guestShouldHave = new[]
@@ -383,9 +383,9 @@ public class PermissionServicePropertyTests : IDisposable
                 Role = role,
                 IsActive = true
             };
-            _dbContext.Users.Add(user);
+            _db.Insertable(user);
         }
-        await _dbContext.SaveChangesAsync();
+        
 
         for (int i = 0; i < 100; i++)
         {
@@ -441,7 +441,7 @@ public class PermissionServicePropertyTests : IDisposable
                 Role = UserRole.User,
                 IsActive = true
             };
-            _dbContext.Users.Add(user);
+            _db.Insertable(user);
 
             // 创建资源（用户是资源的所有者）
             var resource = new FileItem 
@@ -452,8 +452,8 @@ public class PermissionServicePropertyTests : IDisposable
                 Path = $"/test/file_{i}",
                 IsDirectory = random.Next(2) == 0
             };
-            _dbContext.FileItems.Add(resource);
-            await _dbContext.SaveChangesAsync();
+            _db.Insertable(resource);
+            
 
             // Act
             var permission = await _permissionService.GetResourcePermissionAsync(userId, resourceId);
@@ -504,8 +504,8 @@ public class PermissionServicePropertyTests : IDisposable
                 Path = $"/test/file_{i}",
                 IsDirectory = false
             };
-            _dbContext.FileItems.Add(resource);
-            await _dbContext.SaveChangesAsync();
+            _db.Insertable(resource);
+            
 
             // Act & Assert - 所有者检查应该返回 true
             var isOwner = await _permissionService.IsResourceOwnerAsync(ownerId, resourceId);
@@ -546,8 +546,8 @@ public class PermissionServicePropertyTests : IDisposable
             Role = UserRole.User,
             IsActive = true
         };
-        _dbContext.Users.Add(owner);
-        await _dbContext.SaveChangesAsync();
+        _db.Insertable(owner);
+        
 
         for (int i = 0; i < 100; i++)
         {
@@ -565,7 +565,7 @@ public class PermissionServicePropertyTests : IDisposable
                 Role = UserRole.User,
                 IsActive = true
             };
-            _dbContext.Users.Add(user);
+            _db.Insertable(user);
 
             // 随机选择一个资源权限
             var grantedPermission = AllResourcePermissions[random.Next(AllResourcePermissions.Length)];
@@ -579,7 +579,7 @@ public class PermissionServicePropertyTests : IDisposable
                 Path = $"/test/folder_{i}",
                 IsDirectory = true
             };
-            _dbContext.FileItems.Add(resource);
+            _db.Insertable(resource);
 
             // 创建权限记录
             var folderPermission = new FolderPermission
@@ -590,8 +590,8 @@ public class PermissionServicePropertyTests : IDisposable
                 Permission = grantedPermission,
                 GrantedBy = ownerId
             };
-            _dbContext.FolderPermissions.Add(folderPermission);
-            await _dbContext.SaveChangesAsync();
+            _db.Insertable(folderPermission);
+            
 
             // Act
             var hasPermission = await _permissionService.HasResourcePermissionAsync(userId, resourceId, grantedPermission);
@@ -625,8 +625,8 @@ public class PermissionServicePropertyTests : IDisposable
             Role = UserRole.User,
             IsActive = true
         };
-        _dbContext.Users.Add(owner);
-        await _dbContext.SaveChangesAsync();
+        _db.Insertable(owner);
+        
 
         for (int i = 0; i < 100; i++)
         {
@@ -644,7 +644,7 @@ public class PermissionServicePropertyTests : IDisposable
                 Role = UserRole.User,
                 IsActive = true
             };
-            _dbContext.Users.Add(user);
+            _db.Insertable(user);
 
             // 创建资源
             var resource = new FileItem 
@@ -656,8 +656,8 @@ public class PermissionServicePropertyTests : IDisposable
                 IsDirectory = true,
                 ParentId = null
             };
-            _dbContext.FileItems.Add(resource);
-            await _dbContext.SaveChangesAsync();
+            _db.Insertable(resource);
+            
 
             // 随机选择一个资源权限
             var permission = AllResourcePermissions[random.Next(AllResourcePermissions.Length)];
@@ -699,7 +699,7 @@ public class PermissionServicePropertyTests : IDisposable
                 Role = UserRole.User,
                 IsActive = true
             };
-            _dbContext.Users.Add(user);
+            _db.Insertable(user);
 
             // 创建资源（用户是所有者）
             var resource = new FileItem 
@@ -710,8 +710,8 @@ public class PermissionServicePropertyTests : IDisposable
                 Path = $"/test/owned_{i}",
                 IsDirectory = random.Next(2) == 0
             };
-            _dbContext.FileItems.Add(resource);
-            await _dbContext.SaveChangesAsync();
+            _db.Insertable(resource);
+            
 
             // 随机选择一个资源权限
             var permission = AllResourcePermissions[random.Next(AllResourcePermissions.Length)];
@@ -752,8 +752,8 @@ public class PermissionServicePropertyTests : IDisposable
             Role = UserRole.User,
             IsActive = true
         };
-        _dbContext.Users.Add(owner);
-        await _dbContext.SaveChangesAsync();
+        _db.Insertable(owner);
+        
 
         for (int i = 0; i < 100; i++)
         {
@@ -772,7 +772,7 @@ public class PermissionServicePropertyTests : IDisposable
                 Role = UserRole.User,
                 IsActive = true
             };
-            _dbContext.Users.Add(user);
+            _db.Insertable(user);
 
             // 随机选择一个权限
             var parentPermission = AllResourcePermissions[random.Next(AllResourcePermissions.Length)];
@@ -787,7 +787,7 @@ public class PermissionServicePropertyTests : IDisposable
                 IsDirectory = true,
                 ParentId = null
             };
-            _dbContext.FileItems.Add(parentFolder);
+            _db.Insertable(parentFolder);
 
             // 创建子文件夹
             var childFolder = new FileItem 
@@ -799,7 +799,7 @@ public class PermissionServicePropertyTests : IDisposable
                 IsDirectory = true,
                 ParentId = parentFolderId
             };
-            _dbContext.FileItems.Add(childFolder);
+            _db.Insertable(childFolder);
 
             // 只为父文件夹设置权限，子文件夹没有独立权限
             var parentFolderPermission = new FolderPermission
@@ -810,8 +810,8 @@ public class PermissionServicePropertyTests : IDisposable
                 Permission = parentPermission,
                 GrantedBy = ownerId
             };
-            _dbContext.FolderPermissions.Add(parentFolderPermission);
-            await _dbContext.SaveChangesAsync();
+            _db.Insertable(parentFolderPermission);
+            
 
             // Act - 获取子文件夹的有效权限
             var effectivePermission = await _permissionService.GetEffectiveFolderPermissionAsync(userId, childFolderId);
@@ -845,8 +845,8 @@ public class PermissionServicePropertyTests : IDisposable
             Role = UserRole.User,
             IsActive = true
         };
-        _dbContext.Users.Add(owner);
-        await _dbContext.SaveChangesAsync();
+        _db.Insertable(owner);
+        
 
         for (int i = 0; i < 100; i++)
         {
@@ -865,7 +865,7 @@ public class PermissionServicePropertyTests : IDisposable
                 Role = UserRole.User,
                 IsActive = true
             };
-            _dbContext.Users.Add(user);
+            _db.Insertable(user);
 
             // 选择不同的权限用于父文件夹和子文件夹
             var parentPermission = ResourcePermission.Read;
@@ -881,7 +881,7 @@ public class PermissionServicePropertyTests : IDisposable
                 IsDirectory = true,
                 ParentId = null
             };
-            _dbContext.FileItems.Add(parentFolder);
+            _db.Insertable(parentFolder);
 
             // 创建子文件夹
             var childFolder = new FileItem 
@@ -893,7 +893,7 @@ public class PermissionServicePropertyTests : IDisposable
                 IsDirectory = true,
                 ParentId = parentFolderId
             };
-            _dbContext.FileItems.Add(childFolder);
+            _db.Insertable(childFolder);
 
             // 为父文件夹设置权限
             var parentFolderPermission = new FolderPermission
@@ -904,7 +904,7 @@ public class PermissionServicePropertyTests : IDisposable
                 Permission = parentPermission,
                 GrantedBy = ownerId
             };
-            _dbContext.FolderPermissions.Add(parentFolderPermission);
+            _db.Insertable(parentFolderPermission);
 
             // 为子文件夹设置独立权限
             var childFolderPermission = new FolderPermission
@@ -915,8 +915,8 @@ public class PermissionServicePropertyTests : IDisposable
                 Permission = childPermission,
                 GrantedBy = ownerId
             };
-            _dbContext.FolderPermissions.Add(childFolderPermission);
-            await _dbContext.SaveChangesAsync();
+            _db.Insertable(childFolderPermission);
+            
 
             // Act - 获取子文件夹的有效权限
             var effectivePermission = await _permissionService.GetEffectiveFolderPermissionAsync(userId, childFolderId);
@@ -950,8 +950,8 @@ public class PermissionServicePropertyTests : IDisposable
             Role = UserRole.User,
             IsActive = true
         };
-        _dbContext.Users.Add(owner);
-        await _dbContext.SaveChangesAsync();
+        _db.Insertable(owner);
+        
 
         for (int i = 0; i < 100; i++)
         {
@@ -971,7 +971,7 @@ public class PermissionServicePropertyTests : IDisposable
                 Role = UserRole.User,
                 IsActive = true
             };
-            _dbContext.Users.Add(user);
+            _db.Insertable(user);
 
             // 随机选择一个权限
             var rootPermission = AllResourcePermissions[random.Next(AllResourcePermissions.Length)];
@@ -986,7 +986,7 @@ public class PermissionServicePropertyTests : IDisposable
                 IsDirectory = true,
                 ParentId = null
             };
-            _dbContext.FileItems.Add(grandparentFolder);
+            _db.Insertable(grandparentFolder);
 
             var parentFolder = new FileItem 
             { 
@@ -997,7 +997,7 @@ public class PermissionServicePropertyTests : IDisposable
                 IsDirectory = true,
                 ParentId = grandparentId
             };
-            _dbContext.FileItems.Add(parentFolder);
+            _db.Insertable(parentFolder);
 
             var childFolder = new FileItem 
             { 
@@ -1008,7 +1008,7 @@ public class PermissionServicePropertyTests : IDisposable
                 IsDirectory = true,
                 ParentId = parentId
             };
-            _dbContext.FileItems.Add(childFolder);
+            _db.Insertable(childFolder);
 
             // 只为最顶层文件夹设置权限
             var grandparentPermission = new FolderPermission
@@ -1019,8 +1019,8 @@ public class PermissionServicePropertyTests : IDisposable
                 Permission = rootPermission,
                 GrantedBy = ownerId
             };
-            _dbContext.FolderPermissions.Add(grandparentPermission);
-            await _dbContext.SaveChangesAsync();
+            _db.Insertable(grandparentPermission);
+            
 
             // Act - 获取最底层文件夹的有效权限
             var effectivePermission = await _permissionService.GetEffectiveFolderPermissionAsync(userId, childId);
@@ -1059,7 +1059,7 @@ public class PermissionServicePropertyTests : IDisposable
                 Role = UserRole.User,
                 IsActive = true
             };
-            _dbContext.Users.Add(user);
+            _db.Insertable(user);
 
             // 创建文件夹（用户是所有者）
             var folder = new FileItem 
@@ -1071,8 +1071,8 @@ public class PermissionServicePropertyTests : IDisposable
                 IsDirectory = true,
                 ParentId = null
             };
-            _dbContext.FileItems.Add(folder);
-            await _dbContext.SaveChangesAsync();
+            _db.Insertable(folder);
+            
 
             // Act - 获取有效权限
             var effectivePermission = await _permissionService.GetEffectiveFolderPermissionAsync(userId, folderId);

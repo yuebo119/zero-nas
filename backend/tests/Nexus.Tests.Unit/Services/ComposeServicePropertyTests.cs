@@ -3,12 +3,12 @@
 
 using FsCheck;
 using FsCheck.Fluent;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.DTOs;
 using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
-using Nexus.Infrastructure.Data;
+using Nexus.Tests.Unit.Helpers;
+using SqlSugar;
 using Nexus.Infrastructure.Docker;
 
 namespace Nexus.Tests.Unit.Services;
@@ -19,7 +19,7 @@ namespace Nexus.Tests.Unit.Services;
 /// </summary>
 public class ComposeServicePropertyTests : IDisposable
 {
-    private readonly AppDbContext _dbContext;
+    private readonly ISqlSugarClient _db;
     private readonly IComposeExecutor _executor;
     private readonly IComposeFileValidator _validator;
     private readonly IEnvironmentManager _envManager;
@@ -60,22 +60,22 @@ public class ComposeServicePropertyTests : IDisposable
             .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
             .Options;
 
-        _dbContext = new AppDbContext(options);
+        _db = TestDbHelper.CreateMemoryDb();
         _executor = Substitute.For<IComposeExecutor>();
         
         var validatorLogger = Substitute.For<ILogger<ComposeFileValidator>>();
         _validator = new ComposeFileValidator(validatorLogger);
         
         var envManagerLogger = Substitute.For<ILogger<EnvironmentManager>>();
-        _envManager = new EnvironmentManager(new ComposeRepository(_dbContext), envManagerLogger);
+        _envManager = new EnvironmentManager(new ComposeRepository(_db), envManagerLogger);
         
         var serviceLogger = Substitute.For<ILogger<ComposeService>>();
-        _service = new ComposeService(new ComposeRepository(_dbContext), _executor, _validator, _envManager, serviceLogger);
+        _service = new ComposeService(new ComposeRepository(_db), _executor, _validator, _envManager, serviceLogger);
     }
 
     public void Dispose()
     {
-        _dbContext.Dispose();
+        if (_db is IDisposable d) d.Dispose();
     }
 
     /// <summary>
@@ -195,7 +195,7 @@ public class ComposeServicePropertyTests : IDisposable
 /// </summary>
 public class ComposeServiceDeleteRunningPropertyTests : IDisposable
 {
-    private readonly AppDbContext _dbContext;
+    private readonly ISqlSugarClient _db;
     private readonly IComposeExecutor _executor;
     private readonly IComposeFileValidator _validator;
     private readonly IEnvironmentManager _envManager;
@@ -209,22 +209,22 @@ public class ComposeServiceDeleteRunningPropertyTests : IDisposable
             .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
             .Options;
 
-        _dbContext = new AppDbContext(options);
+        _db = TestDbHelper.CreateMemoryDb();
         _executor = Substitute.For<IComposeExecutor>();
         
         var validatorLogger = Substitute.For<ILogger<ComposeFileValidator>>();
         _validator = new ComposeFileValidator(validatorLogger);
         
         var envManagerLogger = Substitute.For<ILogger<EnvironmentManager>>();
-        _envManager = new EnvironmentManager(new ComposeRepository(_dbContext), envManagerLogger);
+        _envManager = new EnvironmentManager(new ComposeRepository(_db), envManagerLogger);
         
         var serviceLogger = Substitute.For<ILogger<ComposeService>>();
-        _service = new ComposeService(new ComposeRepository(_dbContext), _executor, _validator, _envManager, serviceLogger);
+        _service = new ComposeService(new ComposeRepository(_db), _executor, _validator, _envManager, serviceLogger);
     }
 
     public void Dispose()
     {
-        _dbContext.Dispose();
+        if (_db is IDisposable d) d.Dispose();
     }
 
     /// <summary>
@@ -251,8 +251,8 @@ public class ComposeServiceDeleteRunningPropertyTests : IDisposable
                 UpdatedAt = DateTime.UtcNow
             };
 
-            _dbContext.ComposeProjects.Add(project);
-            _dbContext.SaveChanges();
+            _db.Insertable(project);
+            
 
             // 尝试删除
             var result = _service.DeleteProjectAsync(project.Id).GetAwaiter().GetResult();
@@ -261,7 +261,7 @@ public class ComposeServiceDeleteRunningPropertyTests : IDisposable
             var deleteRejected = !result.Success;
             
             // 验证项目仍然存在
-            var projectStillExists = _dbContext.ComposeProjects.Any(p => p.Id == project.Id);
+            var projectStillExists = _db.ComposeProjects.Any(p => p.Id == project.Id);
 
             return Prop.Label(
                 deleteRejected && projectStillExists,
@@ -295,8 +295,8 @@ public class ComposeServiceDeleteRunningPropertyTests : IDisposable
                 UpdatedAt = DateTime.UtcNow
             };
 
-            _dbContext.ComposeProjects.Add(project);
-            _dbContext.SaveChanges();
+            _db.Insertable(project);
+            
 
             // 尝试删除
             var result = _service.DeleteProjectAsync(project.Id).GetAwaiter().GetResult();
@@ -305,7 +305,7 @@ public class ComposeServiceDeleteRunningPropertyTests : IDisposable
             var deleteSucceeded = result.Success;
             
             // 验证项目已被删除
-            var projectDeleted = !_dbContext.ComposeProjects.Any(p => p.Id == project.Id);
+            var projectDeleted = !_db.ComposeProjects.Any(p => p.Id == project.Id);
 
             return Prop.Label(
                 deleteSucceeded && projectDeleted,
@@ -323,7 +323,7 @@ public class ComposeServiceDeleteRunningPropertyTests : IDisposable
 /// </summary>
 public class ComposeServiceAutoNamingPropertyTests : IDisposable
 {
-    private readonly AppDbContext _dbContext;
+    private readonly ISqlSugarClient _db;
     private readonly IComposeExecutor _executor;
     private readonly IComposeFileValidator _validator;
     private readonly IEnvironmentManager _envManager;
@@ -343,22 +343,22 @@ public class ComposeServiceAutoNamingPropertyTests : IDisposable
             .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
             .Options;
 
-        _dbContext = new AppDbContext(options);
+        _db = TestDbHelper.CreateMemoryDb();
         _executor = Substitute.For<IComposeExecutor>();
         
         var validatorLogger = Substitute.For<ILogger<ComposeFileValidator>>();
         _validator = new ComposeFileValidator(validatorLogger);
         
         var envManagerLogger = Substitute.For<ILogger<EnvironmentManager>>();
-        _envManager = new EnvironmentManager(new ComposeRepository(_dbContext), envManagerLogger);
+        _envManager = new EnvironmentManager(new ComposeRepository(_db), envManagerLogger);
         
         var serviceLogger = Substitute.For<ILogger<ComposeService>>();
-        _service = new ComposeService(new ComposeRepository(_dbContext), _executor, _validator, _envManager, serviceLogger);
+        _service = new ComposeService(new ComposeRepository(_db), _executor, _validator, _envManager, serviceLogger);
     }
 
     public void Dispose()
     {
-        _dbContext.Dispose();
+        if (_db is IDisposable d) d.Dispose();
     }
 
     /// <summary>
@@ -440,7 +440,7 @@ public class ComposeServiceAutoNamingPropertyTests : IDisposable
 /// </summary>
 public class ComposeServiceDeleteCleanupPropertyTests : IDisposable
 {
-    private readonly AppDbContext _dbContext;
+    private readonly ISqlSugarClient _db;
     private readonly IComposeExecutor _executor;
     private readonly IComposeFileValidator _validator;
     private readonly IEnvironmentManager _envManager;
@@ -454,22 +454,22 @@ public class ComposeServiceDeleteCleanupPropertyTests : IDisposable
             .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
             .Options;
 
-        _dbContext = new AppDbContext(options);
+        _db = TestDbHelper.CreateMemoryDb();
         _executor = Substitute.For<IComposeExecutor>();
         
         var validatorLogger = Substitute.For<ILogger<ComposeFileValidator>>();
         _validator = new ComposeFileValidator(validatorLogger);
         
         var envManagerLogger = Substitute.For<ILogger<EnvironmentManager>>();
-        _envManager = new EnvironmentManager(new ComposeRepository(_dbContext), envManagerLogger);
+        _envManager = new EnvironmentManager(new ComposeRepository(_db), envManagerLogger);
         
         var serviceLogger = Substitute.For<ILogger<ComposeService>>();
-        _service = new ComposeService(new ComposeRepository(_dbContext), _executor, _validator, _envManager, serviceLogger);
+        _service = new ComposeService(new ComposeRepository(_db), _executor, _validator, _envManager, serviceLogger);
     }
 
     public void Dispose()
     {
-        _dbContext.Dispose();
+        if (_db is IDisposable d) d.Dispose();
     }
 
     /// <summary>
@@ -503,7 +503,7 @@ public class ComposeServiceDeleteCleanupPropertyTests : IDisposable
                 UpdatedAt = DateTime.UtcNow
             };
 
-            _dbContext.ComposeProjects.Add(project);
+            _db.Insertable(project);
 
             // 添加环境变量
             for (int i = 0; i < envCount; i++)
@@ -518,7 +518,7 @@ public class ComposeServiceDeleteCleanupPropertyTests : IDisposable
                     CreatedAt = DateTime.UtcNow,
                     UpdatedAt = DateTime.UtcNow
                 };
-                _dbContext.ComposeEnvironments.Add(env);
+                _db.Insertable(env);
             }
 
             // 添加版本历史
@@ -533,10 +533,10 @@ public class ComposeServiceDeleteCleanupPropertyTests : IDisposable
                     ChangeSummary = $"版本 {i + 1}",
                     CreatedAt = DateTime.UtcNow
                 };
-                _dbContext.ComposeVersions.Add(version);
+                _db.Insertable(version);
             }
 
-            _dbContext.SaveChanges();
+            
 
             // 执行删除
             var result = _service.DeleteProjectAsync(projectId).GetAwaiter().GetResult();
@@ -545,9 +545,9 @@ public class ComposeServiceDeleteCleanupPropertyTests : IDisposable
                 return Prop.Label(false, $"删除失败: {result.Message}");
 
             // 验证所有关联数据都被清理
-            var projectExists = _dbContext.ComposeProjects.Any(p => p.Id == projectId);
-            var envExists = _dbContext.ComposeEnvironments.Any(e => e.ProjectId == projectId);
-            var versionExists = _dbContext.ComposeVersions.Any(v => v.ProjectId == projectId);
+            var projectExists = _db.ComposeProjects.Any(p => p.Id == projectId);
+            var envExists = _db.ComposeEnvironments.Any(e => e.ProjectId == projectId);
+            var versionExists = _db.ComposeVersions.Any(v => v.ProjectId == projectId);
 
             return Prop.Label(
                 !projectExists && !envExists && !versionExists,
@@ -566,7 +566,7 @@ public class ComposeServiceDeleteCleanupPropertyTests : IDisposable
 /// </summary>
 public class ComposeServiceDeployStatusPropertyTests : IDisposable
 {
-    private readonly AppDbContext _dbContext;
+    private readonly ISqlSugarClient _db;
     private readonly IComposeExecutor _executor;
     private readonly IComposeFileValidator _validator;
     private readonly IEnvironmentManager _envManager;
@@ -580,7 +580,7 @@ public class ComposeServiceDeployStatusPropertyTests : IDisposable
             .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
             .Options;
 
-        _dbContext = new AppDbContext(options);
+        _db = TestDbHelper.CreateMemoryDb();
         _executor = Substitute.For<IComposeExecutor>();
         
         var validatorLogger = Substitute.For<ILogger<ComposeFileValidator>>();
@@ -596,12 +596,12 @@ public class ComposeServiceDeployStatusPropertyTests : IDisposable
             .Returns(string.Empty);
         
         var serviceLogger = Substitute.For<ILogger<ComposeService>>();
-        _service = new ComposeService(new ComposeRepository(_dbContext), _executor, _validator, _envManager, serviceLogger);
+        _service = new ComposeService(new ComposeRepository(_db), _executor, _validator, _envManager, serviceLogger);
     }
 
     public void Dispose()
     {
-        _dbContext.Dispose();
+        if (_db is IDisposable d) d.Dispose();
     }
 
     /// <summary>
@@ -646,8 +646,8 @@ public class ComposeServiceDeployStatusPropertyTests : IDisposable
                 LastDeployedAt = null
             };
 
-            _dbContext.ComposeProjects.Add(project);
-            _dbContext.SaveChanges();
+            _db.Insertable(project);
+            
 
             var beforeDeploy = DateTime.UtcNow;
 
@@ -655,7 +655,7 @@ public class ComposeServiceDeployStatusPropertyTests : IDisposable
             var result = _service.DeployProjectAsync(project.Id).GetAwaiter().GetResult();
 
             // 重新加载项目
-            _dbContext.Entry(project).Reload();
+            _db.Entry(project).Reload();
 
             // 验证部署成功
             var deploySuccess = result.Success;
@@ -695,7 +695,7 @@ public class ComposeServiceDeployStatusPropertyTests : IDisposable
                 .Returns(Task.FromResult(new ComposeExecutionResult(false, 1, "", errorMessage, TimeSpan.FromSeconds(1))));
 
             var serviceLogger = Substitute.For<ILogger<ComposeService>>();
-            var service = new ComposeService(new ComposeRepository(_dbContext), executor, _validator, _envManager, serviceLogger);
+            var service = new ComposeService(new ComposeRepository(_db), executor, _validator, _envManager, serviceLogger);
 
             // 创建项目
             var project = new ComposeProject
@@ -709,14 +709,14 @@ public class ComposeServiceDeployStatusPropertyTests : IDisposable
                 UpdatedAt = DateTime.UtcNow
             };
 
-            _dbContext.ComposeProjects.Add(project);
-            _dbContext.SaveChanges();
+            _db.Insertable(project);
+            
 
             // 执行部署（应失败）
             var result = service.DeployProjectAsync(project.Id).GetAwaiter().GetResult();
 
             // 重新加载项目
-            _dbContext.Entry(project).Reload();
+            _db.Entry(project).Reload();
 
             // 验证部署失败
             var deployFailed = !result.Success;
@@ -740,7 +740,7 @@ public class ComposeServiceDeployStatusPropertyTests : IDisposable
 /// </summary>
 public class ComposeServiceVersionHistoryPropertyTests : IDisposable
 {
-    private readonly AppDbContext _dbContext;
+    private readonly ISqlSugarClient _db;
     private readonly IComposeExecutor _executor;
     private readonly IComposeFileValidator _validator;
     private readonly IEnvironmentManager _envManager;
@@ -754,7 +754,7 @@ public class ComposeServiceVersionHistoryPropertyTests : IDisposable
             .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
             .Options;
 
-        _dbContext = new AppDbContext(options);
+        _db = TestDbHelper.CreateMemoryDb();
         _executor = Substitute.For<IComposeExecutor>();
         
         var validatorLogger = Substitute.For<ILogger<ComposeFileValidator>>();
@@ -786,12 +786,12 @@ public class ComposeServiceVersionHistoryPropertyTests : IDisposable
             .Returns(Task.FromResult(new ComposeExecutionResult(true, 0, "成功", "", TimeSpan.FromSeconds(1))));
 
         var serviceLogger = Substitute.For<ILogger<ComposeService>>();
-        _service = new ComposeService(new ComposeRepository(_dbContext), _executor, _validator, _envManager, serviceLogger);
+        _service = new ComposeService(new ComposeRepository(_db), _executor, _validator, _envManager, serviceLogger);
     }
 
     public void Dispose()
     {
-        _dbContext.Dispose();
+        if (_db is IDisposable d) d.Dispose();
     }
 
     /// <summary>
@@ -822,8 +822,8 @@ public class ComposeServiceVersionHistoryPropertyTests : IDisposable
                 UpdatedAt = DateTime.UtcNow
             };
 
-            _dbContext.ComposeProjects.Add(project);
-            _dbContext.SaveChanges();
+            _db.Insertable(project);
+            
 
             // 执行多次部署
             for (int i = 0; i < deployCount; i++)
@@ -833,10 +833,10 @@ public class ComposeServiceVersionHistoryPropertyTests : IDisposable
                 _service.DeployProjectAsync(projectId).GetAwaiter().GetResult();
                 
                 // 重新加载项目
-                _dbContext.Entry(project).Reload();
+                _db.Entry(project).Reload();
 
                 // 验证版本历史记录数
-                var versionCount = _dbContext.ComposeVersions
+                var versionCount = _db.ComposeVersions
                     .Count(v => v.ProjectId == projectId);
 
                 if (versionCount != i + 1)
@@ -846,7 +846,7 @@ public class ComposeServiceVersionHistoryPropertyTests : IDisposable
                 }
 
                 // 验证最新版本记录的内容与部署前一致
-                var latestVersion = _dbContext.ComposeVersions
+                var latestVersion = _db.ComposeVersions
                     .Where(v => v.ProjectId == projectId)
                     .OrderByDescending(v => v.VersionNumber)
                     .First();
@@ -872,7 +872,7 @@ public class ComposeServiceVersionHistoryPropertyTests : IDisposable
 /// </summary>
 public class ComposeServiceScalePropertyTests : IDisposable
 {
-    private readonly AppDbContext _dbContext;
+    private readonly ISqlSugarClient _db;
     private readonly IComposeExecutor _executor;
     private readonly IComposeFileValidator _validator;
     private readonly IEnvironmentManager _envManager;
@@ -886,14 +886,14 @@ public class ComposeServiceScalePropertyTests : IDisposable
             .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
             .Options;
 
-        _dbContext = new AppDbContext(options);
+        _db = TestDbHelper.CreateMemoryDb();
         _executor = Substitute.For<IComposeExecutor>();
         
         var validatorLogger = Substitute.For<ILogger<ComposeFileValidator>>();
         _validator = new ComposeFileValidator(validatorLogger);
         
         var envManagerLogger = Substitute.For<ILogger<EnvironmentManager>>();
-        _envManager = new EnvironmentManager(new ComposeRepository(_dbContext), envManagerLogger);
+        _envManager = new EnvironmentManager(new ComposeRepository(_db), envManagerLogger);
 
         // 配置 mock：ScaleAsync 返回成功
         _executor.ScaleAsync(
@@ -906,12 +906,12 @@ public class ComposeServiceScalePropertyTests : IDisposable
             .Returns(Task.FromResult(new ComposeExecutionResult(true, 0, "成功", "", TimeSpan.FromSeconds(1))));
 
         var serviceLogger = Substitute.For<ILogger<ComposeService>>();
-        _service = new ComposeService(new ComposeRepository(_dbContext), _executor, _validator, _envManager, serviceLogger);
+        _service = new ComposeService(new ComposeRepository(_db), _executor, _validator, _envManager, serviceLogger);
     }
 
     public void Dispose()
     {
-        _dbContext.Dispose();
+        if (_db is IDisposable d) d.Dispose();
     }
 
     /// <summary>
@@ -944,8 +944,8 @@ public class ComposeServiceScalePropertyTests : IDisposable
                 UpdatedAt = DateTime.UtcNow
             };
 
-            _dbContext.ComposeProjects.Add(project);
-            _dbContext.SaveChanges();
+            _db.Insertable(project);
+            
 
             // 尝试扩缩容
             var result = _service.ScaleServiceAsync(projectId, "web", replicas).GetAwaiter().GetResult();
@@ -985,8 +985,8 @@ public class ComposeServiceScalePropertyTests : IDisposable
                 UpdatedAt = DateTime.UtcNow
             };
 
-            _dbContext.ComposeProjects.Add(project);
-            _dbContext.SaveChanges();
+            _db.Insertable(project);
+            
 
             // 创建工作目录（ScaleServiceAsync 需要检查工作目录存在）
             var workDir = Path.Combine(Path.GetTempPath(), "nexus-compose", projectId);
@@ -1024,7 +1024,7 @@ public class ComposeServiceScalePropertyTests : IDisposable
 /// </summary>
 public class ComposeServiceRollbackPropertyTests : IDisposable
 {
-    private readonly AppDbContext _dbContext;
+    private readonly ISqlSugarClient _db;
     private readonly IComposeExecutor _executor;
     private readonly IComposeFileValidator _validator;
     private readonly IEnvironmentManager _envManager;
@@ -1038,7 +1038,7 @@ public class ComposeServiceRollbackPropertyTests : IDisposable
             .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
             .Options;
 
-        _dbContext = new AppDbContext(options);
+        _db = TestDbHelper.CreateMemoryDb();
         _executor = Substitute.For<IComposeExecutor>();
         
         var validatorLogger = Substitute.For<ILogger<ComposeFileValidator>>();
@@ -1064,12 +1064,12 @@ public class ComposeServiceRollbackPropertyTests : IDisposable
             .Returns(Task.FromResult(new ComposeExecutionResult(true, 0, "成功", "", TimeSpan.FromSeconds(1))));
 
         var serviceLogger = Substitute.For<ILogger<ComposeService>>();
-        _service = new ComposeService(new ComposeRepository(_dbContext), _executor, _validator, _envManager, serviceLogger);
+        _service = new ComposeService(new ComposeRepository(_db), _executor, _validator, _envManager, serviceLogger);
     }
 
     public void Dispose()
     {
-        _dbContext.Dispose();
+        if (_db is IDisposable d) d.Dispose();
     }
 
     /// <summary>
@@ -1108,8 +1108,8 @@ public class ComposeServiceRollbackPropertyTests : IDisposable
                 UpdatedAt = DateTime.UtcNow
             };
 
-            _dbContext.ComposeProjects.Add(project);
-            _dbContext.SaveChanges();
+            _db.Insertable(project);
+            
 
             // 执行多次部署，每次更新内容
             var versionIds = new List<string>();
@@ -1117,10 +1117,10 @@ public class ComposeServiceRollbackPropertyTests : IDisposable
             {
                 // 部署（会保存当前版本到历史）
                 _service.DeployProjectAsync(projectId).GetAwaiter().GetResult();
-                _dbContext.Entry(project).Reload();
+                _db.Entry(project).Reload();
 
                 // 记录版本 ID
-                var latestVersion = _dbContext.ComposeVersions
+                var latestVersion = _db.ComposeVersions
                     .Where(v => v.ProjectId == projectId)
                     .OrderByDescending(v => v.VersionNumber)
                     .First();
@@ -1131,20 +1131,20 @@ public class ComposeServiceRollbackPropertyTests : IDisposable
                 {
                     project.ComposeContent = composeContents[i + 1];
                     project.UpdatedAt = DateTime.UtcNow;
-                    _dbContext.SaveChanges();
+                    
                 }
             }
 
             // 获取目标版本的内容
             var targetVersionId = versionIds[targetVersionIndex];
-            var targetVersion = _dbContext.ComposeVersions.First(v => v.Id == targetVersionId);
+            var targetVersion = _db.ComposeVersions.First(v => v.Id == targetVersionId);
             var expectedContent = targetVersion.ComposeContent;
 
             // 执行回滚
             var result = _service.RollbackAsync(projectId, targetVersionId).GetAwaiter().GetResult();
 
             // 重新加载项目
-            _dbContext.Entry(project).Reload();
+            _db.Entry(project).Reload();
 
             // 验证回滚成功
             var rollbackSuccess = result.Success;
@@ -1167,7 +1167,7 @@ public class ComposeServiceRollbackPropertyTests : IDisposable
 /// </summary>
 public class ComposeServiceVersionLimitPropertyTests : IDisposable
 {
-    private readonly AppDbContext _dbContext;
+    private readonly ISqlSugarClient _db;
     private readonly IComposeExecutor _executor;
     private readonly IComposeFileValidator _validator;
     private readonly IEnvironmentManager _envManager;
@@ -1181,7 +1181,7 @@ public class ComposeServiceVersionLimitPropertyTests : IDisposable
             .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
             .Options;
 
-        _dbContext = new AppDbContext(options);
+        _db = TestDbHelper.CreateMemoryDb();
         _executor = Substitute.For<IComposeExecutor>();
         
         var validatorLogger = Substitute.For<ILogger<ComposeFileValidator>>();
@@ -1205,12 +1205,12 @@ public class ComposeServiceVersionLimitPropertyTests : IDisposable
             .Returns(Task.FromResult(new ComposeExecutionResult(true, 0, "成功", "", TimeSpan.FromSeconds(1))));
 
         var serviceLogger = Substitute.For<ILogger<ComposeService>>();
-        _service = new ComposeService(new ComposeRepository(_dbContext), _executor, _validator, _envManager, serviceLogger);
+        _service = new ComposeService(new ComposeRepository(_db), _executor, _validator, _envManager, serviceLogger);
     }
 
     public void Dispose()
     {
-        _dbContext.Dispose();
+        if (_db is IDisposable d) d.Dispose();
     }
 
     /// <summary>
@@ -1240,18 +1240,18 @@ public class ComposeServiceVersionLimitPropertyTests : IDisposable
                 UpdatedAt = DateTime.UtcNow
             };
 
-            _dbContext.ComposeProjects.Add(project);
-            _dbContext.SaveChanges();
+            _db.Insertable(project);
+            
 
             // 执行多次部署
             for (int i = 0; i < deployCount; i++)
             {
                 _service.DeployProjectAsync(projectId).GetAwaiter().GetResult();
-                _dbContext.Entry(project).Reload();
+                _db.Entry(project).Reload();
             }
 
             // 验证版本数量不超过 20
-            var versionCount = _dbContext.ComposeVersions
+            var versionCount = _db.ComposeVersions
                 .Count(v => v.ProjectId == projectId);
 
             return Prop.Label(

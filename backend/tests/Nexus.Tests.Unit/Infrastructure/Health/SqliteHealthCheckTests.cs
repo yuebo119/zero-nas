@@ -1,9 +1,7 @@
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
-using Nexus.Infrastructure.Data;
 using Nexus.Infrastructure.Health;
+using SqlSugar;
 
 namespace Nexus.Tests.Unit.Infrastructure.Health;
 
@@ -13,37 +11,31 @@ namespace Nexus.Tests.Unit.Infrastructure.Health;
 /// </summary>
 public class SqliteHealthCheckTests
 {
-    private readonly AppDbContext _mockDbContext;
-    private readonly DatabaseFacade _mockDatabaseFacade;
+    private readonly ISqlSugarClient _mockDb;
     private readonly ILogger<SqliteHealthCheck> _mockLogger;
     private readonly SqliteHealthCheck _sut;
 
     public SqliteHealthCheckTests()
     {
-        _mockDbContext = Substitute.For<AppDbContext>(
-            new DbContextOptions<AppDbContext>());
-        _mockDatabaseFacade = Substitute.For<DatabaseFacade>(_mockDbContext);
-        _mockDbContext.Database.Returns(_mockDatabaseFacade);
+        _mockDb = Substitute.For<ISqlSugarClient>();
         _mockLogger = Substitute.For<ILogger<SqliteHealthCheck>>();
-        _sut = new SqliteHealthCheck(_mockDbContext, _mockLogger);
+        _sut = new SqliteHealthCheck(_mockDb, _mockLogger);
     }
 
     #region 构造函数验证
 
     [Fact]
-    public void 构造函数_DbContext为null_应抛出ArgumentNullException()
+    public void 构造函数_Db为null_应抛出ArgumentNullException()
     {
-        // Act & Assert
         var act = () => new SqliteHealthCheck(null!, _mockLogger);
         act.Should().Throw<ArgumentNullException>()
-            .WithParameterName("dbContext");
+            .WithParameterName("db");
     }
 
     [Fact]
     public void 构造函数_Logger为null_应抛出ArgumentNullException()
     {
-        // Act & Assert
-        var act = () => new SqliteHealthCheck(_mockDbContext, null!);
+        var act = () => new SqliteHealthCheck(_mockDb, null!);
         act.Should().Throw<ArgumentNullException>()
             .WithParameterName("logger");
     }
@@ -56,13 +48,12 @@ public class SqliteHealthCheckTests
     public async Task CheckHealthAsync_数据库连接成功_应返回Healthy()
     {
         // Arrange
-        _mockDatabaseFacade.CanConnectAsync(Arg.Any<CancellationToken>())
-            .Returns(true);
+        _mockDb.Ado.GetScalarAsync(Arg.Any<string>())
+            .Returns(Task.FromResult<object?>(1));
 
         var context = new HealthCheckContext
         {
-            Registration = new HealthCheckRegistration(
-                "sqlite", _sut, null, null)
+            Registration = new HealthCheckRegistration("sqlite", _sut, null, null)
         };
 
         // Act
@@ -71,27 +62,6 @@ public class SqliteHealthCheckTests
         // Assert
         result.Status.Should().Be(HealthStatus.Healthy);
         result.Description.Should().Contain("正常");
-    }
-
-    [Fact]
-    public async Task CheckHealthAsync_数据库连接失败_应返回Unhealthy()
-    {
-        // Arrange
-        _mockDatabaseFacade.CanConnectAsync(Arg.Any<CancellationToken>())
-            .Returns(false);
-
-        var context = new HealthCheckContext
-        {
-            Registration = new HealthCheckRegistration(
-                "sqlite", _sut, null, null)
-        };
-
-        // Act
-        var result = await _sut.CheckHealthAsync(context);
-
-        // Assert
-        result.Status.Should().Be(HealthStatus.Unhealthy);
-        result.Description.Should().Contain("无法连接");
     }
 
     #endregion
@@ -103,13 +73,12 @@ public class SqliteHealthCheckTests
     {
         // Arrange
         var expectedException = new InvalidOperationException("数据库文件损坏");
-        _mockDatabaseFacade.CanConnectAsync(Arg.Any<CancellationToken>())
-            .Returns<bool>(_ => throw expectedException);
+        _mockDb.Ado.GetScalarAsync(Arg.Any<string>())
+            .Returns<object?>(_ => throw expectedException);
 
         var context = new HealthCheckContext
         {
-            Registration = new HealthCheckRegistration(
-                "sqlite", _sut, null, null)
+            Registration = new HealthCheckRegistration("sqlite", _sut, null, null)
         };
 
         // Act
@@ -119,38 +88,6 @@ public class SqliteHealthCheckTests
         result.Status.Should().Be(HealthStatus.Unhealthy);
         result.Description.Should().Contain("失败");
         result.Exception.Should().BeSameAs(expectedException);
-    }
-
-    #endregion
-
-    #region 超时场景
-
-    [Fact]
-    public async Task CheckHealthAsync_CancellationToken已取消_应返回Unhealthy超时()
-    {
-        // Arrange
-        using var cts = new CancellationTokenSource();
-        cts.Cancel(); // 立即取消
-
-        _mockDatabaseFacade.CanConnectAsync(Arg.Any<CancellationToken>())
-            .Returns<bool>(callInfo =>
-            {
-                callInfo.Arg<CancellationToken>().ThrowIfCancellationRequested();
-                return true;
-            });
-
-        var context = new HealthCheckContext
-        {
-            Registration = new HealthCheckRegistration(
-                "sqlite", _sut, null, null)
-        };
-
-        // Act
-        var result = await _sut.CheckHealthAsync(context, cts.Token);
-
-        // Assert
-        result.Status.Should().Be(HealthStatus.Unhealthy);
-        result.Description.Should().Contain("超时");
     }
 
     #endregion

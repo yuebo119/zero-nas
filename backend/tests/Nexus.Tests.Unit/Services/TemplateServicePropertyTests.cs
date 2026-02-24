@@ -5,12 +5,12 @@
 
 using FsCheck;
 using FsCheck.Fluent;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.DTOs;
 using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
-using Nexus.Infrastructure.Data;
+using Nexus.Tests.Unit.Helpers;
+using SqlSugar;
 using Nexus.Infrastructure.Docker;
 
 namespace Nexus.Tests.Unit.Services;
@@ -23,7 +23,7 @@ namespace Nexus.Tests.Unit.Services;
 /// </summary>
 public class TemplateServicePropertyTests : IDisposable
 {
-    private readonly AppDbContext _dbContext;
+    private readonly ISqlSugarClient _db;
     private readonly IComposeService _composeService;
     private readonly TemplateService _service;
 
@@ -76,16 +76,16 @@ public class TemplateServicePropertyTests : IDisposable
             .UseInMemoryDatabase(databaseName: $"TemplatePropertyTests_{Guid.NewGuid()}")
             .Options;
 
-        _dbContext = new AppDbContext(options);
+        _db = TestDbHelper.CreateMemoryDb();
         _composeService = Substitute.For<IComposeService>();
         var logger = Substitute.For<ILogger<TemplateService>>();
 
-        _service = new TemplateService(new ComposeRepository(_dbContext), _composeService, logger);
+        _service = new TemplateService(new ComposeRepository(_db), _composeService, logger);
     }
 
     public void Dispose()
     {
-        _dbContext.Dispose();
+        if (_db is IDisposable d) d.Dispose();
     }
 
     #region 辅助方法
@@ -167,8 +167,8 @@ public class TemplateServicePropertyTests : IDisposable
     /// </summary>
     private async Task SeedTemplatesAsync(IEnumerable<ComposeTemplate> templates)
     {
-        await _dbContext.ComposeTemplates.AddRangeAsync(templates);
-        await _dbContext.SaveChangesAsync();
+        await _db.ComposeTemplates.AddRangeAsync(templates);
+        
     }
 
     /// <summary>
@@ -202,12 +202,12 @@ public class TemplateServicePropertyTests : IDisposable
         var property = Prop.ForAll(templateArb, template =>
         {
             // 清理数据库，确保每次迭代独立
-            _dbContext.ComposeTemplates.RemoveRange(_dbContext.ComposeTemplates);
-            _dbContext.SaveChanges();
+            _db.ComposeTemplates.RemoveRange(_db.ComposeTemplates);
+            
 
             // 将模板保存到数据库
-            _dbContext.ComposeTemplates.Add(template);
-            _dbContext.SaveChanges();
+            _db.ComposeTemplates.Add(template);
+            
 
             // 通过 TemplateService 查询
             var templates = _service.GetTemplatesAsync().GetAwaiter().GetResult();
@@ -246,12 +246,12 @@ public class TemplateServicePropertyTests : IDisposable
         var property = Prop.ForAll(templateArb, template =>
         {
             // 清理数据库
-            _dbContext.ComposeTemplates.RemoveRange(_dbContext.ComposeTemplates);
-            _dbContext.SaveChanges();
+            _db.ComposeTemplates.RemoveRange(_db.ComposeTemplates);
+            
 
             // 保存模板
-            _dbContext.ComposeTemplates.Add(template);
-            _dbContext.SaveChanges();
+            _db.ComposeTemplates.Add(template);
+            
 
             // 查询模板
             var templates = _service.GetTemplatesAsync().GetAwaiter().GetResult();
@@ -303,12 +303,12 @@ public class TemplateServicePropertyTests : IDisposable
         var property = Prop.ForAll(templateListArb, templateList =>
         {
             // 清理数据库
-            _dbContext.ComposeTemplates.RemoveRange(_dbContext.ComposeTemplates);
-            _dbContext.SaveChanges();
+            _db.ComposeTemplates.RemoveRange(_db.ComposeTemplates);
+            
 
             // 批量保存模板
-            _dbContext.ComposeTemplates.AddRange(templateList);
-            _dbContext.SaveChanges();
+            _db.ComposeTemplates.AddRange(templateList);
+            
 
             // 查询所有模板
             var templates = _service.GetTemplatesAsync().GetAwaiter().GetResult();
@@ -348,8 +348,8 @@ public class TemplateServicePropertyTests : IDisposable
         var property = Prop.ForAll(categoryArb, category =>
         {
             // 清理数据库
-            _dbContext.ComposeTemplates.RemoveRange(_dbContext.ComposeTemplates);
-            _dbContext.SaveChanges();
+            _db.ComposeTemplates.RemoveRange(_db.ComposeTemplates);
+            
 
             // 为该分类创建多个模板
             var templates = Enumerable.Range(1, 3).Select(i => new ComposeTemplate
@@ -364,8 +364,8 @@ public class TemplateServicePropertyTests : IDisposable
                 UpdatedAt = DateTime.UtcNow
             }).ToList();
 
-            _dbContext.ComposeTemplates.AddRange(templates);
-            _dbContext.SaveChanges();
+            _db.ComposeTemplates.AddRange(templates);
+            
 
             // 通过分类查询
             var result = _service.GetTemplatesByCategoryAsync(category).GetAwaiter().GetResult();
@@ -401,12 +401,12 @@ public class TemplateServicePropertyTests : IDisposable
         var property = Prop.ForAll(templateArb, template =>
         {
             // 清理数据库
-            _dbContext.ComposeTemplates.RemoveRange(_dbContext.ComposeTemplates);
-            _dbContext.SaveChanges();
+            _db.ComposeTemplates.RemoveRange(_db.ComposeTemplates);
+            
 
             // 保存模板
-            _dbContext.ComposeTemplates.Add(template);
-            _dbContext.SaveChanges();
+            _db.ComposeTemplates.Add(template);
+            
 
             // 通过 ID 查询单个模板
             var dto = _service.GetTemplateAsync(template.Id).GetAwaiter().GetResult();

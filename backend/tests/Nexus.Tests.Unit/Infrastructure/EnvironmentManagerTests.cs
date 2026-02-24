@@ -6,11 +6,11 @@ using FsCheck.Fluent;
 
 namespace Nexus.Tests.Unit.Infrastructure;
 
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.DTOs;
 using Nexus.Core.Entities;
-using Nexus.Infrastructure.Data;
+using Nexus.Tests.Unit.Helpers;
+using SqlSugar;
 using Nexus.Infrastructure.Docker;
 
 /// <summary>
@@ -19,7 +19,7 @@ using Nexus.Infrastructure.Docker;
 /// </summary>
 public class EnvironmentManagerTests : IDisposable
 {
-    private readonly AppDbContext _dbContext;
+    private readonly ISqlSugarClient _db;
     private readonly EnvironmentManager _manager;
 
     public EnvironmentManagerTests()
@@ -28,14 +28,14 @@ public class EnvironmentManagerTests : IDisposable
             .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
             .Options;
 
-        _dbContext = new AppDbContext(options);
+        _db = TestDbHelper.CreateMemoryDb();
         var logger = Substitute.For<ILogger<EnvironmentManager>>();
-        _manager = new EnvironmentManager(new ComposeRepository(_dbContext), logger);
+        _manager = new EnvironmentManager(new ComposeRepository(_db), logger);
     }
 
     public void Dispose()
     {
-        _dbContext.Dispose();
+        if (_db is IDisposable d) d.Dispose();
     }
 
     #region ParseEnvFile 测试
@@ -321,7 +321,7 @@ public class EnvironmentManagerTests : IDisposable
         await _manager.SetEnvironmentVariablesAsync(projectId, variables);
 
         // Assert
-        var stored = await _dbContext.ComposeEnvironments
+        var stored = await _db.ComposeEnvironments
             .Where(e => e.ProjectId == projectId)
             .ToListAsync();
 
@@ -358,7 +358,7 @@ public class EnvironmentManagerTests : IDisposable
         await _manager.UpsertEnvironmentVariableAsync(projectId, "NEW_KEY", "new_value", false);
 
         // Assert
-        var stored = await _dbContext.ComposeEnvironments
+        var stored = await _db.ComposeEnvironments
             .FirstOrDefaultAsync(e => e.ProjectId == projectId && e.Key == "NEW_KEY");
 
         stored.Should().NotBeNull();
@@ -377,7 +377,7 @@ public class EnvironmentManagerTests : IDisposable
         await _manager.UpsertEnvironmentVariableAsync(projectId, "EXISTING_KEY", "new_value", false);
 
         // Assert
-        var stored = await _dbContext.ComposeEnvironments
+        var stored = await _db.ComposeEnvironments
             .Where(e => e.ProjectId == projectId && e.Key == "EXISTING_KEY")
             .ToListAsync();
 
@@ -397,7 +397,7 @@ public class EnvironmentManagerTests : IDisposable
         await _manager.DeleteEnvironmentVariableAsync(projectId, "TO_DELETE");
 
         // Assert
-        var stored = await _dbContext.ComposeEnvironments
+        var stored = await _db.ComposeEnvironments
             .FirstOrDefaultAsync(e => e.ProjectId == projectId && e.Key == "TO_DELETE");
 
         stored.Should().BeNull();
@@ -416,7 +416,7 @@ public class EnvironmentManagerTests : IDisposable
         await _manager.DeleteAllEnvironmentVariablesAsync(projectId);
 
         // Assert
-        var count = await _dbContext.ComposeEnvironments
+        var count = await _db.ComposeEnvironments
             .CountAsync(e => e.ProjectId == projectId);
 
         count.Should().Be(0);
@@ -458,7 +458,7 @@ public class EnvironmentManagerTests : IDisposable
         await _manager.RestoreFromSnapshotAsync(projectId, snapshot);
 
         // Assert
-        var stored = await _dbContext.ComposeEnvironments
+        var stored = await _db.ComposeEnvironments
             .FirstOrDefaultAsync(e => e.ProjectId == projectId && e.Key == "RESTORED_KEY");
 
         stored.Should().NotBeNull();
@@ -478,8 +478,8 @@ public class EnvironmentManagerTests : IDisposable
             ComposeContent = "services:\n  web:\n    image: nginx",
             Status = "stopped"
         };
-        await _dbContext.ComposeProjects.AddAsync(project);
-        await _dbContext.SaveChangesAsync();
+        await _db.ComposeProjects.AddAsync(project);
+        
     }
 
     private async Task CreateTestEnvironmentVariable(string projectId, string key, string value, bool isSensitive)
@@ -491,8 +491,8 @@ public class EnvironmentManagerTests : IDisposable
             Value = value,
             IsSensitive = isSensitive
         };
-        await _dbContext.ComposeEnvironments.AddAsync(env);
-        await _dbContext.SaveChangesAsync();
+        await _db.ComposeEnvironments.AddAsync(env);
+        
     }
 
     #endregion
@@ -540,9 +540,9 @@ public class EnvironmentManagerPropertyTests
             .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
             .Options;
 
-        var dbContext = new AppDbContext(options);
+        var dbContext = TestDbHelper.CreateMemoryDb();
         var logger = Substitute.For<ILogger<EnvironmentManager>>();
-        _manager = new EnvironmentManager(new ComposeRepository(dbContext), logger);
+        _manager = new EnvironmentManager(new ComposeRepository(db), logger);
     }
 
     /// <summary>

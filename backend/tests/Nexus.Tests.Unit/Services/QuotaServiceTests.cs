@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.DTOs;
@@ -6,7 +5,8 @@ using Nexus.Core.Entities;
 using Nexus.Core.Exceptions;
 using Nexus.Core.Interfaces;
 using Nexus.Core.Services;
-using Nexus.Infrastructure.Data;
+using Nexus.Tests.Unit.Helpers;
+using SqlSugar;
 
 namespace Nexus.Tests.Unit.Services;
 
@@ -17,7 +17,7 @@ namespace Nexus.Tests.Unit.Services;
 /// </summary>
 public class QuotaServiceTests : IDisposable
 {
-    private readonly AppDbContext _dbContext;
+    private readonly ISqlSugarClient _db;
     private readonly IRoleService _roleService;
     private readonly IMemoryCache _cache;
     private readonly ILogger<QuotaService> _logger;
@@ -48,7 +48,7 @@ public class QuotaServiceTests : IDisposable
             .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
             .Options;
 
-        _dbContext = new AppDbContext(options);
+        _db = TestDbHelper.CreateMemoryDb();
         _cache = new MemoryCache(new MemoryCacheOptions());
         _logger = Substitute.For<ILogger<QuotaService>>();
 
@@ -56,9 +56,9 @@ public class QuotaServiceTests : IDisposable
         var roleServiceLogger = Substitute.For<ILogger<RoleService>>();
         _roleService = new RoleService(_cache, roleServiceLogger);
 
-        var userRepo = new UserRepository(_dbContext);
-        var quotaRepo = new QuotaRepository(_dbContext, _cache, Substitute.For<ILogger<QuotaRepository>>());
-        var fileRepo = new FileRepository(_dbContext);
+        var userRepo = new UserRepository(_db);
+        var quotaRepo = new QuotaRepository(_db, _cache, Substitute.For<ILogger<QuotaRepository>>());
+        var fileRepo = new FileRepository(_db);
         var notificationService = Substitute.For<INotificationService>();
 
         _quotaService = new QuotaService(
@@ -73,7 +73,7 @@ public class QuotaServiceTests : IDisposable
 
     public void Dispose()
     {
-        _dbContext.Dispose();
+        if (_db is IDisposable d) d.Dispose();
         _cache.Dispose();
     }
 
@@ -99,7 +99,7 @@ public class QuotaServiceTests : IDisposable
             Role = role,
             IsActive = true
         };
-        _dbContext.Users.Add(user);
+        _db.Insertable(user);
 
         // 如果指定了配额参数，创建配额记录
         if (storageLimit.HasValue || storageUsed.HasValue || singleFileLimit.HasValue || unlimitedStorage)
@@ -113,11 +113,11 @@ public class QuotaServiceTests : IDisposable
                 SingleFileLimit = singleFileLimit ?? TestSingleFileLimit,
                 UnlimitedStorage = unlimitedStorage
             };
-            _dbContext.Set<UserQuota>().Add(quota);
+            _db.Set<UserQuota>().Add(quota);
             user.Quota = quota;
         }
 
-        await _dbContext.SaveChangesAsync();
+        
         return user;
     }
 
@@ -136,8 +136,8 @@ public class QuotaServiceTests : IDisposable
             IsDirectory = false,
             IsDeleted = false
         };
-        _dbContext.FileItems.Add(file);
-        await _dbContext.SaveChangesAsync();
+        _db.Insertable(file);
+        
         return file;
     }
 
@@ -187,8 +187,8 @@ public class QuotaServiceTests : IDisposable
             Role = UserRole.User,
             IsActive = true
         };
-        _dbContext.Users.Add(user);
-        await _dbContext.SaveChangesAsync();
+        _db.Insertable(user);
+        
 
         // Act
         var quota = await _quotaService.GetUserQuotaAsync(userId);
@@ -616,7 +616,7 @@ public class QuotaServiceTests : IDisposable
         await _quotaService.ConsumeStorageAsync(userId, consumeBytes);
 
         // Assert
-        var quota = await _dbContext.Set<UserQuota>().FirstAsync(q => q.UserId == userId);
+        var quota = await _db.Set<UserQuota>().FirstAsync(q => q.UserId == userId);
         quota.StorageUsed.Should().Be(TestStorageUsed + consumeBytes);
     }
 
@@ -673,14 +673,14 @@ public class QuotaServiceTests : IDisposable
             Role = UserRole.User,
             IsActive = true
         };
-        _dbContext.Users.Add(user);
-        await _dbContext.SaveChangesAsync();
+        _db.Insertable(user);
+        
 
         // Act
         await _quotaService.ConsumeStorageAsync(userId, 1 * GB);
 
         // Assert
-        var quota = await _dbContext.Set<UserQuota>().FirstOrDefaultAsync(q => q.UserId == userId);
+        var quota = await _db.Set<UserQuota>().FirstOrDefaultAsync(q => q.UserId == userId);
         quota.Should().NotBeNull("应自动创建配额记录");
         quota!.StorageUsed.Should().Be(1 * GB);
     }
@@ -705,7 +705,7 @@ public class QuotaServiceTests : IDisposable
         await _quotaService.ReleaseStorageAsync(userId, releaseBytes);
 
         // Assert
-        var quota = await _dbContext.Set<UserQuota>().FirstAsync(q => q.UserId == userId);
+        var quota = await _db.Set<UserQuota>().FirstAsync(q => q.UserId == userId);
         quota.StorageUsed.Should().Be(TestStorageUsed - releaseBytes);
     }
 
@@ -725,7 +725,7 @@ public class QuotaServiceTests : IDisposable
         await _quotaService.ReleaseStorageAsync(userId, releaseBytes);
 
         // Assert
-        var quota = await _dbContext.Set<UserQuota>().FirstAsync(q => q.UserId == userId);
+        var quota = await _db.Set<UserQuota>().FirstAsync(q => q.UserId == userId);
         quota.StorageUsed.Should().Be(0, "已用空间不应低于零");
     }
 
@@ -778,7 +778,7 @@ public class QuotaServiceTests : IDisposable
         // Assert
         totalSize.Should().Be(600 * MB);
         
-        var quota = await _dbContext.Set<UserQuota>().FirstAsync(q => q.UserId == userId);
+        var quota = await _db.Set<UserQuota>().FirstAsync(q => q.UserId == userId);
         quota.StorageUsed.Should().Be(600 * MB);
         quota.LastCalculatedAt.Should().NotBeNull();
     }
@@ -800,7 +800,7 @@ public class QuotaServiceTests : IDisposable
         
         // 标记一个文件为已删除
         file1.IsDeleted = true;
-        await _dbContext.SaveChangesAsync();
+        
 
         // Act
         var totalSize = await _quotaService.RecalculateStorageUsedAsync(userId);
@@ -834,8 +834,8 @@ public class QuotaServiceTests : IDisposable
             IsDirectory = true,
             IsDeleted = false
         };
-        _dbContext.FileItems.Add(dir);
-        await _dbContext.SaveChangesAsync();
+        _db.Insertable(dir);
+        
 
         // Act
         var totalSize = await _quotaService.RecalculateStorageUsedAsync(userId);
@@ -871,7 +871,7 @@ public class QuotaServiceTests : IDisposable
         await _quotaService.UpdateUserQuotaAsync(adminId, userId, request);
 
         // Assert
-        var quota = await _dbContext.Set<UserQuota>().FirstAsync(q => q.UserId == userId);
+        var quota = await _db.Set<UserQuota>().FirstAsync(q => q.UserId == userId);
         quota.StorageLimit.Should().Be(200 * GB);
     }
 
@@ -898,7 +898,7 @@ public class QuotaServiceTests : IDisposable
         await _quotaService.UpdateUserQuotaAsync(adminId, userId, request);
 
         // Assert
-        var quota = await _dbContext.Set<UserQuota>().FirstAsync(q => q.UserId == userId);
+        var quota = await _db.Set<UserQuota>().FirstAsync(q => q.UserId == userId);
         quota.SingleFileLimit.Should().Be(5 * GB);
     }
 
@@ -925,7 +925,7 @@ public class QuotaServiceTests : IDisposable
         await _quotaService.UpdateUserQuotaAsync(adminId, userId, request);
 
         // Assert
-        var quota = await _dbContext.Set<UserQuota>().FirstAsync(q => q.UserId == userId);
+        var quota = await _db.Set<UserQuota>().FirstAsync(q => q.UserId == userId);
         quota.UnlimitedStorage.Should().BeTrue();
         quota.StorageLimit.Should().Be(-1);
         quota.SingleFileLimit.Should().Be(-1);
@@ -1019,14 +1019,14 @@ public class QuotaServiceTests : IDisposable
             Role = UserRole.User,
             IsActive = true
         };
-        _dbContext.Users.Add(user);
-        await _dbContext.SaveChangesAsync();
+        _db.Insertable(user);
+        
 
         // Act
         await _quotaService.InitializeUserQuotaAsync(userId);
 
         // Assert
-        var quota = await _dbContext.Set<UserQuota>().FirstOrDefaultAsync(q => q.UserId == userId);
+        var quota = await _db.Set<UserQuota>().FirstOrDefaultAsync(q => q.UserId == userId);
         quota.Should().NotBeNull("应创建配额记录");
         quota!.StorageLimit.Should().Be(100 * GB, "应使用 User 角色默认配额");
         quota.SingleFileLimit.Should().Be(2 * GB);
@@ -1047,10 +1047,10 @@ public class QuotaServiceTests : IDisposable
         await _quotaService.InitializeUserQuotaAsync(userId);
 
         // Assert
-        var quotaCount = await _dbContext.Set<UserQuota>().CountAsync(q => q.UserId == userId);
+        var quotaCount = await _db.Set<UserQuota>().CountAsync(q => q.UserId == userId);
         quotaCount.Should().Be(1, "不应重复创建配额记录");
         
-        var quota = await _dbContext.Set<UserQuota>().FirstAsync(q => q.UserId == userId);
+        var quota = await _db.Set<UserQuota>().FirstAsync(q => q.UserId == userId);
         quota.StorageUsed.Should().Be(TestStorageUsed, "原有配额数据应保持不变");
     }
 
@@ -1229,7 +1229,7 @@ public class QuotaServiceTests : IDisposable
             Role = UserRole.User,
             IsActive = false
         };
-        _dbContext.Users.Add(user);
+        _db.Insertable(user);
         
         var quota = new UserQuota
         {
@@ -1239,8 +1239,8 @@ public class QuotaServiceTests : IDisposable
             StorageUsed = 99 * GB, // 99% 使用率
             SingleFileLimit = 2 * GB
         };
-        _dbContext.Set<UserQuota>().Add(quota);
-        await _dbContext.SaveChangesAsync();
+        _db.Set<UserQuota>().Add(quota);
+        
 
         // Act - 不应抛出异常
         await _quotaService.CheckAndNotifyQuotaWarningsAsync();
@@ -1274,9 +1274,9 @@ public class QuotaServiceTests : IDisposable
                 StorageUsed = (i + 1) * GB,
                 RecordedAt = today.AddDays(-i)
             };
-            _dbContext.Set<StorageUsageHistory>().Add(history);
+            _db.Set<StorageUsageHistory>().Add(history);
         }
-        await _dbContext.SaveChangesAsync();
+        
 
         // Act
         var trend = (await _quotaService.GetStorageUsageTrendAsync(userId)).ToList();

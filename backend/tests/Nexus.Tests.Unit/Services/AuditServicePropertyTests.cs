@@ -1,10 +1,11 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.DTOs;
 using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
 using Nexus.Core.Services;
 using Nexus.Infrastructure.Data;
+using Nexus.Tests.Unit.Helpers;
+using SqlSugar;
 
 namespace Nexus.Tests.Unit.Services;
 
@@ -15,7 +16,7 @@ namespace Nexus.Tests.Unit.Services;
 /// </summary>
 public class AuditServicePropertyTests : IDisposable
 {
-    private readonly AppDbContext _dbContext;
+    private readonly ISqlSugarClient _db;
     private readonly AuditRepository _auditRepository;
     private readonly ISettingsService _settingsService;
     private readonly ILogger<AuditService> _logger;
@@ -40,12 +41,8 @@ public class AuditServicePropertyTests : IDisposable
     public AuditServicePropertyTests()
     {
         // 使用内存数据库进行测试
-        var options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseInMemoryDatabase(databaseName: $"AuditTestDb_{Guid.NewGuid()}")
-            .Options;
-
-        _dbContext = new AppDbContext(options);
-        _auditRepository = new AuditRepository(_dbContext);
+        _db = TestDbHelper.CreateMemoryDb();
+        _auditRepository = new AuditRepository(_db);
         _settingsService = Substitute.For<ISettingsService>();
         _logger = Substitute.For<ILogger<AuditService>>();
 
@@ -76,14 +73,13 @@ public class AuditServicePropertyTests : IDisposable
             new User { Id = "user-3", Username = "user2", Email = "user2@test.com", PasswordHash = "hash", Role = UserRole.User },
         };
 
-        _dbContext.Users.AddRange(users);
-        _dbContext.SaveChanges();
+        _db.Insertable(users.ToList()).ExecuteCommand();
     }
 
     public void Dispose()
     {
-        _dbContext.Database.EnsureDeleted();
-        _dbContext.Dispose();
+        if (_db is IDisposable disposable)
+            disposable.Dispose();
     }
 
     #region Property 21: 审计日志完整性

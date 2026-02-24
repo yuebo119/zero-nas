@@ -2,12 +2,12 @@
 // TemplateService 单元测试
 
 using FluentAssertions;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.DTOs;
 using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
-using Nexus.Infrastructure.Data;
+using Nexus.Tests.Unit.Helpers;
+using SqlSugar;
 using Nexus.Infrastructure.Docker;
 using NSubstitute;
 
@@ -19,7 +19,7 @@ namespace Nexus.Tests.Unit.Services;
 /// </summary>
 public class TemplateServiceTests : IDisposable
 {
-    private readonly AppDbContext _dbContext;
+    private readonly ISqlSugarClient _db;
     private readonly IComposeService _composeService;
     private readonly TemplateService _service;
 
@@ -29,16 +29,16 @@ public class TemplateServiceTests : IDisposable
             .UseInMemoryDatabase(databaseName: $"TemplateServiceTests_{Guid.NewGuid()}")
             .Options;
 
-        _dbContext = new AppDbContext(options);
+        _db = TestDbHelper.CreateMemoryDb();
         _composeService = Substitute.For<IComposeService>();
         var logger = Substitute.For<ILogger<TemplateService>>();
 
-        _service = new TemplateService(new ComposeRepository(_dbContext), _composeService, logger);
+        _service = new TemplateService(new ComposeRepository(_db), _composeService, logger);
     }
 
     public void Dispose()
     {
-        _dbContext.Dispose();
+        if (_db is IDisposable d) d.Dispose();
     }
 
     #region 辅助方法
@@ -68,8 +68,8 @@ public class TemplateServiceTests : IDisposable
             Parameters = parameters
         };
 
-        await _dbContext.ComposeTemplates.AddAsync(template);
-        await _dbContext.SaveChangesAsync();
+        await _db.ComposeTemplates.AddAsync(template);
+        
         return template;
     }
 
@@ -90,8 +90,8 @@ public class TemplateServiceTests : IDisposable
             new ComposeTemplate { Id = "t-nextcloud", Name = "Nextcloud", Description = "私有云", Category = "platform", Icon = "nextcloud", ComposeContent = "services:\n  nextcloud:\n    image: nextcloud:latest" },
         };
 
-        await _dbContext.ComposeTemplates.AddRangeAsync(templates);
-        await _dbContext.SaveChangesAsync();
+        await _db.ComposeTemplates.AddRangeAsync(templates);
+        
     }
 
     #endregion
