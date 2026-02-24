@@ -97,8 +97,7 @@ public class FileRepository : IFileRepository
         // 搜索筛选
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var searchLower = search.ToLower();
-            query = query.Where(f => f.Name.ToLower().Contains(searchLower));
+            query = query.Where(f => f.Name.Contains(search));
         }
 
         // 类型筛选
@@ -343,37 +342,27 @@ public class FileRepository : IFileRepository
         int page,
         int pageSize)
     {
-        // 获取所有已删除的文件
-        var allDeleted = await _db.Queryable<FileItem>()
+        // SQL 子查询：只获取顶层已删除项目（父节点不在已删除集合中）
+        var topLevelQuery = _db.Queryable<FileItem>()
             .Where(f => f.OwnerId == ownerId && f.IsDeleted)
-            .ToListAsync();
+            .Where(f => f.ParentId == null ||
+                SqlFunc.Subqueryable<FileItem>().Where(p => p.Id == f.ParentId && p.IsDeleted).NotAny());
 
-        var deletedIds = allDeleted.Select(f => f.Id).ToHashSet();
+        var total = await topLevelQuery.CountAsync();
 
-        // 只获取顶层删除的项目
-        var topLevel = allDeleted
-            .Where(f => f.ParentId == null || !deletedIds.Contains(f.ParentId))
+        var items = await topLevelQuery
             .OrderByDescending(f => f.DeletedAt)
-            .ToList();
-
-        var total = topLevel.Count;
-
-        var items = topLevel
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .ToList();
+            .ToListAsync();
 
-        // 加载 Owner
+        // 加载 Owner（单用户查询，通常只有一个 ownerId）
         if (items.Count > 0)
         {
-            var ownerIds = items.Select(f => f.OwnerId).Distinct().ToList();
-            var owners = await _db.Queryable<User>()
-                .Where(u => ownerIds.Contains(u.Id))
-                .ToListAsync();
-            var ownerDict = owners.ToDictionary(u => u.Id);
-            foreach (var item in items)
+            var owner = await _db.Queryable<User>().InSingleAsync(ownerId);
+            if (owner != null)
             {
-                if (ownerDict.TryGetValue(item.OwnerId, out var owner))
+                foreach (var item in items)
                     item.Owner = owner;
             }
         }
@@ -396,23 +385,40 @@ public class FileRepository : IFileRepository
     /// </summary>
     public async Task<FileStats> GetFileStatsAsync()
     {
-        var files = await _db.Queryable<FileItem>()
-            .Where(f => !f.IsDeleted)
-            .Select(f => new { f.IsDirectory, f.MimeType })
-            .ToListAsync();
+        var sql = @"
+            SELECT
+                CASE
+                    WHEN IsDirectory = 1 THEN 'folders'
+                    WHEN MimeType LIKE 'image/%' THEN 'images'
+                    WHEN MimeType LIKE 'video/%' THEN 'videos'
+                    WHEN MimeType LIKE 'application/pdf%'
+                      OR MimeType LIKE 'application/msword%'
+                      OR MimeType LIKE 'application/vnd.openxmlformats%'
+                      OR MimeType LIKE 'text/%' THEN 'documents'
+                    ELSE 'others'
+                END AS Category,
+                COUNT(*) AS Cnt
+            FROM FileItems
+            WHERE IsDeleted = 0
+            GROUP BY Category";
 
-        var totalFiles = files.Count(f => !f.IsDirectory);
-        var totalFolders = files.Count(f => f.IsDirectory);
-        var images = files.Count(f => !f.IsDirectory && f.MimeType != null && f.MimeType.StartsWith("image/"));
-        var videos = files.Count(f => !f.IsDirectory && f.MimeType != null && f.MimeType.StartsWith("video/"));
-        var documents = files.Count(f => !f.IsDirectory && f.MimeType != null && (
-            f.MimeType.StartsWith("application/pdf") ||
-            f.MimeType.StartsWith("application/msword") ||
-            f.MimeType.StartsWith("application/vnd.openxmlformats") ||
-            f.MimeType.StartsWith("text/")));
-        var others = totalFiles - images - videos - documents;
+        var rows = await _db.Ado.SqlQueryAsync<FileStatRow>(sql);
+        var dict = rows.ToDictionary(r => r.Category, r => r.Cnt);
+
+        dict.TryGetValue("folders", out var totalFolders);
+        dict.TryGetValue("images", out var images);
+        dict.TryGetValue("videos", out var videos);
+        dict.TryGetValue("documents", out var documents);
+        dict.TryGetValue("others", out var others);
+        var totalFiles = images + videos + documents + others;
 
         return new FileStats(totalFiles, totalFolders, images, videos, documents, others);
+    }
+
+    private class FileStatRow
+    {
+        public string Category { get; set; } = "";
+        public int Cnt { get; set; }
     }
 
     /// <summary>
@@ -462,7 +468,10 @@ public class FileRepository : IFileRepository
             query = query.Where(f => f.OwnerId == userId);
         }
 
-        var items = await query.ToListAsync();
+        var items = await query
+            .OrderBy(f => f.OwnerId)
+            .Take(50000)
+            .ToListAsync();
         await LoadOwners(items);
         return items;
     }

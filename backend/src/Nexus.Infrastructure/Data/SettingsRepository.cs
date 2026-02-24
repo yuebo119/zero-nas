@@ -90,42 +90,19 @@ public class SettingsRepository : ISettingsRepository
     public async Task UpsertSettingsAsync(IEnumerable<SystemSetting> settings, CancellationToken ct = default)
     {
         var settingsList = settings.ToList();
-        var keys = settingsList.Select(s => s.Key).ToList();
-
-        var existingSettings = await _db.Queryable<SystemSetting>()
-            .Where(s => keys.Contains(s.Key))
-            .ToListAsync();
-
-        var existingDict = existingSettings.ToDictionary(s => s.Key, s => s);
-
-        var toInsert = new List<SystemSetting>();
-        var toUpdate = new List<SystemSetting>();
+        var now = DateTime.UtcNow;
 
         foreach (var setting in settingsList)
         {
-            if (existingDict.TryGetValue(setting.Key, out var existing))
-            {
-                existing.Value = setting.Value;
-                existing.ValueType = setting.ValueType;
-                existing.Description = setting.Description;
-                existing.Category = setting.Category;
-                existing.IsSensitive = setting.IsSensitive;
-                existing.UpdatedAt = DateTime.UtcNow;
-                toUpdate.Add(existing);
-            }
-            else
-            {
-                setting.CreatedAt = DateTime.UtcNow;
-                setting.UpdatedAt = DateTime.UtcNow;
-                toInsert.Add(setting);
-            }
+            setting.UpdatedAt = now;
+            if (string.IsNullOrEmpty(setting.Id))
+                setting.CreatedAt = now;
         }
 
-        if (toUpdate.Count > 0)
-            await _db.Updateable(toUpdate).ExecuteCommandAsync();
-
-        if (toInsert.Count > 0)
-            await _db.Insertable(toInsert).ExecuteCommandAsync();
+        // Storageable 批量原子操作：存在则更新，不存在则插入
+        await _db.Storageable(settingsList)
+            .WhereColumns(s => s.Key)
+            .ExecuteCommandAsync();
 
         _logger.LogDebug("批量更新系统设置: {Count} 项", settingsList.Count);
     }

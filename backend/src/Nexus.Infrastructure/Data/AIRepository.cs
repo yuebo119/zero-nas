@@ -59,14 +59,9 @@ public class AIRepository : IAIRepository
     /// <inheritdoc />
     public async Task<List<FileItem>> SearchPhotosByTagAsync(string userId, string query, int limit, CancellationToken ct = default)
     {
-        // 先获取有匹配 tag 的 MediaMetadata
-        var matchingFileIds = await _db.Queryable<MediaMetadata>()
-            .Where(m => m.Tags != null && m.Tags.Contains(query))
-            .Select(m => m.FileId)
-            .ToListAsync();
-
         var files = await _db.Queryable<FileItem>()
-            .Where(f => f.OwnerId == userId && !f.IsDeleted && matchingFileIds.Contains(f.Id))
+            .InnerJoin<MediaMetadata>((f, m) => f.Id == m.FileId)
+            .Where((f, m) => f.OwnerId == userId && !f.IsDeleted && m.Tags != null && m.Tags.Contains(query))
             .Take(limit)
             .ToListAsync();
 
@@ -193,14 +188,8 @@ public class AIRepository : IAIRepository
     /// <inheritdoc />
     public async Task<int> GetFaceCountByOwnerAsync(string userId, CancellationToken ct = default)
     {
-        // 先获取用户的文件 ID
-        var userFileIds = await _db.Queryable<FileItem>()
-            .Where(f => f.OwnerId == userId)
-            .Select(f => f.Id)
-            .ToListAsync();
-
         return await _db.Queryable<Face>()
-            .Where(f => userFileIds.Contains(f.PhotoId))
+            .InnerJoin<FileItem>((face, fi) => face.PhotoId == fi.Id && fi.OwnerId == userId)
             .CountAsync();
     }
 
@@ -224,26 +213,18 @@ public class AIRepository : IAIRepository
     /// <inheritdoc />
     public async Task<int> GetPhotoCountByOwnerAsync(string userId, CancellationToken ct = default)
     {
-        var userFileIds = await _db.Queryable<FileItem>()
-            .Where(f => f.OwnerId == userId && !f.IsDeleted)
-            .Select(f => f.Id)
-            .ToListAsync();
-
         return await _db.Queryable<MediaMetadata>()
-            .Where(m => userFileIds.Contains(m.FileId) && m.Type == MediaType.Photo)
+            .InnerJoin<FileItem>((m, f) => m.FileId == f.Id && f.OwnerId == userId && !f.IsDeleted)
+            .Where(m => m.Type == MediaType.Photo)
             .CountAsync();
     }
 
     /// <inheritdoc />
     public async Task<int> GetProcessedPhotoCountByOwnerAsync(string userId, CancellationToken ct = default)
     {
-        var userFileIds = await _db.Queryable<FileItem>()
-            .Where(f => f.OwnerId == userId && !f.IsDeleted)
-            .Select(f => f.Id)
-            .ToListAsync();
-
         return await _db.Queryable<MediaMetadata>()
-            .Where(m => userFileIds.Contains(m.FileId) && m.Type == MediaType.Photo && m.IsProcessed)
+            .InnerJoin<FileItem>((m, f) => m.FileId == f.Id && f.OwnerId == userId && !f.IsDeleted)
+            .Where(m => m.Type == MediaType.Photo && m.IsProcessed)
             .CountAsync();
     }
 
@@ -252,31 +233,23 @@ public class AIRepository : IAIRepository
     /// <inheritdoc />
     public async Task<int> ResetAIStatusForUserAsync(string userId, CancellationToken ct = default)
     {
-        // 获取用户所有照片的 FileId
-        var photoFileIds = await _db.Queryable<FileItem>()
-            .Where(f => f.OwnerId == userId && !f.IsDeleted)
-            .Select(f => f.Id)
-            .ToListAsync();
+        var userFileSubQuery = "SELECT Id FROM FileItems WHERE OwnerId = @userId AND IsDeleted = 0";
 
-        if (photoFileIds.Count == 0) return 0;
+        // 用子查询更新 MediaMetadata，避免先加载全部 FileId 到内存
+        var count = await _db.Ado.ExecuteCommandAsync(
+            $"UPDATE MediaMetadata SET IsProcessed = 0, Tags = NULL, Faces = NULL WHERE Type = @photoType AND FileId IN ({userFileSubQuery})",
+            new SugarParameter("@photoType", (int)MediaType.Photo),
+            new SugarParameter("@userId", userId));
 
-        // 用 SQL 直接更新 MediaMetadata，避免加载到内存
-        var count = await _db.Updateable<MediaMetadata>()
-            .SetColumns(m => m.IsProcessed == false)
-            .SetColumns(m => m.Tags == null)
-            .SetColumns(m => m.Faces == null)
-            .Where(m => photoFileIds.Contains(m.FileId) && m.Type == MediaType.Photo)
-            .ExecuteCommandAsync();
-
-        // 直接删除人脸数据（无需先查 ID 再删）
-        await _db.Deleteable<Face>()
-            .Where(f => photoFileIds.Contains(f.PhotoId))
-            .ExecuteCommandAsync();
+        // 删除人脸数据
+        await _db.Ado.ExecuteCommandAsync(
+            $"DELETE FROM Faces WHERE PhotoId IN ({userFileSubQuery})",
+            new SugarParameter("@userId", userId));
 
         // 删除图像嵌入向量
-        await _db.Deleteable<ImageEmbedding>()
-            .Where(e => photoFileIds.Contains(e.FileId))
-            .ExecuteCommandAsync();
+        await _db.Ado.ExecuteCommandAsync(
+            $"DELETE FROM ImageEmbeddings WHERE FileId IN ({userFileSubQuery})",
+            new SugarParameter("@userId", userId));
 
         // 删除人物记录
         await _db.Deleteable<Person>()
@@ -309,13 +282,9 @@ public class AIRepository : IAIRepository
     /// <inheritdoc />
     public async Task<List<Face>> GetFacesByOwnerWithEmbeddingAsync(string userId, CancellationToken ct = default)
     {
-        var userFileIds = await _db.Queryable<FileItem>()
-            .Where(f => f.OwnerId == userId)
-            .Select(f => f.Id)
-            .ToListAsync();
-
         return await _db.Queryable<Face>()
-            .Where(f => userFileIds.Contains(f.PhotoId) && f.Embedding != null)
+            .InnerJoin<FileItem>((face, fi) => face.PhotoId == fi.Id && fi.OwnerId == userId)
+            .Where(face => face.Embedding != null)
             .ToListAsync();
     }
 
@@ -328,15 +297,8 @@ public class AIRepository : IAIRepository
     /// <inheritdoc />
     public async Task<List<Person>> GetOrphanedPersonsAsync(CancellationToken ct = default)
     {
-        var personIdsWithFaces = await _db.Queryable<Face>()
-            .Where(f => f.PersonId != null)
-            .Select(f => f.PersonId!)
-            .Distinct()
-            .ToListAsync();
-
-        return await _db.Queryable<Person>()
-            .Where(p => !personIdsWithFaces.Contains(p.Id))
-            .ToListAsync();
+        return await _db.Ado.SqlQueryAsync<Person>(
+            "SELECT p.* FROM Persons p WHERE NOT EXISTS (SELECT 1 FROM Faces f WHERE f.PersonId = p.Id)");
     }
 
     /// <inheritdoc />

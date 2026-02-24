@@ -49,6 +49,7 @@ public static class DatabaseMigrationExtensions
     {
         try
         {
+            db.Ado.ExecuteCommand("PRAGMA busy_timeout=5000;"); // 5秒等待锁释放
             db.Ado.ExecuteCommand("PRAGMA journal_mode=WAL;");
             db.Ado.ExecuteCommand("PRAGMA synchronous=NORMAL;");
             db.Ado.ExecuteCommand("PRAGMA cache_size=-65536;"); // 64MB
