@@ -46,7 +46,7 @@ version: 7.0.0
 
 ## 自测硬门禁（⚠️ 全部通过才能流转）
 
-- [ ] `dotnet build` + `npx tsc --noEmit` + `tsc --noUnusedLocals --noUnusedParameters` 零错误
+- [ ] `dotnet build` + `npx tsc --noEmit` + `tsc --noUnusedLocals --noUnusedParameters` 零错误（预存 TS 错误需标注为 `tech-debt`，不阻塞流转，但须记录到 reviews）
 - [ ] API 全部可调用 + 页面全部可访问（无 console error）
 - [ ] 暗色模式无白块 + 空数据有空状态 + 表单→列表数据一致 + 删除后计数器同步
 - [ ] 每个 useQuery 消费处有 Loading/Error/Empty 三态 + refetchInterval 使用条件函数
