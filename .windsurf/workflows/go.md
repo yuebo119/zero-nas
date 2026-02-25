@@ -53,11 +53,11 @@ version: 2.1.0
 
 硬门禁通过后自动：更新 `state.json`（清空 `currentStep`+`stepSummary`，更新 `lastUpdated` 为当前 ISO8601 时间戳）→ 增量知识保存 → Git 提交。QA 完成时 Phase 加入 `completedPhases`，`currentPhase`+1。全部完成 → 提示 `/learn`。
 
-### 4b. 增量知识保存
+### 4b. 增量知识保存（⚠️ 必须执行）
 
-有重要产出时追加到 `reviews.local.jsonl`：pm(`requirement-change`) | architect(`adr`) | developer(`decision`) | ui/qa(`bug`)。无重要产出则跳过。
+每个角色完成后**必须**追加至少 1 条记录到 `reviews.local.jsonl`。type 映射：pm→`requirement-change` | architect→`adr` | developer→`decision` | ui-reviewer→`ui-consistency` | qa→`bug`。无问题时用 type: `milestone`，title 为本角色核心产出摘要。
 
-格式：`{"timestamp":"ISO8601","project":"...","phase":N,"role":"...","type":"...","severity":"info","title":"...","content":"...","tags":[...]}`
+格式：`{"timestamp":"ISO8601","project":"...","phase":N,"role":"...","type":"...","severity":"info|low|medium|high","title":"一句话摘要","content":"详情","tags":[...]}`
 
 ### 5. 精准回退
 
