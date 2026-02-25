@@ -67,7 +67,7 @@ pwsh forge/scripts/sync.ps1
 
 > **数据流：** 读各子项目本地 `forge/data/patterns.json` → 合并写入中央 `{config.centralData}/patterns.json`
 
-**7a. 合并 hitCount：** 遍历各子项目的本地 `forge/data/patterns.json`，将 `hitCount` 累加到中央对应 pattern。`/go` 期间 gate.ps1 只写本地，此步骤将分散数据回写中央。
+**7a. 合并 hitCount：** 读中央 `{config.centralData}/../projects.json` 获取所有子项目路径，遍历各子项目的 `{path}/forge/data/patterns.json`，将 `hitCount` 累加到中央对应 pattern（同 id 累加，不覆盖）。`/go` 期间 gate.ps1 只写本地，此步骤将分散数据回写中央。
 
 **7b. 内容更新：** 新增(≥3次出现→`needs_review:true`) + 优化(regex/fix/severity) + 去重(同 id 保留更完整)
 
@@ -102,12 +102,14 @@ pwsh forge/scripts/sync.ps1
 
 ## Part C: 同步回本地
 
-### 12-14. 重生成 + 同步 + 验证
+### 12-14. 重生成 + 强制同步 + 验证
+
+步骤 7-9 已将本地数据合并到中央，`-Force` 绕过 `skipIfLocal` 保护，将中央最新版强制同步回本地（含其他项目贡献的新 patterns 等）。
 
 // turbo
 ```powershell
 pwsh forge/scripts/gen-rules.ps1
-pwsh forge/scripts/sync.ps1 -SyncBack
+pwsh forge/scripts/sync.ps1 -SyncBack -Force
 pwsh forge/scripts/sync.ps1 -Verify
 ```
 
@@ -117,9 +119,11 @@ pwsh forge/scripts/sync.ps1 -Verify
 
 ## Part D: 知识库维护
 
-### 15. reviews 压缩
+### 15. reviews 压缩 + 本地归档
 
-同 file+title ≥2次→合并(保留最新+occurrences)。low 且>6月→归档。high 不归档。
+**中央压缩：** 同 file+title ≥2次→合并(保留最新+occurrences)。low 且>6月→归档。high 不归档。
+
+**本地归档：** 步骤 5 已将本地 `reviews.local.jsonl` 融合到中央，此时清空本地日志防止无限增长：将当前内容追加到 `forge/data/reviews.local.archive.jsonl`，然后清空 `reviews.local.jsonl`。
 
 ### 16. patterns 生命周期
 
