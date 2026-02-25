@@ -57,7 +57,7 @@ pwsh forge/scripts/gate.ps1
 
 **每个 Must Fix 必须分析根因：** `root_cause`(`pm-gap`/`arch-gap`/`dev-gap`/`ui-gap`) + `upstream_fix`(预防措施)
 
-**反馈闭环：** 修复后自动更新知识库 — 新 Bug 类型→新增 `patterns.json` 条目、缺失检查项→记录 `checklist-gap`、预防措施→追加 `lessons.md`
+**反馈闭环：** 修复后自动更新**本地**知识库 — 新 Bug 类型→新增本地 `forge/data/patterns.json` 条目、缺失检查项→记录 `checklist-gap`、预防措施→追加 `lessons.md`。本地变更在 `/learn` 时合并到中央。
 
 ### G. E2E 集成测试（可选，默认不执行）
 

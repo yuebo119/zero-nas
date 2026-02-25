@@ -7,7 +7,7 @@ version: 2.1.0
 
 协调 PM→架构师→开发者→UI 审查→QA 五角色自动流转。Agent 直接读写 `forge/data/state.json`，不依赖脚本。
 
-**数据架构：** 本地 `forge/data/`（state.json + reviews.local.jsonl）+ 中央 `config.json.centralforge` 路径（patterns.json + reviews.jsonl）
+**数据架构：** `/go` 期间只读写**本地** `forge/data/`（state.json + reviews.local.jsonl + patterns.json + checklists.json）。中央数据（`config.json.centralforge` 路径下的 patterns.json + reviews.jsonl）仅在 `/learn` 时合并更新。
 
 ## 流程模式
 

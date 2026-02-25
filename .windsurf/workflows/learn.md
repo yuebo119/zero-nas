@@ -63,13 +63,19 @@ pwsh forge/scripts/sync.ps1
 
 读中央 `reviews.jsonl`：项目 Bug 对比、高频标签对(潜在新模式)、趋势分析
 
-### 7. 更新 patterns.json
+### 7. 更新中央 patterns.json
 
-**7a. 合并 hitCount：** 遍历各子项目的 `forge/data/patterns.json`，将子项目的 `hitCount` 累加到中央对应 pattern。子项目扫描结果由 gate.ps1 写入本地，此步骤将分散数据回写中央。
+> **数据流：** 读各子项目本地 `forge/data/patterns.json` → 合并写入中央 `{config.centralData}/patterns.json`
+
+**7a. 合并 hitCount：** 遍历各子项目的本地 `forge/data/patterns.json`，将 `hitCount` 累加到中央对应 pattern。`/go` 期间 gate.ps1 只写本地，此步骤将分散数据回写中央。
 
 **7b. 内容更新：** 新增(≥3次出现→`needs_review:true`) + 优化(regex/fix/severity) + 去重(同 id 保留更完整)
 
-### 8. 更新 checklists.json
+**7c. QA 新增条目合并：** 子项目本地可能在 `/go` QA 反馈闭环中新增了 pattern 条目，此步骤将本地新增的条目（中央无对应 id）追加到中央。
+
+### 8. 更新中央 checklists.json
+
+> **数据流：** 读中央 `reviews.jsonl` + 本地分析结果 → 写入中央 `{config.centralData}/checklists.json`
 
 新增(高频 Bug→backend/frontend) + 优化(描述/verify) + 清理(≥3项目未触发→dormant) + 去重
 
