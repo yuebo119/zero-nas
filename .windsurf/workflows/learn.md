@@ -143,7 +143,7 @@ pwsh forge/scripts/sync.ps1 -Verify
 
 ### 19. 变更摘要
 
-输出：扫描文件数+知识点数 + reviews/patterns/lessons/workflows/scripts 变更统计 + 同步文件数
+输出：扫描文件数+知识点数 + reviews/patterns/lessons/workflows/scripts 变更统计 + 同步文件数 + run-results 运行次数统计
 
 ### 20. 提醒人工确认
 
