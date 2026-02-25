@@ -67,7 +67,7 @@ pwsh forge/scripts/sync.ps1
 
 > **数据流：** 读各子项目本地 `forge/data/patterns.json` → 合并写入中央 `{config.centralData}/patterns.json`
 
-**7a. 合并 hitCount：** 读中央 `{config.centralData}/../projects.json` 获取所有子项目路径，遍历各子项目的 `{path}/forge/data/patterns.json`，将 `hitCount` 累加到中央对应 pattern（同 id 累加，不覆盖）。`/go` 期间 gate.ps1 只写本地，此步骤将分散数据回写中央。
+**7a. 合并 hitCount：** 读中央 `{config.centralData}/../projects.json` 获取所有子项目路径，遍历各子项目的 `{path}/forge/data/patterns.json`。对每个 pattern id，计算**增量**（子项目 hitCount − 中央 hitCount），将所有子项目的增量累加到中央。公式：`central.hitCount += max(0, sub.hitCount - central.hitCount)`（逐项目取增量，避免重复计算）。`/go` 期间 gate.ps1 只写本地，此步骤将分散数据回写中央。
 
 **7b. 内容更新：** 新增(≥3次出现→`needs_review:true`) + 优化(regex/fix/severity) + 去重(同 id 保留更完整)
 
