@@ -51,7 +51,11 @@ pwsh forge/scripts/sync.ps1
 
 ### 5b. 补充提取（从审查报告）
 
-扫描子项目 `docs/reviews/phase-*.md`，提取未在 `reviews.local.jsonl` 中的发现，补充追加到中央 `reviews.jsonl`（append-dedup，同 project+phase+title 去重）。此步骤确保即使 /go 流程漏写 reviews.local.jsonl，审查报告中的知识也不会丢失。
+扫描子项目 `docs/reviews/phase-*.md`，提取未在 `reviews.local.jsonl` 中的发现：
+1. **先追加到本地** `forge/data/reviews.local.jsonl`（保持本地数据完整）
+2. **再追加到中央** `reviews.jsonl`（append-dedup，同 project+phase+title 去重）
+
+此步骤确保即使 /go 流程漏写 reviews.local.jsonl，审查报告中的知识也不会丢失，且本地与中央保持一致。
 
 ### 6. 跨项目分析
 
