@@ -111,6 +111,7 @@ QA Must Fix 按 `root_cause` 回退：`pm-gap`→PM(全流程重走) | `arch-gap
 
 
 
+
 ### 快速高级流程详细说明
 
 一轮强化迭代，适合中小型项目或时间有限的场景：
@@ -126,6 +127,7 @@ QA Must Fix 按 `root_cause` 回退：`pm-gap`→PM(全流程重走) | `arch-gap
 **提前终止：** 每阶段连续 2 轮无新发现可提前进入下一阶段。
 
 **预期 Bug 覆盖率 ~95%，总计 ~8 轮。**
+
 
 
 
@@ -181,6 +183,7 @@ QA Must Fix 按 `root_cause` 回退：`pm-gap`→PM(全流程重走) | `arch-gap
 
 
 
+
 ### 2. 显示状态并自动执行当前角色
 
 先输出状态摘要，让用户知道当前进度：
@@ -224,6 +227,7 @@ QA Must Fix 按 `root_cause` 回退：`pm-gap`→PM(全流程重走) | `arch-gap
 
 
 
+
 ### 3. 角色流转顺序
 
 每个 Phase 内的角色流转：
@@ -233,6 +237,7 @@ pm → architect → developer → ui-reviewer → qa → (下一 Phase 的 pm)
 ```
 
 **PM 多轮审查（可选）**：仅当用户明确要求时启动。用户可指定轮次（如「审查 5 轮」），未指定时默认 10 轮。详见 `/pm-story` workflow。
+
 
 
 
@@ -270,6 +275,7 @@ pm → architect → developer → ui-reviewer → qa → (下一 Phase 的 pm)
 
 
 
+
 ### 4a. 自动推进规则
 
 每个角色 workflow 完成且**硬门禁通过**后，Agent **自动**：
@@ -283,6 +289,7 @@ pm → architect → developer → ui-reviewer → qa → (下一 Phase 的 pm)
    - `currentPhase` +1
    - `currentRole` 重置为 `pm`
 7. 如果所有 Phase 已完成，输出项目完成提示，建议用户手动运行 `/learn`
+
 
 
 
@@ -331,6 +338,7 @@ git commit -m "phase-{N}/{role}: {phase名称} - {工作摘要}"
 
 
 
+
 ### 8. 门禁失败处理规则
 
 `gate.ps1` 或其他扫描脚本执行时可能遇到两类失败：
@@ -355,6 +363,7 @@ git commit -m "phase-{N}/{role}: {phase名称} - {工作摘要}"
 
 
 
+
 ### 9. 脚本降级规则（⚠️ 全局适用）
 
 **本规则适用于所有 workflow 中的 `// turbo` + `pwsh` 代码块。**
@@ -367,6 +376,7 @@ git commit -m "phase-{N}/{role}: {phase名称} - {工作摘要}"
 
 
 > 自动合并说明：以下为保留的本地补充章节（与中央无同名章节，冲突策略为中央优先）。
+
 
 
 
@@ -406,6 +416,7 @@ git commit -m "phase-{N}/{role}: {phase名称} - {工作摘要}"
 
 
 
+
 ### 4a. 增量知识保存
 
 每个角色完成时，**如果有值得记录的关键产出**，自动追加一条记录到 `forge/data/reviews.local.jsonl`。不强制每个角色都记录，只记录重要决策和变更。
@@ -426,6 +437,7 @@ git commit -m "phase-{N}/{role}: {phase名称} - {工作摘要}"
 
 - `type` 新增值：`decision`、`adr`、`requirement-change`、`lesson`（向后兼容，旧记录无 type 字段视为 `bug`）
 - `severity` 新增值：`info`（用于非问题类记录，如决策和知识）
+
 
 
 
