@@ -49,13 +49,19 @@ version: 2.0.0
 pwsh forge/scripts/sync.ps1
 ```
 
+### 5b. 补充提取（从审查报告）
+
+扫描子项目 `docs/reviews/phase-*.md`，提取未在 `reviews.local.jsonl` 中的发现，补充追加到中央 `reviews.jsonl`（append-dedup，同 project+phase+title 去重）。此步骤确保即使 /go 流程漏写 reviews.local.jsonl，审查报告中的知识也不会丢失。
+
 ### 6. 跨项目分析
 
 读中央 `reviews.jsonl`：项目 Bug 对比、高频标签对(潜在新模式)、趋势分析
 
 ### 7. 更新 patterns.json
 
-新增(≥3次出现→`needs_review:true`) + 优化(regex/fix/severity) + 去重(同 id 保留更完整)
+**7a. 合并 hitCount：** 遍历各子项目的 `forge/data/patterns.json`，将子项目的 `hitCount` 累加到中央对应 pattern。子项目扫描结果由 gate.ps1 写入本地，此步骤将分散数据回写中央。
+
+**7b. 内容更新：** 新增(≥3次出现→`needs_review:true`) + 优化(regex/fix/severity) + 去重(同 id 保留更完整)
 
 ### 8. 更新 checklists.json
 

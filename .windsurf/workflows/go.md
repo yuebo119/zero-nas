@@ -51,13 +51,19 @@ version: 2.1.0
 
 ### 4a. 自动推进
 
-硬门禁通过后自动：更新 `state.json`（清空 `currentStep`+`stepSummary`，更新 `lastUpdated` 为当前 ISO8601 时间戳）→ 增量知识保存 → Git 提交。QA 完成时 Phase 加入 `completedPhases`，`currentPhase`+1。全部完成 → 提示 `/learn`。
+硬门禁通过后自动：增量知识保存(4b) → 更新 `state.json`（清空 `currentStep`+`stepSummary`，更新 `lastUpdated`）→ Git 提交。QA 完成时 Phase 加入 `completedPhases`，`currentPhase`+1。全部完成 → 提示 `/learn`。
 
-### 4b. 增量知识保存（⚠️ 必须执行）
+### 4b. 增量知识保存（仅 UI 审查 + QA）
 
-每个角色完成后**必须**追加至少 1 条记录到 `reviews.local.jsonl`。type 映射：pm→`requirement-change` | architect→`adr` | developer→`decision` | ui-reviewer→`ui-consistency` | qa→`bug`。无问题时用 type: `milestone`，title 为本角色核心产出摘要。
+**UI 审查员和 QA** 完成后，用编辑工具将发现的问题逐条追加到 `forge/data/reviews.local.jsonl`：
 
-格式：`{"timestamp":"ISO8601","project":"...","phase":N,"role":"...","type":"...","severity":"info|low|medium|high","title":"一句话摘要","content":"详情","tags":[...]}`
+```json
+{"timestamp":"2026-01-01T00:00:00+08:00","project":"项目名","phase":1,"role":"qa","type":"bug","severity":"medium","title":"一句话摘要","content":"详情","tags":["tag1"]}
+```
+
+UI 审查员 type: `ui-consistency`。QA type: `data-consistency` | `input-validation` | `contract-mismatch` | `ui-consistency` | `feature-missing` | `journey-broken` | `code-quality` | `security` | `performance`。无问题时跳过，`/learn` 5b 会从审查报告中补充提取。
+
+PM/架构师/开发者**不写此文件**（其产出已在故事卡/ADR/代码中）。
 
 ### 5. 精准回退
 

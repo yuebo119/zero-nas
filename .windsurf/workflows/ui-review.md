@@ -33,7 +33,7 @@ pwsh forge/scripts/scan-ui.ps1
 9. **动效一致性** `[deep]` — 对照 `sh-animation-consistency`
 10. **移动端触摸目标** `[deep]` — 对照 `sh-touch-target`
 11. **性能感知** `[standard]` — 大图懒加载、长列表分页/虚拟滚动、首屏卡顿
-12. **记录问题**（⚠️ 必须执行） — **必须**追加到 `reviews.local.jsonl`（role: `ui-reviewer`, type: `ui-consistency`）。无问题时追加 1 条 type: `milestone`
+12. **记录问题** — 发现的 UI 问题用编辑工具追加到 `forge/data/reviews.local.jsonl`（role: `ui-reviewer`, type: `ui-consistency`）。无特别发现时可跳过，`/learn` 5b 会从审查报告中补充提取
 13. **输出审查报告** 💾 `ui:report:13` — `docs/reviews/phase-{N}-ui-review.md`
 
 ## 完成标志
