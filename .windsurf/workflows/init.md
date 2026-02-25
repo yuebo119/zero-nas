@@ -22,7 +22,7 @@ version: 3.0.0
 
 ### 2. 确定来源（按优先级）
 
-**A. 中央仓库** — 同 workspace 有 `forge/workflows/`，直接读取 workflows + patterns + .windsurfrules
+**A. 中央仓库** — 同 workspace 有 `.windsurf/workflows/`，直接读取 workflows + patterns + .windsurfrules
 **B. pack.json** — 单文件含 workflows/templates/data
 **C. GitHub** — `git clone --depth 1 <url>`
 **D. Memory 兜底** — 从记忆创建最小可用版本

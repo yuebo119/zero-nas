@@ -64,7 +64,7 @@ pwsh forge/scripts/sync.ps1
 ### 9. 更新 lessons（⚠️ 须在步骤 10 前完成）
 
 **9a.** 更新 `lessons.jsonl`：新增教训 + 优化条目 + 刷新 occurrences + 去重(同 category+title)
-**9b.** 从 `.jsonl` 重生成 `forge/workflows/lessons.md`（按角色分节）。⚠️ 不直接编辑 `.md`，数据源唯一为 `.jsonl`
+**9b.** 从 `.jsonl` 重生成 `.windsurf/workflows/lessons.md`（按角色分节）。⚠️ 不直接编辑 `.md`，数据源唯一为 `.jsonl`
 
 ### 10. 更新中央 Workflow
 

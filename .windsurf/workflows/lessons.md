@@ -104,9 +104,9 @@ z-zone 发现 29 处 DTO 重复构造代码。高频 DTO 应使用共享方法�
 
 > 来源: forge | refactoring, rename, git-grep
 
-### ⚠️ 陷阱 — Workflow 副本必须同步
+### ⚠️ 陷阱 — Workflow 单一权威源
 
-修改 forge/workflows/ 后必须同步到 .windsurf/workflows/，否则 Cascade 读取的是过期版本。建议在每次 workflow 修改后立即执行 Copy-Item 同步。push.ps1 -SyncBack 也需覆盖此路径。
+`.windsurf/workflows/` 是唯一的 workflow 存储位置，push/sync 直接从此目录读取并同步到子项目。不存在副本，无需手动同步。
 
 > 来源: forge | workflow, sync, windsurf
 
