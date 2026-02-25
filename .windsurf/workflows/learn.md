@@ -34,7 +34,9 @@ version: 2.0.0
 
 ### 4. 生成回顾报告
 
-`docs/reviews/retro-{project}.md` — 概况+统计+知识+改进建议
+写入**子项目本地** `docs/reviews/retro-{project}.md` — 概况+统计+知识+改进建议
+
+此文件会在步骤 5 的 `sync.ps1` 中自动上传到中央 `docs/reports/{project}/`（skip-if-exists）。
 
 **✅ 检查点：** 报告已生成 + 改进建议已列出
 
@@ -84,7 +86,9 @@ pwsh forge/scripts/sync.ps1
 
 ### 11. 中央回顾报告
 
-`docs/reports/retro-{project}.md` — 跨项目对比 + patterns/workflows/scripts 变更清单
+读取 `config.json.centralReports` 路径，写入**中央** `{centralReports}/{project}/retro-{project}.md` — 跨项目对比 + patterns/workflows/scripts 变更清单
+
+> 报告仅从子项目上传到中央，不从中央同步回子项目。已存在则跳过（skip-if-exists）。
 
 **✅ 检查点：** reviews/patterns/checklists/lessons/workflows 全部更新 + 报告已生成
 
