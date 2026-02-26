@@ -301,11 +301,13 @@ function useLocalStorage<T>(key: string, initialValue: T) {
 
   const setValue = useCallback(
     (value: T | ((val: T) => T)) => {
-      const newValue = value instanceof Function ? value(stored) : value;
-      setStored(newValue);
-      window.localStorage.setItem(key, JSON.stringify(newValue));
+      setStored((prev) => {
+        const newValue = value instanceof Function ? value(prev) : value;
+        window.localStorage.setItem(key, JSON.stringify(newValue));
+        return newValue;
+      });
     },
-    [key, stored]
+    [key]
   );
 
   return [stored, setValue] as const;

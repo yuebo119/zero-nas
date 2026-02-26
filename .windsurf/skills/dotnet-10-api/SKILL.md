@@ -55,8 +55,9 @@ builder.Services.AddOpenApi(options =>
 // .NET 10 新特性：内置验证支持
 builder.Services.AddValidation();
 
-// 认证 + 授权
-builder.Services.AddAuthentication().AddJwtBearer();
+// 认证 + 授权（完整 JWT 配置见 Section 5）
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options => { /* 见 Section 5 */ });
 builder.Services.AddAuthorization();
 
 // SqlSugarCore（参见 database-design skill）
@@ -230,31 +231,11 @@ public record PageResponse<T>(
 
 ### 统一错误响应
 
-```csharp
-/// <summary>全局异常处理中间件</summary>
-app.UseExceptionHandler(errorApp =>
-{
-    errorApp.Run(async context =>
-    {
-        var exception = context.Features.Get<IExceptionHandlerFeature>()?.Error;
-        var (statusCode, message) = exception switch
-        {
-            ArgumentException => (400, exception.Message),
-            UnauthorizedAccessException => (401, "未授权"),
-            KeyNotFoundException => (404, "资源不存在"),
-            _ => (500, "服务器内部错误")
-        };
-
-        context.Response.StatusCode = statusCode;
-        await context.Response.WriteAsJsonAsync(new ProblemDetails
-        {
-            Status = statusCode,
-            Title = message,
-            Instance = context.Request.Path
-        });
-    });
-});
-```
+> **完整的异常体系和全局处理中间件见 `error-handling` Skill。**
+> Program.cs 中只需一行 `app.UseExceptionHandler();` 即可激活。
+>
+> 核心设计：`BusinessException`（4xx）→ 派生 `NotFoundException` / `ConflictException` / `ValidationException` 等，
+> 未知异常统一返回 500 + ProblemDetails 格式。
 
 ## 5. 认证与授权
 
@@ -365,8 +346,9 @@ public class ApiTestBase : IClassFixture<WebApplicationFactory<Program>>
                 new SqlSugarScope(new ConnectionConfig
                 {
                     DbType = DbType.Sqlite,
-                    ConnectionString = "DataSource=:memory:",
-                    IsAutoCloseConnection = true
+                    ConnectionString = $"DataSource=test_{Guid.NewGuid():N}.db",
+                    IsAutoCloseConnection = true,
+                    InitKeyType = InitKeyType.Attribute
                 }));
         }).CreateClient();
     }

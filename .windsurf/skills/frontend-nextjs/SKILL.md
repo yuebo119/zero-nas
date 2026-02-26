@@ -54,10 +54,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default async function DashboardPage() {
   // 直接在服务端获取数据，不暴露 API 密钥
-  const stats = await fetch(`${process.env.API_BASE_URL}/api/stats`, {
+  const res = await fetch(`${process.env.API_BASE_URL}/api/stats`, {
     headers: { Authorization: `Bearer ${getServerToken()}` },
     next: { revalidate: 60 }, // ISR：60秒重验证
-  }).then(r => r.json());
+  });
+  if (!res.ok) throw new Error(`API 错误: ${res.status}`);
+  const stats = await res.json();
 
   return (
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -307,6 +309,18 @@ export function useCreateUser() {
 // lib/api.ts
 const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 
+/// API 错误类（与 error-handling Skill 的 TanStack Query 重试逻辑配合）
+class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+    public errors?: Record<string, string[]>
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
 class ApiClient {
   private async request<T>(path: string, options?: RequestInit): Promise<T> {
     const token = useAuthStore.getState().token;
@@ -321,8 +335,8 @@ class ApiClient {
 
     if (!res.ok) {
       if (res.status === 401) useAuthStore.getState().logout();
-      const error = await res.json().catch(() => ({ message: "请求失败" }));
-      throw new Error(error.message || `HTTP ${res.status}`);
+      const body = await res.json().catch(() => ({}));
+      throw new ApiError(res.status, body.title || body.message || `HTTP ${res.status}`, body.errors);
     }
 
     return res.json();
