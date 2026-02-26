@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Caching.Memory;
 using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
 using SqlSugar;
@@ -6,24 +7,44 @@ namespace Nexus.Infrastructure.Data;
 
 /// <summary>
 /// 用户仓储实现
-/// 提供用户数据的 CRUD 操作
+/// 提供用户数据的 CRUD 操作，带内存缓存优化
 /// </summary>
 public class UserRepository : IUserRepository
 {
     private readonly ISqlSugarClient _db;
+    private readonly IMemoryCache _cache;
 
-    public UserRepository(ISqlSugarClient db)
+    // 缓存配置
+    private const string UserCacheKeyPrefix = "user:id:";
+    private static readonly TimeSpan UserCacheExpiration = TimeSpan.FromMinutes(5);
+
+    public UserRepository(ISqlSugarClient db, IMemoryCache cache)
     {
         _db = db;
+        _cache = cache;
     }
 
     /// <summary>
-    /// 根据 ID 获取用户
+    /// 根据 ID 获取用户（带缓存）
     /// </summary>
     public async Task<User?> GetByIdAsync(string id, CancellationToken cancellationToken = default)
     {
-        return await _db.Queryable<User>()
+        var cacheKey = $"{UserCacheKeyPrefix}{id}";
+        
+        if (_cache.TryGetValue(cacheKey, out User? cached))
+        {
+            return cached;
+        }
+
+        var user = await _db.Queryable<User>()
             .FirstAsync(u => u.Id == id);
+
+        if (user != null)
+        {
+            _cache.Set(cacheKey, user, UserCacheExpiration);
+        }
+
+        return user;
     }
 
     /// <summary>
@@ -82,20 +103,26 @@ public class UserRepository : IUserRepository
     }
 
     /// <summary>
-    /// 更新用户
+    /// 更新用户（同时清除缓存）
     /// </summary>
     public async Task UpdateAsync(User user, CancellationToken cancellationToken = default)
     {
         user.UpdatedAt = DateTime.UtcNow;
         await _db.Updateable(user).ExecuteCommandAsync();
+        
+        // 清除用户缓存
+        _cache.Remove($"{UserCacheKeyPrefix}{user.Id}");
     }
 
     /// <summary>
-    /// 删除用户
+    /// 删除用户（同时清除缓存）
     /// </summary>
     public async Task DeleteAsync(string id, CancellationToken cancellationToken = default)
     {
         await _db.Deleteable<User>().In(id).ExecuteCommandAsync();
+        
+        // 清除用户缓存
+        _cache.Remove($"{UserCacheKeyPrefix}{id}");
     }
 
     /// <summary>
