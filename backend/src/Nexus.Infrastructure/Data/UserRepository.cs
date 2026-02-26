@@ -66,16 +66,6 @@ public class UserRepository : IUserRepository
     }
 
     /// <summary>
-    /// 根据 Refresh Token 获取用户（已废弃，RefreshToken 字段已从 User 表移除）
-    /// </summary>
-    [Obsolete("RefreshToken 字段已从 User 表移除，请通过 RefreshTokenRepository 查询")]
-    public async Task<User?> GetByRefreshTokenAsync(string refreshToken, CancellationToken cancellationToken = default)
-    {
-        // RefreshToken 字段已移除，返回 null
-        return null;
-    }
-
-    /// <summary>
     /// 检查用户名是否存在
     /// </summary>
     public async Task<bool> ExistsByUsernameAsync(string username, CancellationToken cancellationToken = default)

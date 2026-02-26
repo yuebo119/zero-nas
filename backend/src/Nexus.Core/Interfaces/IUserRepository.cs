@@ -23,11 +23,6 @@ public interface IUserRepository
     Task<User?> GetByEmailAsync(string email, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// 根据 Refresh Token 获取用户
-    /// </summary>
-    Task<User?> GetByRefreshTokenAsync(string refreshToken, CancellationToken cancellationToken = default);
-
-    /// <summary>
     /// 检查用户名是否存在
     /// </summary>
     Task<bool> ExistsByUsernameAsync(string username, CancellationToken cancellationToken = default);
