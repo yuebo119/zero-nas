@@ -5,7 +5,7 @@ description: 前后端性能调优最佳实践。当用户优化页面加载速�
 
 # 前后端性能调优最佳实践
 
-> 目标：LCP < 2.5s · FID < 100ms · CLS < 0.1 · API P99 < 500ms
+> 目标：LCP < 2.5s · INP < 200ms · CLS < 0.1 · API P99 < 500ms
 
 ## 1. 前端性能
 
@@ -272,7 +272,7 @@ await Task.WhenAll(usersTask, ordersTask, statsTask);
 | 指标 | 目标 | 工具 |
 |------|------|------|
 | LCP | < 2.5s | Lighthouse |
-| FID/INP | < 100ms | Web Vitals |
+| INP | < 200ms | Web Vitals |
 | CLS | < 0.1 | Lighthouse |
 | 首次字节 (TTFB) | < 200ms | DevTools |
 | JS 包大小 | < 200KB (gzip) | next/bundle-analyzer |

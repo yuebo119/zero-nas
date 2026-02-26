@@ -104,6 +104,9 @@ builder.Services.AddSingleton<ISqlSugarClient>(provider =>
 
     var db = new SqlSugarScope(config, db =>
     {
+        // 全局软删除过滤器 — 所有查询自动过滤 IsDeleted
+        db.QueryFilter.AddTableFilter<BaseEntity>(x => !x.IsDeleted);
+
         // SQL 日志（仅开发环境）
         if (builder.Environment.IsDevelopment())
         {

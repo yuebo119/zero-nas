@@ -38,8 +38,7 @@ public static class EnumerableExtensions
             => first.Concat(second);
 
         /// <summary>静态扩展属性</summary>
-        public static IEnumerable<TSource> Empty
-            => Enumerable.Empty<TSource>();
+        public static IEnumerable<TSource> Empty => [];
 
         /// <summary>用户自定义运算符</summary>
         public static IEnumerable<TSource> operator +(

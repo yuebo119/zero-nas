@@ -249,6 +249,33 @@ export const useAuthStore = create<AuthState>()(
 ### TanStack Query（服务端数据缓存）
 
 ```tsx
+// app/providers.tsx — 必须在根布局中包裹
+"use client";
+
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useState } from "react";
+
+export function Providers({ children }: { children: React.ReactNode }) {
+  const [queryClient] = useState(
+    () => new QueryClient({
+      defaultOptions: {
+        queries: { staleTime: 60 * 1000, retry: 1 },
+      },
+    })
+  );
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      {children}
+    </QueryClientProvider>
+  );
+}
+
+// app/layout.tsx 中使用：
+// <Providers>{children}</Providers>
+```
+
+```tsx
 // hooks/use-users.ts
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";

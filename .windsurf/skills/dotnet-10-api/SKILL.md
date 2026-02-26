@@ -62,12 +62,22 @@ builder.Services.AddAuthorization();
 // SqlSugarCore（参见 database-design skill）
 builder.Services.AddSqlSugar(builder.Configuration);
 
+// CORS
+builder.Services.AddCors(options =>
+    options.AddDefaultPolicy(policy =>
+        policy.WithOrigins(builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? [])
+              .AllowAnyHeader()
+              .AllowAnyMethod()
+              .AllowCredentials()));
+
 // 业务服务
 builder.Services.AddScoped<IUserService, UserService>();
 
 var app = builder.Build();
 
-// ── 中间件管道 ──
+// ── 中间件管道（顺序重要）──
+app.UseExceptionHandler();  // 全局异常处理（详见 error-handling skill）
+app.UseCors();
 app.UseSerilogRequestLogging();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -274,6 +284,8 @@ builder.Services.AddAuthorizationBuilder()
 ```
 
 ## 6. OpenAPI 3.1（.NET 10 新特性）
+
+以下是完整配置，替换 Section 2 中的简写版本：
 
 ```csharp
 builder.Services.AddOpenApi(options =>

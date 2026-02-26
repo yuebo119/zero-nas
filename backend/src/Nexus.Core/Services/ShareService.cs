@@ -98,12 +98,13 @@ public class ShareService : IShareService
         
         _logger.LogDebug("创建批量分享链接: FileIds={FileIds}", string.Join(",", request.FileIds));
 
-        // 验证所有文件
-        var files = new List<FileItem>();
+        // 批量查询所有文件（消除 N+1）
+        var files = await _fileRepository.GetByIdsAsync(request.FileIds);
+        var fileMap = files.ToDictionary(f => f.Id);
+
         foreach (var fileId in request.FileIds)
         {
-            var file = await _fileRepository.GetByIdAsync(fileId);
-            if (file == null || file.OwnerId != currentUser.Id)
+            if (!fileMap.TryGetValue(fileId, out var file) || file.OwnerId != currentUser.Id)
             {
                 throw new FileNotFoundException($"文件不存在: {fileId}");
             }
@@ -112,9 +113,6 @@ public class ShareService : IShareService
             {
                 throw new InvalidOperationException($"不能分享回收站中的文件: {file.Name}");
             }
-
-            // 支持文件和文件夹
-            files.Add(file);
         }
 
         // 生成唯一 Token
@@ -174,28 +172,26 @@ public class ShareService : IShareService
         if (shareLink.IsBatch)
         {
             var fileIds = shareLink.FileIds;
+            // 批量查询所有文件（消除 N+1）
+            var batchFiles = await _fileRepository.GetByIdsAsync(fileIds);
             long totalSize = 0;
             var fileList = new List<ShareFileItemDto>();
 
-            foreach (var fileId in fileIds)
+            foreach (var file in batchFiles.Where(f => !f.IsDeleted))
             {
-                var file = await _fileRepository.GetByIdAsync(fileId);
-                if (file != null && !file.IsDeleted)
-                {
-                    // 如果是文件夹，递归计算大小
-                    var itemSize = file.IsDirectory 
-                        ? await CalculateFolderSizeAsync(file.Id, file.OwnerId) 
-                        : file.Size;
-                    totalSize += itemSize;
-                    
-                    fileList.Add(new ShareFileItemDto(
-                        file.Id,
-                        file.Name,
-                        file.IsDirectory ? "folder" : "file",
-                        itemSize,
-                        file.MimeType
-                    ));
-                }
+                // 如果是文件夹，递归计算大小
+                var itemSize = file.IsDirectory 
+                    ? await CalculateFolderSizeAsync(file.Id, file.OwnerId) 
+                    : file.Size;
+                totalSize += itemSize;
+                
+                fileList.Add(new ShareFileItemDto(
+                    file.Id,
+                    file.Name,
+                    file.IsDirectory ? "folder" : "file",
+                    itemSize,
+                    file.MimeType
+                ));
             }
 
             return new ShareInfoDto(
@@ -431,17 +427,9 @@ public class ShareService : IShareService
     /// </summary>
     private async Task<FileDownloadResult> DownloadBatchAsZipAsync(ShareLink shareLink)
     {
-        var fileIds = shareLink.FileIds;
-        var items = new List<FileItem>();
-
-        foreach (var fileId in fileIds)
-        {
-            var file = await _fileRepository.GetByIdAsync(fileId);
-            if (file != null && !file.IsDeleted)
-            {
-                items.Add(file);
-            }
-        }
+        // 批量查询所有文件（消除 N+1）
+        var allFiles = await _fileRepository.GetByIdsAsync(shareLink.FileIds);
+        var items = allFiles.Where(f => !f.IsDeleted).ToList();
 
         if (items.Count == 0)
         {
@@ -554,6 +542,11 @@ public class ShareService : IShareService
         
         var (items, total) = await _shareRepository.GetUserSharesAsync(currentUser.Id, page, pageSize);
         
+        // 收集所有分享项涉及的文件 ID，一次性批量查询（消除双层 N+1）
+        var allFileIds = items.SelectMany(s => s.FileIds).Distinct().ToList();
+        var allFiles = await _fileRepository.GetByIdsAsync(allFileIds);
+        var fileMap = allFiles.ToDictionary(f => f.Id);
+
         var dtoList = new List<ShareLinkDto>();
         foreach (var s in items)
         {
@@ -568,12 +561,11 @@ public class ShareService : IShareService
                 fileName = $"{fileIds.Length} 个项目";
                 fileType = "batch";
                 
-                // 计算总大小
+                // 从缓存 map 计算总大小
                 long totalSize = 0;
                 foreach (var fileId in fileIds)
                 {
-                    var file = await _fileRepository.GetByIdAsync(fileId);
-                    if (file != null && !file.IsDeleted)
+                    if (fileMap.TryGetValue(fileId, out var file) && !file.IsDeleted)
                     {
                         totalSize += file.IsDirectory 
                             ? await CalculateFolderSizeAsync(file.Id, file.OwnerId) 
@@ -585,8 +577,7 @@ public class ShareService : IShareService
             else
             {
                 // 单文件分享
-                var file = await _fileRepository.GetByIdAsync(s.FileId);
-                if (file != null)
+                if (fileMap.TryGetValue(s.FileId, out var file))
                 {
                     fileName = file.Name;
                     fileType = file.IsDirectory ? "folder" : "file";
