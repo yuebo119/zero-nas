@@ -24,6 +24,9 @@ public static class MiddlewarePipelineExtensions
         // 全局异常处理中间件
         app.UseErrorHandling();
 
+        // CORS 必须尽早放置，确保所有响应（包括错误/压缩/缓存）都携带 CORS 头
+        app.UseCors();
+
         // 安全响应头（CSP / X-Frame-Options / X-Content-Type-Options 等）
         app.UseSecurityHeaders();
 
@@ -56,9 +59,8 @@ public static class MiddlewarePipelineExtensions
             });
         }
 
-        // 请求频率限制 + CORS + 本地化
+        // 请求频率限制 + 本地化
         app.UseRateLimiter();
-        app.UseCors();
         app.UseRequestLocalization();
 
         // 指标收集（在认证之前，记录所有请求）
