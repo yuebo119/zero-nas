@@ -157,6 +157,15 @@ public class UserEndpointsTests : IClassFixture<WebApplicationFactory<Program>>
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
+    private async Task SeedTestUsers(int count)
+    {
+        for (var i = 1; i <= count; i++)
+        {
+            var req = new { Username = $"user{i}", Email = $"user{i}@test.com", Password = "Pass1234!" };
+            await _client.PostAsJsonAsync("/api/users", req);
+        }
+    }
+
     private static ISqlSugarClient CreateTestDb()
     {
         var db = new SqlSugarScope(new ConnectionConfig

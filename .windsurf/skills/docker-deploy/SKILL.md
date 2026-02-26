@@ -269,6 +269,8 @@ JWT_AUDIENCE=
 
 # 前端
 NEXT_PUBLIC_API_URL=
+# docker-compose 中浏览器可达的 API 外部地址（见 docker-compose.yml 注释）
+PUBLIC_API_URL=
 
 # 日志
 LOG_LEVEL=Information

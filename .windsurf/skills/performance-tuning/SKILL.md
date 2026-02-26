@@ -264,6 +264,11 @@ var usersTask = userService.GetListAsync();
 var ordersTask = orderService.GetRecentAsync();
 var statsTask = statsService.GetDashboardAsync();
 await Task.WhenAll(usersTask, ordersTask, statsTask);
+// 获取结果（Task 已完成，await 立即返回）
+var users = await usersTask;
+var orders = await ordersTask;
+var stats = await statsTask;
+// 总耗时 = Max(T1, T2, T3)
 ```
 
 ## 5. 性能预算

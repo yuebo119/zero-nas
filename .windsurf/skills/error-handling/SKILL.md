@@ -64,6 +64,7 @@ app.UseExceptionHandler(errorApp =>
                 statusCode, exception?.Message, context.Request.Path);
 
         context.Response.StatusCode = statusCode;
+        context.Response.ContentType = "application/problem+json";
         var problemDetails = new ProblemDetails
         {
             Status = statusCode,

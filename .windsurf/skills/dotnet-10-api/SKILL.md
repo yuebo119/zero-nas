@@ -332,40 +332,41 @@ app.MapGroup("/api").RequireRateLimiting("api");
 ## 8. 测试
 
 ```csharp
-/// <summary>集成测试基类（测试结束后自动清理临时数据库文件）</summary>
-public class ApiTestBase : IClassFixture<WebApplicationFactory<Program>>, IAsyncLifetime
+/// <summary>自定义 WebApplicationFactory（替换数据库为临时 SQLite 文件）</summary>
+public class TestWebAppFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    protected readonly HttpClient Client;
     private readonly string _dbFile = $"test_{Guid.NewGuid():N}.db";
 
-    public ApiTestBase(WebApplicationFactory<Program> factory)
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        var dbFile = _dbFile;
-        Client = factory.WithWebApplicationBuilder(builder =>
+        builder.ConfigureServices(services =>
         {
-            builder.Services.AddSingleton<ISqlSugarClient>(_ =>
+            // 移除生产 DB 注册，替换为测试 DB
+            services.AddSingleton<ISqlSugarClient>(_ =>
                 new SqlSugarScope(new ConnectionConfig
                 {
                     DbType = DbType.Sqlite,
-                    ConnectionString = $"DataSource={dbFile}",
+                    ConnectionString = $"DataSource={_dbFile}",
                     IsAutoCloseConnection = true,
                     InitKeyType = InitKeyType.Attribute
                 }));
-        }).CreateClient();
+        });
     }
 
     public Task InitializeAsync() => Task.CompletedTask;
 
-    public Task DisposeAsync()
+    public new async Task DisposeAsync()
     {
+        await base.DisposeAsync();
         if (File.Exists(_dbFile)) File.Delete(_dbFile);
-        return Task.CompletedTask;
     }
 }
 
 /// <summary>用户端点测试</summary>
-public class UserEndpointsTests(WebApplicationFactory<Program> factory) : ApiTestBase(factory)
+public class UserEndpointsTests(TestWebAppFactory factory) : IClassFixture<TestWebAppFactory>
 {
+    private readonly HttpClient Client = factory.CreateClient();
+
     [Fact]
     public async Task 创建用户_有效请求_返回201()
     {

@@ -339,6 +339,8 @@ class ApiClient {
       throw new ApiError(res.status, body.title || body.message || `HTTP ${res.status}`, body.errors);
     }
 
+    // 204 No Content 无响应体（DELETE 等场景）
+    if (res.status === 204) return undefined as T;
     return res.json();
   }
 
