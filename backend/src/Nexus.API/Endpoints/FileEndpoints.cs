@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
+using Nexus.API.Filters;
 using Nexus.Core.DTOs;
 using Nexus.Core.Interfaces;
 
@@ -97,7 +98,8 @@ public static class FileEndpoints
             .WithSummary("创建文件夹")
             .WithDescription("在指定目录下创建新文件夹")
             .Produces<ApiResponse<FileItemDto>>(StatusCodes.Status200OK)
-            .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest);
+            .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
+            .WithValidation<CreateFolderRequest>();
 
         // PUT /api/v1/files/{id}/rename - 重命名
         group.MapPut("/{id}/rename", RenameFileAsync)
@@ -106,7 +108,8 @@ public static class FileEndpoints
             .WithDescription("重命名指定的文件或文件夹")
             .Produces<ApiResponse<FileItemDto>>(StatusCodes.Status200OK)
             .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
-            .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
+            .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound)
+            .WithValidation<RenameRequest>();
 
         // POST /api/v1/files/move - 移动文件
         group.MapPost("/move", MoveFilesAsync)
@@ -114,7 +117,8 @@ public static class FileEndpoints
             .WithSummary("移动文件/文件夹")
             .WithDescription("将一个或多个文件/文件夹移动到目标目录")
             .Produces<ApiResponse<object>>(StatusCodes.Status200OK)
-            .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest);
+            .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
+            .WithValidation<MoveFilesRequest>();
 
         // POST /api/v1/files/copy - 复制文件
         group.MapPost("/copy", CopyFilesAsync)
@@ -123,7 +127,8 @@ public static class FileEndpoints
             .WithDescription("将一个或多个文件/文件夹复制到目标目录")
             .Produces<ApiResponse<object>>(StatusCodes.Status200OK)
             .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
-            .Produces<ApiResponse<object>>(StatusCodes.Status507InsufficientStorage);
+            .Produces<ApiResponse<object>>(StatusCodes.Status507InsufficientStorage)
+            .WithValidation<CopyFilesRequest>();
 
         // DELETE /api/v1/files/{id} - 删除文件
         group.MapDelete("/{id}", DeleteFileAsync)
@@ -154,7 +159,8 @@ public static class FileEndpoints
             .WithSummary("批量下载文件")
             .WithDescription("将多个文件打包为 ZIP 格式下载，保留原始目录结构")
             .Produces(StatusCodes.Status200OK, contentType: "application/zip")
-            .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest);
+            .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
+            .WithValidation<BatchDownloadRequest>();
 
         // POST /api/v1/files/batch-delete - 批量删除
         group.MapPost("/batch-delete", BatchDeleteAsync)
@@ -162,7 +168,8 @@ public static class FileEndpoints
             .WithSummary("批量删除文件")
             .WithDescription("批量删除多个文件或文件夹，默认移动到回收站")
             .Produces<ApiResponse<BatchOperationResult>>(StatusCodes.Status200OK)
-            .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest);
+            .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
+            .WithValidation<BatchDeleteRequest>();
 
         // POST /api/v1/files/batch-move - 批量移动
         group.MapPost("/batch-move", BatchMoveAsync)

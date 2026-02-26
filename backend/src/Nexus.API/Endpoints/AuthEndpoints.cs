@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Mvc;
+using Nexus.API.Filters;
 using Nexus.Core.DTOs;
 using Nexus.Core.Interfaces;
 
@@ -36,7 +37,8 @@ public static class AuthEndpoints
             .Produces<ApiResponse<object>>(StatusCodes.Status401Unauthorized)
             .Produces<ApiResponse<object>>(StatusCodes.Status403Forbidden)
             .AllowAnonymous()
-            .RequireRateLimiting("auth");
+            .RequireRateLimiting("auth")
+            .WithValidation<LoginRequest>();
 
         // POST /api/v1/auth/register - 用户注册
         group.MapPost("/register", RegisterAsync)
@@ -47,7 +49,8 @@ public static class AuthEndpoints
             .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
             .Produces<ApiResponse<object>>(StatusCodes.Status409Conflict)
             .AllowAnonymous()
-            .RequireRateLimiting("auth");
+            .RequireRateLimiting("auth")
+            .WithValidation<RegisterRequest>();
 
         // POST /api/v1/auth/refresh - 刷新 Token
         group.MapPost("/refresh", RefreshTokenAsync)

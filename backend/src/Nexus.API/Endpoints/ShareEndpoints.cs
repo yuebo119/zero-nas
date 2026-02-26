@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Nexus.API.Filters;
 using Nexus.Core.DTOs;
 using Nexus.Core.Interfaces;
 
@@ -24,7 +25,8 @@ public static class ShareEndpoints
             .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
             .Produces<ApiResponse<object>>(StatusCodes.Status401Unauthorized)
             .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound)
-            .RequireAuthorization();
+            .RequireAuthorization()
+            .WithValidation<CreateShareRequest>();
 
         // 创建批量分享链接（多文件打包为 ZIP）
         group.MapPost("/batch", CreateBatchShare)
@@ -34,7 +36,8 @@ public static class ShareEndpoints
             .Produces<ApiResponse<ShareLinkDto>>(StatusCodes.Status200OK)
             .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
             .Produces<ApiResponse<object>>(StatusCodes.Status401Unauthorized)
-            .RequireAuthorization();
+            .RequireAuthorization()
+            .WithValidation<CreateBatchShareRequest>();
 
         // 获取用户的分享列表
         group.MapGet("/", GetUserShares)
@@ -78,7 +81,8 @@ public static class ShareEndpoints
             .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
             .Produces<ApiResponse<object>>(StatusCodes.Status401Unauthorized)
             .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound)
-            .RequireAuthorization();
+            .RequireAuthorization()
+            .WithValidation<UpdateShareRequest>();
 
         // 删除分享链接
         group.MapDelete("/{shareId}", DeleteShare)
