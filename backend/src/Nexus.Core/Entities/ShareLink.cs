@@ -66,7 +66,63 @@ public class ShareLink
     /// </summary>
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
-    // 导航属性（单文件分享时有效）
+    // 导航属性
     [SugarColumn(IsIgnore = true)]
     public FileItem? File { get; set; }
+
+    /// <summary>
+    /// 批量分享关联文件集合（第一范式关联表）
+    /// </summary>
+    [SugarColumn(IsIgnore = true)]
+    public ICollection<ShareLinkFile> ShareFiles { get; set; } = new List<ShareLinkFile>();
+
+    /// <summary>
+    /// 获取所有关联文件 ID 列表（统一封装逗号分隔逻辑）
+    /// </summary>
+    [SugarColumn(IsIgnore = true)]
+    public string[] FileIds => IsBatch
+        ? FileId.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(id => id.Trim()).ToArray()
+        : string.IsNullOrEmpty(FileId) ? [] : [FileId];
+}
+
+/// <summary>
+/// 分享链接文件关联实体（第一范式）
+/// 每个分享链接可关联多个文件，替代 ShareLink.FileId 的逗号分隔存储
+/// </summary>
+[SugarTable("ShareLinkFiles")]
+[SugarIndex("IX_ShareLinkFiles_ShareLinkId", nameof(ShareLinkId), OrderByType.Asc)]
+[SugarIndex("IX_ShareLinkFiles_FileId", nameof(FileId), OrderByType.Asc)]
+public class ShareLinkFile
+{
+    /// <summary>
+    /// 关联记录唯一标识
+    /// </summary>
+    [SugarColumn(IsPrimaryKey = true, Length = 36)]
+    public string Id { get; set; } = Guid.NewGuid().ToString();
+
+    /// <summary>
+    /// 分享链接 ID
+    /// </summary>
+    public string ShareLinkId { get; set; } = string.Empty;
+
+    /// <summary>
+    /// 文件 ID
+    /// </summary>
+    public string FileId { get; set; } = string.Empty;
+
+    /// <summary>
+    /// 排序序号
+    /// </summary>
+    public int SortOrder { get; set; }
+
+    /// <summary>
+    /// 添加时间
+    /// </summary>
+    public DateTime AddedAt { get; set; } = DateTime.UtcNow;
+
+    // 导航属性
+    [SugarColumn(IsIgnore = true)]
+    public ShareLink ShareLink { get; set; } = null!;
+    [SugarColumn(IsIgnore = true)]
+    public FileItem File { get; set; } = null!;
 }

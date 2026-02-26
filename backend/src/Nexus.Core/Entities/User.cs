@@ -8,7 +8,6 @@ namespace Nexus.Core.Entities;
 [SugarTable("Users")]
 [SugarIndex("UK_Users_Username", nameof(Username), OrderByType.Asc, true)]
 [SugarIndex("UK_Users_Email", nameof(Email), OrderByType.Asc, true)]
-[SugarIndex("IX_Users_RefreshToken", nameof(RefreshToken), OrderByType.Asc)]
 public class User
 {
     /// <summary>
@@ -74,18 +73,6 @@ public class User
     /// </summary>
     [SugarColumn(IsNullable = true)]
     public DateTime? LastLoginAt { get; set; }
-
-    /// <summary>
-    /// 当前 Refresh Token
-    /// </summary>
-    [SugarColumn(IsNullable = true)]
-    public string? RefreshToken { get; set; }
-
-    /// <summary>
-    /// Refresh Token 过期时间
-    /// </summary>
-    [SugarColumn(IsNullable = true)]
-    public DateTime? RefreshTokenExpiresAt { get; set; }
 
     /// <summary>
     /// 创建时间
