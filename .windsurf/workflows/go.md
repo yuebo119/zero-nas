@@ -58,10 +58,10 @@ version: 2.1.0
 **UI 审查员和 QA** 完成后，用编辑工具将发现的问题逐条追加到 `forge/data/reviews.local.jsonl`：
 
 ```json
-{"timestamp":"2026-01-01T00:00:00+08:00","project":"项目名","phase":1,"role":"qa","type":"bug","severity":"medium","title":"一句话摘要","content":"详情","tags":["tag1"]}
+{"timestamp":"2026-01-01T00:00:00+08:00","project":"项目名","phase":1,"role":"qa","type":"code-quality","severity":"medium","title":"一句话摘要","content":"详情","tags":["tag1"]}
 ```
 
-UI 审查员 type: `ui-consistency`。QA type: `data-consistency` | `input-validation` | `contract-mismatch` | `ui-consistency` | `feature-missing` | `journey-broken` | `code-quality` | `security` | `performance`。无问题时跳过，`/learn` 5b 会从审查报告中补充提取。
+UI 审查员 type: `ui-consistency`。QA type: `data-consistency` | `input-validation` | `contract-mismatch` | `ui-consistency` | `feature-missing` | `journey-broken` | `code-quality` | `security` | `performance` | `resource-leak`。无问题时跳过，`/learn` 5b 会从审查报告中补充提取。
 
 PM/架构师/开发者**不写此文件**（其产出已在故事卡/ADR/代码中）。
 

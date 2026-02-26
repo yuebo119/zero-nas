@@ -53,7 +53,7 @@ pwsh forge/scripts/gate.ps1
 
 ### F. 记录 + 根因分析
 
-发现的 Bug 和质量问题用编辑工具追加到 `forge/data/reviews.local.jsonl`（role: `qa`）。无特别发现时可跳过，`/learn` 5b 会从审查报告中补充提取。Bug 类型：`data-consistency` | `input-validation` | `contract-mismatch` | `ui-consistency` | `feature-missing` | `journey-broken` | `code-quality` | `security` | `performance`
+发现的 Bug 和质量问题用编辑工具追加到 `forge/data/reviews.local.jsonl`（role: `qa`）。无特别发现时可跳过，`/learn` 5b 会从审查报告中补充提取。Bug 类型：`data-consistency` | `input-validation` | `contract-mismatch` | `ui-consistency` | `feature-missing` | `journey-broken` | `code-quality` | `security` | `performance` | `resource-leak`
 
 **每个 Must Fix 必须分析根因：** `root_cause`(`pm-gap`/`arch-gap`/`dev-gap`/`ui-gap`) + `upstream_fix`(预防措施)
 
