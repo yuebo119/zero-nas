@@ -19,72 +19,111 @@ public static class SecurityEndpoints
         // 安全状态
         group.MapGet("/status", GetSecurityStatus)
             .WithName("GetSecurityStatus")
-            .WithSummary("获取安全状态");
+            .WithSummary("获取安全状态")
+            .WithDescription("获取系统整体安全状态概览")
+            .Produces<ApiResponse<SecurityStatusDto>>(StatusCodes.Status200OK);
 
         // 防火墙规则
         group.MapGet("/firewall", GetFirewallRules)
             .WithName("GetFirewallRules")
-            .WithSummary("获取防火墙规则列表");
+            .WithSummary("获取防火墙规则列表")
+            .WithDescription("获取所有配置的防火墙规则")
+            .Produces<ApiResponse<List<FirewallRuleDto>>>(StatusCodes.Status200OK);
 
         group.MapGet("/firewall/{id}", GetFirewallRuleById)
             .WithName("GetFirewallRuleById")
-            .WithSummary("获取防火墙规则详情");
+            .WithSummary("获取防火墙规则详情")
+            .WithDescription("根据 ID 获取防火墙规则详细信息")
+            .Produces<ApiResponse<FirewallRuleDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
 
         group.MapPost("/firewall", CreateFirewallRule)
             .WithName("CreateFirewallRule")
-            .WithSummary("创建防火墙规则");
+            .WithSummary("创建防火墙规则")
+            .WithDescription("创建新的 IP 白名单/黑名单规则")
+            .Produces<ApiResponse<FirewallRuleDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest);
 
         group.MapPut("/firewall/{id}", UpdateFirewallRule)
             .WithName("UpdateFirewallRule")
-            .WithSummary("更新防火墙规则");
+            .WithSummary("更新防火墙规则")
+            .WithDescription("更新指定的防火墙规则")
+            .Produces<ApiResponse<FirewallRuleDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
 
         group.MapDelete("/firewall/{id}", DeleteFirewallRule)
             .WithName("DeleteFirewallRule")
-            .WithSummary("删除防火墙规则");
+            .WithSummary("删除防火墙规则")
+            .WithDescription("删除指定的防火墙规则")
+            .Produces<ApiResponse<object>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
 
         // 登录保护
         group.MapGet("/login-protection", GetLoginProtection)
             .WithName("GetLoginProtection")
-            .WithSummary("获取登录保护设置");
+            .WithSummary("获取登录保护设置")
+            .WithDescription("获取登录失败锁定策略配置")
+            .Produces<ApiResponse<LoginProtectionDto>>(StatusCodes.Status200OK);
 
         group.MapPut("/login-protection", UpdateLoginProtection)
             .WithName("UpdateLoginProtection")
-            .WithSummary("更新登录保护设置");
+            .WithSummary("更新登录保护设置")
+            .WithDescription("更新登录失败锁定策略配置")
+            .Produces<ApiResponse<LoginProtectionDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest);
 
         // 两步验证
         group.MapGet("/2fa", GetTwoFactorSettings)
             .WithName("GetTwoFactorSettings")
-            .WithSummary("获取两步验证设置");
+            .WithSummary("获取两步验证设置")
+            .WithDescription("获取当前用户的两步验证配置状态")
+            .Produces<ApiResponse<TwoFactorSettingsDto>>(StatusCodes.Status200OK);
 
         group.MapPost("/2fa/enable", EnableTwoFactor)
             .WithName("EnableTwoFactor")
-            .WithSummary("启用两步验证");
+            .WithSummary("启用两步验证")
+            .WithDescription("为当前用户启用 TOTP 两步验证，返回密钥和二维码")
+            .Produces<ApiResponse<TwoFactorSetupResponse>>(StatusCodes.Status200OK);
 
         group.MapPost("/2fa/verify", VerifyTwoFactor)
             .WithName("VerifyTwoFactor")
-            .WithSummary("验证两步验证码");
+            .WithSummary("验证两步验证码")
+            .WithDescription("验证 TOTP 验证码，完成两步验证启用流程")
+            .Produces<ApiResponse<object>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest);
 
         group.MapPost("/2fa/disable", DisableTwoFactor)
             .WithName("DisableTwoFactor")
-            .WithSummary("禁用两步验证");
+            .WithSummary("禁用两步验证")
+            .WithDescription("禁用当前用户的两步验证")
+            .Produces<ApiResponse<object>>(StatusCodes.Status200OK);
 
         // 安全事件
         group.MapGet("/events", GetSecurityEvents)
             .WithName("GetSecurityEvents")
-            .WithSummary("获取安全事件列表");
+            .WithSummary("获取安全事件列表")
+            .WithDescription("获取系统安全事件日志，支持分页和筛选")
+            .Produces<ApiResponse<PagedResult<SecurityEventDto>>>(StatusCodes.Status200OK);
 
         // 会话管理
         group.MapGet("/sessions", GetActiveSessions)
             .WithName("GetActiveSessions")
-            .WithSummary("获取活跃会话列表");
+            .WithSummary("获取活跃会话列表")
+            .WithDescription("获取当前用户的所有活跃登录会话")
+            .Produces<ApiResponse<List<ActiveSessionDto>>>(StatusCodes.Status200OK);
 
         group.MapDelete("/sessions/{sessionId}", TerminateSession)
             .WithName("TerminateSession")
-            .WithSummary("终止指定会话");
+            .WithSummary("终止指定会话")
+            .WithDescription("终止指定的登录会话")
+            .Produces<ApiResponse<object>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
 
         group.MapPost("/sessions/terminate-all", TerminateAllSessions)
             .WithName("TerminateAllSessions")
-            .WithSummary("终止所有其他会话");
+            .WithSummary("终止所有其他会话")
+            .WithDescription("终止除当前会话外的所有其他活跃会话")
+            .Produces<ApiResponse<object>>(StatusCodes.Status200OK);
     }
 
     private static async Task<IResult> GetSecurityStatus(
