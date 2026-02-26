@@ -15,7 +15,7 @@ public static class DockerEndpoints
     public static void MapDockerEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/v1/docker")
-            .WithTags("Docker")
+            .WithTags("Docker 容器")
             .RequireAuthorization("AdminOnly");
 
         // 检查 Docker 是否可用

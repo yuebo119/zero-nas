@@ -15,7 +15,7 @@ public static class MediaEndpoints
     public static void MapMediaEndpoints(this WebApplication app)
     {
         var group = app.MapGroup("/api/v1/media")
-            .WithTags("Media")
+            .WithTags("媒体中心")
             .RequireAuthorization();
 
         // 获取照片列表

@@ -27,7 +27,7 @@ public static class ComposeEndpoints
     public static void MapComposeEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/v1/docker/compose")
-            .WithTags("Docker Compose")
+            .WithTags("Docker 编排")
             .RequireAuthorization("AdminOnly")
             .AddEndpointFilter<GlobalExceptionFilter>();
 

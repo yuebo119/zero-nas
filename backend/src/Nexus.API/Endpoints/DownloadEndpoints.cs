@@ -16,7 +16,7 @@ public static class DownloadEndpoints
     public static void MapDownloadEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/v1/downloads")
-            .WithTags("Downloads")
+            .WithTags("下载管理")
             .RequireAuthorization();
 
         // 获取下载统计
