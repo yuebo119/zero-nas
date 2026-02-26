@@ -23,7 +23,7 @@ version: 2.1.0
 
 ### 1. 读取状态
 
-读取 `config.json` + `state.json`。缺少字段自动补全：`workflowMode`→`standard`、`advancedStage`→`""`、`advancedRound`→`0`、`stageProgress`→`{pmRounds:0,flowRounds:0,e2eRounds:0}`、`currentStep`→`""`、`stepSummary`→`""`。
+读取 `config.json` + `state.json`。`config.json` 不存在时，`centralforge` 降级为本地 `forge/`。缺少字段自动补全：`workflowMode`→`standard`、`advancedStage`→`""`、`advancedRound`→`0`、`stageProgress`→`{pmRounds:0,flowRounds:0,e2eRounds:0}`、`currentStep`→`""`、`stepSummary`→`""`。
 
 `project` 为空时询问项目名称和 Phase 列表，初始化 `currentRole`→`pm`，`currentPhase`→`0`。
 
@@ -35,7 +35,7 @@ version: 2.1.0
 
 **恢复模式：** `currentStep` 非空时为中断恢复，输出 `✅ 恢复: {currentStep} — {stepSummary}`，**跳过已完成步骤**，从 `currentStep` 继续执行。仅读取当前角色已产出的文件作为上下文（不重新生成）。
 
-**前置读取：** `lessons.md` 当前角色章节 + `checklists.json` shared 段当前角色适用项（按 `roles` 过滤）
+**前置读取：** `lessons.md` 当前角色章节 + `checklists.json` shared 段当前角色适用项（按 `roles` 过滤） + `patterns.json`（QA/开发者用于扫描和反馈闭环）
 
 **复杂度感知：** PM 标注 `simple`→仅 `[core]`、`standard`→`[core]+[standard]`（默认）、`complex`→全部含 `[deep]`
 
