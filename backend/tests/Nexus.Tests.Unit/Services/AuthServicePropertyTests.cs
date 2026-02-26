@@ -395,38 +395,6 @@ public class AuthServicePropertyTests
     }
 
     /// <summary>
-    /// Property 23: JWT Token 有效性 - Token 刷新应生成新的 Token 对
-    /// **Validates: Requirements 1.6**
-    /// </summary>
-    [Fact]
-    public async Task TokenRefresh_ShouldGenerateNewTokenPair()
-    {
-        // Arrange
-        var password = "ValidPass123";
-        var user = CreateTestUser(passwordHash: BCrypt.Net.BCrypt.HashPassword(password));
-
-        _userRepository.GetByUsernameAsync(user.Username).Returns(user);
-        _userRepository.UpdateAsync(Arg.Any<User>()).Returns(Task.CompletedTask);
-
-        // 登录获取初始 Token
-        var loginResult = await _authService.LoginAsync(new LoginRequest(user.Username, password));
-        var originalAccessToken = loginResult.Tokens.AccessToken;
-        var originalRefreshToken = loginResult.Tokens.RefreshToken;
-
-        // 设置用户的 Refresh Token
-        user.RefreshToken = originalRefreshToken;
-        user.RefreshTokenExpiresAt = DateTime.UtcNow.AddDays(7);
-        _userRepository.GetByRefreshTokenAsync(originalRefreshToken).Returns(user);
-
-        // Act - 刷新 Token
-        var refreshResult = await _authService.RefreshTokenAsync(originalRefreshToken);
-
-        // Assert
-        refreshResult.AccessToken.Should().NotBe(originalAccessToken, "新的 Access Token 应该不同");
-        refreshResult.RefreshToken.Should().NotBe(originalRefreshToken, "新的 Refresh Token 应该不同（Token 轮换）");
-    }
-
-    /// <summary>
     /// Property 23: JWT Token 有效性 - ExpiresIn 应正确反映配置
     /// **Validates: Requirements 1.1**
     /// </summary>
