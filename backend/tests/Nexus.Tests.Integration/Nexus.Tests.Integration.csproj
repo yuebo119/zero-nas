@@ -33,8 +33,7 @@
     <PackageReference Include="FsCheck" Version="3.0.0" />
     <PackageReference Include="FsCheck.Xunit" Version="3.0.0" />
     
-    <!-- EF Core SQLite 内存数据库 -->
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.2" />
+    <!-- SqlSugar 通过 Nexus.API 项目引用传递获取 -->
     
     <!-- Hangfire 内存存储（测试用） -->
     <PackageReference Include="Hangfire.InMemory" Version="1.0.0" />

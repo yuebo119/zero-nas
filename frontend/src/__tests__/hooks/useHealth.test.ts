@@ -360,7 +360,8 @@ describe('useHealth Hook', () => {
       expect(result.current.isLoading).toBe(false);
     });
 
-    expect(mockApi.get).toHaveBeenCalledWith('/health');
+    // 健康检查端点使用绝对 URL 绕过 api 实例的 baseURL（/health 不在 /api/v1 下）
+    expect(mockApi.get).toHaveBeenCalledWith('http://localhost:5000/health');
   });
 
   /**

@@ -1,20 +1,22 @@
-using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Moq;
 using Nexus.Core.Entities;
 using Nexus.Infrastructure.Data;
+using SqlSugar;
 
 namespace Nexus.Tests.Integration.Repositories;
 
 /// <summary>
 /// Repository 集成测试基类
-/// 提供 SQLite 内存数据库和通用测试辅助方法
+/// 提供 SqlSugar + SQLite 内存数据库和通用测试辅助方法
 /// </summary>
 public abstract class RepositoryTestBase : IDisposable
 {
-    protected readonly SqliteConnection Connection;
-    protected readonly AppDbContext DbContext;
+    /// <summary>
+    /// SqlSugar 客户端（替代原 EF Core 的 AppDbContext）
+    /// </summary>
+    protected readonly ISqlSugarClient DbContext;
     protected readonly IMemoryCache Cache;
     
     // 存储单位常量
@@ -24,17 +26,19 @@ public abstract class RepositoryTestBase : IDisposable
 
     protected RepositoryTestBase()
     {
-        // 创建 SQLite 内存连接（保持打开状态）
-        Connection = new SqliteConnection("DataSource=:memory:");
-        Connection.Open();
+        // 创建 SqlSugar 客户端，使用 SQLite 内存数据库
+        // 每个测试实例使用独立的唯一文件名实现隔离
+        var dbFile = Path.Combine(Path.GetTempPath(), $"nexus_test_{Guid.NewGuid():N}.db");
+        DbContext = new SqlSugarScope(new ConnectionConfig
+        {
+            DbType = DbType.Sqlite,
+            ConnectionString = $"DataSource={dbFile}",
+            IsAutoCloseConnection = true,
+            InitKeyType = InitKeyType.Attribute,
+        });
 
-        // 创建 DbContext
-        var options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseSqlite(Connection)
-            .Options;
-
-        DbContext = new AppDbContext(options);
-        DbContext.Database.EnsureCreated();
+        // CodeFirst 建表（与 DbInitializer 一致）
+        DbInitializer.Initialize(DbContext);
 
         // 创建内存缓存
         Cache = new MemoryCache(new MemoryCacheOptions());
@@ -69,8 +73,7 @@ public abstract class RepositoryTestBase : IDisposable
             UpdatedAt = DateTime.UtcNow
         };
 
-        DbContext.Users.Add(user);
-        await DbContext.SaveChangesAsync();
+        await DbContext.Insertable(user).ExecuteCommandAsync();
 
         return user;
     }
@@ -99,8 +102,7 @@ public abstract class RepositoryTestBase : IDisposable
             UpdatedAt = DateTime.UtcNow
         };
 
-        DbContext.FileItems.Add(folder);
-        await DbContext.SaveChangesAsync();
+        await DbContext.Insertable(folder).ExecuteCommandAsync();
 
         return folder;
     }
@@ -111,19 +113,20 @@ public abstract class RepositoryTestBase : IDisposable
     protected async Task CleanupDatabaseAsync()
     {
         // 清理所有非种子数据
-        DbContext.FolderPermissions.RemoveRange(DbContext.FolderPermissions);
-        DbContext.UserQuotas.RemoveRange(DbContext.UserQuotas);
-        DbContext.StorageUsageHistories.RemoveRange(DbContext.StorageUsageHistories);
-        DbContext.FileItems.RemoveRange(DbContext.FileItems);
-        DbContext.Users.RemoveRange(DbContext.Users);
-        
-        await DbContext.SaveChangesAsync();
+        await DbContext.Deleteable<FolderPermission>().ExecuteCommandAsync();
+        await DbContext.Deleteable<UserQuota>().ExecuteCommandAsync();
+        await DbContext.Deleteable<StorageUsageHistory>().ExecuteCommandAsync();
+        await DbContext.Deleteable<FileItem>().ExecuteCommandAsync();
+        await DbContext.Deleteable<User>().ExecuteCommandAsync();
     }
 
     public void Dispose()
     {
-        DbContext.Dispose();
-        Connection.Dispose();
+        // SqlSugarScope 实现了 IDisposable
+        if (DbContext is IDisposable disposable)
+        {
+            disposable.Dispose();
+        }
         Cache.Dispose();
         GC.SuppressFinalize(this);
     }

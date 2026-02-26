@@ -1,18 +1,18 @@
 using Hangfire;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.Data.Sqlite;
 using Serilog;
+using SqlSugar;
 
 namespace Nexus.Tests.Integration.Fixtures;
 
 /// <summary>
 /// 自定义 WebApplicationFactory，用于集成测试
-/// 使用 SQLite 内存数据库隔离测试环境
+/// 使用独立 SQLite 数据库隔离测试环境
 /// </summary>
 public class NexusWebApplicationFactory : WebApplicationFactory<Program>
 {
-    private SqliteConnection? _connection;
-    private SqliteConnection? _hangfireConnection;
+    private readonly string _testDbPath = Path.Combine(
+        Path.GetTempPath(), $"nexus_integration_{Guid.NewGuid():N}.db");
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -27,22 +27,24 @@ public class NexusWebApplicationFactory : WebApplicationFactory<Program>
 
         builder.ConfigureServices(services =>
         {
-            // 移除现有的 DbContext 注册
-            var dbContextDescriptor = services.SingleOrDefault(
-                d => d.ServiceType == typeof(DbContextOptions<AppDbContext>));
-            if (dbContextDescriptor != null)
+            // 移除现有的 SqlSugar 客户端注册
+            var sqlSugarDescriptor = services.SingleOrDefault(
+                d => d.ServiceType == typeof(ISqlSugarClient));
+            if (sqlSugarDescriptor != null)
             {
-                services.Remove(dbContextDescriptor);
+                services.Remove(sqlSugarDescriptor);
             }
 
-            // 创建 SQLite 内存连接（保持打开状态）
-            _connection = new SqliteConnection("DataSource=:memory:");
-            _connection.Open();
-
-            // 注册测试用的 DbContext
-            services.AddDbContext<AppDbContext>(options =>
+            // 注册测试用的 SqlSugar 客户端（独立 SQLite 文件）
+            services.AddSingleton<ISqlSugarClient>(_ =>
             {
-                options.UseSqlite(_connection);
+                return new SqlSugarScope(new ConnectionConfig
+                {
+                    DbType = DbType.Sqlite,
+                    ConnectionString = $"DataSource={_testDbPath}",
+                    IsAutoCloseConnection = true,
+                    InitKeyType = InitKeyType.Attribute,
+                });
             });
 
             // 移除 Hangfire 相关服务（测试环境不需要后台任务）
@@ -53,11 +55,7 @@ public class NexusWebApplicationFactory : WebApplicationFactory<Program>
                 services.Remove(descriptor);
             }
 
-            // 创建独立的 Hangfire 内存数据库
-            _hangfireConnection = new SqliteConnection("DataSource=:memory:");
-            _hangfireConnection.Open();
-
-            // 重新配置 Hangfire 使用内存数据库
+            // 重新配置 Hangfire 使用内存存储
             services.AddHangfire(config => config
                 .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
                 .UseSimpleAssemblyNameTypeSerializer()
@@ -71,8 +69,8 @@ public class NexusWebApplicationFactory : WebApplicationFactory<Program>
         base.Dispose(disposing);
         if (disposing)
         {
-            _connection?.Dispose();
-            _hangfireConnection?.Dispose();
+            // 清理临时测试数据库文件
+            try { File.Delete(_testDbPath); } catch { /* 忽略清理失败 */ }
         }
     }
 }

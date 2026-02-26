@@ -360,9 +360,8 @@ describe('useAuth Hook', () => {
       });
 
       expect(refreshResult).toEqual(newTokens);
-      expect(mockApi.post).toHaveBeenCalledWith('/auth/refresh', {
-        refreshToken: 'mock-refresh-token',
-      });
+      // Cookie 模式：Refresh Token 由 httpOnly Cookie 自动发送，body 为空对象
+      expect(mockApi.post).toHaveBeenCalledWith('/auth/refresh', {});
     });
 
     /**

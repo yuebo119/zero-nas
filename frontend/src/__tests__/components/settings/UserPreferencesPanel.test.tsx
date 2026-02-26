@@ -57,6 +57,58 @@ jest.mock('sonner', () => ({
   },
 }));
 
+// Mock next-intl（组件使用 useTranslations('settings')）
+jest.mock('next-intl', () => ({
+  useTranslations: () => (key: string) => {
+    // 返回组件实际使用的翻译键 → 中文映射
+    const map: Record<string, string> = {
+      'preferences.theme.title': '主题设置',
+      'preferences.theme.themeStyle': '主题风格',
+      'preferences.theme.colorMode': '颜色模式',
+      'preferences.theme.spaceos': 'SpaceOS',
+      'preferences.theme.spaceosDesc': '流体渐变科技风格',
+      'preferences.theme.apple': 'Apple',
+      'preferences.theme.appleDesc': 'macOS 极简风格',
+      'preferences.theme.minimal': 'Minimal',
+      'preferences.theme.minimalDesc': '纯白极简风格',
+      'preferences.theme.light': '浅色',
+      'preferences.theme.dark': '深色',
+      'preferences.theme.system': '跟随系统',
+      'preferences.language.title': '语言设置',
+      'preferences.language.interfaceLanguage': '界面语言',
+      'preferences.notifications.title': '通知设置',
+      'preferences.notifications.enableNotifications': '启用通知',
+      'preferences.notifications.desktopNotifications': '桌面通知',
+      'preferences.notifications.emailNotifications': '邮件通知',
+      'preferences.fileBrowsing.title': '文件浏览',
+      'preferences.fileBrowsing.defaultView': '默认视图',
+      'preferences.fileBrowsing.listView': '列表视图',
+      'preferences.fileBrowsing.gridView': '网格视图',
+      'preferences.saveButton': '保存偏好设置',
+      'preferences.saving': '保存中...',
+      'preferences.loadFailed': '加载失败',
+    };
+    return map[key] ?? key;
+  },
+}));
+
+// Mock next-intl navigation（组件使用 useRouter / usePathname）
+jest.mock('@/i18n/navigation', () => ({
+  useRouter: () => ({ push: jest.fn(), replace: jest.fn() }),
+  usePathname: () => '/settings',
+}));
+
+// Mock localeStore（组件使用 useLocaleStore + SUPPORTED_LOCALES + LOCALE_NAMES）
+jest.mock('@/stores/localeStore', () => ({
+  useLocaleStore: jest.fn((selector?: (s: unknown) => unknown) => {
+    const state = { locale: 'zh-CN', setLocale: jest.fn() };
+    return selector ? selector(state) : state;
+  }),
+  SUPPORTED_LOCALES: ['zh-CN', 'en'] as const,
+  DEFAULT_LOCALE: 'zh-CN',
+  LOCALE_NAMES: { 'zh-CN': '简体中文', en: 'English' },
+}));
+
 // 创建测试用 QueryClient
 const createTestQueryClient = () =>
   new QueryClient({
@@ -268,7 +320,7 @@ describe('UserPreferencesPanel 组件', () => {
       });
     });
 
-    it('保存成功后应该更新主题状态', async () => {
+    it('保存成功后应该调用 mutateAsync 并显示成功提示', async () => {
       mockMutateAsync.mockResolvedValueOnce({});
       
       render(
@@ -281,8 +333,15 @@ describe('UserPreferencesPanel 组件', () => {
       fireEvent.click(saveButton);
       
       await waitFor(() => {
-        expect(mockSetTheme).toHaveBeenCalledWith('spaceos');
-        expect(mockSetColorMode).toHaveBeenCalledWith('dark');
+        expect(mockMutateAsync).toHaveBeenCalledWith({
+          theme: 'spaceos',
+          colorMode: 'dark',
+          language: 'zh-CN',
+          notificationsEnabled: true,
+          emailNotificationsEnabled: false,
+          desktopNotificationsEnabled: true,
+          defaultFileView: 'list',
+        });
       });
     });
   });

@@ -5,7 +5,7 @@ global using System.Net;
 global using System.Net.Http.Json;
 global using Microsoft.AspNetCore.Mvc.Testing;
 global using Microsoft.Extensions.DependencyInjection;
-global using Microsoft.EntityFrameworkCore;
+global using SqlSugar;
 global using Nexus.Infrastructure.Data;
 global using Nexus.Core.Entities;
 global using Hangfire;
