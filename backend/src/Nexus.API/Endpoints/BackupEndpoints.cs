@@ -15,6 +15,7 @@ public static class BackupEndpoints
     {
         var group = app.MapGroup("/api/v1/backup")
             .WithTags("备份恢复")
+            .WithDescription("备份计划管理、版本控制、恢复操作和健康检查")
             .RequireAuthorization();
 
         // 备份计划管理

@@ -20,6 +20,7 @@ public static class AIEndpoints
     {
         var group = app.MapGroup("/api/v1/ai")
             .WithTags("AI 智能相册")
+            .WithDescription("AI 人脸识别、语义搜索、模型管理和照片智能处理")
             .RequireAuthorization();
 
         // 获取识别的人物列表

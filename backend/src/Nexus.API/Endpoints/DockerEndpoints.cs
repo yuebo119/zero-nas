@@ -16,6 +16,7 @@ public static class DockerEndpoints
     {
         var group = app.MapGroup("/api/v1/docker")
             .WithTags("Docker 容器")
+            .WithDescription("Docker 容器和镜像的管理、监控和操作")
             .RequireAuthorization("AdminOnly");
 
         // 检查 Docker 是否可用

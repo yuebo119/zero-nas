@@ -28,6 +28,7 @@ public static class ComposeEndpoints
     {
         var group = app.MapGroup("/api/v1/docker/compose")
             .WithTags("Docker 编排")
+            .WithDescription("Docker Compose 项目的创建、部署、管理和模板库")
             .RequireAuthorization("AdminOnly")
             .AddEndpointFilter<GlobalExceptionFilter>();
 
