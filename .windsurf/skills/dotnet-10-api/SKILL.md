@@ -332,25 +332,34 @@ app.MapGroup("/api").RequireRateLimiting("api");
 ## 8. 测试
 
 ```csharp
-/// <summary>集成测试基类</summary>
-public class ApiTestBase : IClassFixture<WebApplicationFactory<Program>>
+/// <summary>集成测试基类（测试结束后自动清理临时数据库文件）</summary>
+public class ApiTestBase : IClassFixture<WebApplicationFactory<Program>>, IAsyncLifetime
 {
     protected readonly HttpClient Client;
+    private readonly string _dbFile = $"test_{Guid.NewGuid():N}.db";
 
     public ApiTestBase(WebApplicationFactory<Program> factory)
     {
+        var dbFile = _dbFile;
         Client = factory.WithWebApplicationBuilder(builder =>
         {
-            // 替换为测试数据库
             builder.Services.AddSingleton<ISqlSugarClient>(_ =>
                 new SqlSugarScope(new ConnectionConfig
                 {
                     DbType = DbType.Sqlite,
-                    ConnectionString = $"DataSource=test_{Guid.NewGuid():N}.db",
+                    ConnectionString = $"DataSource={dbFile}",
                     IsAutoCloseConnection = true,
                     InitKeyType = InitKeyType.Attribute
                 }));
         }).CreateClient();
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public Task DisposeAsync()
+    {
+        if (File.Exists(_dbFile)) File.Delete(_dbFile);
+        return Task.CompletedTask;
     }
 }
 

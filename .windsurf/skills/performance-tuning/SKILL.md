@@ -253,12 +253,11 @@ builder.Services.AddRateLimiter(options =>
 ### 异步优化
 
 ```csharp
-// ❌ 看似并行，实际是顺序执行（每个 await 依次等待）
-var (users, orders, stats) = (
-    await userService.GetListAsync(),
-    await orderService.GetRecentAsync(),
-    await statsService.GetDashboardAsync()
-);
+// ❌ 顺序执行 — 每个 await 等上一个完成后才启动下一个
+var users = await userService.GetListAsync();       // 等待完成
+var orders = await orderService.GetRecentAsync();    // 再启动
+var stats = await statsService.GetDashboardAsync();  // 再启动
+// 总耗时 = T1 + T2 + T3
 
 // ✅ 真正并行 — 先启动所有 Task，再统一 await
 var usersTask = userService.GetListAsync();

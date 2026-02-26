@@ -29,6 +29,10 @@
     
     <!-- EXIF 元数据提取 -->
     <PackageReference Include="MetadataExtractor" Version="2.8.1" />
+    
+    <!-- 输入验证 -->
+    <PackageReference Include="FluentValidation" Version="11.11.0" />
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="11.11.0" />
   </ItemGroup>
 
 </Project>

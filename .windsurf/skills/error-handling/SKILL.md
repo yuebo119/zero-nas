@@ -229,29 +229,8 @@ export default function Error({
 ### API 错误处理
 
 ```typescript
-// lib/api.ts — 统一错误处理
-class ApiError extends Error {
-  constructor(
-    public status: number,
-    message: string,
-    public errors?: Record<string, string[]>
-  ) {
-    super(message);
-    this.name = "ApiError";
-  }
-}
-
-async function handleResponse<T>(res: Response): Promise<T> {
-  if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    throw new ApiError(
-      res.status,
-      body.title || body.message || `HTTP ${res.status}`,
-      body.errors
-    );
-  }
-  return res.json();
-}
+// ApiError 类定义见 frontend-nextjs Skill 的 API 客户端（lib/api.ts）
+// 此处展示 TanStack Query 中的错误重试策略
 
 // 组件中使用
 const { data, error } = useQuery({
@@ -291,11 +270,14 @@ toast.promise(saveData(), {
 ## 4. 健康检查
 
 ```csharp
-// 应用健康检查端点
-builder.Services.AddHealthChecks()
-    .AddCheck("self", () => HealthCheckResult.Healthy())
-    .AddNpgSql(connectionString, name: "database")
-    .AddUrlGroup(new Uri("https://external-api.com/health"), name: "external-api");
+// 应用健康检查端点（根据环境注册不同的数据库检查）
+var healthChecks = builder.Services.AddHealthChecks()
+    .AddCheck("self", () => HealthCheckResult.Healthy());
+
+// 数据库健康检查 — 与 database-design Skill 的双数据库策略一致
+if (builder.Environment.IsProduction())
+    healthChecks.AddNpgSql(builder.Configuration.GetConnectionString("Default")!, name: "database");
+// SQLite 开发环境无需专门的健康检查（文件存在即可用）
 
 app.MapHealthChecks("/health", new HealthCheckOptions
 {

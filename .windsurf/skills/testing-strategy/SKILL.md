@@ -159,13 +159,22 @@ public class UserEndpointsTests : IClassFixture<WebApplicationFactory<Program>>
 
     private static ISqlSugarClient CreateTestDb()
     {
-        return new SqlSugarScope(new ConnectionConfig
+        var db = new SqlSugarScope(new ConnectionConfig
         {
             DbType = DbType.Sqlite,
             ConnectionString = $"DataSource=test_{Guid.NewGuid():N}.db",
             IsAutoCloseConnection = true,
             InitKeyType = InitKeyType.Attribute
         });
+
+        // 初始化表结构（与 database-design Skill 的 CodeFirst 策略一致）
+        db.CodeFirst.SetStringDefaultLength(200)
+            .InitTables(typeof(BaseEntity).Assembly
+                .GetTypes()
+                .Where(t => t.IsSubclassOf(typeof(BaseEntity)) && !t.IsAbstract)
+                .ToArray());
+
+        return db;
     }
 }
 ```

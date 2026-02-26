@@ -16,13 +16,13 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
 # 先复制 csproj 以利用 Docker 层缓存
-COPY server/*.Api/*.csproj ./server/*.Api/
-COPY server/*.Tests/*.csproj ./server/*.Tests/
-RUN dotnet restore server/*.Api/*.csproj
+# ⚠️ 将 MyApp 替换为实际项目名（通配符在部分 BuildKit 版本中不可靠）
+COPY server/MyApp.Api/MyApp.Api.csproj ./server/MyApp.Api/
+RUN dotnet restore server/MyApp.Api/MyApp.Api.csproj
 
 # 复制源码并发布
 COPY server/ ./server/
-RUN dotnet publish server/*.Api/*.csproj -c Release -o /app/publish --no-restore
+RUN dotnet publish server/MyApp.Api/MyApp.Api.csproj -c Release -o /app/publish --no-restore
 
 # 运行阶段（最小镜像）
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
@@ -121,7 +121,9 @@ services:
       context: .
       dockerfile: web/Dockerfile
       args:
-        NEXT_PUBLIC_API_URL: http://api:8080
+        # ⚠️ NEXT_PUBLIC_ 变量会内嵌到客户端 JS，必须用浏览器可达的外部地址
+        # Docker 内部地址 http://api:8080 仅服务端可达，浏览器无法解析
+        NEXT_PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:8080}
     ports:
       - "3000:3000"
     depends_on:
@@ -186,9 +188,9 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
-      - run: dotnet restore server/*.Api/*.csproj
-      - run: dotnet build server/*.Api/*.csproj --no-restore
-      - run: dotnet test server/*.Tests/*.csproj --collect:"XPlat Code Coverage"
+      - run: dotnet restore server/MyApp.Api/MyApp.Api.csproj
+      - run: dotnet build server/MyApp.Api/MyApp.Api.csproj --no-restore
+      - run: dotnet test server/MyApp.Tests/MyApp.Tests.csproj --collect:"XPlat Code Coverage"
 
   # 前端测试
   frontend-test:
