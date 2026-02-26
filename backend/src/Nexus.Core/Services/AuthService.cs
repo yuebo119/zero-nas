@@ -271,14 +271,12 @@ public class AuthService : IAuthService
     {
         _logger.LogDebug("尝试刷新 Token");
 
-        // 优先使用独立表
-        if (_refreshTokenRepository != null)
+        if (_refreshTokenRepository == null)
         {
-            return await RefreshTokenViaTableAsync(refreshToken);
+            throw new InvalidOperationException("RefreshTokenRepository 未配置，无法刷新 Token");
         }
 
-        // 回退：使用 User 表（向后兼容）
-        return await RefreshTokenViaUserAsync(refreshToken);
+        return await RefreshTokenViaTableAsync(refreshToken);
     }
 
     /// <summary>
@@ -356,15 +354,6 @@ public class AuthService : IAuthService
 
         _logger.LogInformation("Token 刷新成功（独立表）: {Username}", user.Username);
         return tokens;
-    }
-
-    /// <summary>
-    /// 通过 User 表刷新 Token（已废弃，RefreshToken 字段已从 User 表移除）
-    /// </summary>
-    [Obsolete("RefreshToken 字段已从 User 表移除，请使用 RefreshTokenViaTableAsync")]
-    private Task<TokenResult> RefreshTokenViaUserAsync(string refreshToken)
-    {
-        throw new TokenExpiredException("Refresh Token 无效，请重新登录");
     }
 
     /// <summary>
