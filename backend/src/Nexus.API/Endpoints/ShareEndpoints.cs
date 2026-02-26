@@ -12,51 +12,82 @@ public static class ShareEndpoints
     public static void MapShareEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/v1/share")
-            .WithTags("分享管理");
+            .WithTags("分享管理")
+            .WithDescription("文件分享链接的创建、管理和访问");
 
         // 创建分享链接
         group.MapPost("/", CreateShare)
             .WithName("CreateShare")
             .WithSummary("创建分享链接")
+            .WithDescription("为指定文件创建分享链接，可设置密码、过期时间和最大下载次数")
+            .Produces<ApiResponse<ShareLinkDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
+            .Produces<ApiResponse<object>>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound)
             .RequireAuthorization();
 
         // 创建批量分享链接（多文件打包为 ZIP）
         group.MapPost("/batch", CreateBatchShare)
             .WithName("CreateBatchShare")
             .WithSummary("创建批量分享链接（多文件打包为 ZIP）")
+            .WithDescription("将多个文件打包为 ZIP 并创建分享链接，可设置密码、过期时间和最大下载次数")
+            .Produces<ApiResponse<ShareLinkDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
+            .Produces<ApiResponse<object>>(StatusCodes.Status401Unauthorized)
             .RequireAuthorization();
 
         // 获取用户的分享列表
         group.MapGet("/", GetUserShares)
             .WithName("GetUserShares")
             .WithSummary("获取用户的分享列表")
+            .WithDescription("获取当前用户创建的所有分享链接，支持分页")
+            .Produces<ApiResponse<PagedResult<ShareLinkDto>>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<object>>(StatusCodes.Status401Unauthorized)
             .RequireAuthorization();
 
         // 获取分享信息（公开访问）
         group.MapGet("/{token}", GetShareInfo)
             .WithName("GetShareInfo")
-            .WithSummary("获取分享信息");
+            .WithSummary("获取分享信息")
+            .WithDescription("根据分享 Token 获取分享详情（公开访问，无需认证）")
+            .Produces<ApiResponse<ShareInfoDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
 
         // 验证分享密码
         group.MapPost("/{token}/verify", VerifySharePassword)
             .WithName("VerifySharePassword")
-            .WithSummary("验证分享密码");
+            .WithSummary("验证分享密码")
+            .WithDescription("验证加密分享链接的访问密码")
+            .Produces<ApiResponse<bool>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
 
         // 通过分享下载文件
         group.MapGet("/{token}/download", DownloadByShare)
             .WithName("DownloadByShare")
-            .WithSummary("通过分享下载文件");
+            .WithSummary("通过分享下载文件")
+            .WithDescription("通过分享 Token 下载文件，加密分享需提供密码参数")
+            .Produces(StatusCodes.Status200OK, contentType: "application/octet-stream")
+            .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
 
         // 更新分享链接
         group.MapPut("/{shareId}", UpdateShare)
             .WithName("UpdateShare")
             .WithSummary("更新分享链接设置")
+            .WithDescription("更新分享链接的过期时间、密码和最大下载次数")
+            .Produces<ApiResponse<ShareLinkDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
+            .Produces<ApiResponse<object>>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound)
             .RequireAuthorization();
 
         // 删除分享链接
         group.MapDelete("/{shareId}", DeleteShare)
             .WithName("DeleteShare")
             .WithSummary("删除分享链接")
+            .WithDescription("删除指定的分享链接")
+            .Produces<ApiResponse<object>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<object>>(StatusCodes.Status401Unauthorized)
+            .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound)
             .RequireAuthorization();
     }
 
