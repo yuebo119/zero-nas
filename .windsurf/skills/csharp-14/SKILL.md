@@ -181,9 +181,7 @@ TryParse<int> parse = (text, out result)
     => int.TryParse(text, out result);
 
 // scoped 修饰符也支持
-ReadOnlySpan<int> Transform(ReadOnlySpan<int> input)
-    => input;
-Func<ReadOnlySpan<int>, ReadOnlySpan<int>> fn = (scoped input) => Transform(input);
+Delegate d = (scoped ReadOnlySpan<int> input) => input.Length;
 ```
 
 ## 6. More Partial Members（更多 partial 成员）
@@ -225,24 +223,7 @@ public partial class ViewModel
 - 构造函数初始化器 `this()` / `base()` 仅写在实现声明中
 - 事件的实现声明必须包含 `add` 和 `remove` 访问器
 
-## 7. User-Defined Compound Assignment（自定义复合赋值）
-
-```csharp
-public readonly struct Vector2(float x, float y)
-{
-    public float X { get; } = x;
-    public float Y { get; } = y;
-
-    public static Vector2 operator +(Vector2 a, Vector2 b)
-        => new(a.X + b.X, a.Y + b.Y);
-
-    /// <summary>C# 14：自定义 += 运算符（可以有不同于 + 的优化实现）</summary>
-    public static Vector2 operator +=(Vector2 a, Vector2 b)
-        => new(a.X + b.X, a.Y + b.Y);
-}
-```
-
-## 8. Unbound Generic Types in `nameof`
+## 7. Unbound Generic Types in `nameof`
 
 ```csharp
 // C# 14 — 无需指定类型参数

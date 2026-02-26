@@ -75,9 +75,9 @@ function VirtualList({ items }: { items: Item[] }) {
 ### React 渲染优化
 
 ```tsx
-// ✅ useMemo — 昂贵计算
+// ✅ useMemo — 昂贵计算（toSorted 不修改原数组）
 const sortedItems = useMemo(
-  () => items.sort((a, b) => a.name.localeCompare(b.name)),
+  () => items.toSorted((a, b) => a.name.localeCompare(b.name)),
   [items]
 );
 
@@ -253,14 +253,14 @@ builder.Services.AddRateLimiter(options =>
 ### 异步优化
 
 ```csharp
-// ✅ 并行独立请求
+// ❌ 看似并行，实际是顺序执行（每个 await 依次等待）
 var (users, orders, stats) = (
     await userService.GetListAsync(),
     await orderService.GetRecentAsync(),
     await statsService.GetDashboardAsync()
 );
 
-// ✅ 更好 — 真正并行
+// ✅ 真正并行 — 先启动所有 Task，再统一 await
 var usersTask = userService.GetListAsync();
 var ordersTask = orderService.GetRecentAsync();
 var statsTask = statsService.GetDashboardAsync();

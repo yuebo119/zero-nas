@@ -227,7 +227,7 @@ public class Order : BaseEntity
 - **分页必须** 加 `ORDER BY`，避免结果集漂移
 - **批量操作** 用 `BulkCopy` 或 `InsertRange`，禁止循环逐条插入
 - **导航查询** 用 `.Includes()` 预加载，避免 N+1 问题
-- **事务** 用 `db.AsTenant().BeginTran()` 统一管理，异常自动回滚
+- **事务** 单库用 `db.UseTran(async () => { ... })`，多租户用 `db.AsTenant().BeginTran()`，异常自动回滚
 - **SQLite 开发限制** — 不支持 `ALTER COLUMN`，迁移时注意
 - **PostgreSQL 生产** — 善用 `JSONB` 列存储半结构化数据，配合 GIN 索引
 

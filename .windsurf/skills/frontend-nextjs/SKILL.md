@@ -39,8 +39,8 @@ web/
 ├── stores/                     # Zustand 状态管理
 ├── types/                      # TypeScript 类型定义
 ├── public/                     # 静态资源
-├── tailwind.config.ts          # Tailwind v4 配置
 └── next.config.ts              # Next.js 配置
+# 注意：Tailwind v4 不再使用 tailwind.config.ts，改用 app/globals.css 中的 @theme 配置
 ```
 
 ## 2. Server Components vs Client Components

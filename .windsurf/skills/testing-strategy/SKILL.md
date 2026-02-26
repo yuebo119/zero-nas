@@ -151,8 +151,9 @@ public class UserEndpointsTests : IClassFixture<WebApplicationFactory<Program>>
     [Fact]
     public async Task GET_未认证请求_返回401()
     {
-        var client = _factory.CreateClient(); // 不带 token
-        var response = await client.GetAsync("/api/users");
+        // 使用不带认证头的请求
+        _client.DefaultRequestHeaders.Authorization = null;
+        var response = await _client.GetAsync("/api/users");
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
@@ -384,7 +385,7 @@ export default defineConfig({
 | 层级 | 工具 | 目标 | 指标 |
 |------|------|------|------|
 | 后端单元 | xUnit + Coverlet | ≥80% | 行覆盖率 |
-| 前端单元 | Vitest + c8 | ≥70% | 分支覆盖率 |
+| 前端单元 | Vitest + v8 | ≥70% | 分支覆盖率 |
 | E2E | Playwright | 关键路径 100% | 场景覆盖 |
 
 ### 覆盖率命令

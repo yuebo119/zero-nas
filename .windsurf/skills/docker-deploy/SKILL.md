@@ -34,9 +34,9 @@ USER appuser
 
 COPY --from=build /app/publish .
 
-# 健康检查
+# 健康检查（aspnet 镜像不含 curl，用 wget 或直接由编排工具管理）
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
-  CMD curl -f http://localhost:8080/health || exit 1
+  CMD wget --no-verbose --tries=1 --spider http://localhost:8080/health || exit 1
 
 EXPOSE 8080
 ENV ASPNETCORE_URLS=http://+:8080

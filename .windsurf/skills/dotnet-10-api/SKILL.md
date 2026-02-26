@@ -47,7 +47,6 @@ builder.Host.UseSerilog((ctx, cfg) => cfg
     .Enrich.FromLogContext());
 
 // ── 服务注册 ──
-builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddOpenApi(options =>
 {
     options.OpenApiVersion = Microsoft.OpenApi.OpenApiSpecVersion.OpenApi3_1;
