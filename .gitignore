@@ -46,6 +46,7 @@ yarn-error.log*
 
 # --- env files ---
 .env*
+!.env.example
 
 # --- deploy ---
 .vercel
