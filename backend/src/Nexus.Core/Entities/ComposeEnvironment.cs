@@ -9,6 +9,7 @@ namespace Nexus.Core.Entities;
 /// Docker Compose 环境变量实体
 /// </summary>
 [SugarTable("ComposeEnvironments")]
+[SugarIndex("IX_ComposeEnvironments_ProjectId", nameof(ProjectId), OrderByType.Asc)]
 public class ComposeEnvironment
 {
     /// <summary>

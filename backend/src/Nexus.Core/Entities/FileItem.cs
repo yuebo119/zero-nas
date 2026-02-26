@@ -11,6 +11,7 @@ namespace Nexus.Core.Entities;
 [SugarIndex("IX_FileItems_Path_OwnerId", nameof(Path), OrderByType.Asc, nameof(OwnerId), OrderByType.Asc)]
 [SugarIndex("IX_FileItems_Name_ParentId_OwnerId", nameof(Name), OrderByType.Asc, nameof(ParentId), OrderByType.Asc, nameof(OwnerId), OrderByType.Asc)]
 [SugarIndex("IX_FileItems_OwnerId_IsDirectory_Size", nameof(OwnerId), OrderByType.Asc, nameof(IsDirectory), OrderByType.Asc, nameof(Size), OrderByType.Desc)]
+[SugarIndex("IX_FileItems_Hash", nameof(Hash), OrderByType.Asc)]
 public class FileItem
 {
     /// <summary>
@@ -50,6 +51,12 @@ public class FileItem
     /// </summary>
     [SugarColumn(IsNullable = true)]
     public string? Extension { get; set; }
+
+    /// <summary>
+    /// 文件内容哈希值（SHA-256），用于重复文件检测
+    /// </summary>
+    [SugarColumn(IsNullable = true, Length = 64)]
+    public string? Hash { get; set; }
 
     /// <summary>
     /// 是否为目录

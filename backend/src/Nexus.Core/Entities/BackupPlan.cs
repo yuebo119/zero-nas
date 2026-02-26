@@ -6,6 +6,8 @@ namespace Nexus.Core.Entities;
 /// 备份计划实体
 /// </summary>
 [SugarTable("BackupPlans")]
+[SugarIndex("IX_BackupPlans_CreatedBy", nameof(CreatedBy), OrderByType.Asc)]
+[SugarIndex("IX_BackupPlans_IsEnabled", nameof(IsEnabled), OrderByType.Asc)]
 public class BackupPlan
 {
     [SugarColumn(IsPrimaryKey = true, Length = 36)]
@@ -39,6 +41,7 @@ public class BackupPlan
 /// </summary>
 [SugarTable("BackupHistories")]
 [SugarIndex("IX_BackupHistories_PlanId_StartTime", nameof(PlanId), OrderByType.Asc, nameof(StartTime), OrderByType.Desc)]
+[SugarIndex("IX_BackupHistories_Status", nameof(Status), OrderByType.Asc)]
 public class BackupHistory
 {
     [SugarColumn(IsPrimaryKey = true, Length = 36)]
@@ -59,4 +62,24 @@ public class BackupHistory
     // 导航属性
     [SugarColumn(IsIgnore = true)]
     public BackupPlan? Plan { get; set; }
+}
+
+/// <summary>
+/// 备份类型常量
+/// </summary>
+public static class BackupTypes
+{
+    public const string Full = "Full";
+    public const string Incremental = "Incremental";
+}
+
+/// <summary>
+/// 备份状态常量
+/// </summary>
+public static class BackupStatuses
+{
+    public const string Pending = "Pending";
+    public const string Running = "Running";
+    public const string Completed = "Completed";
+    public const string Failed = "Failed";
 }

@@ -9,6 +9,7 @@ namespace Nexus.Core.Entities;
 [SugarIndex("UK_ShareLinks_Token", nameof(Token), OrderByType.Asc, true)]
 [SugarIndex("IX_ShareLinks_FileId", nameof(FileId), OrderByType.Asc)]
 [SugarIndex("IX_ShareLinks_CreatedAt", nameof(CreatedAt), OrderByType.Desc)]
+[SugarIndex("IX_ShareLinks_CreatedBy", nameof(CreatedBy), OrderByType.Asc)]
 public class ShareLink
 {
     /// <summary>
@@ -54,6 +55,11 @@ public class ShareLink
     /// 是否为批量分享（多文件打包为 ZIP）
     /// </summary>
     public bool IsBatch { get; set; }
+
+    /// <summary>
+    /// 创建者用户 ID
+    /// </summary>
+    public string CreatedBy { get; set; } = string.Empty;
 
     /// <summary>
     /// 创建时间

@@ -9,6 +9,7 @@ namespace Nexus.Core.Entities;
 /// Docker Compose 模板实体
 /// </summary>
 [SugarTable("ComposeTemplates")]
+[SugarIndex("IX_ComposeTemplates_Category", nameof(Category), OrderByType.Asc)]
 public class ComposeTemplate
 {
     /// <summary>

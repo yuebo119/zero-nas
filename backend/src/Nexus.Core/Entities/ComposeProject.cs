@@ -9,6 +9,8 @@ namespace Nexus.Core.Entities;
 /// Docker Compose 项目实体
 /// </summary>
 [SugarTable("ComposeProjects")]
+[SugarIndex("IX_ComposeProjects_Name", nameof(Name), OrderByType.Asc)]
+[SugarIndex("IX_ComposeProjects_Status", nameof(Status), OrderByType.Asc)]
 public class ComposeProject
 {
     /// <summary>
@@ -74,4 +76,15 @@ public class ComposeProject
     public ICollection<ComposeEnvironment> Environments { get; set; } = new List<ComposeEnvironment>();
 
     #endregion
+}
+
+/// <summary>
+/// Compose 项目状态常量
+/// </summary>
+public static class ComposeProjectStatuses
+{
+    public const string Running = "running";
+    public const string Stopped = "stopped";
+    public const string Partial = "partial";
+    public const string Error = "error";
 }

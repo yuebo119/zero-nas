@@ -64,6 +64,7 @@ public class SystemSetting
 /// 存储用户个人偏好配置
 /// </summary>
 [SugarTable("UserPreferences")]
+[SugarIndex("UK_UserPreferences_UserId", nameof(UserId), OrderByType.Asc, true)]
 public class UserPreference
 {
     /// <summary>

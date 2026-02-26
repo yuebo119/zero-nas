@@ -9,6 +9,7 @@ namespace Nexus.Core.Entities;
 /// Docker Compose 版本历史实体
 /// </summary>
 [SugarTable("ComposeVersions")]
+[SugarIndex("IX_ComposeVersions_ProjectId_VersionNumber", nameof(ProjectId), OrderByType.Asc, nameof(VersionNumber), OrderByType.Desc)]
 public class ComposeVersion
 {
     /// <summary>

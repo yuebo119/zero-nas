@@ -7,6 +7,7 @@ namespace Nexus.Core.Entities;
 /// 用于配置媒体文件扫描目录
 /// </summary>
 [SugarTable("MediaDirectories")]
+[SugarIndex("IX_MediaDirectories_OwnerId", nameof(OwnerId), OrderByType.Asc)]
 public class MediaDirectory
 {
     /// <summary>
