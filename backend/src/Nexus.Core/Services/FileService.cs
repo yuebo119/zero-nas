@@ -1571,12 +1571,15 @@ public class FileService : IFileService
         {
             var processedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             
+            // 批量预加载所有文件（消除 N+1）
+            var allFiles = await _fileRepository.GetByIdsAsync(fileIds);
+            var fileMap = allFiles.ToDictionary(f => f.Id);
+
             foreach (var fileId in fileIds)
             {
                 try
                 {
-                    var file = await _fileRepository.GetByIdAsync(fileId);
-                    if (file == null || file.OwnerId != currentUser.Id)
+                    if (!fileMap.TryGetValue(fileId, out var file) || file.OwnerId != currentUser.Id)
                     {
                         _logger.LogWarning("跳过无效或无权限的文件: {FileId}", fileId);
                         continue;
@@ -1695,6 +1698,10 @@ public class FileService : IFileService
             throw new ArgumentException("请选择要删除的文件");
         }
 
+        // 批量预加载所有文件（消除 N+1）
+        var allFiles = await _fileRepository.GetByIdsAsync(fileIds);
+        var fileMap = allFiles.ToDictionary(f => f.Id);
+
         var successCount = 0;
         var errors = new List<BatchOperationError>();
 
@@ -1702,8 +1709,7 @@ public class FileService : IFileService
         {
             try
             {
-                var file = await _fileRepository.GetByIdAsync(fileId);
-                if (file == null)
+                if (!fileMap.TryGetValue(fileId, out var file))
                 {
                     errors.Add(new BatchOperationError(fileId, null, "FILE_NOT_FOUND", "文件不存在"));
                     continue;
@@ -1731,8 +1737,8 @@ public class FileService : IFileService
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "删除文件失败: {FileId}", fileId);
-                var file = await _fileRepository.GetByIdAsync(fileId);
-                errors.Add(new BatchOperationError(fileId, file?.Name, "DELETE_FAILED", ex.Message));
+                fileMap.TryGetValue(fileId, out var failedFile);
+                errors.Add(new BatchOperationError(fileId, failedFile?.Name, "DELETE_FAILED", ex.Message));
             }
         }
 
@@ -1776,6 +1782,10 @@ public class FileService : IFileService
             targetPath = targetFolder.Path;
         }
 
+        // 批量预加载所有文件（消除 N+1）
+        var allFiles = await _fileRepository.GetByIdsAsync(fileIds);
+        var fileMap = allFiles.ToDictionary(f => f.Id);
+
         var successCount = 0;
         var errors = new List<BatchOperationError>();
 
@@ -1783,8 +1793,7 @@ public class FileService : IFileService
         {
             try
             {
-                var item = await _fileRepository.GetByIdAsync(fileId);
-                if (item == null)
+                if (!fileMap.TryGetValue(fileId, out var item))
                 {
                     errors.Add(new BatchOperationError(fileId, null, "FILE_NOT_FOUND", "文件不存在"));
                     continue;
@@ -1849,8 +1858,8 @@ public class FileService : IFileService
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "移动文件失败: {FileId}", fileId);
-                var file = await _fileRepository.GetByIdAsync(fileId);
-                errors.Add(new BatchOperationError(fileId, file?.Name, "MOVE_FAILED", ex.Message));
+                fileMap.TryGetValue(fileId, out var failedFile);
+                errors.Add(new BatchOperationError(fileId, failedFile?.Name, "MOVE_FAILED", ex.Message));
             }
         }
 
@@ -1878,15 +1887,15 @@ public class FileService : IFileService
         // 验证目标文件夹
         await ValidateParentFolderAsync(targetFolderId, currentUser.Id);
 
+        // 批量预加载所有文件（消除 N+1）
+        var allFiles = await _fileRepository.GetByIdsAsync(fileIds);
+        var fileMap = allFiles.ToDictionary(f => f.Id);
+
         // 计算总大小并检查配额
         long totalSize = 0;
-        foreach (var fileId in fileIds)
+        foreach (var file in allFiles.Where(f => f.OwnerId == currentUser.Id && !f.IsDeleted))
         {
-            var item = await _fileRepository.GetByIdAsync(fileId);
-            if (item != null && item.OwnerId == currentUser.Id && !item.IsDeleted)
-            {
-                totalSize += await CalculateItemSizeAsync(item);
-            }
+            totalSize += await CalculateItemSizeAsync(file);
         }
         await CheckStorageQuotaAsync(currentUser, totalSize);
 
@@ -1908,8 +1917,7 @@ public class FileService : IFileService
         {
             try
             {
-                var item = await _fileRepository.GetByIdAsync(fileId);
-                if (item == null)
+                if (!fileMap.TryGetValue(fileId, out var item))
                 {
                     errors.Add(new BatchOperationError(fileId, null, "FILE_NOT_FOUND", "文件不存在"));
                     continue;
@@ -1934,8 +1942,8 @@ public class FileService : IFileService
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "复制文件失败: {FileId}", fileId);
-                var file = await _fileRepository.GetByIdAsync(fileId);
-                errors.Add(new BatchOperationError(fileId, file?.Name, "COPY_FAILED", ex.Message));
+                fileMap.TryGetValue(fileId, out var failedFile);
+                errors.Add(new BatchOperationError(fileId, failedFile?.Name, "COPY_FAILED", ex.Message));
             }
         }
 
