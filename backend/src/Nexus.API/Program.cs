@@ -21,10 +21,14 @@ using Serilog;
 
 // ========================================
 // Serilog 早期初始化（用于捕获启动错误）
+// 测试环境通过 WebApplicationFactory 设置静默 Logger，此处跳过
 // ========================================
-Log.Logger = new LoggerConfiguration()
-    .WriteTo.Console()
-    .CreateBootstrapLogger();
+if (Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") != "Testing")
+{
+    Log.Logger = new LoggerConfiguration()
+        .WriteTo.Console()
+        .CreateBootstrapLogger();
+}
 
 try
 {
@@ -160,32 +164,35 @@ try
     });
 
     // 添加请求频率限制
+    var isTesting = builder.Environment.EnvironmentName == "Testing";
     builder.Services.AddRateLimiter(options =>
     {
-        // 认证端点限流：每 IP 每分钟最多 10 次
+        // 认证端点限流：每 IP 每分钟最多 10 次（测试环境无限制）
         options.AddFixedWindowLimiter("auth", limiterOptions =>
         {
-            limiterOptions.PermitLimit = 10;
+            limiterOptions.PermitLimit = isTesting ? int.MaxValue : 10;
             limiterOptions.Window = TimeSpan.FromMinutes(1);
             limiterOptions.QueueLimit = 0;
         });
-        // 匿名端点限流：每 IP 每分钟最多 30 次（用于 client-errors 等无认证端点）
+        // 匿名端点限流：每 IP 每分钟最多 30 次（测试环境无限制）
         options.AddFixedWindowLimiter("anonymous", limiterOptions =>
         {
-            limiterOptions.PermitLimit = 30;
+            limiterOptions.PermitLimit = isTesting ? int.MaxValue : 30;
             limiterOptions.Window = TimeSpan.FromMinutes(1);
             limiterOptions.QueueLimit = 0;
         });
-        // 全局默认限流：每 IP 每秒 50 次
+        // 全局默认限流：每 IP 每秒 50 次（测试环境无限制）
         options.GlobalLimiter = System.Threading.RateLimiting.PartitionedRateLimiter.Create<HttpContext, string>(
-            context => System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
-                context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
-                {
-                    PermitLimit = 50,
-                    Window = TimeSpan.FromSeconds(1),
-                    QueueLimit = 0
-                }));
+            context => isTesting
+                ? System.Threading.RateLimiting.RateLimitPartition.GetNoLimiter("test")
+                : System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 50,
+                        Window = TimeSpan.FromSeconds(1),
+                        QueueLimit = 0
+                    }));
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     });
 

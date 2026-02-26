@@ -100,7 +100,7 @@ public class RoleRepository : IRoleRepository
         }
 
         var role = await _db.Queryable<Role>()
-            .FirstAsync(r => r.Name == name);
+            .FirstAsync(r => r.Name.ToLower() == name.ToLower());
 
         if (role != null)
         {

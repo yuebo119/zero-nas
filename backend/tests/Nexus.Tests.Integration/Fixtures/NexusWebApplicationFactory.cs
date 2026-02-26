@@ -19,10 +19,9 @@ public class NexusWebApplicationFactory : WebApplicationFactory<Program>
         // 设置测试环境（Program.cs 会跳过 Serilog 配置）
         builder.UseEnvironment("Testing");
 
-        // 重置 Serilog 为简单控制台输出（避免 RegisteredLogger 错误）
+        // 使用静默 Logger（不写入任何 Sink），彻底避免 disposed object 崩溃
         Log.Logger = new LoggerConfiguration()
-            .MinimumLevel.Warning()
-            .WriteTo.Console()
+            .MinimumLevel.Fatal()
             .CreateLogger();
 
         builder.ConfigureServices(services =>
@@ -69,6 +68,8 @@ public class NexusWebApplicationFactory : WebApplicationFactory<Program>
         base.Dispose(disposing);
         if (disposing)
         {
+            // 安全关闭 Serilog（避免 disposed object 崩溃）
+            try { Log.CloseAndFlush(); } catch { /* 忽略 */ }
             // 清理临时测试数据库文件
             try { File.Delete(_testDbPath); } catch { /* 忽略清理失败 */ }
         }

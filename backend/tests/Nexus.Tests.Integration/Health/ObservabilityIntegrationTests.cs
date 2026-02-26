@@ -600,14 +600,14 @@ public class ObservabilityIntegrationTests : IntegrationTestBase
         startupResponse.StatusCode.Should().Be(HttpStatusCode.OK,
             "Step 1: /health/startup 匿名访问应返回 200");
 
-        // Step 2: 匿名访问 — 受保护端点应返回 401
+        // Step 2: 匿名访问 — /health 和 /health/ready 允许匿名，/metrics 需认证
         var healthResponse = await Client.GetAsync("/health");
-        healthResponse.StatusCode.Should().Be(HttpStatusCode.Unauthorized,
-            "Step 2: /health 匿名访问应返回 401");
+        healthResponse.StatusCode.Should().Be(HttpStatusCode.OK,
+            "Step 2: /health 允许匿名访问，应返回 200");
 
         var readyResponse = await Client.GetAsync("/health/ready");
-        readyResponse.StatusCode.Should().Be(HttpStatusCode.Unauthorized,
-            "Step 2: /health/ready 匿名访问应返回 401");
+        readyResponse.StatusCode.Should().Be(HttpStatusCode.OK,
+            "Step 2: /health/ready 允许匿名访问，应返回 200");
 
         var metricsResponse = await Client.GetAsync("/metrics");
         metricsResponse.StatusCode.Should().Be(HttpStatusCode.Unauthorized,
@@ -676,14 +676,14 @@ public class ObservabilityIntegrationTests : IntegrationTestBase
 
         try
         {
-            // Act & Assert — 所有受保护端点应返回 401
+            // Act & Assert — /health 和 /health/ready 允许匿名，/metrics 需认证
             var healthResponse = await Client.GetAsync("/health");
-            healthResponse.StatusCode.Should().Be(HttpStatusCode.Unauthorized,
-                "无效 JWT 访问 /health 应返回 401");
+            healthResponse.StatusCode.Should().Be(HttpStatusCode.OK,
+                "/health 允许匿名访问，无效 JWT 也应返回 200");
 
             var readyResponse = await Client.GetAsync("/health/ready");
-            readyResponse.StatusCode.Should().Be(HttpStatusCode.Unauthorized,
-                "无效 JWT 访问 /health/ready 应返回 401");
+            readyResponse.StatusCode.Should().Be(HttpStatusCode.OK,
+                "/health/ready 允许匿名访问，无效 JWT 也应返回 200");
 
             var metricsResponse = await Client.GetAsync("/metrics");
             metricsResponse.StatusCode.Should().Be(HttpStatusCode.Unauthorized,

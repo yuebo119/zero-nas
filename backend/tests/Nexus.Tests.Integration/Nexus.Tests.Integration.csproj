@@ -48,8 +48,17 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- 框架引用（访问 ASP.NET Core 完整 API） -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- 项目引用 -->
     <ProjectReference Include="..\..\src\Nexus.API\Nexus.API.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
