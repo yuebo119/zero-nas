@@ -726,7 +726,7 @@ public class AuditService : IAuditService
             var line = string.Join(",",
                 EscapeCsvField(log.Id),
                 log.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture),
-                EscapeCsvField(log.UserId),
+                EscapeCsvField(log.UserId ?? ""),
                 EscapeCsvField(username),
                 EscapeCsvField(log.Action),
                 EscapeCsvField(actionDisplayName),
@@ -861,7 +861,7 @@ public class AuditService : IAuditService
 
         return new AuditLogResponse(
             Id: auditLog.Id,
-            UserId: auditLog.UserId,
+            UserId: auditLog.UserId ?? "",
             Username: auditLog.User?.Username,
             Action: auditLog.Action,
             ActionDisplayName: GetActionDisplayName(auditLog.Action),

@@ -30,9 +30,9 @@ public class SecurityHeadersMiddleware
         // 限制浏览器功能访问
         context.Response.Headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
 
-        // CSP: 限制资源加载来源（API 服务相对宽松，前端单独部署时自行配置更严格的 CSP）
-        context.Response.Headers["Content-Security-Policy"] =
-            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'";
+        // CSP: API 服务仅设置 frame-ancestors 防止被嵌入
+        // 注意：connect-src 等指令不应由 API 响应设置，否则会阻止前端跨域请求
+        context.Response.Headers["Content-Security-Policy"] = "frame-ancestors 'none'";
 
         await _next(context);
     }
