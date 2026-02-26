@@ -175,8 +175,7 @@ public class Repository<T>(ISqlSugarClient db) : IRepository<T>
 
     public async Task<T?> GetByIdAsync(long id)
         => await _db.Queryable<T>()
-            .Where(x => !x.IsDeleted)
-            .InSingleAsync(id);
+            .InSingleAsync(id);  // 全局 QueryFilter 已自动过滤 IsDeleted
 
     public async Task<(List<T> Items, int Total)> GetPageAsync(
         int page, int size,
@@ -185,7 +184,7 @@ public class Repository<T>(ISqlSugarClient db) : IRepository<T>
         bool isAsc = false)
     {
         RefAsync<int> total = 0;
-        var query = _db.Queryable<T>().Where(x => !x.IsDeleted);
+        var query = _db.Queryable<T>();  // 全局 QueryFilter 已自动过滤 IsDeleted
 
         if (where is not null) query = query.Where(where);
         if (orderBy is not null)

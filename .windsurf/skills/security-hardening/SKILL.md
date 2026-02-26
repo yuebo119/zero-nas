@@ -149,26 +149,16 @@ if (order.UserId != currentUserId && !isAdmin)
 ## 4. CORS 配置（A05: 安全配置错误）
 
 ```csharp
-// 开发环境
-if (builder.Environment.IsDevelopment())
-{
-    builder.Services.AddCors(options =>
-        options.AddDefaultPolicy(policy =>
-            policy.WithOrigins("http://localhost:3000")
-                  .AllowAnyHeader()
-                  .AllowAnyMethod()
-                  .AllowCredentials()));
-}
-// 生产环境 — 严格限制
-else
-{
-    builder.Services.AddCors(options =>
-        options.AddDefaultPolicy(policy =>
-            policy.WithOrigins("https://yourdomain.com")
-                  .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")
-                  .WithHeaders("Authorization", "Content-Type")
-                  .AllowCredentials()));
-}
+// ✅ 推荐：从配置文件读取（与 dotnet-10-api 模板一致）
+builder.Services.AddCors(options =>
+    options.AddDefaultPolicy(policy =>
+        policy.WithOrigins(builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? [])
+              .AllowAnyHeader()
+              .AllowAnyMethod()
+              .AllowCredentials()));
+
+// appsettings.Development.json: { "Cors": { "Origins": ["http://localhost:3000"] } }
+// appsettings.Production.json:  { "Cors": { "Origins": ["https://yourdomain.com"] } }
 
 // ❌ 生产环境绝对禁止
 policy.AllowAnyOrigin(); // 允许任意来源

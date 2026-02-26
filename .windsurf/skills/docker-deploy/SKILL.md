@@ -188,7 +188,7 @@ jobs:
           dotnet-version: "10.0.x"
       - run: dotnet restore server/*.Api/*.csproj
       - run: dotnet build server/*.Api/*.csproj --no-restore
-      - run: dotnet test server/*.Tests/*.csproj --no-build --collect:"XPlat Code Coverage"
+      - run: dotnet test server/*.Tests/*.csproj --collect:"XPlat Code Coverage"
 
   # 前端测试
   frontend-test:

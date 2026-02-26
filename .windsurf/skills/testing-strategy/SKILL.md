@@ -175,7 +175,7 @@ public class UserEndpointsTests : IClassFixture<WebApplicationFactory<Program>>
 ### 组件测试
 
 ```typescript
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi } from "vitest";
 import { UserForm } from "./user-form";
