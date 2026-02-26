@@ -7,6 +7,20 @@ version: 2.1.0
 
 > 行为规则见 `.windsurfrules`，编码规范见 `dev-implement.md`，API 契约见 `arch-spike.md`，提交格式见 `go.md`。
 
+## 0. 语言规则（最高优先级）
+
+**所有交互必须使用中文**，无任何例外：
+
+- **对话与回复** — 所有回答、解释、提问均使用中文
+- **思考过程** — thinking/reasoning 内部推理过程使用中文
+- **代码注释** — 行内注释、文档注释、JSDoc/XML Doc 说明部分使用中文
+- **文档** — README、设计文档、审查报告、回顾报告均使用中文
+- **Git 提交信息** — commit message 的描述部分使用中文（前缀如 feat/fix 保留英文）
+- **日志与错误信息** — 面向用户的提示、Toast、错误消息使用中文
+- **变量/函数/类名** — 保持英文（编程惯例），但其注释必须中文
+
+仅以下场景使用英文：代码标识符、第三方 API 参数名、正则表达式、技术术语无通用中文译名时。
+
 ## 1. 默认技术栈（以项目实际为准，所有依赖用最新稳定版）
 
 - **前端**：Next.js App Router + TypeScript + Tailwind CSS v4 + shadcn/ui + Zustand + TanStack Query + Lucide React + clsx + Vitest + Playwright + ESLint
