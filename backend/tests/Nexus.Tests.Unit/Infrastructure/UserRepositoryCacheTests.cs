@@ -1,6 +1,8 @@
 // Nexus.Tests.Unit/Infrastructure/UserRepositoryCacheTests.cs
 // UserRepository 缓存层单元测试
 
+#pragma warning disable CS8620 // NSubstitute 与可空引用类型的兼容性警告
+
 using Microsoft.Extensions.Caching.Memory;
 using Nexus.Core.Entities;
 using Nexus.Infrastructure.Data;
@@ -79,7 +81,7 @@ public class UserRepositoryCacheTests
 
         var queryable = Substitute.For<ISugarQueryable<User>>();
         queryable.FirstAsync(Arg.Any<System.Linq.Expressions.Expression<Func<User, bool>>>())
-            .Returns(Task.FromResult<User?>(null));
+            .Returns((User?)null);
         _db.Queryable<User>().Returns(queryable);
 
         // Act
@@ -100,7 +102,7 @@ public class UserRepositoryCacheTests
 
         var queryable = Substitute.For<ISugarQueryable<User>>();
         queryable.FirstAsync(Arg.Any<System.Linq.Expressions.Expression<Func<User, bool>>>())
-            .Returns(Task.FromResult<User?>(user));
+            .Returns(user);
         _db.Queryable<User>().Returns(queryable);
 
         // Act
