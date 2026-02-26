@@ -564,3 +564,62 @@ public record SyncStartResponse(
 );
 
 #endregion
+
+#region 文件操作请求 DTOs
+
+/// <summary>
+/// 创建文件夹请求
+/// </summary>
+public record CreateFolderRequest(
+    /// <summary>
+    /// 文件夹名称
+    /// </summary>
+    string Name,
+    
+    /// <summary>
+    /// 父文件夹 ID（为空表示根目录）
+    /// </summary>
+    string? ParentId = null
+);
+
+/// <summary>
+/// 重命名请求
+/// </summary>
+public record RenameRequest(
+    /// <summary>
+    /// 新名称
+    /// </summary>
+    string NewName
+);
+
+/// <summary>
+/// 移动文件请求
+/// </summary>
+public record MoveFilesRequest(
+    /// <summary>
+    /// 要移动的文件/文件夹 ID 数组
+    /// </summary>
+    string[] ItemIds,
+    
+    /// <summary>
+    /// 目标文件夹 ID（为空表示根目录）
+    /// </summary>
+    string? TargetFolderId = null
+);
+
+/// <summary>
+/// 复制文件请求
+/// </summary>
+public record CopyFilesRequest(
+    /// <summary>
+    /// 要复制的文件/文件夹 ID 数组
+    /// </summary>
+    string[] ItemIds,
+    
+    /// <summary>
+    /// 目标文件夹 ID（为空表示根目录）
+    /// </summary>
+    string? TargetFolderId = null
+);
+
+#endregion

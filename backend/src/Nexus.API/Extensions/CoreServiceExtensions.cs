@@ -1,8 +1,10 @@
+using FluentValidation;
 using Nexus.API.Hubs;
 using Nexus.API.Services;
 using Nexus.Core.Interfaces;
 using CurrentUserService = Nexus.API.Services.CurrentUserService;
 using Nexus.Core.Services;
+using Nexus.Core.Validators;
 using Nexus.Infrastructure.AI;
 using Nexus.Infrastructure.Data;
 using Nexus.Infrastructure.Storage;
@@ -90,6 +92,9 @@ public static class CoreServiceExtensions
 
         // 安全服务
         services.AddScoped<ISecurityService, SecurityService>();
+
+        // FluentValidation 验证器（从 Nexus.Core.Validators 程序集自动注册）
+        services.AddValidatorsFromAssemblyContaining<LoginRequestValidator>();
 
         return services;
     }
