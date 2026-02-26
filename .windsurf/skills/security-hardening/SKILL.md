@@ -108,7 +108,10 @@ builder.Services.AddRateLimiter(options =>
     {
         cfg.PermitLimit = 5;              // 5 次
         cfg.Window = TimeSpan.FromMinutes(15); // 15 分钟窗口
+        cfg.QueueLimit = 0;              // 超限直接拒绝，不排队（登录场景应立即反馈）
+        cfg.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
     });
+    options.RejectionStatusCode = 429;
 });
 
 app.MapPost("/api/auth/login", Login).RequireRateLimiting("login");

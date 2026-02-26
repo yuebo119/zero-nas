@@ -343,13 +343,24 @@ public class TestWebAppFactory : WebApplicationFactory<Program>, IAsyncLifetime
         {
             // 移除生产 DB 注册，替换为测试 DB
             services.AddSingleton<ISqlSugarClient>(_ =>
-                new SqlSugarScope(new ConnectionConfig
+            {
+                var db = new SqlSugarScope(new ConnectionConfig
                 {
                     DbType = DbType.Sqlite,
                     ConnectionString = $"DataSource={_dbFile}",
                     IsAutoCloseConnection = true,
                     InitKeyType = InitKeyType.Attribute
-                }));
+                });
+
+                // 初始化表结构（与 database-design Skill 的 CodeFirst 策略一致）
+                db.CodeFirst.SetStringDefaultLength(200)
+                    .InitTables(typeof(BaseEntity).Assembly
+                        .GetTypes()
+                        .Where(t => t.IsSubclassOf(typeof(BaseEntity)) && !t.IsAbstract)
+                        .ToArray());
+
+                return db;
+            });
         });
     }
 

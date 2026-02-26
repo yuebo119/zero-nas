@@ -74,7 +74,8 @@ interface PaginatedResponse<T, M = Record<string, never>> {
 ### API 响应类型
 
 ```typescript
-// 统一 API 响应包装
+// 模式一：判别联合包装（适用于需要显式处理错误的场景，如 Server Actions）
+// 模式二：直接返回 T + 抛异常（适用于 ApiClient + TanStack Query，见 frontend-nextjs Skill）
 type ApiResult<T> =
   | { success: true; data: T }
   | { success: false; error: ApiError };

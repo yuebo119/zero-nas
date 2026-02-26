@@ -189,7 +189,7 @@ group.MapDelete("/{id}", DeleteUser).RequireAuthorization("Admin");
 ```
 POST   /api/users/batch          批量创建
 PATCH  /api/users/batch          批量更新
-DELETE /api/users/batch           批量删除（body 传 ID 列表）
+POST   /api/users/batch-delete   批量删除（用 POST 而非 DELETE，因为部分代理会丢弃 DELETE body）
 ```
 
 ```json

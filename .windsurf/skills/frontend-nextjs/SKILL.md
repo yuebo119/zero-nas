@@ -324,13 +324,14 @@ class ApiError extends Error {
 class ApiClient {
   private async request<T>(path: string, options?: RequestInit): Promise<T> {
     const token = useAuthStore.getState().token;
+    const headers: Record<string, string> = {
+      ...(token && { Authorization: `Bearer ${token}` }),
+    };
+    // 仅在有请求体时设置 Content-Type（GET/DELETE 不应带此头）
+    if (options?.body) headers["Content-Type"] = "application/json";
     const res = await fetch(`${BASE_URL}${path}`, {
       ...options,
-      headers: {
-        "Content-Type": "application/json",
-        ...(token && { Authorization: `Bearer ${token}` }),
-        ...options?.headers,
-      },
+      headers: { ...headers, ...options?.headers },
     });
 
     if (!res.ok) {
@@ -354,8 +355,8 @@ class ApiClient {
   patch<T>(path: string, body: unknown) {
     return this.request<T>(path, { method: "PATCH", body: JSON.stringify(body) });
   }
-  delete<T>(path: string) {
-    return this.request<T>(path, { method: "DELETE" });
+  delete(path: string) {
+    return this.request<void>(path, { method: "DELETE" });
   }
 }
 
