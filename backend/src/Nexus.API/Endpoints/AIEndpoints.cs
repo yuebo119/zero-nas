@@ -26,97 +26,116 @@ public static class AIEndpoints
         // 获取识别的人物列表
         group.MapGet("/persons", GetPersonsAsync)
             .WithName("GetPersons")
-            .WithSummary("获取识别的人物列表");
+            .WithSummary("获取识别的人物列表")
+            .WithDescription("获取 AI 人脸识别聚类后的人物列表，支持分页");
 
         // 获取人物详情
         group.MapGet("/persons/{id}", GetPersonByIdAsync)
             .WithName("GetPersonById")
-            .WithSummary("获取人物详情");
+            .WithSummary("获取人物详情")
+            .WithDescription("获取指定人物的详细信息，包括照片数量和封面");
 
         // 命名人物
         group.MapPut("/persons/{id}/name", NamePersonAsync)
             .WithName("NamePerson")
-            .WithSummary("为人物命名");
+            .WithSummary("为人物命名")
+            .WithDescription("为 AI 识别的人物设置或更新名称");
 
         // 获取人物的所有照片
         group.MapGet("/persons/{id}/photos", GetPersonPhotosAsync)
             .WithName("GetPersonPhotos")
-            .WithSummary("获取人物的所有照片");
+            .WithSummary("获取人物的所有照片")
+            .WithDescription("获取指定人物出现的所有照片列表，支持分页");
 
         // 合并人物
         group.MapPost("/persons/merge", MergePersonsAsync)
             .WithName("MergePersons")
-            .WithSummary("合并多个人物");
+            .WithSummary("合并多个人物")
+            .WithDescription("将多个被误分为不同人的聚类合并为同一人物");
 
         // 语义搜索照片
         group.MapPost("/photos/search", SemanticSearchAsync)
             .WithName("SemanticSearch")
-            .WithSummary("语义搜索照片");
+            .WithSummary("语义搜索照片")
+            .WithDescription("使用自然语言描述搜索照片，基于 CLIP 语义向量匹配");
 
         // 获取 AI 处理状态
         group.MapGet("/status", GetAIStatusAsync)
             .WithName("GetAIStatus")
-            .WithSummary("获取 AI 处理状态");
+            .WithSummary("获取 AI 处理状态")
+            .WithDescription("获取照片 AI 处理的总体进度和统计信息");
 
         // 触发照片处理
         group.MapPost("/process/{fileId}", ProcessPhotoAsync)
             .WithName("ProcessPhoto")
-            .WithSummary("触发单张照片的 AI 处理");
+            .WithSummary("触发单张照片的 AI 处理")
+            .WithDescription("手动触发指定照片的人脸检测、标签提取和向量嵌入");
 
         // 批量处理未处理的照片
         group.MapPost("/process/batch", ProcessBatchAsync)
             .WithName("ProcessBatch")
-            .WithSummary("批量处理未处理的照片");
+            .WithSummary("批量处理未处理的照片")
+            .WithDescription("批量触发所有未处理照片的 AI 分析任务");
 
         // 重新聚类人脸
         group.MapPost("/recluster", ReclusterFacesAsync)
             .WithName("ReclusterFaces")
-            .WithSummary("重新聚类所有人脸");
+            .WithSummary("重新聚类所有人脸")
+            .WithDescription("对所有检测到的人脸重新执行聚类算法，更新人物分组");
 
         // 获取照片的 AI 信息
         group.MapGet("/photos/{fileId}/info", GetPhotoAIInfoAsync)
             .WithName("GetPhotoAIInfo")
-            .WithSummary("获取照片的 AI 分析信息");
+            .WithSummary("获取照片的 AI 分析信息")
+            .WithDescription("获取照片的人脸检测、标签和嵌入向量等 AI 分析结果");
 
         // 获取模型状态
         group.MapGet("/models/status", GetModelStatusAsync)
             .WithName("GetModelStatus")
-            .WithSummary("获取 AI 模型加载状态");
+            .WithSummary("获取 AI 模型加载状态")
+            .WithDescription("获取所有 ONNX 模型的加载状态和内存占用");
 
         // 下载所有模型
         group.MapPost("/models/download", DownloadModelsAsync)
             .WithName("DownloadModels")
-            .WithSummary("下载所有 AI 模型文件");
+            .WithSummary("下载所有 AI 模型文件")
+            .WithDescription("触发下载所有必需的 ONNX 模型文件到本地");
 
         // 下载单个模型
         group.MapPost("/models/download/{modelKey}", DownloadSingleModelAsync)
             .WithName("DownloadSingleModel")
-            .WithSummary("下载单个 AI 模型文件");
+            .WithSummary("下载单个 AI 模型文件")
+            .WithDescription("按模型 Key 下载指定的单个 ONNX 模型文件");
 
         // 获取所有模型下载进度
         group.MapGet("/models/download/progress", GetAllDownloadProgressAsync)
             .WithName("GetAllDownloadProgress")
-            .WithSummary("获取所有模型下载进度");
+            .WithSummary("获取所有模型下载进度")
+            .WithDescription("获取所有模型文件的下载进度和状态");
 
         // 获取单个模型下载进度
         group.MapGet("/models/download/progress/{modelKey}", GetSingleDownloadProgressAsync)
             .WithName("GetSingleDownloadProgress")
-            .WithSummary("获取单个模型下载进度");
+            .WithSummary("获取单个模型下载进度")
+            .WithDescription("获取指定模型文件的下载进度和状态");
 
         // 重置下载状态
         group.MapPost("/models/download/reset", ResetDownloadProgressAsync)
             .WithName("ResetDownloadProgress")
-            .WithSummary("重置模型下载状态");
+            .WithSummary("重置模型下载状态")
+            .WithDescription("清除所有模型的下载进度缓存，允许重新下载");
 
         // 重新加载 AI 模型
         group.MapPost("/models/reload", ReloadModelsAsync)
             .WithName("ReloadModels")
-            .WithSummary("重新加载 AI 模型");
+            .WithSummary("重新加载 AI 模型")
+            .WithDescription("重新初始化所有 ONNX 推理会话，释放并重新加载模型");
 
         // 重置照片 AI 处理状态
         group.MapPost("/photos/reset", ResetPhotosAIStatusAsync)
             .WithName("ResetPhotosAIStatus")
-            .WithSummary("重置照片的 AI 处理状态，使其可以重新被 AI 处理");
+            .WithSummary("重置照片 AI 处理状态")
+            .WithDescription("重置所有照片的 AI 处理标记，使其可以重新被 AI 处理");
     }
 
     /// <summary>

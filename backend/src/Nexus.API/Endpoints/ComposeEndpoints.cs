@@ -38,23 +38,28 @@ public static class ComposeEndpoints
 
         group.MapGet("/projects", GetProjects)
             .WithName("GetComposeProjects")
-            .WithSummary("获取所有 Compose 项目列表");
+            .WithSummary("获取所有 Compose 项目列表")
+            .WithDescription("获取所有已创建的 Docker Compose 项目及其部署状态");
 
         group.MapPost("/projects", CreateProject)
             .WithName("CreateComposeProject")
-            .WithSummary("创建 Compose 项目");
+            .WithSummary("创建 Compose 项目")
+            .WithDescription("创建新的 Docker Compose 项目，包括 YAML 配置和环境变量");
 
         group.MapGet("/projects/{id}", GetProject)
             .WithName("GetComposeProject")
-            .WithSummary("获取项目详情（含服务状态）");
+            .WithSummary("获取项目详情")
+            .WithDescription("获取指定 Compose 项目的详细信息，包括服务状态");
 
         group.MapPut("/projects/{id}", UpdateProject)
             .WithName("UpdateComposeProject")
-            .WithSummary("更新项目（Compose 文件内容）");
+            .WithSummary("更新项目")
+            .WithDescription("更新 Compose 项目的 YAML 配置文件内容");
 
         group.MapDelete("/projects/{id}", DeleteProject)
             .WithName("DeleteComposeProject")
-            .WithSummary("删除项目");
+            .WithSummary("删除项目")
+            .WithDescription("删除指定的 Compose 项目及其配置文件");
 
         // ============================================
         // 生命周期管理端点
@@ -62,15 +67,18 @@ public static class ComposeEndpoints
 
         group.MapPost("/projects/{id}/deploy", DeployProject)
             .WithName("DeployComposeProject")
-            .WithSummary("部署项目（docker compose up -d）");
+            .WithSummary("部署项目")
+            .WithDescription("执行 docker compose up -d 部署项目的所有服务");
 
         group.MapPost("/projects/{id}/stop", StopProject)
             .WithName("StopComposeProject")
-            .WithSummary("停止项目（docker compose down）");
+            .WithSummary("停止项目")
+            .WithDescription("执行 docker compose down 停止并移除项目容器");
 
         group.MapPost("/projects/{id}/restart", RestartProject)
             .WithName("RestartComposeProject")
-            .WithSummary("重启项目");
+            .WithSummary("重启项目")
+            .WithDescription("重新启动项目的所有服务容器");
 
         // ============================================
         // 服务管理端点
@@ -78,15 +86,18 @@ public static class ComposeEndpoints
 
         group.MapGet("/projects/{id}/services", GetServices)
             .WithName("GetComposeServices")
-            .WithSummary("获取项目服务列表及状态");
+            .WithSummary("获取项目服务列表")
+            .WithDescription("获取项目中所有服务的运行状态和容器信息");
 
         group.MapGet("/projects/{id}/services/{name}/logs", GetServiceLogs)
             .WithName("GetComposeServiceLogs")
-            .WithSummary("获取服务日志");
+            .WithSummary("获取服务日志")
+            .WithDescription("获取指定服务容器的标准输出和错误日志");
 
         group.MapPost("/projects/{id}/services/{name}/scale", ScaleService)
             .WithName("ScaleComposeService")
-            .WithSummary("扩缩容服务");
+            .WithSummary("扩缩容服务")
+            .WithDescription("调整指定服务的容器副本数量");
 
         // ============================================
         // 验证端点
@@ -94,7 +105,8 @@ public static class ComposeEndpoints
 
         group.MapPost("/projects/{id}/validate", ValidateComposeFile)
             .WithName("ValidateComposeFile")
-            .WithSummary("验证 Compose 文件");
+            .WithSummary("验证 Compose 文件")
+            .WithDescription("验证项目的 docker-compose.yml 语法和配置正确性");
 
         // ============================================
         // 环境变量管理端点
@@ -102,19 +114,23 @@ public static class ComposeEndpoints
 
         group.MapGet("/projects/{id}/env", GetEnvironment)
             .WithName("GetComposeEnvironment")
-            .WithSummary("获取环境变量");
+            .WithSummary("获取环境变量")
+            .WithDescription("获取项目的环境变量配置列表");
 
         group.MapPut("/projects/{id}/env", UpdateEnvironment)
             .WithName("UpdateComposeEnvironment")
-            .WithSummary("更新环境变量");
+            .WithSummary("更新环境变量")
+            .WithDescription("更新项目的环境变量配置");
 
         group.MapPost("/projects/{id}/env/import", ImportEnvironment)
             .WithName("ImportComposeEnvironment")
-            .WithSummary("导入 .env 文件");
+            .WithSummary("导入 .env 文件")
+            .WithDescription("从上传的 .env 文件导入环境变量");
 
         group.MapGet("/projects/{id}/env/export", ExportEnvironment)
             .WithName("ExportComposeEnvironment")
-            .WithSummary("导出 .env 文件");
+            .WithSummary("导出 .env 文件")
+            .WithDescription("将项目环境变量导出为 .env 文件下载");
 
         // ============================================
         // 版本历史端点
@@ -122,11 +138,13 @@ public static class ComposeEndpoints
 
         group.MapGet("/projects/{id}/versions", GetVersions)
             .WithName("GetComposeVersions")
-            .WithSummary("获取版本历史");
+            .WithSummary("获取版本历史")
+            .WithDescription("获取项目配置文件的版本变更历史");
 
         group.MapPost("/projects/{id}/versions/{versionId}/rollback", RollbackVersion)
             .WithName("RollbackComposeVersion")
-            .WithSummary("回滚到指定版本");
+            .WithSummary("回滚到指定版本")
+            .WithDescription("将项目配置回滚到指定的历史版本");
 
         // ============================================
         // 模板端点
@@ -134,11 +152,13 @@ public static class ComposeEndpoints
 
         group.MapGet("/templates", GetTemplates)
             .WithName("GetComposeTemplates")
-            .WithSummary("获取模板列表");
+            .WithSummary("获取模板列表")
+            .WithDescription("获取可用的 Compose 项目模板库");
 
         group.MapPost("/templates/{id}/deploy", DeployFromTemplate)
             .WithName("DeployFromComposeTemplate")
-            .WithSummary("从模板部署");
+            .WithSummary("从模板部署")
+            .WithDescription("基于选定的模板创建并部署新的 Compose 项目");
     }
 
     // ============================================

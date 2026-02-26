@@ -35,17 +35,22 @@ public static class SchedulerEndpoints
         group.MapGet("/jobs", GetRecurringJobs)
             .WithName("GetRecurringJobs")
             .WithSummary("获取所有定时任务")
+            .WithDescription("获取系统中所有 Hangfire 定时任务的状态、调度时间和执行历史")
             .Produces<ApiResponse<List<RecurringJobResponse>>>();
 
         group.MapPost("/jobs/{jobId}/trigger", TriggerJob)
             .WithName("TriggerRecurringJob")
             .WithSummary("立即触发定时任务")
-            .Produces<ApiResponse<string>>();
+            .WithDescription("手动触发指定的定时任务立即执行一次")
+            .Produces<ApiResponse<string>>()
+            .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
 
         group.MapPost("/jobs/{jobId}/remove", RemoveJob)
             .WithName("RemoveRecurringJob")
             .WithSummary("移除定时任务")
-            .Produces<ApiResponse<string>>();
+            .WithDescription("从 Hangfire 调度器中永久移除指定的定时任务")
+            .Produces<ApiResponse<string>>()
+            .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
 
         return app;
     }

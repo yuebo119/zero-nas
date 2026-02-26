@@ -21,114 +21,140 @@ public static class BackupEndpoints
         // 备份计划管理
         group.MapGet("/plans", GetPlans)
             .WithName("GetBackupPlans")
-            .WithSummary("获取备份计划列表");
+            .WithSummary("获取备份计划列表")
+            .WithDescription("获取当前用户的所有备份计划配置");
         
         // 备份任务进度相关端点（需求: 3.1, 8.1, 8.3）
         group.MapGet("/tasks/{taskId}/progress", GetTaskProgress)
             .WithName("GetBackupTaskProgress")
-            .WithSummary("获取备份任务进度");
+            .WithSummary("获取备份任务进度")
+            .WithDescription("获取指定备份任务的实时执行进度和状态");
         
         group.MapPost("/tasks/{taskId}/cancel", CancelTask)
             .WithName("CancelBackupTask")
-            .WithSummary("取消备份任务");
+            .WithSummary("取消备份任务")
+            .WithDescription("取消正在运行的备份任务");
         
         group.MapGet("/tasks/running", GetRunningTasks)
             .WithName("GetRunningBackupTasks")
-            .WithSummary("获取正在运行的备份任务");
+            .WithSummary("获取正在运行的备份任务")
+            .WithDescription("获取所有当前正在执行的备份任务列表");
         
         // 执行日志相关端点（需求: 4.1, 4.5）
         group.MapGet("/tasks/{taskId}/logs", GetTaskLogs)
             .WithName("GetBackupTaskLogs")
-            .WithSummary("获取备份任务执行日志");
+            .WithSummary("获取备份任务执行日志")
+            .WithDescription("获取指定备份任务的详细执行日志记录");
         
         group.MapGet("/tasks/{taskId}/logs/export", ExportTaskLogs)
             .WithName("ExportBackupTaskLogs")
-            .WithSummary("导出备份任务执行日志");
+            .WithSummary("导出备份任务执行日志")
+            .WithDescription("将备份任务日志导出为文本文件下载");
         
         group.MapGet("/tasks/{taskId}/logs/stats", GetTaskLogStats)
             .WithName("GetBackupTaskLogStats")
-            .WithSummary("获取备份任务日志统计");
+            .WithSummary("获取备份任务日志统计")
+            .WithDescription("获取备份任务日志的统计概览（成功/失败/跳过数量）");
 
         group.MapGet("/plans/{id}", GetPlanById)
             .WithName("GetBackupPlanById")
-            .WithSummary("获取备份计划详情");
+            .WithSummary("获取备份计划详情")
+            .WithDescription("获取指定备份计划的完整配置信息");
 
         group.MapPost("/plans", CreatePlan)
             .WithName("CreateBackupPlan")
-            .WithSummary("创建备份计划");
+            .WithSummary("创建备份计划")
+            .WithDescription("创建新的备份计划，配置源目录、目标、调度策略等");
 
         group.MapPut("/plans/{id}", UpdatePlan)
             .WithName("UpdateBackupPlan")
-            .WithSummary("更新备份计划");
+            .WithSummary("更新备份计划")
+            .WithDescription("更新指定备份计划的配置参数");
 
         group.MapDelete("/plans/{id}", DeletePlan)
             .WithName("DeleteBackupPlan")
-            .WithSummary("删除备份计划");
+            .WithSummary("删除备份计划")
+            .WithDescription("删除指定的备份计划及其关联的历史记录");
 
         group.MapPost("/plans/{id}/toggle", TogglePlan)
             .WithName("ToggleBackupPlan")
-            .WithSummary("启用/禁用备份计划");
+            .WithSummary("启用/禁用备份计划")
+            .WithDescription("切换备份计划的启用/禁用状态");
 
         group.MapPost("/plans/{id}/run", RunBackup)
             .WithName("RunBackup")
-            .WithSummary("立即执行备份");
+            .WithSummary("立即执行备份")
+            .WithDescription("手动触发指定备份计划立即执行一次");
 
         // 备份历史
         group.MapGet("/history", GetHistory)
             .WithName("GetBackupHistory")
-            .WithSummary("获取备份历史");
+            .WithSummary("获取备份历史")
+            .WithDescription("获取备份执行历史记录，支持分页和筛选");
 
         group.MapGet("/history/{id}", GetHistoryById)
             .WithName("GetBackupHistoryById")
-            .WithSummary("获取备份历史详情");
+            .WithSummary("获取备份历史详情")
+            .WithDescription("获取指定备份历史记录的完整信息");
 
         group.MapDelete("/history/{id}", DeleteHistory)
             .WithName("DeleteBackupHistory")
-            .WithSummary("删除备份历史");
+            .WithSummary("删除备份历史")
+            .WithDescription("删除指定的备份历史记录");
 
         // 备份版本（需求: 5.1, 5.3, 5.4, 5.5）
         group.MapGet("/plans/{planId}/versions", GetVersions)
             .WithName("GetBackupVersions")
-            .WithSummary("获取备份版本列表");
+            .WithSummary("获取备份版本列表")
+            .WithDescription("获取指定备份计划的所有版本快照");
 
         group.MapGet("/versions/{versionId}/files", GetVersionFiles)
             .WithName("GetBackupVersionFiles")
-            .WithSummary("获取版本文件树");
+            .WithSummary("获取版本文件树")
+            .WithDescription("获取指定备份版本包含的文件目录树结构");
 
         group.MapDelete("/versions/{versionId}", DeleteVersion)
             .WithName("DeleteBackupVersion")
-            .WithSummary("删除备份版本");
+            .WithSummary("删除备份版本")
+            .WithDescription("删除指定的备份版本及其存储的文件");
 
         group.MapGet("/versions/compare", CompareVersions)
             .WithName("CompareBackupVersions")
-            .WithSummary("比较两个版本的差异");
+            .WithSummary("比较两个版本的差异")
+            .WithDescription("对比两个备份版本的文件差异（新增/修改/删除）");
 
         // 恢复
         group.MapPost("/restore", Restore)
             .WithName("RestoreBackup")
-            .WithSummary("恢复备份");
+            .WithSummary("恢复备份")
+            .WithDescription("从指定的备份版本恢复文件到目标目录");
 
         group.MapGet("/restore/{taskId}/progress", GetRestoreProgress)
             .WithName("GetRestoreProgress")
-            .WithSummary("获取恢复进度");
+            .WithSummary("获取恢复进度")
+            .WithDescription("获取指定恢复任务的实时进度和状态");
 
         group.MapPost("/restore/{taskId}/cancel", CancelRestore)
             .WithName("CancelRestore")
-            .WithSummary("取消恢复");
+            .WithSummary("取消恢复")
+            .WithDescription("取消正在运行的文件恢复任务");
 
         // 统计
         group.MapGet("/stats", GetStats)
             .WithName("GetBackupStats")
-            .WithSummary("获取备份统计");
+            .WithSummary("获取备份统计")
+            .WithDescription("获取备份系统的总体统计信息");
 
         // 健康检查（需求: 7.1, 7.6）
         group.MapGet("/health", GetHealthStatus)
             .WithName("GetBackupHealthStatus")
-            .WithSummary("获取备份系统健康状态");
+            .WithSummary("获取备份系统健康状态")
+            .WithDescription("获取备份目标存储、任务状态等健康检查结果");
 
         group.MapPost("/health/check", RunHealthCheck)
             .WithName("RunBackupHealthCheck")
-            .WithSummary("执行备份系统健康检查");
+            .WithSummary("执行备份系统健康检查")
+            .WithDescription("手动触发备份系统的全面健康检查");
     }
 
     private static async Task<IResult> GetPlans(
