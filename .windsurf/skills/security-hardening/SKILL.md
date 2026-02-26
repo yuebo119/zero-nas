@@ -131,7 +131,10 @@ builder.Services.AddAuthorizationBuilder()
 // 资源级授权 — 确保用户只能访问自己的数据
 app.MapGet("/api/users/{id}/orders", async (long id, ClaimsPrincipal user, IOrderService svc) =>
 {
-    var userId = long.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+    // 安全解析 — claim 缺失时返回 401 而非抛异常
+    if (!long.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+        return TypedResults.Unauthorized();
+
     if (id != userId && !user.IsInRole("admin"))
         return TypedResults.Forbid();
 

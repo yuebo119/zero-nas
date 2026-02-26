@@ -102,19 +102,11 @@ public class UserServiceTests
 ### 集成测试
 
 ```csharp
-/// <summary>API 集成测试</summary>
-public class UserEndpointsTests : IClassFixture<WebApplicationFactory<Program>>
+/// <summary>API 集成测试（TestWebAppFactory 定义见 dotnet-10-api Skill，含自动清理）</summary>
+public class UserEndpointsTests(TestWebAppFactory factory)
+    : IClassFixture<TestWebAppFactory>
 {
-    private readonly HttpClient _client;
-
-    public UserEndpointsTests(WebApplicationFactory<Program> factory)
-    {
-        _client = factory.WithWebApplicationBuilder(builder =>
-        {
-            builder.Services.AddSingleton<ISqlSugarClient>(_ =>
-                CreateTestDb());
-        }).CreateClient();
-    }
+    private readonly HttpClient _client = factory.CreateClient();
 
     [Fact]
     public async Task POST_创建用户_返回201和Location()
@@ -164,26 +156,6 @@ public class UserEndpointsTests : IClassFixture<WebApplicationFactory<Program>>
             var req = new { Username = $"user{i}", Email = $"user{i}@test.com", Password = "Pass1234!" };
             await _client.PostAsJsonAsync("/api/users", req);
         }
-    }
-
-    private static ISqlSugarClient CreateTestDb()
-    {
-        var db = new SqlSugarScope(new ConnectionConfig
-        {
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource=test_{Guid.NewGuid():N}.db",
-            IsAutoCloseConnection = true,
-            InitKeyType = InitKeyType.Attribute
-        });
-
-        // 初始化表结构（与 database-design Skill 的 CodeFirst 策略一致）
-        db.CodeFirst.SetStringDefaultLength(200)
-            .InitTables(typeof(BaseEntity).Assembly
-                .GetTypes()
-                .Where(t => t.IsSubclassOf(typeof(BaseEntity)) && !t.IsAbstract)
-                .ToArray());
-
-        return db;
     }
 }
 ```

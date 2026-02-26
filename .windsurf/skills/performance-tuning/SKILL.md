@@ -209,12 +209,23 @@ public class CachedUserService(IUserService inner, IMemoryCache cache) : IUserSe
 {
     public async Task<User?> GetByIdAsync(long id)
     {
-        return await cache.GetOrCreateAsync($"user:{id}", async entry =>
+        var cacheKey = $"user:{id}";
+        if (cache.TryGetValue(cacheKey, out User? cached))
+            return cached;
+
+        var user = await inner.GetByIdAsync(id);
+
+        // ⚠️ 仅缓存非 null 结果，避免缓存穿透（不存在的 ID 反复查库）
+        if (user is not null)
         {
-            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10);
-            entry.SlidingExpiration = TimeSpan.FromMinutes(2);
-            return await inner.GetByIdAsync(id);
-        });
+            cache.Set(cacheKey, user, new MemoryCacheEntryOptions
+            {
+                AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10),
+                SlidingExpiration = TimeSpan.FromMinutes(2),
+            });
+        }
+
+        return user;
     }
 }
 ```

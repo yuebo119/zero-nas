@@ -271,7 +271,8 @@ toast.promise(saveData(), {
 ## 4. 健康检查
 
 ```csharp
-// 应用健康检查端点（根据环境注册不同的数据库检查）
+// 应用健康检查端点
+// ⚠️ 生产环境应限制为仅内部可访问（反向代理拒绝外部 /health 请求，或加 RequireHost）
 var healthChecks = builder.Services.AddHealthChecks()
     .AddCheck("self", () => HealthCheckResult.Healthy());
 
