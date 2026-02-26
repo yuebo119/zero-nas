@@ -173,13 +173,13 @@ public class ShareService : IShareService
         // 批量分享
         if (shareLink.IsBatch)
         {
-            var fileIds = shareLink.FileId.Split(',', StringSplitOptions.RemoveEmptyEntries);
+            var fileIds = shareLink.FileIds;
             long totalSize = 0;
             var fileList = new List<ShareFileItemDto>();
 
             foreach (var fileId in fileIds)
             {
-                var file = await _fileRepository.GetByIdAsync(fileId.Trim());
+                var file = await _fileRepository.GetByIdAsync(fileId);
                 if (file != null && !file.IsDeleted)
                 {
                     // 如果是文件夹，递归计算大小
@@ -431,12 +431,12 @@ public class ShareService : IShareService
     /// </summary>
     private async Task<FileDownloadResult> DownloadBatchAsZipAsync(ShareLink shareLink)
     {
-        var fileIds = shareLink.FileId.Split(',', StringSplitOptions.RemoveEmptyEntries);
+        var fileIds = shareLink.FileIds;
         var items = new List<FileItem>();
 
         foreach (var fileId in fileIds)
         {
-            var file = await _fileRepository.GetByIdAsync(fileId.Trim());
+            var file = await _fileRepository.GetByIdAsync(fileId);
             if (file != null && !file.IsDeleted)
             {
                 items.Add(file);
@@ -564,7 +564,7 @@ public class ShareService : IShareService
             if (s.IsBatch)
             {
                 // 批量分享
-                var fileIds = s.FileId.Split(',', StringSplitOptions.RemoveEmptyEntries);
+                var fileIds = s.FileIds;
                 fileName = $"{fileIds.Length} 个项目";
                 fileType = "batch";
                 
@@ -572,7 +572,7 @@ public class ShareService : IShareService
                 long totalSize = 0;
                 foreach (var fileId in fileIds)
                 {
-                    var file = await _fileRepository.GetByIdAsync(fileId.Trim());
+                    var file = await _fileRepository.GetByIdAsync(fileId);
                     if (file != null && !file.IsDeleted)
                     {
                         totalSize += file.IsDirectory 
@@ -632,13 +632,13 @@ public class ShareService : IShareService
         }
 
         // 验证权限：检查第一个文件的所有者
-        var firstFileId = shareLink.FileId.Split(',', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+        var firstFileId = shareLink.FileIds.FirstOrDefault();
         if (string.IsNullOrEmpty(firstFileId))
         {
             throw new FileNotFoundException("分享的文件不存在");
         }
         
-        var file = await _fileRepository.GetByIdAsync(firstFileId.Trim());
+        var file = await _fileRepository.GetByIdAsync(firstFileId);
         if (file == null || file.OwnerId != currentUser.Id)
         {
             throw new UnauthorizedAccessException("无权删除此分享链接");
@@ -665,13 +665,13 @@ public class ShareService : IShareService
         }
 
         // 验证权限：检查第一个文件的所有者
-        var firstFileId = shareLink.FileId.Split(',', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+        var firstFileId = shareLink.FileIds.FirstOrDefault();
         if (string.IsNullOrEmpty(firstFileId))
         {
             throw new FileNotFoundException("分享的文件不存在");
         }
         
-        var file = await _fileRepository.GetByIdAsync(firstFileId.Trim());
+        var file = await _fileRepository.GetByIdAsync(firstFileId);
         if (file == null || file.OwnerId != currentUser.Id)
         {
             throw new UnauthorizedAccessException("无权修改此分享链接");
