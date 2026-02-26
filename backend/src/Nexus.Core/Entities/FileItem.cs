@@ -12,6 +12,8 @@ namespace Nexus.Core.Entities;
 [SugarIndex("IX_FileItems_Name_ParentId_OwnerId", nameof(Name), OrderByType.Asc, nameof(ParentId), OrderByType.Asc, nameof(OwnerId), OrderByType.Asc)]
 [SugarIndex("IX_FileItems_OwnerId_IsDirectory_Size", nameof(OwnerId), OrderByType.Asc, nameof(IsDirectory), OrderByType.Asc, nameof(Size), OrderByType.Desc)]
 [SugarIndex("IX_FileItems_Hash", nameof(Hash), OrderByType.Asc)]
+[SugarIndex("IX_FileItems_PhysicalPath", nameof(PhysicalPath), OrderByType.Asc)]
+[SugarIndex("IX_FileItems_OwnerId_IsDeleted_DeletedAt", nameof(OwnerId), OrderByType.Asc, nameof(IsDeleted), OrderByType.Asc, nameof(DeletedAt), OrderByType.Desc)]
 public class FileItem
 {
     /// <summary>

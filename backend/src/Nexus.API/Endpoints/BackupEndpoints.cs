@@ -143,13 +143,15 @@ public static class BackupEndpoints
         group.MapGet("/stats", GetStats)
             .WithName("GetBackupStats")
             .WithSummary("获取备份统计")
-            .WithDescription("获取备份系统的总体统计信息");
+            .WithDescription("获取备份系统的总体统计信息")
+            .CacheOutput(policy => policy.Expire(TimeSpan.FromSeconds(30)));
 
         // 健康检查（需求: 7.1, 7.6）
         group.MapGet("/health", GetHealthStatus)
             .WithName("GetBackupHealthStatus")
             .WithSummary("获取备份系统健康状态")
-            .WithDescription("获取备份目标存储、任务状态等健康检查结果");
+            .WithDescription("获取备份目标存储、任务状态等健康检查结果")
+            .CacheOutput(policy => policy.Expire(TimeSpan.FromSeconds(30)));
 
         group.MapPost("/health/check", RunHealthCheck)
             .WithName("RunBackupHealthCheck")

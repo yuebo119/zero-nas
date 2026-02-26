@@ -63,7 +63,8 @@ public static class AIEndpoints
         group.MapGet("/status", GetAIStatusAsync)
             .WithName("GetAIStatus")
             .WithSummary("获取 AI 处理状态")
-            .WithDescription("获取照片 AI 处理的总体进度和统计信息");
+            .WithDescription("获取照片 AI 处理的总体进度和统计信息")
+            .CacheOutput(policy => policy.Expire(TimeSpan.FromSeconds(10)));
 
         // 触发照片处理
         group.MapPost("/process/{fileId}", ProcessPhotoAsync)
@@ -93,7 +94,8 @@ public static class AIEndpoints
         group.MapGet("/models/status", GetModelStatusAsync)
             .WithName("GetModelStatus")
             .WithSummary("获取 AI 模型加载状态")
-            .WithDescription("获取所有 ONNX 模型的加载状态和内存占用");
+            .WithDescription("获取所有 ONNX 模型的加载状态和内存占用")
+            .CacheOutput(policy => policy.Expire(TimeSpan.FromSeconds(30)));
 
         // 下载所有模型
         group.MapPost("/models/download", DownloadModelsAsync)

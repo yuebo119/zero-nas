@@ -7,6 +7,8 @@ namespace Nexus.Core.Entities;
 /// </summary>
 [SugarTable("MediaMetadata")]
 [SugarIndex("UK_MediaMetadata_FileId", nameof(FileId), OrderByType.Asc, true)]
+[SugarIndex("IX_MediaMetadata_Type_IsProcessed", nameof(Type), OrderByType.Asc, nameof(IsProcessed), OrderByType.Asc)]
+[SugarIndex("IX_MediaMetadata_Type_TakenAt", nameof(Type), OrderByType.Asc, nameof(TakenAt), OrderByType.Desc)]
 public class MediaMetadata
 {
     /// <summary>

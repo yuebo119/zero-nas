@@ -11,6 +11,7 @@ namespace Nexus.Core.Entities;
 /// </summary>
 [SugarTable("DownloadTasks")]
 [SugarIndex("IX_DownloadTasks_OwnerId", nameof(OwnerId), OrderByType.Asc)]
+[SugarIndex("IX_DownloadTasks_OwnerId_Status_CreatedAt", nameof(OwnerId), OrderByType.Asc, nameof(Status), OrderByType.Asc, nameof(CreatedAt), OrderByType.Desc)]
 public class DownloadTask
 {
     [SugarColumn(IsPrimaryKey = true, Length = 36)]

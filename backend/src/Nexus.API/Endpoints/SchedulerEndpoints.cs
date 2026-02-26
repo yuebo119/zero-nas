@@ -36,7 +36,8 @@ public static class SchedulerEndpoints
             .WithName("GetRecurringJobs")
             .WithSummary("获取所有定时任务")
             .WithDescription("获取系统中所有 Hangfire 定时任务的状态、调度时间和执行历史")
-            .Produces<ApiResponse<List<RecurringJobResponse>>>();
+            .Produces<ApiResponse<List<RecurringJobResponse>>>()
+            .CacheOutput(policy => policy.Expire(TimeSpan.FromSeconds(5)));
 
         group.MapPost("/jobs/{jobId}/trigger", TriggerJob)
             .WithName("TriggerRecurringJob")

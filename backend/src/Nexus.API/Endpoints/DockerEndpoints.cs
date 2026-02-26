@@ -23,13 +23,15 @@ public static class DockerEndpoints
         group.MapGet("/status", GetDockerStatus)
             .WithName("GetDockerStatus")
             .WithSummary("检查 Docker 服务状态")
-            .WithDescription("检查 Docker 守护进程是否可用并返回连接状态");
+            .WithDescription("检查 Docker 守护进程是否可用并返回连接状态")
+            .CacheOutput(policy => policy.Expire(TimeSpan.FromSeconds(5)));
 
         // 获取 Docker 统计概览
         group.MapGet("/stats", GetDockerStats)
             .WithName("GetDockerStats")
             .WithSummary("获取 Docker 统计概览")
-            .WithDescription("获取容器、镜像、网络、卷的数量统计和资源使用概览");
+            .WithDescription("获取容器、镜像、网络、卷的数量统计和资源使用概览")
+            .CacheOutput(policy => policy.Expire(TimeSpan.FromSeconds(10)));
 
         // 容器管理
         group.MapGet("/containers", GetContainers)
@@ -160,7 +162,8 @@ public static class DockerEndpoints
         group.MapGet("/service/info", GetDockerServiceInfo)
             .WithName("GetDockerServiceInfo")
             .WithSummary("获取 Docker 服务详细信息")
-            .WithDescription("获取 Docker 守护进程的版本、平台、运行时等详细信息");
+            .WithDescription("获取 Docker 守护进程的版本、平台、运行时等详细信息")
+            .CacheOutput(policy => policy.Expire(TimeSpan.FromSeconds(30)));
 
         group.MapPost("/service/start", StartDockerService)
             .WithName("StartDockerService")
