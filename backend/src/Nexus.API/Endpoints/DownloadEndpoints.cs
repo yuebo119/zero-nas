@@ -22,47 +22,72 @@ public static class DownloadEndpoints
         // 获取下载统计
         group.MapGet("/stats", GetStats)
             .WithName("GetDownloadStats")
-            .WithSummary("获取下载统计概览");
+            .WithSummary("获取下载统计概览")
+            .WithDescription("获取当前用户的下载任务统计信息")
+            .Produces<ApiResponse<DownloadStatsDto>>(StatusCodes.Status200OK);
 
         // 获取下载任务列表
         group.MapGet("", GetTasks)
             .WithName("GetDownloadTasks")
-            .WithSummary("获取下载任务列表");
+            .WithSummary("获取下载任务列表")
+            .WithDescription("获取当前用户的下载任务列表，可按状态筛选")
+            .Produces<ApiResponse<IReadOnlyList<DownloadTaskDto>>>(StatusCodes.Status200OK);
 
         // 获取下载任务详情
         group.MapGet("/{id}", GetTask)
             .WithName("GetDownloadTask")
-            .WithSummary("获取下载任务详情");
+            .WithSummary("获取下载任务详情")
+            .WithDescription("根据任务 ID 获取下载任务详细信息")
+            .Produces<ApiResponse<DownloadTaskDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
 
         // 创建下载任务
         group.MapPost("", CreateTask)
             .WithName("CreateDownloadTask")
-            .WithSummary("创建下载任务");
+            .WithSummary("创建下载任务")
+            .WithDescription("创建新的下载任务")
+            .Produces<ApiResponse<DownloadTaskDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest);
 
         // 暂停下载任务
         group.MapPut("/{id}/pause", PauseTask)
             .WithName("PauseDownloadTask")
-            .WithSummary("暂停下载任务");
+            .WithSummary("暂停下载任务")
+            .WithDescription("暂停正在进行的下载任务")
+            .Produces<ApiResponse<object>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
 
         // 恢复下载任务
         group.MapPut("/{id}/resume", ResumeTask)
             .WithName("ResumeDownloadTask")
-            .WithSummary("恢复下载任务");
+            .WithSummary("恢复下载任务")
+            .WithDescription("恢复已暂停的下载任务")
+            .Produces<ApiResponse<object>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
 
         // 取消下载任务
         group.MapPut("/{id}/cancel", CancelTask)
             .WithName("CancelDownloadTask")
-            .WithSummary("取消下载任务");
+            .WithSummary("取消下载任务")
+            .WithDescription("取消正在进行或等待中的下载任务")
+            .Produces<ApiResponse<object>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
 
         // 重试下载任务
         group.MapPut("/{id}/retry", RetryTask)
             .WithName("RetryDownloadTask")
-            .WithSummary("重试失败的下载任务");
+            .WithSummary("重试失败的下载任务")
+            .WithDescription("重试状态为失败的下载任务")
+            .Produces<ApiResponse<object>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
 
         // 删除下载任务
         group.MapDelete("/{id}", DeleteTask)
             .WithName("DeleteDownloadTask")
-            .WithSummary("删除下载任务");
+            .WithSummary("删除下载任务")
+            .WithDescription("删除指定的下载任务记录")
+            .Produces<ApiResponse<object>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
     }
 
     private static string GetUserId(ClaimsPrincipal user)

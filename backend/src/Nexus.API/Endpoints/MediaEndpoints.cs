@@ -21,32 +21,47 @@ public static class MediaEndpoints
         // 获取照片列表
         group.MapGet("/photos", GetPhotos)
             .WithName("GetPhotos")
-            .WithDescription("获取照片列表（支持分页、日期筛选、人物筛选）");
+            .WithSummary("获取照片列表")
+            .WithDescription("获取照片列表（支持分页、日期筛选、人物筛选）")
+            .Produces<ApiResponse<PagedResult<PhotoDto>>>(StatusCodes.Status200OK);
 
         // 获取视频列表
         group.MapGet("/videos", GetVideos)
             .WithName("GetVideos")
-            .WithDescription("获取视频列表（支持分页）");
+            .WithSummary("获取视频列表")
+            .WithDescription("获取视频列表（支持分页）")
+            .Produces<ApiResponse<PagedResult<VideoDto>>>(StatusCodes.Status200OK);
 
         // 获取相册列表
         group.MapGet("/albums", GetAlbums)
             .WithName("GetAlbums")
-            .WithDescription("获取相册列表");
+            .WithSummary("获取相册列表")
+            .WithDescription("获取相册列表")
+            .Produces<ApiResponse<IEnumerable<AlbumDto>>>(StatusCodes.Status200OK);
 
         // 创建相册
         group.MapPost("/albums", CreateAlbum)
             .WithName("CreateAlbum")
-            .WithDescription("创建新相册");
+            .WithSummary("创建相册")
+            .WithDescription("创建新相册")
+            .Produces<ApiResponse<AlbumDto>>(StatusCodes.Status201Created)
+            .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest);
 
         // 获取视频流
         group.MapGet("/stream/{fileId}", GetVideoStream)
             .WithName("GetVideoStream")
-            .WithDescription("获取视频流（支持 Range 请求）");
+            .WithSummary("获取视频流")
+            .WithDescription("获取视频流（支持 Range 请求）")
+            .Produces(StatusCodes.Status200OK, contentType: "video/mp4")
+            .Produces(StatusCodes.Status206PartialContent, contentType: "video/mp4")
+            .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
 
         // 语义搜索照片
         group.MapPost("/photos/search", SemanticSearch)
             .WithName("SemanticSearchPhotos")
-            .WithDescription("使用自然语言语义搜索照片");
+            .WithSummary("语义搜索照片")
+            .WithDescription("使用自然语言语义搜索照片")
+            .Produces<ApiResponse<PagedResult<PhotoDto>>>(StatusCodes.Status200OK);
 
         #region 媒体目录管理端点
 
