@@ -18,6 +18,8 @@ obj/
 *.dll
 *.pdb
 *.db
+*.db-shm
+*.db-wal
 *.user
 .*proj.*.user
 _publish/
