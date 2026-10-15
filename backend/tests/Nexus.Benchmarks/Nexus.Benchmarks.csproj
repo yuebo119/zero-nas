@@ -9,8 +9,10 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- 微基准：仅 BenchmarkDotNet 一个新依赖；HTTP 负载器用自研 HttpClient 实现 -->
-    <PackageReference Include="BenchmarkDotNet" Version="0.15.2" />
+    <!-- 微基准：仅 BenchmarkDotNet 一个外部依赖；HTTP 负载器用自研 HttpClient 实现。
+         0.15.x 不识别 .NET 11 运行时（GetRuntimeVersion NotImplemented），
+         0.16.0-preview.2 起支持，GA 后切换到稳定版 -->
+    <PackageReference Include="BenchmarkDotNet" Version="0.16.0-preview.2" />
   </ItemGroup>
 
   <ItemGroup>
