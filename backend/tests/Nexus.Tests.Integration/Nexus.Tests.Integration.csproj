@@ -18,7 +18,7 @@
     </PackageReference>
     
     <!-- ASP.NET Core 集成测试 -->
-    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.0-rc.1.26425.128" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.0-rc.2.26504.105" />
     
     <!-- 断言库 -->
     <PackageReference Include="FluentAssertions" Version="8.8.0" />
@@ -39,7 +39,7 @@
     <PackageReference Include="Hangfire.InMemory" Version="1.0.0" />
     
     <!-- OpenTelemetry InMemory 导出器（用于追踪 Span 验证） -->
-    <PackageReference Include="OpenTelemetry.Exporter.InMemory" Version="1.15.0" />
+    <PackageReference Include="OpenTelemetry.Exporter.InMemory" Version="1.19.0" />
     
     <!-- Serilog（用于测试环境配置） -->
     <PackageReference Include="Serilog" Version="4.3.0" />

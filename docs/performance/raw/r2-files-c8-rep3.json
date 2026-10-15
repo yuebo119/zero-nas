@@ -1,23 +1,23 @@
 {
-  "timestamp": "2026-10-15 09:59:53",
+  "timestamp": "2026-10-15 12:02:26",
   "scenario": "files",
   "baseUrl": "http://localhost:5000",
   "durationSec": 30,
   "concurrency": 8,
-  "totalRequests": 216914,
+  "totalRequests": 203114,
   "totalErrors": 0,
-  "rps": 7230.5,
+  "rps": 6770.5,
   "latencyMs": {
-    "mean": 1.11,
-    "p50": 1.06,
-    "p90": 1.31,
-    "p95": 1.51,
-    "p99": 1.85,
-    "max": 16.73
+    "mean": 1.18,
+    "p50": 1.12,
+    "p90": 1.43,
+    "p95": 1.64,
+    "p99": 2.09,
+    "max": 13.01
   },
   "statusCounts": {
-    "200": 216914
+    "200": 203114
   },
-  "serverCpuPercent": 24.3,
-  "serverWorkingSetMb": 214.3
+  "serverCpuPercent": 25.7,
+  "serverWorkingSetMb": 231.5
 }

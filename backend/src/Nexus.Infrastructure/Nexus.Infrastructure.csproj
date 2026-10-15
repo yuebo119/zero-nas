@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <!-- SqlSugarCore ORM + SQLite -->
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.14" />
     <PackageReference Include="SqlSugarCore" Version="5.1.4.211" />
     
     <!-- PalORM（迁移过渡期；Sqlite 提供器 + 源生成器。
@@ -53,7 +54,7 @@
     
     
     <!-- OpenTelemetry 核心（BaseProcessor<Activity> 用于慢请求标记处理器） -->
-    <PackageReference Include="OpenTelemetry" Version="1.15.0" />
+    <PackageReference Include="OpenTelemetry" Version="1.19.1" />
   </ItemGroup>
 
 </Project>

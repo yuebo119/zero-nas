@@ -1,23 +1,23 @@
 {
-  "timestamp": "2026-10-15 10:04:49",
+  "timestamp": "2026-10-15 12:07:21",
   "scenario": "mixed",
   "baseUrl": "http://localhost:5000",
   "durationSec": 30,
   "concurrency": 8,
-  "totalRequests": 46534,
+  "totalRequests": 43393,
   "totalErrors": 0,
-  "rps": 1551.1,
+  "rps": 1446.4,
   "latencyMs": {
-    "mean": 5.14,
-    "p50": 1.03,
-    "p90": 4.67,
-    "p95": 6.26,
-    "p99": 157.84,
-    "max": 1108.87
+    "mean": 5.5,
+    "p50": 1.21,
+    "p90": 5,
+    "p95": 6.74,
+    "p99": 157.57,
+    "max": 1430.12
   },
   "statusCounts": {
-    "200": 46534
+    "200": 43393
   },
-  "serverCpuPercent": 9,
-  "serverWorkingSetMb": 229.2
+  "serverCpuPercent": 9.7,
+  "serverWorkingSetMb": 255
 }
