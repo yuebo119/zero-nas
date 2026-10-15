@@ -1,6 +1,7 @@
 // Nexus.Core/Entities/ComposeVersion.cs
 // Docker Compose 版本历史实体
 
+using PalORM;
 using SqlSugar;
 
 namespace Nexus.Core.Entities;
@@ -9,13 +10,15 @@ namespace Nexus.Core.Entities;
 /// Docker Compose 版本历史实体
 /// </summary>
 [SugarTable("ComposeVersions")]
+[Table("ComposeVersions")]
 [SugarIndex("IX_ComposeVersions_ProjectId_VersionNumber", nameof(ProjectId), OrderByType.Asc, nameof(VersionNumber), OrderByType.Desc)]
-public class ComposeVersion
+public partial class ComposeVersion
 {
     /// <summary>
     /// 版本记录唯一标识（GUID）
     /// </summary>
     [SugarColumn(IsPrimaryKey = true, Length = 36)]
+    [Key(AutoIncrement = false)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
@@ -56,6 +59,7 @@ public class ComposeVersion
     /// 关联的 Compose 项目
     /// </summary>
     [SugarColumn(IsIgnore = true)]
+    [NotMapped]
     public ComposeProject Project { get; set; } = null!;
 
     #endregion

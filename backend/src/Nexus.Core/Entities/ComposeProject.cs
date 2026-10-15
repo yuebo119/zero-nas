@@ -1,6 +1,7 @@
 // Nexus.Core/Entities/ComposeProject.cs
 // Docker Compose 项目实体
 
+using PalORM;
 using SqlSugar;
 
 namespace Nexus.Core.Entities;
@@ -9,14 +10,16 @@ namespace Nexus.Core.Entities;
 /// Docker Compose 项目实体
 /// </summary>
 [SugarTable("ComposeProjects")]
+[Table("ComposeProjects")]
 [SugarIndex("IX_ComposeProjects_Name", nameof(Name), OrderByType.Asc)]
 [SugarIndex("IX_ComposeProjects_Status", nameof(Status), OrderByType.Asc)]
-public class ComposeProject
+public partial class ComposeProject
 {
     /// <summary>
     /// 项目唯一标识（GUID）
     /// </summary>
     [SugarColumn(IsPrimaryKey = true, Length = 36)]
+    [Key(AutoIncrement = false)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
@@ -67,12 +70,14 @@ public class ComposeProject
     /// 版本历史记录集合
     /// </summary>
     [SugarColumn(IsIgnore = true)]
+    [NotMapped]
     public ICollection<ComposeVersion> Versions { get; set; } = new List<ComposeVersion>();
 
     /// <summary>
     /// 环境变量集合
     /// </summary>
     [SugarColumn(IsIgnore = true)]
+    [NotMapped]
     public ICollection<ComposeEnvironment> Environments { get; set; } = new List<ComposeEnvironment>();
 
     #endregion

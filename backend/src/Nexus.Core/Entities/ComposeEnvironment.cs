@@ -1,6 +1,7 @@
 // Nexus.Core/Entities/ComposeEnvironment.cs
 // Docker Compose 环境变量实体
 
+using PalORM;
 using SqlSugar;
 
 namespace Nexus.Core.Entities;
@@ -9,13 +10,15 @@ namespace Nexus.Core.Entities;
 /// Docker Compose 环境变量实体
 /// </summary>
 [SugarTable("ComposeEnvironments")]
+[Table("ComposeEnvironments")]
 [SugarIndex("IX_ComposeEnvironments_ProjectId", nameof(ProjectId), OrderByType.Asc)]
-public class ComposeEnvironment
+public partial class ComposeEnvironment
 {
     /// <summary>
     /// 环境变量记录唯一标识（GUID）
     /// </summary>
     [SugarColumn(IsPrimaryKey = true, Length = 36)]
+    [Key(AutoIncrement = false)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
@@ -54,6 +57,7 @@ public class ComposeEnvironment
     /// 关联的 Compose 项目
     /// </summary>
     [SugarColumn(IsIgnore = true)]
+    [NotMapped]
     public ComposeProject Project { get; set; } = null!;
 
     #endregion
