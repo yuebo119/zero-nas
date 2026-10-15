@@ -1,3 +1,4 @@
+using PalORM;
 using SqlSugar;
 
 namespace Nexus.Core.Entities;
@@ -5,14 +6,17 @@ namespace Nexus.Core.Entities;
 /// <summary>
 /// 角色实体
 /// 定义系统中的角色及其默认权限和配额设置
+/// PalORM 迁移过渡期：Sugar 特性与 PalORM 特性并存
 /// </summary>
 [SugarTable("Roles")]
-public class Role
+[Table("Roles")]
+public partial class Role
 {
     /// <summary>
     /// 角色唯一标识
     /// </summary>
     [SugarColumn(IsPrimaryKey = true, Length = 36)]
+    [Key(AutoIncrement = false)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
@@ -34,6 +38,7 @@ public class Role
     /// <summary>
     /// 角色的功能权限（位标志）
     /// </summary>
+    [Converter(typeof(FeaturePermissionConverter))]
     public FeaturePermission Permissions { get; set; }
 
     /// <summary>

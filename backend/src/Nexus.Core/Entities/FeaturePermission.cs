@@ -196,3 +196,16 @@ public enum FeaturePermission : long
 
     #endregion
 }
+
+/// <summary>
+/// FeaturePermission 的 PalORM 值转换器。
+/// AdminAll = ~None 是 -1（未命名组合值），PalORM 生成的枚举解析走 Enum.Parse
+/// 会拒绝未命名值；库中存量行（SqlSugar 写入）存的就是 -1，必须按整型强转。
+/// 接口签名 IValueConverter{TModel, TProvider}：ToProvider 收模型值返库值。
+/// </summary>
+public class FeaturePermissionConverter : PalORM.IValueConverter<FeaturePermission, long>
+{
+    public long ToProvider(FeaturePermission value) => (long)value;
+
+    public FeaturePermission FromProvider(long value) => (FeaturePermission)value;
+}

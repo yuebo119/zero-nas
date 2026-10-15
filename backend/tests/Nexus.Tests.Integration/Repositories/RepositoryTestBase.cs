@@ -3,13 +3,18 @@ using Microsoft.Extensions.Logging;
 using Moq;
 using Nexus.Core.Entities;
 using Nexus.Infrastructure.Data;
+using PalORM;
+using PalORM.Sqlite;
 using SqlSugar;
+// SqlSugar 与 PalORM 都有 SqliteProvider 类型，迁移过渡期用别名区分
+using PalSqliteProvider = PalORM.Sqlite.SqliteProvider;
 
 namespace Nexus.Tests.Integration.Repositories;
 
 /// <summary>
 /// Repository 集成测试基类
 /// 提供 SqlSugar + SQLite 内存数据库和通用测试辅助方法
+/// PalORM 迁移过渡期：同时提供指向同一测试库的 DataSessionPool
 /// </summary>
 public abstract class RepositoryTestBase : IDisposable
 {
@@ -17,6 +22,12 @@ public abstract class RepositoryTestBase : IDisposable
     /// SqlSugar 客户端（替代原 EF Core 的 AppDbContext）
     /// </summary>
     protected readonly ISqlSugarClient DbContext;
+
+    /// <summary>
+    /// PalORM 会话池（迁移过渡期，指向同一测试库）
+    /// </summary>
+    protected readonly DataSessionPool<PalSqliteProvider> PalormPool;
+
     protected readonly IMemoryCache Cache;
     
     // 存储单位常量
@@ -36,6 +47,10 @@ public abstract class RepositoryTestBase : IDisposable
             IsAutoCloseConnection = true,
             InitKeyType = InitKeyType.Attribute,
         });
+
+        // PalORM 会话池指向同一测试库（迁移过渡期双 ORM 并存）
+        PalormPool = DataSessionPool<PalSqliteProvider>.Create(
+            new DbOptions { ConnectionString = $"DataSource={dbFile}" }, maxIdleSize: 2);
 
         // CodeFirst 建表（与 DbInitializer 一致）
         DbInitializer.Initialize(DbContext);

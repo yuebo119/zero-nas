@@ -13,7 +13,7 @@ public class RoleRepositoryTests : RepositoryTestBase
 
     public RoleRepositoryTests()
     {
-        _repository = new RoleRepository(DbContext, Cache, CreateLogger<RoleRepository>());
+        _repository = new RoleRepository(PalormPool, Cache, CreateLogger<RoleRepository>());
     }
 
     #region GetAllAsync 测试
