@@ -44,7 +44,7 @@ public class ReadBenchmarks
         _db = BenchmarkDb.Create(workDb);
         _pool = BenchmarkDb.CreatePool(workDb);
         _userRepo = new UserRepository(_pool, new MemoryCache(new MemoryCacheOptions()));
-        _fileRepo = new FileRepository(_db);
+        _fileRepo = new FileRepository(_pool);
         _mediaRepo = new MediaRepository(_pool);
         _auditRepo = new AuditRepository(_pool);
         _searchRepo = new SearchRepository(_pool, NullLogger<SearchRepository>.Instance);

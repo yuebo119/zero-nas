@@ -1,22 +1,25 @@
+using System.Runtime.CompilerServices;
 using Nexus.Core.DTOs;
 using Nexus.Core.Entities;
 using Nexus.Core.Helpers;
 using Nexus.Core.Interfaces;
-using SqlSugar;
+using PalORM;
+using PalORM.Sqlite;
 
 namespace Nexus.Infrastructure.Data;
 
 /// <summary>
-/// 文件仓储实现
-/// 提供文件数据的 CRUD 操作
+/// 文件仓储实现（PalORM）
+/// 动态筛选与排序走 {N} 占位符 + FormattableStringFactory；
+/// 递归 CTE（面包屑/后代）与统计查询走原生 SQL + 实体/投影映射。
 /// </summary>
 public class FileRepository : IFileRepository
 {
-    private readonly ISqlSugarClient _db;
+    private readonly DataSessionPool<SqliteProvider> _pool;
 
-    public FileRepository(ISqlSugarClient db)
+    public FileRepository(DataSessionPool<SqliteProvider> pool)
     {
-        _db = db;
+        _pool = pool;
     }
 
     /// <summary>
@@ -24,8 +27,9 @@ public class FileRepository : IFileRepository
     /// </summary>
     public async Task<FileItem?> GetByIdAsync(string id, CancellationToken ct = default)
     {
-        return await _db.Queryable<FileItem>()
-            .FirstAsync(f => f.Id == id);
+        await using var db = await _pool.RentAsync(ct);
+        var rows = await db.From<FileItem>().Where($"Id = {id}").ToListAsync(ct);
+        return rows.FirstOrDefault();
     }
 
     /// <summary>
@@ -33,9 +37,15 @@ public class FileRepository : IFileRepository
     /// </summary>
     public async Task<FileItem?> GetByIdWithDetailsAsync(string id)
     {
-        return await _db.Queryable<FileItem>()
-            .Mapper(f => f.Owner, f => f.OwnerId, f => f.Owner.Id)
-            .FirstAsync(f => f.Id == id);
+        await using var db = await _pool.RentAsync();
+        var rows = await db.From<FileItem>().Where($"Id = {id}").ToListAsync();
+        var file = rows.FirstOrDefault();
+        if (file != null)
+        {
+            var owners = await db.From<User>().Where($"Id = {file.OwnerId}").ToListAsync();
+            file.Owner = owners.FirstOrDefault()!;
+        }
+        return file;
     }
 
     /// <summary>
@@ -46,9 +56,8 @@ public class FileRepository : IFileRepository
         var idList = ids.ToList();
         if (idList.Count == 0) return new List<FileItem>();
 
-        return await _db.Queryable<FileItem>()
-            .Where(f => idList.Contains(f.Id))
-            .ToListAsync();
+        await using var db = await _pool.RentAsync();
+        return await db.From<FileItem>().WhereIn(f => f.Id, idList).ToListAsync();
     }
 
     /// <summary>
@@ -57,8 +66,11 @@ public class FileRepository : IFileRepository
     public async Task<FileItem?> GetByPathAsync(string path, string ownerId)
     {
         var normalizedPath = PathHelper.NormalizeForDatabase(path);
-        return await _db.Queryable<FileItem>()
-            .FirstAsync(f => f.Path == normalizedPath && f.OwnerId == ownerId && !f.IsDeleted);
+        await using var db = await _pool.RentAsync();
+        var rows = await db.From<FileItem>()
+            .Where($"Path = {normalizedPath} AND OwnerId = {ownerId} AND IsDeleted = 0")
+            .ToListAsync();
+        return rows.FirstOrDefault();
     }
 
     /// <summary>
@@ -76,52 +88,13 @@ public class FileRepository : IFileRepository
         bool includeDeleted = false,
         CancellationToken ct = default)
     {
-        var query = _db.Queryable<FileItem>()
-            .Where(f => f.OwnerId == ownerId);
+        await using var db = await _pool.RentAsync(ct);
+        var (where, args) = BuildFileFilter(ownerId, parentId, search, type, includeDeleted);
 
-        if (!includeDeleted)
-        {
-            query = query.Where(f => !f.IsDeleted);
-        }
+        var total = await db.CountAsync<FileItem>(
+            FormattableStringFactory.Create(where, args));
 
-        // 父文件夹筛选
-        if (parentId == null)
-        {
-            query = query.Where(f => f.ParentId == null);
-        }
-        else
-        {
-            query = query.Where(f => f.ParentId == parentId);
-        }
-
-        // 搜索筛选
-        if (!string.IsNullOrWhiteSpace(search))
-        {
-            query = query.Where(f => f.Name.Contains(search));
-        }
-
-        // 类型筛选
-        if (!string.IsNullOrWhiteSpace(type))
-        {
-            query = type.ToLower() switch
-            {
-                "folder" => query.Where(f => f.IsDirectory),
-                "file" => query.Where(f => !f.IsDirectory),
-                "image" => query.Where(f => f.MimeType != null && f.MimeType.StartsWith("image/")),
-                "video" => query.Where(f => f.MimeType != null && f.MimeType.StartsWith("video/")),
-                "audio" => query.Where(f => f.MimeType != null && f.MimeType.StartsWith("audio/")),
-                "document" => query.Where(f => f.MimeType != null && (
-                    f.MimeType.StartsWith("application/pdf") ||
-                    f.MimeType.StartsWith("application/msword") ||
-                    f.MimeType.StartsWith("application/vnd.openxmlformats") ||
-                    f.MimeType.StartsWith("text/"))),
-                _ => query
-            };
-        }
-
-        var total = await query.CountAsync();
-
-        // 排序（文件夹优先 + 动态字段）
+        // 排序（文件夹优先 + 动态字段）；列名与方向来自白名单映射，非用户原文，可安全内联
         var sortColumn = sortBy.ToLower() switch
         {
             "size" => "Size",
@@ -130,24 +103,14 @@ public class FileRepository : IFileRepository
             _ => "Name"
         };
         var direction = sortOrder.Equals("desc", StringComparison.OrdinalIgnoreCase) ? "desc" : "asc";
-        query = query.OrderByDescending(f => f.IsDirectory).OrderBy($"{sortColumn} {direction}");
 
-        var items = await query
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync();
+        var items = await db.QueryAsync<FileItem>(
+            FormattableStringFactory.Create(
+                $"SELECT * FROM FileItems WHERE {where} ORDER BY IsDirectory DESC, {sortColumn} {direction} " +
+                $"LIMIT {{{args.Length}}}, {{{args.Length + 1}}}",
+                [.. args, (page - 1) * pageSize, pageSize]));
 
-        return (items, total);
-    }
-
-    /// <summary>
-    /// 获取文件夹的子项数量
-    /// </summary>
-    public async Task<int> GetChildrenCountAsync(string folderId)
-    {
-        return await _db.Queryable<FileItem>()
-            .Where(f => f.ParentId == folderId && !f.IsDeleted)
-            .CountAsync();
+        return (items, (int)total);
     }
 
     /// <summary>
@@ -155,11 +118,22 @@ public class FileRepository : IFileRepository
     /// </summary>
     public async Task<IEnumerable<FileItem>> GetChildrenAsync(string folderId, string ownerId)
     {
-        return await _db.Queryable<FileItem>()
-            .Where(f => f.ParentId == folderId && f.OwnerId == ownerId && !f.IsDeleted)
+        await using var db = await _pool.RentAsync();
+        return await db.From<FileItem>()
+            .Where($"ParentId = {folderId} AND OwnerId = {ownerId} AND IsDeleted = 0")
             .OrderByDescending(f => f.IsDirectory)
             .OrderBy(f => f.Name)
             .ToListAsync();
+    }
+
+    /// <summary>
+    /// 获取文件夹的子项数量
+    /// </summary>
+    public async Task<int> GetChildrenCountAsync(string folderId)
+    {
+        await using var db = await _pool.RentAsync();
+        return (int)await db.CountAsync<FileItem>(
+            $"ParentId = {folderId} AND IsDeleted = 0");
     }
 
     /// <summary>
@@ -167,16 +141,16 @@ public class FileRepository : IFileRepository
     /// </summary>
     public async Task<IEnumerable<FileItem>> GetAllChildrenAsync(string folderId)
     {
-        var sql = @"
-            WITH RECURSIVE descendants AS (
-                SELECT * FROM FileItems WHERE ParentId = @folderId
+        await using var db = await _pool.RentAsync();
+        // 递归 CTE 走原生 SQL（与 FileRepository 原 SQL 一致，插值参数化）
+        return await db.QueryAsync<FileItem>(
+            $@"WITH RECURSIVE descendants AS (
+                SELECT * FROM FileItems WHERE ParentId = {folderId}
                 UNION ALL
                 SELECT fi.* FROM FileItems fi
                 INNER JOIN descendants d ON fi.ParentId = d.Id
             )
-            SELECT * FROM descendants";
-
-        return await _db.Ado.SqlQueryAsync<FileItem>(sql, new SugarParameter("@folderId", folderId));
+            SELECT * FROM descendants");
     }
 
     /// <summary>
@@ -186,16 +160,15 @@ public class FileRepository : IFileRepository
     {
         if (fileId == null) return new List<FileItem>();
 
-        var sql = @"
-            WITH RECURSIVE ancestors AS (
-                SELECT * FROM FileItems WHERE Id = @fileId
+        await using var db = await _pool.RentAsync();
+        var breadcrumbs = await db.QueryAsync<FileItem>(
+            $@"WITH RECURSIVE ancestors AS (
+                SELECT * FROM FileItems WHERE Id = {fileId}
                 UNION ALL
                 SELECT fi.* FROM FileItems fi
                 INNER JOIN ancestors a ON fi.Id = a.ParentId
             )
-            SELECT * FROM ancestors";
-
-        var breadcrumbs = await _db.Ado.SqlQueryAsync<FileItem>(sql, new SugarParameter("@fileId", fileId));
+            SELECT * FROM ancestors");
         breadcrumbs.Reverse();
         return breadcrumbs;
     }
@@ -206,8 +179,9 @@ public class FileRepository : IFileRepository
     public async Task<bool> ExistsByPathAsync(string path, string ownerId)
     {
         var normalizedPath = PathHelper.NormalizeForDatabase(path);
-        return await _db.Queryable<FileItem>()
-            .AnyAsync(f => f.Path == normalizedPath && f.OwnerId == ownerId && !f.IsDeleted);
+        await using var db = await _pool.RentAsync();
+        return await db.CountAsync<FileItem>(
+            $"Path = {normalizedPath} AND OwnerId = {ownerId} AND IsDeleted = 0") > 0;
     }
 
     /// <summary>
@@ -215,26 +189,28 @@ public class FileRepository : IFileRepository
     /// </summary>
     public async Task<bool> ExistsByNameInParentAsync(string name, string? parentId, string ownerId, string? excludeId = null)
     {
-        var query = _db.Queryable<FileItem>()
-            .Where(f => f.Name == name
-                && f.OwnerId == ownerId
-                && !f.IsDeleted);
+        await using var db = await _pool.RentAsync();
+        var conditions = new List<string> { $"Name = {{0}}", $"OwnerId = {{1}}", "IsDeleted = 0" };
+        var args = new List<object?> { name, ownerId };
 
         if (parentId == null)
         {
-            query = query.Where(f => f.ParentId == null);
+            conditions.Add("ParentId IS NULL");
         }
         else
         {
-            query = query.Where(f => f.ParentId == parentId);
+            conditions.Add($"ParentId = {{{args.Count}}}");
+            args.Add(parentId);
         }
 
         if (excludeId != null)
         {
-            query = query.Where(f => f.Id != excludeId);
+            conditions.Add($"Id != {{{args.Count}}}");
+            args.Add(excludeId);
         }
 
-        return await query.AnyAsync();
+        return await db.CountAsync<FileItem>(
+            FormattableStringFactory.Create(string.Join(" AND ", conditions), args.ToArray())) > 0;
     }
 
     /// <summary>
@@ -242,7 +218,8 @@ public class FileRepository : IFileRepository
     /// </summary>
     public async Task<FileItem> CreateAsync(FileItem item)
     {
-        await _db.Insertable(item).ExecuteCommandAsync();
+        await using var db = await _pool.RentAsync();
+        await db.InsertAsync(item);
         return item;
     }
 
@@ -252,7 +229,10 @@ public class FileRepository : IFileRepository
     public async Task<IEnumerable<FileItem>> CreateManyAsync(IEnumerable<FileItem> items)
     {
         var itemList = items.ToList();
-        await _db.Insertable(itemList).ExecuteCommandAsync();
+        if (itemList.Count == 0) return itemList;
+
+        await using var db = await _pool.RentAsync();
+        await db.BulkInsertAsync(itemList, 500);
         return itemList;
     }
 
@@ -262,7 +242,8 @@ public class FileRepository : IFileRepository
     public async Task UpdateAsync(FileItem item)
     {
         item.UpdatedAt = DateTime.UtcNow;
-        await _db.Updateable(item).ExecuteCommandAsync();
+        await using var db = await _pool.RentAsync();
+        await db.UpdateAsync(item);
     }
 
     /// <summary>
@@ -271,11 +252,19 @@ public class FileRepository : IFileRepository
     public async Task UpdateManyAsync(IEnumerable<FileItem> items)
     {
         var itemList = items.ToList();
+        if (itemList.Count == 0) return;
+
         foreach (var item in itemList)
         {
             item.UpdatedAt = DateTime.UtcNow;
         }
-        await _db.Updateable(itemList).ExecuteCommandAsync();
+
+        await using var db = await _pool.RentAsync();
+        // PalORM 无按实体列表批量更新入口，逐条更新
+        foreach (var item in itemList)
+        {
+            await db.UpdateAsync(item);
+        }
     }
 
     /// <summary>
@@ -283,7 +272,8 @@ public class FileRepository : IFileRepository
     /// </summary>
     public async Task DeleteAsync(string id)
     {
-        await _db.Deleteable<FileItem>().In(id).ExecuteCommandAsync();
+        await using var db = await _pool.RentAsync();
+        await db.DeleteAsync<FileItem>(id);
     }
 
     /// <summary>
@@ -292,10 +282,20 @@ public class FileRepository : IFileRepository
     public async Task DeleteManyAsync(IEnumerable<string> ids)
     {
         var idList = ids.ToList();
-        if (idList.Count > 0)
+        if (idList.Count == 0) return;
+
+        var placeholders = new List<string>();
+        var args = new List<object?>();
+        foreach (var id in idList)
         {
-            await _db.Deleteable<FileItem>().In(idList).ExecuteCommandAsync();
+            placeholders.Add($"{{{args.Count}}}");
+            args.Add(id);
         }
+
+        await using var db = await _pool.RentAsync();
+        await db.ExecuteAsync(
+            FormattableStringFactory.Create(
+                $"DELETE FROM FileItems WHERE Id IN ({string.Join(",", placeholders)})", args.ToArray()));
     }
 
     /// <summary>
@@ -303,35 +303,31 @@ public class FileRepository : IFileRepository
     /// </summary>
     public async Task DeleteAllByOwnerAsync(string ownerId)
     {
+        await using var db = await _pool.RentAsync();
+
         // 1. 删除 ImageEmbeddings
-        await _db.Ado.ExecuteCommandAsync(
-            "DELETE FROM ImageEmbeddings WHERE FileId IN (SELECT Id FROM FileItems WHERE OwnerId = @ownerId)",
-            new SugarParameter("@ownerId", ownerId));
+        await db.ExecuteAsync(FormattableStringFactory.Create(
+            "DELETE FROM ImageEmbeddings WHERE FileId IN (SELECT Id FROM FileItems WHERE OwnerId = {0})", ownerId));
 
         // 2. 删除 Faces
-        await _db.Ado.ExecuteCommandAsync(
-            "DELETE FROM Faces WHERE PhotoId IN (SELECT Id FROM FileItems WHERE OwnerId = @ownerId)",
-            new SugarParameter("@ownerId", ownerId));
+        await db.ExecuteAsync(FormattableStringFactory.Create(
+            "DELETE FROM Faces WHERE PhotoId IN (SELECT Id FROM FileItems WHERE OwnerId = {0})", ownerId));
 
         // 3. 删除 ShareLinks
-        await _db.Ado.ExecuteCommandAsync(
-            "DELETE FROM ShareLinks WHERE FileId IN (SELECT Id FROM FileItems WHERE OwnerId = @ownerId)",
-            new SugarParameter("@ownerId", ownerId));
+        await db.ExecuteAsync(FormattableStringFactory.Create(
+            "DELETE FROM ShareLinks WHERE FileId IN (SELECT Id FROM FileItems WHERE OwnerId = {0})", ownerId));
 
         // 4. 删除 MediaMetadata
-        await _db.Ado.ExecuteCommandAsync(
-            "DELETE FROM MediaMetadata WHERE FileId IN (SELECT Id FROM FileItems WHERE OwnerId = @ownerId)",
-            new SugarParameter("@ownerId", ownerId));
+        await db.ExecuteAsync(FormattableStringFactory.Create(
+            "DELETE FROM MediaMetadata WHERE FileId IN (SELECT Id FROM FileItems WHERE OwnerId = {0})", ownerId));
 
         // 5. 解除自引用外键
-        await _db.Ado.ExecuteCommandAsync(
-            "UPDATE FileItems SET ParentId = NULL WHERE OwnerId = @ownerId",
-            new SugarParameter("@ownerId", ownerId));
+        await db.ExecuteAsync(FormattableStringFactory.Create(
+            "UPDATE FileItems SET ParentId = NULL WHERE OwnerId = {0}", ownerId));
 
         // 6. 删除 FileItems
-        await _db.Ado.ExecuteCommandAsync(
-            "DELETE FROM FileItems WHERE OwnerId = @ownerId",
-            new SugarParameter("@ownerId", ownerId));
+        await db.ExecuteAsync(FormattableStringFactory.Create(
+            "DELETE FROM FileItems WHERE OwnerId = {0}", ownerId));
     }
 
     /// <summary>
@@ -342,24 +338,26 @@ public class FileRepository : IFileRepository
         int page,
         int pageSize)
     {
-        // SQL 子查询：只获取顶层已删除项目（父节点不在已删除集合中）
-        var topLevelQuery = _db.Queryable<FileItem>()
-            .Where(f => f.OwnerId == ownerId && f.IsDeleted)
-            .Where(f => f.ParentId == null ||
-                SqlFunc.Subqueryable<FileItem>().Where(p => p.Id == f.ParentId && p.IsDeleted).NotAny());
+        await using var db = await _pool.RentAsync();
+        // 只取顶层已删除项：父节点不在已删除集合中（相关子查询，与原实现语义一致）
+        const string Where = "OwnerId = {0} AND IsDeleted = 1 AND (ParentId IS NULL OR ParentId NOT IN " +
+                             "(SELECT Id FROM FileItems WHERE IsDeleted = 1))";
 
-        var total = await topLevelQuery.CountAsync();
+        var total = await db.CountAsync<FileItem>(
+            FormattableStringFactory.Create(Where, ownerId));
 
-        var items = await topLevelQuery
+        var items = await db.From<FileItem>()
+            .Where(FormattableStringFactory.Create(Where, ownerId))
             .OrderByDescending(f => f.DeletedAt)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync();
 
-        // 加载 Owner（单用户查询，通常只有一个 ownerId）
+        // 加载 Owner（单用户查询）
         if (items.Count > 0)
         {
-            var owner = await _db.Queryable<User>().InSingleAsync(ownerId);
+            var owners = await db.From<User>().Where($"Id = {ownerId}").ToListAsync();
+            var owner = owners.FirstOrDefault();
             if (owner != null)
             {
                 foreach (var item in items)
@@ -367,7 +365,7 @@ public class FileRepository : IFileRepository
             }
         }
 
-        return (items, total);
+        return (items, (int)total);
     }
 
     /// <summary>
@@ -375,9 +373,10 @@ public class FileRepository : IFileRepository
     /// </summary>
     public async Task<long> CalculateStorageUsedAsync(string ownerId)
     {
-        return await _db.Queryable<FileItem>()
-            .Where(f => f.OwnerId == ownerId && !f.IsDirectory && !f.IsDeleted)
-            .SumAsync(f => f.Size);
+        await using var db = await _pool.RentAsync();
+        return await db.ScalarAsync<long>(
+            $"SELECT COALESCE(SUM(Size), 0) FROM FileItems WHERE OwnerId = {ownerId} AND IsDirectory = 0 AND IsDeleted = 0",
+            false);
     }
 
     /// <summary>
@@ -385,7 +384,8 @@ public class FileRepository : IFileRepository
     /// </summary>
     public async Task<FileStats> GetFileStatsAsync()
     {
-        var sql = @"
+        await using var db = await _pool.RentAsync();
+        const string FileStatsSql = @"
             SELECT
                 CASE
                     WHEN IsDirectory = 1 THEN 'folders'
@@ -401,8 +401,9 @@ public class FileRepository : IFileRepository
             FROM FileItems
             WHERE IsDeleted = 0
             GROUP BY Category";
+        var rows = await db.QueryAsync<FileStatProjection>(
+            FormattableStringFactory.Create(FileStatsSql));
 
-        var rows = await _db.Ado.SqlQueryAsync<FileStatRow>(sql);
         var dict = rows.ToDictionary(r => r.Category, r => r.Cnt);
 
         dict.TryGetValue("folders", out var totalFolders);
@@ -415,19 +416,14 @@ public class FileRepository : IFileRepository
         return new FileStats(totalFiles, totalFolders, images, videos, documents, others);
     }
 
-    private class FileStatRow
-    {
-        public string Category { get; set; } = "";
-        public int Cnt { get; set; }
-    }
-
     /// <summary>
     /// 获取最近的文件
     /// </summary>
     public async Task<IEnumerable<FileItem>> GetRecentFilesAsync(int count)
     {
-        return await _db.Queryable<FileItem>()
-            .Where(f => !f.IsDeleted)
+        await using var db = await _pool.RentAsync();
+        return await db.From<FileItem>()
+            .Where($"IsDeleted = 0")
             .OrderByDescending(f => f.CreatedAt)
             .Take(count)
             .ToListAsync();
@@ -438,20 +434,22 @@ public class FileRepository : IFileRepository
     /// </summary>
     public async Task<IEnumerable<FileItem>> GetLargeFilesAsync(long minSize, int limit, string? userId = null)
     {
-        var query = _db.Queryable<FileItem>()
-            .Where(f => !f.IsDirectory && !f.IsDeleted && f.Size >= minSize);
-
+        await using var db = await _pool.RentAsync();
+        var conditions = new List<string> { "IsDirectory = 0", "IsDeleted = 0", $"Size >= {{{0}}}" };
+        var args = new List<object?> { minSize };
         if (!string.IsNullOrEmpty(userId))
         {
-            query = query.Where(f => f.OwnerId == userId);
+            conditions.Add($"OwnerId = {{{args.Count}}}");
+            args.Add(userId);
         }
 
-        var items = await query
+        var items = await db.From<FileItem>()
+            .Where(FormattableStringFactory.Create(string.Join(" AND ", conditions), args.ToArray()))
             .OrderByDescending(f => f.Size)
             .Take(limit)
             .ToListAsync();
 
-        await LoadOwners(items);
+        await LoadOwners(db, items);
         return items;
     }
 
@@ -460,19 +458,21 @@ public class FileRepository : IFileRepository
     /// </summary>
     public async Task<IEnumerable<FileItem>> GetAllFilesForDuplicateCheckAsync(string? userId = null)
     {
-        var query = _db.Queryable<FileItem>()
-            .Where(f => !f.IsDirectory && !f.IsDeleted && f.Size > 0);
-
+        await using var db = await _pool.RentAsync();
+        var conditions = new List<string> { "IsDirectory = 0", "IsDeleted = 0", "Size > 0" };
+        var args = new List<object?>();
         if (!string.IsNullOrEmpty(userId))
         {
-            query = query.Where(f => f.OwnerId == userId);
+            conditions.Add($"OwnerId = {{{args.Count}}}");
+            args.Add(userId);
         }
 
-        var items = await query
+        var items = await db.From<FileItem>()
+            .Where(FormattableStringFactory.Create(string.Join(" AND ", conditions), args.ToArray()))
             .OrderBy(f => f.OwnerId)
             .Take(50000)
             .ToListAsync();
-        await LoadOwners(items);
+        await LoadOwners(db, items);
         return items;
     }
 
@@ -481,7 +481,8 @@ public class FileRepository : IFileRepository
     /// </summary>
     public async Task<Dictionary<string, long>> GetStorageDistributionAsync()
     {
-        var sql = @"
+        await using var db = await _pool.RentAsync();
+        const string DistributionSql = @"
             SELECT
                 CASE
                     WHEN MimeType LIKE 'image/%' THEN 'images'
@@ -496,8 +497,8 @@ public class FileRepository : IFileRepository
             FROM FileItems
             WHERE IsDirectory = 0 AND IsDeleted = 0
             GROUP BY Category";
-
-        var rows = await _db.Ado.SqlQueryAsync<StorageDistributionRow>(sql);
+        var rows = await db.QueryAsync<StorageDistributionProjection>(
+            FormattableStringFactory.Create(DistributionSql));
 
         var result = new Dictionary<string, long>
         {
@@ -516,19 +517,14 @@ public class FileRepository : IFileRepository
         return result;
     }
 
-    private class StorageDistributionRow
-    {
-        public string Category { get; set; } = "";
-        public long TotalSize { get; set; }
-    }
-
     /// <summary>
     /// 根据物理路径获取文件
     /// </summary>
     public async Task<FileItem?> GetByPhysicalPathAsync(string physicalPath)
     {
-        return await _db.Queryable<FileItem>()
-            .FirstAsync(f => f.PhysicalPath == physicalPath);
+        await using var db = await _pool.RentAsync();
+        var rows = await db.From<FileItem>().Where($"PhysicalPath = {physicalPath}").ToListAsync();
+        return rows.FirstOrDefault();
     }
 
     /// <summary>
@@ -536,26 +532,78 @@ public class FileRepository : IFileRepository
     /// </summary>
     public async Task<IEnumerable<FileItem>> GetAllByOwnerAsync(string ownerId, bool includeDeleted = false)
     {
-        var query = _db.Queryable<FileItem>()
-            .Where(f => f.OwnerId == ownerId);
-
+        await using var db = await _pool.RentAsync();
+        var query = db.From<FileItem>().Where($"OwnerId = {ownerId}");
         if (!includeDeleted)
         {
-            query = query.Where(f => !f.IsDeleted);
+            query = query.Where($"IsDeleted = 0");
         }
-
         return await query.ToListAsync();
     }
 
     #region 辅助方法
 
-    private async Task LoadOwners(List<FileItem> items)
+    /// <summary>
+    /// 构造文件列表筛选条件（{N} 占位符 + args）
+    /// </summary>
+    private static (string Where, object?[] Args) BuildFileFilter(
+        string ownerId, string? parentId, string? search, string? type, bool includeDeleted)
+    {
+        var conditions = new List<string>();
+        var args = new List<object?>();
+
+        conditions.Add($"OwnerId = {{{args.Count}}}");
+        args.Add(ownerId);
+
+        if (!includeDeleted)
+        {
+            conditions.Add("IsDeleted = 0");
+        }
+
+        // 父文件夹筛选
+        if (parentId == null)
+        {
+            conditions.Add("ParentId IS NULL");
+        }
+        else
+        {
+            conditions.Add($"ParentId = {{{args.Count}}}");
+            args.Add(parentId);
+        }
+
+        // 搜索筛选
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            conditions.Add($"Name LIKE {{{args.Count}}}");
+            args.Add($"%{search}%");
+        }
+
+        // 类型筛选
+        if (!string.IsNullOrWhiteSpace(type))
+        {
+            conditions.Add(type.ToLower() switch
+            {
+                "folder" => "IsDirectory = 1",
+                "file" => "IsDirectory = 0",
+                "image" => "MimeType LIKE 'image/%'",
+                "video" => "MimeType LIKE 'video/%'",
+                "audio" => "MimeType LIKE 'audio/%'",
+                "document" => "(MimeType LIKE 'application/pdf%' OR MimeType LIKE 'application/msword%' " +
+                              "OR MimeType LIKE 'application/vnd.openxmlformats%' OR MimeType LIKE 'text/%')",
+                _ => "1 = 1"
+            });
+        }
+
+        return (string.Join(" AND ", conditions), args.ToArray());
+    }
+
+    private static async Task LoadOwners(DataSession<SqliteProvider> db, List<FileItem> items)
     {
         if (items.Count == 0) return;
 
         var ownerIds = items.Select(f => f.OwnerId).Distinct().ToList();
-        var owners = await _db.Queryable<User>()
-            .Where(u => ownerIds.Contains(u.Id))
+        var owners = await db.From<User>()
+            .WhereIn(u => u.Id, ownerIds)
             .ToListAsync();
         var ownerDict = owners.ToDictionary(u => u.Id);
 
@@ -567,4 +615,26 @@ public class FileRepository : IFileRepository
     }
 
     #endregion
+}
+
+/// <summary>
+/// 文件统计投影（原私有嵌套类改公共 [Projection] DTO）
+/// </summary>
+[Projection]
+public partial class FileStatProjection
+{
+    public string Category { get; set; } = "";
+
+    public int Cnt { get; set; }
+}
+
+/// <summary>
+/// 存储分布统计投影
+/// </summary>
+[Projection]
+public partial class StorageDistributionProjection
+{
+    public string Category { get; set; } = "";
+
+    public long TotalSize { get; set; }
 }
