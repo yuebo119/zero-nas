@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 探针：双引擎共存（SqlSugar 栈 + PalORM 栈同进程同库）。
+         本项目不加入 Nexus.slnx，由探针流程显式构建运行。
+         注意：PalORM.Sqlite 不传递引入 palorm.sourcegen，实体映射代码
+         需要显式引用源生成器包才会生成 -->
+    <PackageReference Include="SqlSugarCore" Version="5.1.4.211" />
+    <PackageReference Include="PalORM.Sqlite" Version="6.5.0" />
+    <PackageReference Include="palorm.sourcegen" Version="6.5.0" />
+  </ItemGroup>
+
+</Project>
