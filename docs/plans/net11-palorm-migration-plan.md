@@ -149,13 +149,22 @@ flowchart LR
 
 ### 剩余工作（按依赖顺序）
 
-| 项 | 内容 | 预估人日 |
+| 项 | 内容 | 状态 |
 |---|---|---|
-| Phase 4.3b | Settings/Backup/Audit 仓储迁移（实体已大部分就绪） | 3-4 |
-| Phase 4.3c | FolderPermission/Compose/AI/Media/File 仓储迁移 + DbInitializer 重写（schema 所有权切 PalORM + PRAGMA table_info 缺列补齐机制） | 8-12 |
-| Phase 4.3d | 测试体系收尾（剩余直接构造仓储的测试改池注入）、全量回归 | 2-3 |
-| Phase 5 | R3 基准（micro + load）+ benchmark-comparison.md 三态对比 | 1-1.5 |
-| GA 收尾 | .NET 11 GA 后切 SDK/包/Docker 稳定版，全量测试 + 三态基准复跑 | 1 |
+| Phase 4.3b | Settings/Backup/Audit/FolderPermission/Compose 仓储迁移 | 已完成 |
+| Phase 4.3c | AI/Media/File 仓储迁移 + DbInitializer 重写（schema 所有权切 PalORM + PRAGMA 差集补齐）+ ExecutionLogService/健康检查迁移 + 移除 SqlSugar DI 死依赖 | 已完成 |
+| Phase 4.3d | 测试体系收尾（mock 改真实库、池注入）+ 全量回归 | 已完成，2,117 条全绿 |
+| Phase 5 | R3 基准（micro + load）+ benchmark-comparison.md 三态对比 | 已完成，报告在 docs/performance/ |
+| GA 收尾 | .NET 11 GA 后切 SDK/包/Docker 稳定版，全量测试 + 三态基准复跑 | 待办 |
+| 后续定位 | mixed c32 扩展性悬崖（池容量/写锁）、写路径 +150%~200% 劣化归因 | 待办，实验方案见对比报告第六节 |
+| 迁移收尾 | 实体层 Sugar 特性清理、旧 DbInitializer 与测试基底统一 | 待办，双栈验证期结束后 |
+
+### 迁移结果摘要（2026-10-15）
+
+15/15 仓储 + DbInitializer + ExecutionLogService + 健康检查全部迁移 PalORM；
+微基准读路径快 64%~96%、写路径慢 150%~200%；负载 mixed c8 +209% vs R1。
+两个待定位问题（mixed c32 悬崖、RC 管线回归）与两项用户决策
+（ImageSharp 许可、PalORM AGPL）见对比报告第六、七节。
 
 ### 停止条件（继承第八节）
 
