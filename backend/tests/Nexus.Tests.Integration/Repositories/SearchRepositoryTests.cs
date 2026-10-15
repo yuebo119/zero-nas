@@ -22,7 +22,7 @@ public class SearchRepositoryTests : RepositoryTestBase
             NewFile("other.bin", user.Id)
         }).ExecuteCommandAsync();
 
-        var repo = new SearchRepository(DbContext, CreateLogger<SearchRepository>());
+        var repo = new SearchRepository(PalormPool, CreateLogger<SearchRepository>());
 
         var suggestions = (await repo.GetFileNameSuggestionsAsync(user.Id, "file", 10)).ToList();
 
@@ -42,7 +42,7 @@ public class SearchRepositoryTests : RepositoryTestBase
             NewFile("file-c.bin", user.Id)
         }).ExecuteCommandAsync();
 
-        var repo = new SearchRepository(DbContext, CreateLogger<SearchRepository>());
+        var repo = new SearchRepository(PalormPool, CreateLogger<SearchRepository>());
 
         var suggestions = (await repo.GetFileNameSuggestionsAsync(user.Id, "file", 2)).ToList();
 
