@@ -1,0 +1,23 @@
+{
+  "timestamp": "2026-10-15 21:22:19",
+  "scenario": "files",
+  "baseUrl": "http://localhost:5000",
+  "durationSec": 30,
+  "concurrency": 8,
+  "totalRequests": 289799,
+  "totalErrors": 0,
+  "rps": 9660,
+  "latencyMs": {
+    "mean": 0.83,
+    "p50": 0.79,
+    "p90": 1.16,
+    "p95": 1.27,
+    "p99": 1.53,
+    "max": 17.81
+  },
+  "statusCounts": {
+    "200": 289799
+  },
+  "serverCpuPercent": 24.9,
+  "serverWorkingSetMb": 193.4
+}
