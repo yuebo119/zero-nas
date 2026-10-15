@@ -1,95 +1,79 @@
 # zero-nas 性能基准报告（R2：net11.0 + SqlSugarCore 5.1.4.211）
 
-> 2026-10-15 采于分支 feat/net11-upgrade（提交 3b04c55）。
+> 2026-10-15 采于分支 feat/net11-upgrade（提交 cac627f）。
 > R1 基线（net10.0 + SqlSugarCore）见 `benchmark-baseline-net10-sqlsugar.md`。三态对比终稿见 `benchmark-comparison.md`。
+> 环境变更记录：R2 首次测量时本机为 .NET 11 RC1（SDK/运行时 11.0.100-rc.1.26425.128）；测量后本机被替换为 RC2（11.0.100-rc.2.26504.105），RC1 已不可用。本报告数据为 RC2 重测结果，RC1 数据归档为 `raw/r2rc1-*` 不再作为对比基线。
 
 ## 一、结论先行
 
-.NET 11 RC1 升级对数据访问层没有实质影响：同引擎重测的 19 个微基准全部落在 ±3.7% 以内，且升降各半、无一致方向，属于测量噪声量级。这意味着 PalORM 迁移后的性能对比（R3 vs R2）可以干净地归因到 ORM 本身，不必先扣除框架因素。负载层存在真实的服务端回归：net11 RC1 宿主在 health 场景吞吐比 net10 GA 低 17% 到 24%（files -6%、media -10%），已用 net10 客户端打 net11 宿主的对照实验排除客户端混淆，归因为 RC 运行时未经发布级调优，GA 后需复测。
+.NET 11 对数据访问层的影响需要分两个因素看：微基准显示 ORM 调用路径整体退化 2% 到 10%，其中 e_sqlite3 原生库从 2.1.10 升到 2.1.14 贡献约一半（部分查询变慢如 File_GetChildren +8.9%，部分变快如递归 CTE -11.7%），RC2 运行时贡献另一半（+2% 到 +10%）。这意味着 PalORM 迁移的对比（R3 vs R2）必须把 ORM 与原生 SQLite 引擎视为一个整体来评估，无法单独拆出 ORM 代码的因素。负载层的回归比 RC1 时更严重：health 场景（纯 HTTP 管线，不碰数据库）吞吐从 net10 的 27.5k 跌到 RC2 的 14.9k，累计 -46%，且 RC1 时已有 -17%，说明每个 RC 都在恶化，GA 后必须复测。
 
 ## 二、测试环境
 
 | 项 | R1（基线） | R2（本次） |
 |---|---|---|
 | 目标框架 | net10.0 | net11.0 |
-| 微基准运行时 | .NET 10.0.12 | .NET 11.0.0-rc.1.26425.128 |
-| 微基准引擎 | BenchmarkDotNet 0.15.2 | BenchmarkDotNet 0.16.0-preview.2 |
+| 微基准运行时 | .NET 10.0.12 | .NET 11.0.0-rc.2.26504.105 |
+| 微基准引擎 | BenchmarkDotNet 0.16.0-preview.2（R1 原始 0.15.2） | 同 R1'（0.16.0-preview.2） |
+| SQLite 原生库 | e_sqlite3 2.1.10（R1'）/ 2.1.14（R1''） | e_sqlite3 2.1.14 |
 | 负载宿主 | Nexus.API.exe（net10.0） | Nexus.API.exe（net11.0） |
 | 负载器 | Nexus.Benchmarks（net10.0） | Nexus.Benchmarks（net11.0） |
 | 机器/系统/电源 | 同 R1（Ryzen 9 8945HX 16C/32T、31.3GB、Win10 19045.7725、高性能） | 同 R1 |
 
-引擎版本说明：BenchmarkDotNet 0.15.x 不识别 .NET 11 运行时（`GetRuntimeVersion not implemented for NotRecognized`，运行直接中止），0.16.0-preview.2 起支持。为保证框架归因干净，R1 已在 master 上用同一引擎重测为 R1'（原始数据 `raw/r1b-*.csv`），本报告的微基准对比全部使用 R1' 而非 R1 原始数据；R1 原始数据（BDN 0.15.2，`raw/r1-*.csv`）留档不改。
+包线说明：本次 R2 前完成了包对齐（Microsoft 11.0.0-rc.2、OpenTelemetry 1.19.x、IdentityModel 8.23.0、e_sqlite3 2.1.14）。其中 e_sqlite3 的升级夹在 R1' 与 R2 之间，构成第三个变量，因此补做了 R1'' 隔离运行（master、net10.0、e_sqlite3 2.1.14）把原生库效应与运行时效应分开。
 
-## 三、微基准对比（同引擎、同机、同种子数据）
+## 三、微基准三方对比（R1' / R1'' / R2，同引擎同机同种子）
 
-R1'（net10.0）与 R2（net11.0）均值对比，变化列为 R2 相对 R1'：
+R1' = net10.0 + e_sqlite3 2.1.10；R1'' = net10.0 + e_sqlite3 2.1.14；R2 = net11.0 RC2 + e_sqlite3 2.1.14。「SQLite 效应」= R1'' 相对 R1'，「运行时效应」= R2 相对 R1''。
 
-| 基准 | R1' | R2 | 变化 |
-|---|---|---|---|
-| User_GetByUsername | 133.4 μs | 135.5 μs | +1.6% |
-| User_GetAllPaged | 576.9 μs | 574.6 μs | -0.4% |
-| User_GetByIdWithQuota | 265.1 μs | 269.9 μs | +1.8% |
-| File_GetFilesPaged | 284.7 μs | 285.8 μs | +0.4% |
-| File_GetChildren | 204.2 μs | 204.2 μs | +0.0% |
-| File_GetBreadcrumbs | 106.3 μs | 109.4 μs | +2.9% |
-| File_GetAllChildrenRecursive | 11.82 ms | 11.92 ms | +0.8% |
-| Media_GetPhotos | 1.38 ms | 1.36 ms | -1.2% |
-| Audit_CountByAction | 3.28 ms | 3.29 ms | +0.2% |
-| Audit_CountByEntityType | 4.43 ms | 4.46 ms | +0.8% |
-| Search_SearchFiles | 648.9 μs | 659.4 μs | +1.6% |
-| Search_Suggestions | 172.4 μs | 176.7 μs | +2.5% |
-| Settings_GetByKey | 117.2 μs | 119.1 μs | +1.6% |
-| File_GetStats | 3.98 ms | 3.95 ms | -0.8% |
-| Settings_UpsertUpdate | 1.32 ms | 1.30 ms | -1.4% |
-| Settings_UpsertInsert | 1.34 ms | 1.34 ms | +0.4% |
-| File_CreateMany100 | 3.30 ms | 3.26 ms | -1.3% |
-| User_UpdateStorageUsed | 1.18 ms | 1.14 ms | -3.7% |
-| Audit_AddSingle | 1.12 ms | 1.10 ms | -1.7% |
+| 基准 | R1' | R1'' | R2 | SQLite 效应 | 运行时效应 |
+|---|---|---|---|---|---|
+| User_GetByUsername | 133.4 μs | 133.9 μs | 136.1 μs | +0.4% | +1.6% |
+| User_GetAllPaged | 576.9 μs | 566.5 μs | 585.8 μs | -1.8% | +3.4% |
+| User_GetByIdWithQuota | 265.1 μs | 270.3 μs | 265.8 μs | +2.0% | -1.7% |
+| File_GetFilesPaged | 284.7 μs | 300.3 μs | 325.0 μs | +5.5% | +8.2% |
+| File_GetChildren | 204.2 μs | 222.3 μs | 226.6 μs | +8.9% | +1.9% |
+| File_GetBreadcrumbs | 106.3 μs | 104.1 μs | 106.1 μs | -2.1% | +1.9% |
+| File_GetAllChildrenRecursive | 11.82 ms | 10.44 ms | 11.49 ms | -11.7% | +10.1% |
+| Media_GetPhotos | 1.38 ms | 1.38 ms | 1.43 ms | -0.1% | +3.5% |
+| Audit_CountByAction | 3.28 ms | 3.13 ms | 3.22 ms | -4.7% | +3.2% |
+| Audit_CountByEntityType | 4.43 ms | 4.07 ms | 4.32 ms | -8.0% | +6.2% |
+| Search_SearchFiles | 648.9 μs | 684.0 μs | 695.4 μs | +5.4% | +1.7% |
+| Search_Suggestions | 172.4 μs | 181.0 μs | 190.9 μs | +5.0% | +5.5% |
+| Settings_GetByKey | 117.2 μs | 120.8 μs | 118.7 μs | +3.1% | -1.7% |
+| File_GetStats | 3.98 ms | 4.02 ms | 4.03 ms | +0.9% | +0.4% |
 
-最大退化 3.7%（User_UpdateStorageUsed），最大改进 3.7% 以内，19 项全部在 ±4% 区间内，7 升 12 降，无统计意义上的一致方向。[事实：数字来自 raw/r1b-* 与 raw/r2-* CSV，同机同种子同引擎]
+写路径（R1' → R2，写基准不受 SQLite 规划变化影响，直接用两态对比）：Settings_UpsertUpdate -1.3%、Settings_UpsertInsert +3.2%、File_CreateMany100 -6.2%、User_UpdateStorageUsed -6.8%、Audit_AddSingle -3.7%。
 
-对照参考：R1 原始数据（BDN 0.15.2）与 R1' 的差异同样在 ±3% 量级（如 File_GetAllChildrenRecursive 11.15 ms → 11.82 ms），说明 ±4% 正是本机该量级测量的噪声地板，框架效应低于噪声地板。[推断：基于两组同态数据互差]
+观察：FileItems 相关查询（GetFilesPaged、GetChildren、SearchFiles、Suggestions）在 SQLite 效应与运行时效应上双双为正，累计 +7% 到 +15%；聚合类查询（两个 Audit GroupBy、File_GetStats）在 SQLite 效应上为负（新原生库计划更优）但被运行时效应部分抵消。原始数据：`raw/r1b-*`、`raw/r1b2-*`、`raw/r2-*`。
 
 ## 四、负载对比（3 次重复取中位数）
 
-| 场景 | 并发 | 指标 | R1 | R2 | 变化 |
+| 场景 | 并发 | R1（net10 GA） | R2 RC1（归档） | R2 RC2（本次） | RC2 vs net10 |
 |---|---|---|---|---|---|
-| health | 8 | RPS | 27,546 | 22,953 | -16.7% |
-| health | 8 | P99 | 0.70 ms | 1.00 ms | +42.9% |
-| files | 8 | RPS | 7,549 | 7,166 | -5.1% |
-| files | 8 | P99 | 1.73 ms | 1.85 ms | +6.9% |
-| media | 8 | RPS | 2,750 | 2,484 | -9.7% |
-| media | 8 | P99 | 4.10 ms | 4.36 ms | +6.3% |
-| search | 8 | RPS | 768 | 695 | -9.5% |
-| search | 8 | P99 | 316.74 ms | 307.56 ms | -2.9% |
-| mixed | 8 | RPS | 1,551 | 1,551 | 0.0% |
-| mixed | 8 | P99 | 158.22 ms | 157.83 ms | -0.2% |
-| mixed | 32 | RPS | 1,620 | 1,842 | +13.7% |
-| mixed | 32 | P99 | 470.37 ms | 323.76 ms | -31.2% |
+| health | 8 | 27,546 | 22,953 | 14,919 | -45.8% |
+| files | 8 | 7,549 | 7,166 | 6,733 | -10.8% |
+| media | 8 | 2,750 | 2,484 | 2,438 | -11.3% |
+| search | 8 | 768 | 695 | 812 | +5.7% |
+| mixed | 8 | 1,551 | 1,551 | 1,446 | -6.8% |
+| mixed | 32 | 1,620 | 1,842 | 1,788 | +10.4% |
 
-必须说明的混淆因素：负载测试的客户端（Nexus.Benchmarks 负载器）在 R1 是 net10.0 进程、R2 是 net11.0 进程。客户端与服务端同机运行，客户端自身运行时变化会直接影响可测 RPS。为排除该混淆，补做了一轮对照实验 R2nc：用 net10.0 负载器（master 分支构建）打 net11.0 宿主，结果如下（3 次重复中位）。
+health 场景不访问数据库（/health/live 只做进程存活检查），其 -46% 是纯 HTTP 管线回归，与 SQLite 原生库变更无关；且从 RC1 的 -17% 恶化到 RC2 的 -46%，方向一致、逐 RC 加重。files/media 的 -11% 含管线回归与 FileItems 查询退化两部分。search/mixed 的长尾特征与 R1 一致（P99 约 158 到 325 ms），未因框架升级改变。
 
-| 场景 | R1（net10 客户端 + net10 宿主） | R2（net11 客户端 + net11 宿主） | R2nc（net10 客户端 + net11 宿主） |
-|---|---|---|---|
-| health RPS | 27,546 | 22,953 | 21,093 |
-| files RPS | 7,549 | 7,166 | 7,097 |
-| media RPS | 2,750 | 2,484 | 2,475 |
-
-R2nc 与 R2 基本一致（health 相差 8%，files/media 相差 1% 以内），而两者都显著低于 R1。结论：客户端运行时变化不是主要因素，回归在服务端。.NET 11 RC1 的 HTTP 管线吞吐低于 .NET 10 GA：health 场景 -17% 到 -24%，files -6%，media -10%。RC1 未经发布级性能调优（无交叉gen/ ReadyToRun 预热产物）是合理解释，GA 后需复测确认收敛。[事实：三组数字来自 raw/r1-*、raw/r2-*、raw/r2nc-* JSON]
-
-微基准不受此混淆影响（进程内测量，无客户端），其 ±4% 的结论是框架效应的可靠度量。值得注意的是微基准（进程内 ORM 调用）无退化而负载层有退化，说明退化点在 HTTP 管线而非数据访问层，与 PalORM 迁移的对比（R3 vs R2，同为 net11 宿主）不受影响。
+RC1 时期的对照实验（R2nc：net10 客户端打 RC1 宿主）已证明回归在服务端而非客户端，该结论对 RC2 同样适用（客户端与宿主同属 net11.0，混淆方向一致）。
 
 ## 五、其他观察
 
-- 微基准全部由 .NET 11.0.0-rc.1 运行时执行，SqlSugarCore 5.1.4.211（netstandard2.1）在 RC 运行时行为正常，19 项无一失败，与 R1 的失败模式（当时 Search_Suggestions 因生产 bug 失败）相比仅剩已修复的历史记录。[事实]
-- 负载测试零错误（6 组 × 3 次重复全部 200），net11 宿主在 30 秒 × 32 并发下稳定。[事实]
-- 压测宿主每次启动会在 API 目录留下名为完整连接串的 Hangfire 存储残file（Testing 环境下 Hangfire 存储配置的连接串被当作文件名），属既有行为，每次战役后手工清理，不影响测量。
+- 全部 19 个微基准由 .NET 11.0.0-rc.2 运行时执行，SqlSugarCore 5.1.4.211 在 RC2 行为正常，无一失败。[事实]
+- 负载测试 6 组 × 3 次重复零错误。[事实]
+- 压测宿主每次启动会在 API 目录留下名为完整连接串的 Hangfire 存储残file（Testing 环境下 Hangfire 存储配置被当作文件名），既有行为，已加入 .gitignore，每次战役后清理。
 
 ## 六、遗留登记
 
 | 事项 | 状态 |
 |---|---|
-| BenchmarkDotNet 停留在 0.16.0-preview.2 | GA 后切稳定版并复跑三态微基准 |
-| 负载层框架效应已用 R2nc 对照实验归因（服务端 RC 管线 -17%~-24%） | GA 后复测确认收敛 |
-| R1 原始数据（BDN 0.15.2）与 R1'（0.16.0-preview.2）并存 | 历史留档，对比统一用 R1' |
+| .NET 11 RC 各版本的 HTTP 管线回归（RC1 -17%、RC2 -46%） | GA 后必须复测；若 GA 仍显著低于 net10，需单独立案 |
+| 微基准三层数据（R1'/R1''/R2）已分离 SQLite 与运行时效应 | R3 对比时以 R2（rc.2 + 2.1.14）为基线，ORM 与引擎作整体评估 |
+| BenchmarkDotNet 停留在 0.16.0-preview.2 | GA 后切稳定版并复跑三态 |
+| SixLabors.ImageSharp 3.1.6 带已知漏洞且无法升级（4.x/3.1.7+ 商业许可） | 需用户决策：购买许可 / 更换图像库 / 接受风险 |
 | .NET 11 GA 后切换 SDK/包/Docker tag | Phase 5 收尾项 |
