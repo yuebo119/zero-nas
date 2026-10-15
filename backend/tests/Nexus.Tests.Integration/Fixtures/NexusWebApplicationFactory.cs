@@ -2,8 +2,12 @@ using Hangfire;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using PalORM;
+using PalORM.Sqlite;
 using Serilog;
 using SqlSugar;
+// SqlSugar 与 PalORM 都有 SqliteProvider 类型，迁移过渡期用别名区分
+using PalSqliteProvider = PalORM.Sqlite.SqliteProvider;
 
 namespace Nexus.Tests.Integration.Fixtures;
 
@@ -53,6 +57,17 @@ public class NexusWebApplicationFactory : WebApplicationFactory<Program>
                     InitKeyType = InitKeyType.Attribute,
                 });
             });
+
+            // 迁移过渡期：PalORM 会话池同样重定向到测试库
+            // （Program.cs 里按生产连接串注册，不替换则测试连到另一个空库）
+            var poolDescriptor = services.SingleOrDefault(
+                d => d.ServiceType == typeof(DataSessionPool<PalSqliteProvider>));
+            if (poolDescriptor != null)
+            {
+                services.Remove(poolDescriptor);
+            }
+            services.AddSingleton(DataSessionPool<PalSqliteProvider>.Create(
+                new DbOptions { ConnectionString = $"DataSource={_testDbPath}" }, maxIdleSize: 4));
 
             // 移除 Hangfire 相关服务（测试环境不需要后台任务）
             var hangfireDescriptors = services.Where(

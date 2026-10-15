@@ -18,6 +18,7 @@ public static class DbInitializer
         typeof(FileItem),
         typeof(MediaMetadata),
         typeof(ShareLink),
+        typeof(ShareLinkFile),
         typeof(AuditLog),
         typeof(SearchHistory),
         typeof(Person),

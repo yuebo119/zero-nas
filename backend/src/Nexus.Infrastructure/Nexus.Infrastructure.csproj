@@ -25,6 +25,11 @@
     <!-- SqlSugarCore ORM + SQLite -->
     <PackageReference Include="SqlSugarCore" Version="5.1.4.211" />
     
+    <!-- PalORM（迁移过渡期；Sqlite 提供器 + 源生成器。
+         注意：palorm.sourcegen 不被 PalORM.Sqlite 传递引入，必须显式引用 -->
+    <PackageReference Include="PalORM.Sqlite" Version="6.5.0" />
+    <PackageReference Include="palorm.sourcegen" Version="6.5.0" />
+    
     <!-- 图像处理 -->
     <PackageReference Include="SixLabors.ImageSharp" Version="3.1.6" />
     

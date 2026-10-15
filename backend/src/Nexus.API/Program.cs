@@ -5,7 +5,11 @@ using Hangfire.Storage.SQLite;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
+using PalORM;
+using PalORM.Sqlite;
 using SqlSugar;
+// SqlSugar 与 PalORM 都有 SqliteProvider 类型，迁移过渡期用别名区分
+using PalSqliteProvider = PalORM.Sqlite.SqliteProvider;
 using Microsoft.IdentityModel.Tokens;
 using Nexus.API.Endpoints;
 using Nexus.API.Hubs;
@@ -319,6 +323,13 @@ try
         });
         return sqlSugar;
     });
+
+    // ========================================
+    // PalORM 会话池（迁移过渡期：ShareRepository 试点使用；
+    // SqlSugar 与 PalORM 双栈经探针一验证可同进程同库共存）
+    // ========================================
+    builder.Services.AddSingleton(DataSessionPool<PalSqliteProvider>.Create(
+        new DbOptions { ConnectionString = connectionString }, maxIdleSize: 16));
 
     // ========================================
     // JWT 认证配置

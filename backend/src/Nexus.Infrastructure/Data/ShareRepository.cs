@@ -1,19 +1,28 @@
+using System.Runtime.CompilerServices;
 using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
-using SqlSugar;
+using PalORM;
+using PalORM.Sqlite;
 
 namespace Nexus.Infrastructure.Data;
 
 /// <summary>
-/// 分享链接仓储实现
+/// 分享链接仓储实现（PalORM 迁移试点）
+/// 每次操作从 DataSessionPool 租约会话（PalORM 文档推荐的 Web 场景用法）。
+/// 与原 SqlSugar 版的行为对照由 Nexus.Tests.Integration/Repositories/ShareRepositoryTests 锁定。
 /// </summary>
 public class ShareRepository : IShareRepository
 {
-    private readonly ISqlSugarClient _db;
+    /// <summary>
+    /// 单条 WHERE 的 IN + LIKE 参数按 2×N 计，每片 2000 个文件 ID 远低于 SQLite 参数上限
+    /// </summary>
+    private const int FileIdChunkSize = 2000;
 
-    public ShareRepository(ISqlSugarClient db)
+    private readonly DataSessionPool<SqliteProvider> _pool;
+
+    public ShareRepository(DataSessionPool<SqliteProvider> pool)
     {
-        _db = db;
+        _pool = pool;
     }
 
     /// <summary>
@@ -21,8 +30,9 @@ public class ShareRepository : IShareRepository
     /// </summary>
     public async Task<ShareLink?> GetByIdAsync(string id, CancellationToken ct = default)
     {
-        return await _db.Queryable<ShareLink>()
-            .FirstAsync(s => s.Id == id);
+        await using var db = await _pool.RentAsync(ct);
+        var rows = await db.From<ShareLink>().Where($"Id = {id}").ToListAsync(ct);
+        return rows.FirstOrDefault();
     }
 
     /// <summary>
@@ -30,8 +40,9 @@ public class ShareRepository : IShareRepository
     /// </summary>
     public async Task<ShareLink?> GetByTokenAsync(string token, CancellationToken ct = default)
     {
-        return await _db.Queryable<ShareLink>()
-            .FirstAsync(s => s.Token == token);
+        await using var db = await _pool.RentAsync(ct);
+        var rows = await db.From<ShareLink>().Where($"Token = {token}").ToListAsync(ct);
+        return rows.FirstOrDefault();
     }
 
     /// <summary>
@@ -39,8 +50,8 @@ public class ShareRepository : IShareRepository
     /// </summary>
     public async Task<ShareLink?> GetByTokenWithFileAsync(string token, CancellationToken ct = default)
     {
-        return await _db.Queryable<ShareLink>()
-            .FirstAsync(s => s.Token == token);
+        // 与原实现一致：文件导航由 Service 层按需加载，仓储层不加载
+        return await GetByTokenAsync(token, ct);
     }
 
     /// <summary>
@@ -49,28 +60,34 @@ public class ShareRepository : IShareRepository
     public async Task<(IEnumerable<ShareLink> Items, int Total)> GetUserSharesAsync(
         string userId, int page, int pageSize)
     {
-        // 获取用户拥有的所有文件 ID
-        var userFileIds = await _db.Queryable<FileItem>()
-            .Where(f => f.OwnerId == userId && !f.IsDeleted)
-            .Select(f => f.Id)
-            .ToListAsync();
+        await using var db = await _pool.RentAsync();
+
+        // 获取用户拥有的所有文件 ID（与原实现相同的过滤条件）
+        var fileIdRows = await db.QueryAsync<FileIdProjection>(
+            $"SELECT Id FROM FileItems WHERE OwnerId = {userId} AND IsDeleted = {false}");
+        var userFileIds = fileIdRows.Select(r => r.Id).ToList();
 
         if (userFileIds.Count == 0)
             return (Enumerable.Empty<ShareLink>(), 0);
 
-        // 在数据库层过滤：FileId 包含用户文件 ID（支持逗号分隔的多文件分享）
-        var query = _db.Queryable<ShareLink>()
-            .Where(s => userFileIds.Contains(s.FileId) ||
-                        userFileIds.Any(fid => s.FileId.StartsWith(fid + ",")))
-            .OrderByDescending(s => s.CreatedAt);
+        // 原 SqlSugar 语义：FileId 精确命中用户文件，或以 "文件ID," 开头（逗号分隔的批量分享）。
+        // PalORM 插值字符串全孔参数化，IN 列表与 LIKE 前缀用 FormattableStringFactory 构建；
+        // 文件 ID 数量大时按片查询，内存合并后分页（与原 SQL 分页结果等价）。
+        var all = new List<ShareLink>();
+        foreach (var chunk in userFileIds.Chunk(FileIdChunkSize))
+        {
+            var format = string.Join(" OR ", Enumerable.Range(0, chunk.Length)
+                .Select(i => $"(FileId = {{{i}}} OR FileId LIKE {{{i + chunk.Length}}})"));
+            var args = chunk.SelectMany(id => new[] { (object?)id, id + ",%" }).ToArray();
+            var where = FormattableStringFactory.Create(format, args);
 
-        var total = await query.CountAsync();
+            var rows = await db.From<ShareLink>().Where(where).ToListAsync();
+            all.AddRange(rows);
+        }
 
-        var items = await query
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToListAsync();
-
+        var ordered = all.OrderByDescending(s => s.CreatedAt).ToList();
+        var total = ordered.Count;
+        var items = ordered.Skip((page - 1) * pageSize).Take(pageSize).ToList();
         return (items, total);
     }
 
@@ -79,10 +96,11 @@ public class ShareRepository : IShareRepository
     /// </summary>
     public async Task<IEnumerable<ShareLink>> GetByFileIdAsync(string fileId, CancellationToken ct = default)
     {
-        return await _db.Queryable<ShareLink>()
-            .Where(s => s.FileId == fileId)
+        await using var db = await _pool.RentAsync(ct);
+        return await db.From<ShareLink>()
+            .Where($"FileId = {fileId}")
             .OrderByDescending(s => s.CreatedAt)
-            .ToListAsync();
+            .ToListAsync(ct);
     }
 
     /// <summary>
@@ -90,7 +108,8 @@ public class ShareRepository : IShareRepository
     /// </summary>
     public async Task<ShareLink> CreateAsync(ShareLink shareLink, CancellationToken ct = default)
     {
-        await _db.Insertable(shareLink).ExecuteCommandAsync();
+        await using var db = await _pool.RentAsync(ct);
+        await db.InsertAsync(shareLink, ct);
         return shareLink;
     }
 
@@ -99,7 +118,8 @@ public class ShareRepository : IShareRepository
     /// </summary>
     public async Task UpdateAsync(ShareLink shareLink, CancellationToken ct = default)
     {
-        await _db.Updateable(shareLink).ExecuteCommandAsync();
+        await using var db = await _pool.RentAsync(ct);
+        await db.UpdateAsync(shareLink, ct);
     }
 
     /// <summary>
@@ -107,7 +127,8 @@ public class ShareRepository : IShareRepository
     /// </summary>
     public async Task DeleteAsync(string id, CancellationToken ct = default)
     {
-        await _db.Deleteable<ShareLink>().In(id).ExecuteCommandAsync();
+        await using var db = await _pool.RentAsync(ct);
+        await db.DeleteAsync<ShareLink>(id, ct);
     }
 
     /// <summary>
@@ -115,8 +136,19 @@ public class ShareRepository : IShareRepository
     /// </summary>
     public async Task IncrementAccessCountAsync(string id, CancellationToken ct = default)
     {
-        await _db.Ado.ExecuteCommandAsync(
-            "UPDATE ShareLinks SET AccessCount = AccessCount + 1 WHERE Id = @id",
-            new SugarParameter("@id", id));
+        await using var db = await _pool.RentAsync(ct);
+        await db.ExecuteAsync(
+            FormattableStringFactory.Create(
+                $"UPDATE ShareLinks SET AccessCount = AccessCount + 1 WHERE Id = {id}"),
+            ct);
     }
+}
+
+/// <summary>
+/// 文件 ID 投影（GetUserSharesAsync 取用户文件 ID 列表用）
+/// </summary>
+[Projection]
+public partial class FileIdProjection
+{
+    public string Id { get; set; } = "";
 }
