@@ -1,3 +1,4 @@
+using PalORM;
 using SqlSugar;
 
 namespace Nexus.Core.Entities;
@@ -6,6 +7,7 @@ namespace Nexus.Core.Entities;
 /// 文件/文件夹实体
 /// </summary>
 [SugarTable("FileItems")]
+[Table("FileItems")]
 [SugarIndex("IX_FileItems_OwnerId_ParentId_IsDeleted", nameof(OwnerId), OrderByType.Asc, nameof(ParentId), OrderByType.Asc, nameof(IsDeleted), OrderByType.Asc)]
 [SugarIndex("IX_FileItems_OwnerId_IsDeleted_UpdatedAt", nameof(OwnerId), OrderByType.Asc, nameof(IsDeleted), OrderByType.Asc, nameof(UpdatedAt), OrderByType.Desc)]
 [SugarIndex("IX_FileItems_Path_OwnerId", nameof(Path), OrderByType.Asc, nameof(OwnerId), OrderByType.Asc)]
@@ -14,12 +16,13 @@ namespace Nexus.Core.Entities;
 [SugarIndex("IX_FileItems_Hash", nameof(Hash), OrderByType.Asc)]
 [SugarIndex("IX_FileItems_PhysicalPath", nameof(PhysicalPath), OrderByType.Asc)]
 [SugarIndex("IX_FileItems_OwnerId_IsDeleted_DeletedAt", nameof(OwnerId), OrderByType.Asc, nameof(IsDeleted), OrderByType.Asc, nameof(DeletedAt), OrderByType.Desc)]
-public class FileItem
+public partial class FileItem
 {
     /// <summary>
     /// 文件唯一标识
     /// </summary>
     [SugarColumn(IsPrimaryKey = true, Length = 36)]
+    [Key(AutoIncrement = false)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
@@ -109,30 +112,35 @@ public class FileItem
     /// 文件/文件夹所有者
     /// </summary>
     [SugarColumn(IsIgnore = true)]
+    [NotMapped]
     public User Owner { get; set; } = null!;
 
     /// <summary>
     /// 父文件夹
     /// </summary>
     [SugarColumn(IsIgnore = true)]
+    [NotMapped]
     public FileItem? Parent { get; set; }
 
     /// <summary>
     /// 子文件/文件夹集合
     /// </summary>
     [SugarColumn(IsIgnore = true)]
+    [NotMapped]
     public ICollection<FileItem> Children { get; set; } = new List<FileItem>();
 
     /// <summary>
     /// 媒体元数据（仅媒体文件有）
     /// </summary>
     [SugarColumn(IsIgnore = true)]
+    [NotMapped]
     public MediaMetadata? MediaMetadata { get; set; }
 
     /// <summary>
     /// 文件夹的权限设置集合（仅文件夹有）
     /// </summary>
     [SugarColumn(IsIgnore = true)]
+    [NotMapped]
     public ICollection<FolderPermission> FolderPermissions { get; set; } = new List<FolderPermission>();
 
     #endregion

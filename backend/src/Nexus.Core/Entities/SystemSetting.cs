@@ -1,3 +1,4 @@
+using PalORM;
 using SqlSugar;
 
 namespace Nexus.Core.Entities;
@@ -7,14 +8,16 @@ namespace Nexus.Core.Entities;
 /// 存储系统级别的配置项
 /// </summary>
 [SugarTable("SystemSettings")]
+[Table("SystemSettings")]
 [SugarIndex("UK_SystemSettings_Key", nameof(Key), OrderByType.Asc, true)]
 [SugarIndex("IX_SystemSettings_Category", nameof(Category), OrderByType.Asc)]
-public class SystemSetting
+public partial class SystemSetting
 {
     /// <summary>
     /// 设置项唯一标识
     /// </summary>
     [SugarColumn(IsPrimaryKey = true, Length = 36)]
+    [Key(AutoIncrement = false)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
@@ -135,6 +138,7 @@ public class UserPreference
 
     // 导航属性
     [SugarColumn(IsIgnore = true)]
+    [NotMapped]
     public User User { get; set; } = null!;
 }
 
