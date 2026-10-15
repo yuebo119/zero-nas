@@ -41,11 +41,29 @@ public class WriteBenchmarks
     public void Cleanup()
     {
         (_db as IDisposable)?.Dispose();
-        foreach (var suffix in new[] { "", "-wal", "-shm" })
+        // 连接池（Pooling=True）在 Dispose 后仍持锁，清池后带重试删除；
+        // 删不掉不抛出（下一轮 IterationSetup 的 CopyFresh 会再删），避免整个基准被判失败
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        var workDb = BenchmarkPaths.WorkDb("write");
+        for (var attempt = 0; attempt < 10; attempt++)
         {
-            var path = BenchmarkPaths.WorkDb("write") + suffix;
-            if (File.Exists(path)) File.Delete(path);
+            try
+            {
+                foreach (var suffix in new[] { "", "-wal", "-shm" })
+                {
+                    var path = workDb + suffix;
+                    if (File.Exists(path)) File.Delete(path);
+                }
+                return;
+            }
+            catch (IOException)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                Thread.Sleep(200);
+            }
         }
+        Console.WriteLine("警告: 写基准工作库清理失败，不影响下一轮迭代（CopyFresh 会重建）");
     }
 
     /// <summary>
