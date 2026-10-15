@@ -126,9 +126,9 @@ public static class ShareEndpoints
     /// 获取用户的分享列表
     /// </summary>
     private static async Task<IResult> GetUserShares(
-        [FromQuery] int page,
-        [FromQuery] int pageSize,
-        IShareService shareService)
+        IShareService shareService,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20)
     {
         var result = await shareService.GetUserSharesAsync(
             Math.Max(1, page), 

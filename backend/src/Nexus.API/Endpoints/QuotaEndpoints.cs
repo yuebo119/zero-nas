@@ -251,9 +251,9 @@ public static class QuotaEndpoints
     /// 获取存储使用趋势
     /// </summary>
     private static async Task<IResult> GetStorageUsageTrend(
-        [FromQuery] int days,
         HttpContext httpContext,
-        IQuotaService quotaService)
+        IQuotaService quotaService,
+        [FromQuery] int days = 30)
     {
         var userId = httpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         if (string.IsNullOrEmpty(userId))

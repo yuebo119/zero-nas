@@ -64,12 +64,12 @@ public static class SearchEndpoints
     /// 全局搜索
     /// </summary>
     private static async Task<IResult> Search(
+        ISearchService searchService,
         [FromQuery(Name = "q")] string query,
         [FromQuery] string? type,
-        [FromQuery] int page,
-        [FromQuery] int pageSize,
-        [FromQuery] bool includeDeleted,
-        ISearchService searchService)
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] bool includeDeleted = false)
     {
         // 参数验证
         if (string.IsNullOrWhiteSpace(query))
@@ -99,9 +99,9 @@ public static class SearchEndpoints
     /// 获取搜索建议
     /// </summary>
     private static async Task<IResult> GetSuggestions(
+        ISearchService searchService,
         [FromQuery(Name = "q")] string? query,
-        [FromQuery] int limit,
-        ISearchService searchService)
+        [FromQuery] int limit = 10)
     {
         // 限制参数范围
         limit = Math.Clamp(limit == 0 ? 10 : limit, 1, 20);
@@ -115,8 +115,8 @@ public static class SearchEndpoints
     /// 获取搜索历史
     /// </summary>
     private static async Task<IResult> GetHistory(
-        [FromQuery] int limit,
-        ISearchService searchService)
+        ISearchService searchService,
+        [FromQuery] int limit = 10)
     {
         // 限制参数范围
         limit = Math.Clamp(limit == 0 ? 10 : limit, 1, 50);

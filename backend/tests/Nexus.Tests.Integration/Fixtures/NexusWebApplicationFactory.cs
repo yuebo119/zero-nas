@@ -1,5 +1,7 @@
 using Hangfire;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Serilog;
 using SqlSugar;
 
@@ -26,6 +28,12 @@ public class NexusWebApplicationFactory : WebApplicationFactory<Program>
 
         builder.ConfigureServices(services =>
         {
+            // Windows 上 Web 宿主默认注册 EventLog 日志器，宿主释放时与其竞态写入已释放对象，
+            // testhost 进程随之崩溃（基线提交即存在，崩溃点随机，导致测试计数不稳定）。
+            // 按提供器别名过滤掉 EventLog，Console/Debug 等其余提供器不受影响。
+            services.Configure<LoggerFilterOptions>(options =>
+                options.Rules.Add(new LoggerFilterRule("EventLog", null, LogLevel.None, null)));
+
             // 移除现有的 SqlSugar 客户端注册
             var sqlSugarDescriptor = services.SingleOrDefault(
                 d => d.ServiceType == typeof(ISqlSugarClient));

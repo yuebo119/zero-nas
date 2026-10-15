@@ -205,13 +205,13 @@ public static class UserEndpoints
     /// 获取用户列表
     /// </summary>
     private static async Task<IResult> GetUsers(
-        [FromQuery] int page,
-        [FromQuery] int pageSize,
+        IUserService userService,
+        CancellationToken ct,
         [FromQuery] string? search,
         [FromQuery] string? role,
         [FromQuery] bool? isActive,
-        IUserService userService,
-        CancellationToken ct)
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20)
     {
         // 限制参数范围
         page = Math.Max(1, page);

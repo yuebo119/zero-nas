@@ -98,12 +98,13 @@ public class SearchRepository : ISearchRepository
             return Enumerable.Empty<string>();
         }
 
+        // 排序必须放在 Select 投影之前：投影后的字符串查询表上 OrderBy(n => n) 会生成 "ORDER BY ASC"（无列名）导致 SQLite 报错
         return await _db.Queryable<FileItem>()
             .Where(f => f.OwnerId == userId && !f.IsDeleted)
             .Where(f => f.Name.StartsWith(prefix))
+            .OrderBy(f => f.Name)
             .Select(f => f.Name)
             .Distinct()
-            .OrderBy(n => n)
             .Take(limit)
             .ToListAsync();
     }
