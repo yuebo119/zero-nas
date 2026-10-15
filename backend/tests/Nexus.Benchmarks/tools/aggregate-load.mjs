@@ -8,11 +8,11 @@
 import { readdirSync, readFileSync } from 'node:fs';
 
 const dir = process.argv[2] ?? '.';
-const files = readdirSync(dir).filter(f => /^r\d-.+-c\d+-rep\d+\.json$/.test(f));
+const files = readdirSync(dir).filter(f => /^r\d\w*-.+-c\d+-rep\d+\.json$/.test(f));
 
 const groups = new Map();
 for (const f of files) {
-  const m = f.match(/^(r\d)-(.+)-c(\d+)-rep(\d+)\.json$/);
+  const m = f.match(/^(r\d\w*)-(.+)-c(\d+)-rep(\d+)\.json$/);
   if (!m) continue;
   const [, run, scenario, conc] = m;
   const d = JSON.parse(readFileSync(`${dir}/${f}`, 'utf8'));
