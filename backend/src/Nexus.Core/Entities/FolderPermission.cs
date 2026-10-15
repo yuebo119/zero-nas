@@ -1,3 +1,4 @@
+using PalORM;
 using SqlSugar;
 
 namespace Nexus.Core.Entities;
@@ -7,14 +8,16 @@ namespace Nexus.Core.Entities;
 /// 存储用户对特定文件夹的访问权限
 /// </summary>
 [SugarTable("FolderPermissions")]
+[Table("FolderPermissions")]
 [SugarIndex("UK_FolderPermissions_FolderId_UserId", nameof(FolderId), OrderByType.Asc, nameof(UserId), OrderByType.Asc, true)]
 [SugarIndex("IX_FolderPermissions_UserId", nameof(UserId), OrderByType.Asc)]
-public class FolderPermission
+public partial class FolderPermission
 {
     /// <summary>
     /// 权限记录唯一标识
     /// </summary>
     [SugarColumn(IsPrimaryKey = true, Length = 36)]
+    [Key(AutoIncrement = false)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
@@ -53,18 +56,21 @@ public class FolderPermission
     /// 关联的文件夹
     /// </summary>
     [SugarColumn(IsIgnore = true)]
+    [NotMapped]
     public FileItem Folder { get; set; } = null!;
 
     /// <summary>
     /// 被授权的用户
     /// </summary>
     [SugarColumn(IsIgnore = true)]
+    [NotMapped]
     public User User { get; set; } = null!;
 
     /// <summary>
     /// 授权者
     /// </summary>
     [SugarColumn(IsIgnore = true)]
+    [NotMapped]
     public User Grantor { get; set; } = null!;
 
     #endregion

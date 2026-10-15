@@ -13,7 +13,7 @@ public class QuotaRepositoryTests : RepositoryTestBase
 
     public QuotaRepositoryTests()
     {
-        _repository = new QuotaRepository(DbContext, Cache, CreateLogger<QuotaRepository>());
+        _repository = new QuotaRepository(PalormPool, Cache, CreateLogger<QuotaRepository>());
     }
 
     #region GetByUserIdAsync 测试

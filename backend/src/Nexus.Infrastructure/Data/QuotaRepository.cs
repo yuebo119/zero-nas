@@ -2,17 +2,18 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
-using SqlSugar;
+using PalORM;
+using PalORM.Sqlite;
 
 namespace Nexus.Infrastructure.Data;
 
 /// <summary>
-/// 配额仓储实现
+/// 配额仓储实现（PalORM）
 /// 提供用户配额数据的持久化操作，支持缓存
 /// </summary>
 public class QuotaRepository : IQuotaRepository
 {
-    private readonly ISqlSugarClient _db;
+    private readonly DataSessionPool<SqliteProvider> _pool;
     private readonly IMemoryCache _cache;
     private readonly ILogger<QuotaRepository> _logger;
 
@@ -23,11 +24,11 @@ public class QuotaRepository : IQuotaRepository
     private static readonly TimeSpan CacheExpiration = TimeSpan.FromMinutes(5);
 
     public QuotaRepository(
-        ISqlSugarClient db,
+        DataSessionPool<SqliteProvider> pool,
         IMemoryCache cache,
         ILogger<QuotaRepository> logger)
     {
-        _db = db;
+        _pool = pool;
         _cache = cache;
         _logger = logger;
     }
@@ -42,8 +43,9 @@ public class QuotaRepository : IQuotaRepository
             return cachedQuota;
         }
 
-        var quota = await _db.Queryable<UserQuota>()
-            .FirstAsync(q => q.UserId == userId);
+        await using var db = await _pool.RentAsync(ct);
+        var rows = await db.From<UserQuota>().Where($"UserId = {userId}").ToListAsync(ct);
+        var quota = rows.FirstOrDefault();
 
         if (quota != null)
         {
@@ -56,8 +58,9 @@ public class QuotaRepository : IQuotaRepository
 
     public async Task<UserQuota?> GetByIdAsync(string id, CancellationToken ct = default)
     {
-        return await _db.Queryable<UserQuota>()
-            .FirstAsync(q => q.Id == id);
+        await using var db = await _pool.RentAsync(ct);
+        var rows = await db.From<UserQuota>().Where($"Id = {id}").ToListAsync(ct);
+        return rows.FirstOrDefault();
     }
 
     public async Task<UserQuota> CreateAsync(UserQuota quota, CancellationToken ct = default)
@@ -65,7 +68,8 @@ public class QuotaRepository : IQuotaRepository
         quota.CreatedAt = DateTime.UtcNow;
         quota.UpdatedAt = DateTime.UtcNow;
 
-        await _db.Insertable(quota).ExecuteCommandAsync();
+        await using var db = await _pool.RentAsync(ct);
+        await db.InsertAsync(quota, ct);
 
         InvalidateCache(quota.UserId);
         _logger.LogInformation("创建用户配额: UserId={UserId}, StorageLimit={StorageLimit}",
@@ -78,7 +82,8 @@ public class QuotaRepository : IQuotaRepository
     {
         quota.UpdatedAt = DateTime.UtcNow;
 
-        await _db.Updateable(quota).ExecuteCommandAsync();
+        await using var db = await _pool.RentAsync(ct);
+        await db.UpdateAsync(quota, ct);
 
         InvalidateCache(quota.UserId);
         _logger.LogInformation("更新用户配额: UserId={UserId}", quota.UserId);
@@ -86,9 +91,8 @@ public class QuotaRepository : IQuotaRepository
 
     public async Task<bool> DeleteByUserIdAsync(string userId, CancellationToken ct = default)
     {
-        var count = await _db.Deleteable<UserQuota>()
-            .Where(q => q.UserId == userId)
-            .ExecuteCommandAsync();
+        await using var db = await _pool.RentAsync(ct);
+        var count = await db.ExecuteAsync($"DELETE FROM UserQuotas WHERE UserId = {userId}", ct);
 
         if (count == 0)
         {
@@ -103,18 +107,18 @@ public class QuotaRepository : IQuotaRepository
 
     public async Task<bool> ExistsAsync(string userId, CancellationToken ct = default)
     {
-        return await _db.Queryable<UserQuota>().AnyAsync(q => q.UserId == userId);
+        await using var db = await _pool.RentAsync(ct);
+        return await db.CountAsync<UserQuota>($"UserId = {userId}", ct) > 0;
     }
 
     public async Task UpdateStorageUsedAsync(string userId, long storageUsed, CancellationToken ct = default)
     {
         var now = DateTime.UtcNow;
-        var affected = await _db.Updateable<UserQuota>()
-            .SetColumns(q => q.StorageUsed == storageUsed)
-            .SetColumns(q => q.LastCalculatedAt == now)
-            .SetColumns(q => q.UpdatedAt == now)
-            .Where(q => q.UserId == userId)
-            .ExecuteCommandAsync();
+
+        await using var db = await _pool.RentAsync(ct);
+        var affected = await db.ExecuteAsync(
+            $"UPDATE UserQuotas SET StorageUsed = {storageUsed}, LastCalculatedAt = {now}, UpdatedAt = {now} WHERE UserId = {userId}",
+            ct);
 
         if (affected == 0)
         {
@@ -128,11 +132,10 @@ public class QuotaRepository : IQuotaRepository
 
     public async Task IncrementStorageUsedAsync(string userId, long bytes, CancellationToken ct = default)
     {
-        var affected = await _db.Ado.ExecuteCommandAsync(
-            "UPDATE UserQuotas SET StorageUsed = StorageUsed + @bytes, UpdatedAt = @now WHERE UserId = @userId",
-            new SugarParameter("@bytes", bytes),
-            new SugarParameter("@now", DateTime.UtcNow),
-            new SugarParameter("@userId", userId));
+        await using var db = await _pool.RentAsync(ct);
+        var affected = await db.ExecuteAsync(
+            $"UPDATE UserQuotas SET StorageUsed = StorageUsed + {bytes}, UpdatedAt = {DateTime.UtcNow} WHERE UserId = {userId}",
+            ct);
 
         if (affected == 0)
         {
@@ -146,11 +149,10 @@ public class QuotaRepository : IQuotaRepository
 
     public async Task DecrementStorageUsedAsync(string userId, long bytes, CancellationToken ct = default)
     {
-        var affected = await _db.Ado.ExecuteCommandAsync(
-            "UPDATE UserQuotas SET StorageUsed = MAX(0, StorageUsed - @bytes), UpdatedAt = @now WHERE UserId = @userId",
-            new SugarParameter("@bytes", bytes),
-            new SugarParameter("@now", DateTime.UtcNow),
-            new SugarParameter("@userId", userId));
+        await using var db = await _pool.RentAsync(ct);
+        var affected = await db.ExecuteAsync(
+            $"UPDATE UserQuotas SET StorageUsed = MAX(0, StorageUsed - {bytes}), UpdatedAt = {DateTime.UtcNow} WHERE UserId = {userId}",
+            ct);
 
         if (affected == 0)
         {
@@ -164,32 +166,36 @@ public class QuotaRepository : IQuotaRepository
 
     public async Task<IEnumerable<UserQuota>> GetAllAsync(CancellationToken ct = default)
     {
-        return await _db.Queryable<UserQuota>().ToListAsync();
+        await using var db = await _pool.RentAsync(ct);
+        return await db.From<UserQuota>().ToListAsync(ct);
     }
 
     public async Task<IEnumerable<UserQuota>> GetNearLimitQuotasAsync(double thresholdPercent, CancellationToken ct = default)
     {
         var upperThreshold = 95.0;
 
-        return await _db.Queryable<UserQuota>()
-            .Where(q => !q.UnlimitedStorage && q.StorageLimit > 0)
-            .Where(q => SqlFunc.MappingColumn<double>("CAST(StorageUsed AS REAL) / StorageLimit * 100") >= thresholdPercent)
-            .Where(q => SqlFunc.MappingColumn<double>("CAST(StorageUsed AS REAL) / StorageLimit * 100") < upperThreshold)
-            .ToListAsync();
+        await using var db = await _pool.RentAsync(ct);
+        return await db.From<UserQuota>()
+            .Where($"UnlimitedStorage = {false} AND StorageLimit > 0")
+            .Where($"CAST(StorageUsed AS REAL) / StorageLimit * 100 >= {thresholdPercent}")
+            .Where($"CAST(StorageUsed AS REAL) / StorageLimit * 100 < {upperThreshold}")
+            .ToListAsync(ct);
     }
 
     public async Task<IEnumerable<UserQuota>> GetAtLimitQuotasAsync(double thresholdPercent, CancellationToken ct = default)
     {
-        return await _db.Queryable<UserQuota>()
-            .Where(q => !q.UnlimitedStorage && q.StorageLimit > 0)
-            .Where(q => SqlFunc.MappingColumn<double>("CAST(StorageUsed AS REAL) / StorageLimit * 100") >= thresholdPercent)
-            .ToListAsync();
+        await using var db = await _pool.RentAsync(ct);
+        return await db.From<UserQuota>()
+            .Where($"UnlimitedStorage = {false} AND StorageLimit > 0")
+            .Where($"CAST(StorageUsed AS REAL) / StorageLimit * 100 >= {thresholdPercent}")
+            .ToListAsync(ct);
     }
 
     public async Task RecordStorageUsageHistoryAsync(StorageUsageHistory history, CancellationToken ct = default)
     {
         history.Id = Guid.NewGuid().ToString();
-        await _db.Insertable(history).ExecuteCommandAsync();
+        await using var db = await _pool.RentAsync(ct);
+        await db.InsertAsync(history, ct);
 
         _logger.LogDebug("记录存储使用历史: UserId={UserId}, Date={Date}, StorageUsed={StorageUsed}",
             history.UserId, history.RecordedAt, history.StorageUsed);
@@ -203,7 +209,9 @@ public class QuotaRepository : IQuotaRepository
             history.Id = Guid.NewGuid().ToString();
         }
 
-        await _db.Insertable(historyList).ExecuteCommandAsync();
+        await using var db = await _pool.RentAsync(ct);
+        // 第二参数为批量大小（非 CancellationToken）
+        await db.BulkInsertAsync(historyList, 500, ct);
 
         _logger.LogInformation("批量记录存储使用历史: Count={Count}", historyList.Count);
     }
@@ -212,18 +220,20 @@ public class QuotaRepository : IQuotaRepository
     {
         var startDate = DateTime.UtcNow.Date.AddDays(-days);
 
-        return await _db.Queryable<StorageUsageHistory>()
-            .Where(h => h.UserId == userId && h.RecordedAt >= startDate)
+        await using var db = await _pool.RentAsync(ct);
+        return await db.From<StorageUsageHistory>()
+            .Where($"UserId = {userId} AND RecordedAt >= {startDate}")
             .OrderBy(h => h.RecordedAt)
-            .ToListAsync();
+            .ToListAsync(ct);
     }
 
     public async Task<IEnumerable<StorageUsageHistory>> GetStorageUsageHistoryAsync(string userId, DateTime startDate, DateTime endDate, CancellationToken ct = default)
     {
-        return await _db.Queryable<StorageUsageHistory>()
-            .Where(h => h.UserId == userId && h.RecordedAt >= startDate && h.RecordedAt < endDate)
+        await using var db = await _pool.RentAsync(ct);
+        return await db.From<StorageUsageHistory>()
+            .Where($"UserId = {userId} AND RecordedAt >= {startDate} AND RecordedAt < {endDate}")
             .OrderBy(h => h.RecordedAt)
-            .ToListAsync();
+            .ToListAsync(ct);
     }
 
     public async Task AddStorageUsageHistoryAsync(string userId, long storageUsed, DateTime recordedAt, CancellationToken ct = default)
@@ -236,7 +246,8 @@ public class QuotaRepository : IQuotaRepository
             RecordedAt = recordedAt.Date
         };
 
-        await _db.Insertable(history).ExecuteCommandAsync();
+        await using var db = await _pool.RentAsync(ct);
+        await db.InsertAsync(history, ct);
 
         _logger.LogDebug("添加存储使用历史: UserId={UserId}, Date={Date}, StorageUsed={StorageUsed}",
             userId, recordedAt.Date, storageUsed);
@@ -244,9 +255,9 @@ public class QuotaRepository : IQuotaRepository
 
     public async Task<int> DeleteStorageUsageHistoryBeforeDateAsync(DateTime beforeDate, CancellationToken ct = default)
     {
-        var deletedCount = await _db.Deleteable<StorageUsageHistory>()
-            .Where(h => h.RecordedAt < beforeDate)
-            .ExecuteCommandAsync();
+        await using var db = await _pool.RentAsync(ct);
+        var deletedCount = await db.ExecuteAsync(
+            $"DELETE FROM StorageUsageHistories WHERE RecordedAt < {beforeDate}", ct);
 
         if (deletedCount > 0)
         {
