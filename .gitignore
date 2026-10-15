@@ -84,3 +84,5 @@ forge
 [Dd]oc[Hh]elp*/
 [Dd]oc[Ss]tyle*/
 [Oo]ut/
+# --- benchmarks ---
+BenchmarkDotNet.Artifacts/

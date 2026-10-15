@@ -8,5 +8,6 @@
   <Folder Name="/tests/">
     <Project Path="../tests/Nexus.Tests.Unit/Nexus.Tests.Unit.csproj" />
     <Project Path="../tests/Nexus.Tests.Integration/Nexus.Tests.Integration.csproj" />
+    <Project Path="../tests/Nexus.Benchmarks/Nexus.Benchmarks.csproj" />
   </Folder>
 </Solution>
