@@ -1,21 +1,25 @@
+using System.Runtime.CompilerServices;
 using Nexus.Core.DTOs;
 using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
-using SqlSugar;
+using PalORM;
+using PalORM.Sqlite;
 
 namespace Nexus.Infrastructure.Data;
 
 /// <summary>
-/// 审计日志仓储实现
-/// 提供审计日志的数据访问功能
+/// 审计日志仓储实现（PalORM）
+/// 提供审计日志的数据访问功能。
+/// 动态筛选条件一律 {N} 占位符 + args（FormattableStringFactory 包装），
+/// GroupBy 统计走 [Projection] DTO + 原生 SQL（QueryBuilder 无法做聚合投影）。
 /// </summary>
 public class AuditRepository : IAuditRepository
 {
-    private readonly ISqlSugarClient _db;
+    private readonly DataSessionPool<SqliteProvider> _pool;
 
-    public AuditRepository(ISqlSugarClient db)
+    public AuditRepository(DataSessionPool<SqliteProvider> pool)
     {
-        _db = db;
+        _pool = pool;
     }
 
     /// <summary>
@@ -23,7 +27,8 @@ public class AuditRepository : IAuditRepository
     /// </summary>
     public async Task<string> AddAsync(AuditLog auditLog, CancellationToken ct = default)
     {
-        await _db.Insertable(auditLog).ExecuteCommandAsync();
+        await using var db = await _pool.RentAsync(ct);
+        await db.InsertAsync(auditLog, ct);
         return auditLog.Id;
     }
 
@@ -32,9 +37,13 @@ public class AuditRepository : IAuditRepository
     /// </summary>
     public async Task<AuditLog?> GetByIdAsync(string id, CancellationToken ct = default)
     {
-        return await _db.Queryable<AuditLog>()
-            .Mapper(a => a.User, a => a.UserId, a => a.User.Id)
-            .FirstAsync(a => a.Id == id);
+        await using var db = await _pool.RentAsync(ct);
+        var rows = await db.From<AuditLog>()
+            .Where($"Id = {id}")
+            .ToListAsync(ct);
+        var log = rows.FirstOrDefault();
+        if (log != null) await LoadUsersForLogs(db, new List<AuditLog> { log });
+        return log;
     }
 
     /// <summary>
@@ -42,25 +51,24 @@ public class AuditRepository : IAuditRepository
     /// </summary>
     public async Task<(IEnumerable<AuditLog> Items, long TotalCount)> QueryAsync(GetAuditLogsRequest request)
     {
-        var query = _db.Queryable<AuditLog>();
-
-        // 应用筛选条件
-        query = ApplyFilters(query, request.UserId, request.TargetUserId, request.Action,
+        await using var db = await _pool.RentAsync();
+        var (where, args) = BuildFilters(
+            request.UserId, request.TargetUserId, request.Action,
             request.ActionCategory, request.EntityType, request.StartTime, request.EndTime,
             request.Search, request.Result);
 
-        // 获取总数
-        var totalCount = await query.CountAsync();
+        var totalCount = await db.CountAsync<AuditLog>(
+            FormattableStringFactory.Create(where, args));
 
-        // 分页和排序
-        var items = await query
+        var items = await db.From<AuditLog>()
+            .Where(FormattableStringFactory.Create(where, args))
             .OrderByDescending(a => a.CreatedAt)
             .Skip((request.Page - 1) * request.PageSize)
             .Take(request.PageSize)
             .ToListAsync();
 
         // 加载用户信息
-        await LoadUsersForLogs(items);
+        await LoadUsersForLogs(db, items);
 
         return (items, totalCount);
     }
@@ -70,18 +78,17 @@ public class AuditRepository : IAuditRepository
     /// </summary>
     public async Task<IEnumerable<AuditLog>> GetAllForExportAsync(ExportAuditLogsRequest request, CancellationToken ct = default)
     {
-        var query = _db.Queryable<AuditLog>();
-
-        // 应用筛选条件
-        query = ApplyFilters(query, request.UserId, null, request.Action, null,
+        await using var db = await _pool.RentAsync(ct);
+        var (where, args) = BuildFilters(
+            request.UserId, null, request.Action, null,
             request.EntityType, request.StartTime, request.EndTime, null, null);
 
-        var items = await query
+        var items = await db.From<AuditLog>()
+            .Where(FormattableStringFactory.Create(where, args))
             .OrderByDescending(a => a.CreatedAt)
-            .ToListAsync();
+            .ToListAsync(ct);
 
-        await LoadUsersForLogs(items);
-
+        await LoadUsersForLogs(db, items);
         return items;
     }
 
@@ -90,7 +97,8 @@ public class AuditRepository : IAuditRepository
     /// </summary>
     public async Task<long> GetTotalCountAsync(CancellationToken ct = default)
     {
-        return await _db.Queryable<AuditLog>().CountAsync();
+        await using var db = await _pool.RentAsync(ct);
+        return await db.CountAsync<AuditLog>($"1 = 1", ct);
     }
 
     /// <summary>
@@ -98,9 +106,9 @@ public class AuditRepository : IAuditRepository
     /// </summary>
     public async Task<long> GetCountByTimeRangeAsync(DateTime startTime, DateTime endTime, CancellationToken ct = default)
     {
-        return await _db.Queryable<AuditLog>()
-            .Where(a => a.CreatedAt >= startTime && a.CreatedAt < endTime)
-            .CountAsync();
+        await using var db = await _pool.RentAsync(ct);
+        return await db.CountAsync<AuditLog>(
+            $"CreatedAt >= {startTime} AND CreatedAt < {endTime}", ct);
     }
 
     /// <summary>
@@ -108,12 +116,10 @@ public class AuditRepository : IAuditRepository
     /// </summary>
     public async Task<Dictionary<string, long>> GetCountByActionAsync()
     {
-        var list = await _db.Queryable<AuditLog>()
-            .GroupBy(a => a.Action)
-            .Select(a => new { Action = a.Action, Count = SqlFunc.AggregateCount(a.Id) })
-            .ToListAsync();
-
-        return list.ToDictionary(x => x.Action, x => (long)x.Count);
+        await using var db = await _pool.RentAsync();
+        var rows = await db.QueryAsync<ActionCountProjection>(
+            FormattableStringFactory.Create("SELECT Action, COUNT(*) AS Count FROM AuditLogs GROUP BY Action"));
+        return rows.ToDictionary(x => x.Action, x => x.Count);
     }
 
     /// <summary>
@@ -121,12 +127,10 @@ public class AuditRepository : IAuditRepository
     /// </summary>
     public async Task<Dictionary<string, long>> GetCountByEntityTypeAsync()
     {
-        var list = await _db.Queryable<AuditLog>()
-            .GroupBy(a => a.EntityType)
-            .Select(a => new { EntityType = a.EntityType, Count = SqlFunc.AggregateCount(a.Id) })
-            .ToListAsync();
-
-        return list.ToDictionary(x => x.EntityType, x => (long)x.Count);
+        await using var db = await _pool.RentAsync();
+        var rows = await db.QueryAsync<EntityTypeCountProjection>(
+            FormattableStringFactory.Create("SELECT EntityType, COUNT(*) AS Count FROM AuditLogs GROUP BY EntityType"));
+        return rows.ToDictionary(x => x.EntityType, x => x.Count);
     }
 
     /// <summary>
@@ -134,10 +138,10 @@ public class AuditRepository : IAuditRepository
     /// </summary>
     public async Task<IEnumerable<string>> GetDistinctActionsAsync(CancellationToken ct = default)
     {
-        return await _db.Queryable<AuditLog>()
-            .Select(a => a.Action)
-            .Distinct()
-            .ToListAsync();
+        await using var db = await _pool.RentAsync(ct);
+        var rows = await db.QueryAsync<NameProjection>(
+            FormattableStringFactory.Create("SELECT DISTINCT Action AS Name FROM AuditLogs"));
+        return rows.Select(r => r.Name);
     }
 
     /// <summary>
@@ -145,10 +149,10 @@ public class AuditRepository : IAuditRepository
     /// </summary>
     public async Task<IEnumerable<string>> GetDistinctEntityTypesAsync(CancellationToken ct = default)
     {
-        return await _db.Queryable<AuditLog>()
-            .Select(a => a.EntityType)
-            .Distinct()
-            .ToListAsync();
+        await using var db = await _pool.RentAsync(ct);
+        var rows = await db.QueryAsync<NameProjection>(
+            FormattableStringFactory.Create("SELECT DISTINCT EntityType AS Name FROM AuditLogs"));
+        return rows.Select(r => r.Name);
     }
 
     /// <summary>
@@ -156,21 +160,21 @@ public class AuditRepository : IAuditRepository
     /// </summary>
     public async Task<long> DeleteBeforeDateAsync(DateTime beforeDate, CancellationToken ct = default)
     {
-        return await _db.Deleteable<AuditLog>()
-            .Where(a => a.CreatedAt < beforeDate)
-            .ExecuteCommandAsync();
+        await using var db = await _pool.RentAsync(ct);
+        return await db.ExecuteAsync(
+            $"DELETE FROM AuditLogs WHERE CreatedAt < {beforeDate}", ct);
     }
 
     /// <summary>
-    /// 批量加载日志的用户信息
+    /// 批量加载日志的用户信息（与原实现一致的单次批量加载）
     /// </summary>
-    private async Task LoadUsersForLogs(List<AuditLog> logs)
+    private static async Task LoadUsersForLogs(DataSession<SqliteProvider> db, List<AuditLog> logs)
     {
         var userIds = logs.Where(l => l.UserId != null).Select(l => l.UserId!).Distinct().ToList();
         if (userIds.Count == 0) return;
 
-        var users = await _db.Queryable<User>()
-            .Where(u => userIds.Contains(u.Id))
+        var users = await db.From<User>()
+            .WhereIn(u => u.Id, userIds)
             .ToListAsync();
 
         var userDict = users.ToDictionary(u => u.Id);
@@ -182,10 +186,9 @@ public class AuditRepository : IAuditRepository
     }
 
     /// <summary>
-    /// 应用筛选条件
+    /// 构造筛选条件（{N} 占位符 + args，经 FormattableStringFactory 包装后全参数化）
     /// </summary>
-    private static ISugarQueryable<AuditLog> ApplyFilters(
-        ISugarQueryable<AuditLog> query,
+    private static (string Where, object?[] Args) BuildFilters(
         string? userId,
         string? targetUserId,
         string? action,
@@ -196,58 +199,71 @@ public class AuditRepository : IAuditRepository
         string? search,
         string? result)
     {
+        var conditions = new List<string>();
+        var args = new List<object?>();
+
         // 操作者用户筛选
         if (!string.IsNullOrEmpty(userId))
         {
-            query = query.Where(a => a.UserId == userId);
+            conditions.Add($"UserId = {{{args.Count}}}");
+            args.Add(userId);
         }
 
         // 目标用户筛选（在详情中搜索 targetUserId）
         if (!string.IsNullOrEmpty(targetUserId))
         {
-            query = query.Where(a =>
-                a.EntityId == targetUserId ||
-                (a.Details != null && a.Details.Contains($"\"targetUserId\":\"{targetUserId}\"")));
+            conditions.Add($"(EntityId = {{{args.Count}}} OR (Details IS NOT NULL AND Details LIKE {{{args.Count + 1}}}))");
+            args.Add(targetUserId);
+            args.Add($"%\"targetUserId\":\"{targetUserId}\"%");
         }
 
         // 操作类型筛选
         if (!string.IsNullOrEmpty(action))
         {
-            query = query.Where(a => a.Action == action);
+            conditions.Add($"Action = {{{args.Count}}}");
+            args.Add(action);
         }
 
-        // 操作类型分类筛选
+        // 操作类型分类筛选（IN 列表逐项占位）
         if (!string.IsNullOrEmpty(actionCategory))
         {
             var categoryActions = GetActionsByCategory(actionCategory);
             if (categoryActions.Length > 0)
             {
-                query = query.Where(a => categoryActions.Contains(a.Action));
+                var placeholders = new List<string>();
+                foreach (var categoryAction in categoryActions)
+                {
+                    placeholders.Add($"{{{args.Count}}}");
+                    args.Add(categoryAction);
+                }
+                conditions.Add($"Action IN ({string.Join(",", placeholders)})");
             }
         }
 
         // 实体类型筛选
         if (!string.IsNullOrEmpty(entityType))
         {
-            query = query.Where(a => a.EntityType == entityType);
+            conditions.Add($"EntityType = {{{args.Count}}}");
+            args.Add(entityType);
         }
 
         // 时间范围筛选
         if (startTime.HasValue)
         {
-            query = query.Where(a => a.CreatedAt >= startTime.Value);
+            conditions.Add($"CreatedAt >= {{{args.Count}}}");
+            args.Add(startTime.Value);
         }
-
         if (endTime.HasValue)
         {
-            query = query.Where(a => a.CreatedAt < endTime.Value);
+            conditions.Add($"CreatedAt < {{{args.Count}}}");
+            args.Add(endTime.Value);
         }
 
         // 搜索（在详情中搜索）
         if (!string.IsNullOrEmpty(search))
         {
-            query = query.Where(a =>
-                (a.Details != null && a.Details.Contains(search)));
+            conditions.Add($"(Details IS NOT NULL AND Details LIKE {{{args.Count}}})");
+            args.Add($"%{search}%");
         }
 
         // 操作结果筛选
@@ -255,24 +271,24 @@ public class AuditRepository : IAuditRepository
         {
             if (result == "failure")
             {
-                query = query.Where(a =>
-                    a.Action.Contains("_FAILED") ||
-                    (a.Details != null && a.Details.Contains("\"_result\":\"failure\"")));
+                conditions.Add($"(Action LIKE {{{args.Count}}} OR (Details IS NOT NULL AND Details LIKE {{{args.Count + 1}}}))");
+                args.Add("%_FAILED%");
+                args.Add("%\"_result\":\"failure\"%");
             }
             else if (result == "success")
             {
-                query = query.Where(a =>
-                    !a.Action.Contains("_FAILED") &&
-                    (a.Details == null || !a.Details.Contains("\"_result\":\"failure\"")));
+                conditions.Add($"(Action NOT LIKE {{{args.Count}}} AND (Details IS NULL OR Details NOT LIKE {{{args.Count + 1}}}))");
+                args.Add("%_FAILED%");
+                args.Add("%\"_result\":\"failure\"%");
             }
             else if (result == "partial")
             {
-                query = query.Where(a =>
-                    a.Details != null && a.Details.Contains("\"_result\":\"partial\""));
+                conditions.Add($"(Details IS NOT NULL AND Details LIKE {{{args.Count}}})");
+                args.Add("%\"_result\":\"partial\"%");
             }
         }
 
-        return query;
+        return (conditions.Count == 0 ? "1 = 1" : string.Join(" AND ", conditions), args.ToArray());
     }
 
     /// <summary>
@@ -319,4 +335,26 @@ public class AuditRepository : IAuditRepository
             _ => Array.Empty<string>()
         };
     }
+}
+
+/// <summary>
+/// 按操作类型统计投影
+/// </summary>
+[Projection]
+public partial class ActionCountProjection
+{
+    public string Action { get; set; } = "";
+
+    public long Count { get; set; }
+}
+
+/// <summary>
+/// 按实体类型统计投影
+/// </summary>
+[Projection]
+public partial class EntityTypeCountProjection
+{
+    public string EntityType { get; set; } = "";
+
+    public long Count { get; set; }
 }

@@ -1,3 +1,7 @@
+using PalORM;
+using PalORM.Sqlite;
+// SqlSugar 与 PalORM 都有 SqliteProvider 类型，迁移过渡期用别名区分
+using PalSqliteProvider = PalORM.Sqlite.SqliteProvider;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.DTOs;
 using Nexus.Core.Entities;
@@ -17,6 +21,8 @@ namespace Nexus.Tests.Unit.Services;
 public class AuditServicePropertyTests : IDisposable
 {
     private readonly ISqlSugarClient _db;
+    private readonly DataSessionPool<PalSqliteProvider> _pool;
+    private readonly string _dbFile;
     private readonly AuditRepository _auditRepository;
     private readonly ISettingsService _settingsService;
     private readonly ILogger<AuditService> _logger;
@@ -40,9 +46,20 @@ public class AuditServicePropertyTests : IDisposable
 
     public AuditServicePropertyTests()
     {
-        // 使用内存数据库进行测试
-        _db = TestDbHelper.CreateMemoryDb();
-        _auditRepository = new AuditRepository(_db);
+        // PalORM 迁移后 AuditRepository 需要 DataSessionPool；:memory: 库无法跨引擎共享，
+        // 改用临时文件库（表结构由 SqlSugar CodeFirst 创建，PalORM 池指向同一文件）
+        _dbFile = Path.Combine(Path.GetTempPath(), $"nexus_audit_{Guid.NewGuid():N}.db");
+        _db = new SqlSugarScope(new ConnectionConfig
+        {
+            DbType = DbType.Sqlite,
+            ConnectionString = $"DataSource={_dbFile}",
+            IsAutoCloseConnection = true,
+            InitKeyType = InitKeyType.Attribute,
+        });
+        DbInitializer.Initialize(_db);
+        _pool = DataSessionPool<PalSqliteProvider>.Create(
+            new DbOptions { ConnectionString = $"DataSource={_dbFile}" }, maxIdleSize: 2);
+        _auditRepository = new AuditRepository(_pool);
         _settingsService = Substitute.For<ISettingsService>();
         _logger = Substitute.For<ILogger<AuditService>>();
 
@@ -78,8 +95,15 @@ public class AuditServicePropertyTests : IDisposable
 
     public void Dispose()
     {
+        if (_pool is IAsyncDisposable ap) ap.DisposeAsync();
         if (_db is IDisposable disposable)
             disposable.Dispose();
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        foreach (var suffix in new[] { "", "-wal", "-shm" })
+        {
+            var path = _dbFile + suffix;
+            if (File.Exists(path)) File.Delete(path);
+        }
     }
 
     #region Property 21: 审计日志完整性

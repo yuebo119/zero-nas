@@ -1,3 +1,4 @@
+using PalORM;
 using SqlSugar;
 
 namespace Nexus.Core.Entities;
@@ -6,16 +7,18 @@ namespace Nexus.Core.Entities;
 /// 审计日志实体
 /// </summary>
 [SugarTable("AuditLogs")]
+[Table("AuditLogs")]
 [SugarIndex("IX_AuditLogs_CreatedAt", nameof(CreatedAt), OrderByType.Desc)]
 [SugarIndex("IX_AuditLogs_UserId_CreatedAt", nameof(UserId), OrderByType.Asc, nameof(CreatedAt), OrderByType.Desc)]
 [SugarIndex("IX_AuditLogs_Action", nameof(Action), OrderByType.Asc)]
 [SugarIndex("IX_AuditLogs_EntityType_EntityId", nameof(EntityType), OrderByType.Asc, nameof(EntityId), OrderByType.Asc)]
-public class AuditLog
+public partial class AuditLog
 {
     /// <summary>
     /// 日志唯一标识
     /// </summary>
     [SugarColumn(IsPrimaryKey = true, Length = 36)]
+    [Key(AutoIncrement = false)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
@@ -65,5 +68,6 @@ public class AuditLog
 
     // 导航属性
     [SugarColumn(IsIgnore = true)]
+    [NotMapped]
     public User User { get; set; } = null!;
 }

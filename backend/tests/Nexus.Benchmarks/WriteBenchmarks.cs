@@ -39,7 +39,7 @@ public class WriteBenchmarks
         _pool = BenchmarkDb.CreatePool(workDb);
         _userRepo = new UserRepository(_pool, new MemoryCache(new MemoryCacheOptions()));
         _fileRepo = new FileRepository(_db);
-        _auditRepo = new AuditRepository(_db);
+        _auditRepo = new AuditRepository(_pool);
         _settingsRepo = new SettingsRepository(_pool, NullLogger<SettingsRepository>.Instance);
     }
 

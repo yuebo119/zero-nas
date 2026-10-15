@@ -46,7 +46,7 @@ public class ReadBenchmarks
         _userRepo = new UserRepository(_pool, new MemoryCache(new MemoryCacheOptions()));
         _fileRepo = new FileRepository(_db);
         _mediaRepo = new MediaRepository(_db);
-        _auditRepo = new AuditRepository(_db);
+        _auditRepo = new AuditRepository(_pool);
         _searchRepo = new SearchRepository(_pool, NullLogger<SearchRepository>.Instance);
         _settingsRepo = new SettingsRepository(_pool, NullLogger<SettingsRepository>.Instance);
     }
