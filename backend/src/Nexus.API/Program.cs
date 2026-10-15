@@ -1,4 +1,5 @@
 using System.Text;
+using System.Threading;
 using System.Threading.RateLimiting;
 using Hangfire;
 using Hangfire.Storage.SQLite;
@@ -39,6 +40,21 @@ try
     Log.Information("正在启动 Nexus NAS API...");
 
     var builder = WebApplication.CreateBuilder(args);
+
+    // ========================================
+    // 请求并发闸门（数据库并发约束）
+    // SQLite 在 Windows 高连接数下存在并发天花板（实测 32 连接时吞吐从约
+    // 12.5k 跌到约 4k ops/s，每请求耗时 0.08ms 劣化到约 8ms；原生
+    // Microsoft.Data.Sqlite 同样复现，非 ORM 层问题）。用中间件信号量把
+    // 过载行为从「延迟劣化/连接重置」变为「有界排队」：请求等待闸门而非
+    // 被拒绝。默认 16，可经 Concurrency:MaxConcurrentRequests 调整，
+    // 0 或不设则不限。
+    // ========================================
+    var maxConcurrentRequests = builder.Configuration.GetValue<int?>("Concurrency:MaxConcurrentRequests") ?? 16;
+    if (maxConcurrentRequests > 0)
+    {
+        builder.Services.AddSingleton(new SemaphoreSlim(maxConcurrentRequests, maxConcurrentRequests));
+    }
 
     // ========================================
     // Serilog 配置（测试环境跳过）
@@ -302,7 +318,7 @@ try
         ?? "Data Source=nexus_dev.db";
 
     builder.Services.AddSingleton(DataSessionPool<PalSqliteProvider>.Create(
-        new DbOptions { ConnectionString = connectionString }, maxIdleSize: 16));
+        new DbOptions { ConnectionString = connectionString }, maxIdleSize: 64));
 
     // ========================================
     // JWT 认证配置

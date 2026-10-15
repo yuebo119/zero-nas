@@ -91,7 +91,9 @@ public static class Probe5
 [Table("ProbeAlbumPhotos")]
 public partial class ProbeAlbumPhoto
 {
-    public string AlbumId { get; set; } = "";
+    // 结论（PALORM019）：PalORM 只支持单列主键，复合主键实体不可映射。
+    // 此处用 AlbumId 单主键保留探针可运行性，复合主键路径改走原生 SQL。
+    [Key(AutoIncrement = false)] public string AlbumId { get; set; } = "";
 
     public string PhotoId { get; set; } = "";
 
