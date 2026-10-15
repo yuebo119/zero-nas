@@ -4,7 +4,11 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Nexus.Core.DTOs;
 using Nexus.Core.Entities;
 using Nexus.Infrastructure.Data;
+using PalORM;
+using PalORM.Sqlite;
 using SqlSugar;
+// SqlSugar 与 PalORM 都有 SqliteProvider 类型，迁移过渡期用别名区分
+using PalSqliteProvider = PalORM.Sqlite.SqliteProvider;
 
 namespace Nexus.Benchmarks;
 
@@ -20,6 +24,7 @@ public class WriteBenchmarks
 
     private int _counter;
     private ISqlSugarClient _db = null!;
+    private DataSessionPool<PalSqliteProvider> _pool = null!;
     private UserRepository _userRepo = null!;
     private FileRepository _fileRepo = null!;
     private AuditRepository _auditRepo = null!;
@@ -31,7 +36,8 @@ public class WriteBenchmarks
         var workDb = BenchmarkPaths.WorkDb("write");
         BenchmarkDb.CopyFresh(workDb);
         _db = BenchmarkDb.Create(workDb);
-        _userRepo = new UserRepository(_db, new MemoryCache(new MemoryCacheOptions()));
+        _pool = BenchmarkDb.CreatePool(workDb);
+        _userRepo = new UserRepository(_pool, new MemoryCache(new MemoryCacheOptions()));
         _fileRepo = new FileRepository(_db);
         _auditRepo = new AuditRepository(_db);
         _settingsRepo = new SettingsRepository(_db, NullLogger<SettingsRepository>.Instance);
@@ -41,6 +47,7 @@ public class WriteBenchmarks
     public void Cleanup()
     {
         (_db as IDisposable)?.Dispose();
+        (_pool as IAsyncDisposable)?.DisposeAsync();
         // 连接池（Pooling=True）在 Dispose 后仍持锁，清池后带重试删除；
         // 删不掉不抛出（下一轮 IterationSetup 的 CopyFresh 会再删），避免整个基准被判失败
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();

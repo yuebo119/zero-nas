@@ -22,7 +22,9 @@ public partial class DownloadTask
     public string Id { get; set; } = Guid.NewGuid().ToString();
     public string Name { get; set; } = string.Empty;
     public string Url { get; set; } = string.Empty;
+    [Converter(typeof(DownloadTypeConverter))]
     public DownloadType Type { get; set; }
+    [Converter(typeof(DownloadStatusConverter))]
     public DownloadStatus Status { get; set; } = DownloadStatus.Pending;
     public long TotalSize { get; set; }
     public long DownloadedSize { get; set; }

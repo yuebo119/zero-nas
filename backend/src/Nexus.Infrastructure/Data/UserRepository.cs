@@ -1,26 +1,28 @@
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Caching.Memory;
 using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
-using SqlSugar;
+using PalORM;
+using PalORM.Sqlite;
 
 namespace Nexus.Infrastructure.Data;
 
 /// <summary>
-/// 用户仓储实现
+/// 用户仓储实现（PalORM）
 /// 提供用户数据的 CRUD 操作，带内存缓存优化
 /// </summary>
 public class UserRepository : IUserRepository
 {
-    private readonly ISqlSugarClient _db;
+    private readonly DataSessionPool<SqliteProvider> _pool;
     private readonly IMemoryCache _cache;
 
     // 缓存配置
     private const string UserCacheKeyPrefix = "user:id:";
     private static readonly TimeSpan UserCacheExpiration = TimeSpan.FromMinutes(5);
 
-    public UserRepository(ISqlSugarClient db, IMemoryCache cache)
+    public UserRepository(DataSessionPool<SqliteProvider> pool, IMemoryCache cache)
     {
-        _db = db;
+        _pool = pool;
         _cache = cache;
     }
 
@@ -30,14 +32,15 @@ public class UserRepository : IUserRepository
     public async Task<User?> GetByIdAsync(string id, CancellationToken cancellationToken = default)
     {
         var cacheKey = $"{UserCacheKeyPrefix}{id}";
-        
+
         if (_cache.TryGetValue(cacheKey, out User? cached))
         {
             return cached;
         }
 
-        var user = await _db.Queryable<User>()
-            .FirstAsync(u => u.Id == id);
+        await using var db = await _pool.RentAsync(cancellationToken);
+        var rows = await db.From<User>().Where($"Id = {id}").ToListAsync(cancellationToken);
+        var user = rows.FirstOrDefault();
 
         if (user != null)
         {
@@ -52,8 +55,9 @@ public class UserRepository : IUserRepository
     /// </summary>
     public async Task<User?> GetByUsernameAsync(string username, CancellationToken cancellationToken = default)
     {
-        return await _db.Queryable<User>()
-            .FirstAsync(u => u.Username == username);
+        await using var db = await _pool.RentAsync(cancellationToken);
+        var rows = await db.From<User>().Where($"Username = {username}").ToListAsync(cancellationToken);
+        return rows.FirstOrDefault();
     }
 
     /// <summary>
@@ -61,8 +65,9 @@ public class UserRepository : IUserRepository
     /// </summary>
     public async Task<User?> GetByEmailAsync(string email, CancellationToken cancellationToken = default)
     {
-        return await _db.Queryable<User>()
-            .FirstAsync(u => u.Email == email);
+        await using var db = await _pool.RentAsync(cancellationToken);
+        var rows = await db.From<User>().Where($"Email = {email}").ToListAsync(cancellationToken);
+        return rows.FirstOrDefault();
     }
 
     /// <summary>
@@ -70,8 +75,8 @@ public class UserRepository : IUserRepository
     /// </summary>
     public async Task<bool> ExistsByUsernameAsync(string username, CancellationToken cancellationToken = default)
     {
-        return await _db.Queryable<User>()
-            .AnyAsync(u => u.Username == username);
+        await using var db = await _pool.RentAsync(cancellationToken);
+        return await db.CountAsync<User>($"Username = {username}", cancellationToken) > 0;
     }
 
     /// <summary>
@@ -79,8 +84,8 @@ public class UserRepository : IUserRepository
     /// </summary>
     public async Task<bool> ExistsByEmailAsync(string email, CancellationToken cancellationToken = default)
     {
-        return await _db.Queryable<User>()
-            .AnyAsync(u => u.Email == email);
+        await using var db = await _pool.RentAsync(cancellationToken);
+        return await db.CountAsync<User>($"Email = {email}", cancellationToken) > 0;
     }
 
     /// <summary>
@@ -88,7 +93,8 @@ public class UserRepository : IUserRepository
     /// </summary>
     public async Task<User> CreateAsync(User user, CancellationToken cancellationToken = default)
     {
-        await _db.Insertable(user).ExecuteCommandAsync();
+        await using var db = await _pool.RentAsync(cancellationToken);
+        await db.InsertAsync(user, cancellationToken);
         return user;
     }
 
@@ -98,8 +104,9 @@ public class UserRepository : IUserRepository
     public async Task UpdateAsync(User user, CancellationToken cancellationToken = default)
     {
         user.UpdatedAt = DateTime.UtcNow;
-        await _db.Updateable(user).ExecuteCommandAsync();
-        
+        await using var db = await _pool.RentAsync(cancellationToken);
+        await db.UpdateAsync(user, cancellationToken);
+
         // 清除用户缓存
         _cache.Remove($"{UserCacheKeyPrefix}{user.Id}");
     }
@@ -109,8 +116,9 @@ public class UserRepository : IUserRepository
     /// </summary>
     public async Task DeleteAsync(string id, CancellationToken cancellationToken = default)
     {
-        await _db.Deleteable<User>().In(id).ExecuteCommandAsync();
-        
+        await using var db = await _pool.RentAsync(cancellationToken);
+        await db.DeleteAsync<User>(id, cancellationToken);
+
         // 清除用户缓存
         _cache.Remove($"{UserCacheKeyPrefix}{id}");
     }
@@ -120,33 +128,39 @@ public class UserRepository : IUserRepository
     /// </summary>
     public async Task<(IEnumerable<User> Users, int Total)> GetAllAsync(int page, int pageSize, string? search = null, UserRole? role = null, bool? isActive = null, CancellationToken cancellationToken = default)
     {
-        var query = _db.Queryable<User>();
+        await using var db = await _pool.RentAsync(cancellationToken);
+        var query = db.From<User>();
 
         // 搜索过滤
         if (!string.IsNullOrWhiteSpace(search))
         {
-            query = query.Where(u => u.Username.Contains(search) || u.Email.Contains(search));
+            query = query.Where($"Username LIKE {'%' + search + '%'} OR Email LIKE {'%' + search + '%'}");
         }
 
         // 角色过滤
         if (role.HasValue)
         {
-            query = query.Where(u => u.Role == role.Value);
+            query = query.Where($"Role = {(int)role.Value}");
         }
 
         // 状态过滤
         if (isActive.HasValue)
         {
-            query = query.Where(u => u.IsActive == isActive.Value);
+            query = query.Where($"IsActive = {isActive.Value}");
         }
 
-        // 获取总数
-        var total = new RefAsync<int>();
+        // 获取总数（与原实现一致：先 Count 后分页）
+        var (countFormat, countArgs) = BuildCountFilter(search, role, isActive);
+        var total = await db.CountAsync<User>(
+            FormattableStringFactory.Create(countFormat, countArgs), cancellationToken);
+
         var users = await query
             .OrderByDescending(u => u.CreatedAt)
-            .ToPageListAsync(page, pageSize, total);
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
 
-        return (users, total.Value);
+        return (users, (int)total);
     }
 
     /// <summary>
@@ -154,7 +168,8 @@ public class UserRepository : IUserRepository
     /// </summary>
     public async Task<int> CountAsync(CancellationToken cancellationToken = default)
     {
-        return await _db.Queryable<User>().CountAsync();
+        await using var db = await _pool.RentAsync(cancellationToken);
+        return (int)await db.CountAsync<User>($"1 = 1", cancellationToken);
     }
 
     /// <summary>
@@ -163,9 +178,9 @@ public class UserRepository : IUserRepository
     public async Task<int> CountActiveAsync(TimeSpan period, CancellationToken cancellationToken = default)
     {
         var since = DateTime.UtcNow - period;
-        return await _db.Queryable<User>()
-            .Where(u => u.LastLoginAt != null && u.LastLoginAt >= since)
-            .CountAsync();
+        await using var db = await _pool.RentAsync(cancellationToken);
+        return (int)await db.CountAsync<User>(
+            $"LastLoginAt IS NOT NULL AND LastLoginAt >= {since}", cancellationToken);
     }
 
     /// <summary>
@@ -175,9 +190,8 @@ public class UserRepository : IUserRepository
     {
         if (Enum.TryParse<UserRole>(role, ignoreCase: true, out var userRole))
         {
-            return await _db.Queryable<User>()
-                .Where(u => u.Role == userRole)
-                .CountAsync();
+            await using var db = await _pool.RentAsync(cancellationToken);
+            return (int)await db.CountAsync<User>($"Role = {(int)userRole}", cancellationToken);
         }
         return 0;
     }
@@ -187,9 +201,8 @@ public class UserRepository : IUserRepository
     /// </summary>
     public async Task<IEnumerable<User>> GetAllActiveUsersAsync(CancellationToken cancellationToken = default)
     {
-        return await _db.Queryable<User>()
-            .Where(u => u.IsActive)
-            .ToListAsync();
+        await using var db = await _pool.RentAsync(cancellationToken);
+        return await db.From<User>().Where($"IsActive = {true}").ToListAsync(cancellationToken);
     }
 
     /// <summary>
@@ -197,12 +210,13 @@ public class UserRepository : IUserRepository
     /// </summary>
     public async Task<User?> GetByIdWithQuotaAsync(string id, CancellationToken cancellationToken = default)
     {
-        var user = await _db.Queryable<User>()
-            .FirstAsync(u => u.Id == id);
+        await using var db = await _pool.RentAsync(cancellationToken);
+        var rows = await db.From<User>().Where($"Id = {id}").ToListAsync(cancellationToken);
+        var user = rows.FirstOrDefault();
         if (user != null)
         {
-            user.Quota = await _db.Queryable<UserQuota>()
-                .FirstAsync(q => q.UserId == user.Id);
+            var quotas = await db.From<UserQuota>().Where($"UserId = {user.Id}").ToListAsync(cancellationToken);
+            user.Quota = quotas.FirstOrDefault();
         }
         return user;
     }
@@ -212,17 +226,12 @@ public class UserRepository : IUserRepository
     /// </summary>
     public async Task<List<User>> GetAllActiveWithQuotaAsync(CancellationToken cancellationToken = default)
     {
-        var users = await _db.Queryable<User>()
-            .Where(u => u.IsActive)
-            .ToListAsync();
+        await using var db = await _pool.RentAsync(cancellationToken);
+        var users = await db.From<User>().Where($"IsActive = {true}").ToListAsync(cancellationToken);
 
         if (users.Count > 0)
         {
-            var userIds = users.Select(u => u.Id).ToList();
-            var quotas = await _db.Queryable<UserQuota>()
-                .Where(q => userIds.Contains(q.UserId))
-                .ToListAsync();
-
+            var quotas = await db.From<UserQuota>().ToListAsync(cancellationToken);
             var quotaDict = quotas.ToDictionary(q => q.UserId);
             foreach (var user in users)
             {
@@ -241,9 +250,9 @@ public class UserRepository : IUserRepository
     {
         var idList = ids.ToList();
         if (idList.Count == 0) return new List<User>();
-        return await _db.Queryable<User>()
-            .Where(u => idList.Contains(u.Id))
-            .ToListAsync();
+
+        await using var db = await _pool.RentAsync(cancellationToken);
+        return await db.From<User>().WhereIn(u => u.Id, idList).ToListAsync(cancellationToken);
     }
 
     /// <summary>
@@ -252,10 +261,37 @@ public class UserRepository : IUserRepository
     public async Task UpdateStorageUsedAsync(string userId, long storageUsed, CancellationToken cancellationToken = default)
     {
         var now = DateTime.UtcNow;
-        await _db.Updateable<User>()
-            .SetColumns(u => u.StorageUsed == storageUsed)
-            .SetColumns(u => u.UpdatedAt == now)
-            .Where(u => u.Id == userId)
-            .ExecuteCommandAsync();
+        await using var db = await _pool.RentAsync(cancellationToken);
+        await db.ExecuteAsync(
+            $"UPDATE Users SET StorageUsed = {storageUsed}, UpdatedAt = {now} WHERE Id = {userId}",
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// 构造 Count 查询的过滤条件（与 GetAllAsync 的过滤保持一致）。
+    /// 返回 format + 参数数组，经 FormattableStringFactory 包装后全部值走参数化，
+    /// 避免把用户输入拼进 SQL。
+    /// </summary>
+    private static (string Format, object?[] Args) BuildCountFilter(string? search, UserRole? role, bool? isActive)
+    {
+        var formats = new List<string> { "1 = 1" };
+        var args = new List<object?>();
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            formats.Add($"(Username LIKE {{{args.Count}}} OR Email LIKE {{{args.Count + 1}}})");
+            args.Add($"%{search}%");
+            args.Add($"%{search}%");
+        }
+        if (role.HasValue)
+        {
+            formats.Add($"Role = {{{args.Count}}}");
+            args.Add((int)role.Value);
+        }
+        if (isActive.HasValue)
+        {
+            formats.Add($"IsActive = {{{args.Count}}}");
+            args.Add(isActive.Value);
+        }
+        return (string.Join(" AND ", formats), args.ToArray());
     }
 }

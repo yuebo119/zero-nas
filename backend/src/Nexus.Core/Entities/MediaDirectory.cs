@@ -1,3 +1,4 @@
+using PalORM;
 using SqlSugar;
 
 namespace Nexus.Core.Entities;
@@ -35,6 +36,7 @@ public class MediaDirectory
     /// <summary>
     /// 目录类型：photos, videos, all
     /// </summary>
+    [Converter(typeof(MediaDirectoryTypeConverter))]
     public MediaDirectoryType Type { get; set; } = MediaDirectoryType.All;
 
     /// <summary>

@@ -1,3 +1,4 @@
+using PalORM;
 using SqlSugar;
 
 namespace Nexus.Core.Entities;
@@ -25,6 +26,7 @@ public class MediaMetadata
     /// <summary>
     /// 媒体类型
     /// </summary>
+    [Converter(typeof(MediaTypeConverter))]
     public MediaType Type { get; set; }
 
     /// <summary>

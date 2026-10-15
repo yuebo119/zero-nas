@@ -1,4 +1,8 @@
+using PalORM;
+using PalORM.Sqlite;
 using SqlSugar;
+// SqlSugar 与 PalORM 都有 SqliteProvider 类型，迁移过渡期用别名区分
+using PalSqliteProvider = PalORM.Sqlite.SqliteProvider;
 
 namespace Nexus.Benchmarks;
 
@@ -6,6 +10,7 @@ namespace Nexus.Benchmarks;
 /// 基准库客户端工厂与路径约定。
 /// SqlSugarScope 配置与 SQLite PRAGMA 对齐生产代码
 /// （Nexus.API/Program.cs 注册处与 DatabaseMigrationExtensions.ApplySqlitePragmas）。
+/// PalORM 迁移过渡期：同时提供指向同一库的 DataSessionPool 工厂。
 /// </summary>
 public static class BenchmarkDb
 {
@@ -29,6 +34,13 @@ public static class BenchmarkDb
         ApplySqlitePragmas(db);
         return db;
     }
+
+    /// <summary>
+    /// PalORM 会话池（迁移过渡期，已迁移仓储用）
+    /// </summary>
+    public static DataSessionPool<PalSqliteProvider> CreatePool(string dbPath) =>
+        DataSessionPool<PalSqliteProvider>.Create(
+            new DbOptions { ConnectionString = ConnectionStringFor(dbPath) }, maxIdleSize: 4);
 
     private static void ApplySqlitePragmas(ISqlSugarClient db)
     {

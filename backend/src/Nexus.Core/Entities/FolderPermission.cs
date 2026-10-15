@@ -33,6 +33,7 @@ public partial class FolderPermission
     /// <summary>
     /// 授予的权限（位标志）
     /// </summary>
+    [Converter(typeof(ResourcePermissionConverter))]
     public ResourcePermission Permission { get; set; }
 
     /// <summary>

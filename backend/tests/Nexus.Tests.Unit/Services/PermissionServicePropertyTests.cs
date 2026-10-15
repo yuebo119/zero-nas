@@ -7,7 +7,11 @@ using Nexus.Core.Interfaces;
 using Nexus.Core.Services;
 using Nexus.Infrastructure.Data;
 using Nexus.Tests.Unit.Helpers;
+using PalORM;
+using PalORM.Sqlite;
 using SqlSugar;
+// SqlSugar 与 PalORM 都有 SqliteProvider 类型，迁移过渡期用别名区分
+using PalSqliteProvider = PalORM.Sqlite.SqliteProvider;
 
 namespace Nexus.Tests.Unit.Services;
 
@@ -19,6 +23,8 @@ namespace Nexus.Tests.Unit.Services;
 public class PermissionServicePropertyTests : IDisposable
 {
     private readonly ISqlSugarClient _db;
+    private readonly DataSessionPool<PalSqliteProvider> _pool;
+    private readonly string _dbFile;
     private readonly IRoleService _roleService;
     private readonly IMemoryCache _cache;
     private readonly ILogger<PermissionService> _logger;
@@ -78,8 +84,20 @@ public class PermissionServicePropertyTests : IDisposable
 
     public PermissionServicePropertyTests()
     {
-        // 使用内存数据库进行测试
-        _db = TestDbHelper.CreateMemoryDb();
+        // PalORM 迁移后 UserRepository 需要 DataSessionPool；:memory: 库无法跨引擎共享，
+        // 改用临时文件库（表结构由 SqlSugar CodeFirst 创建，PalORM 池指向同一文件）
+        _dbFile = Path.Combine(Path.GetTempPath(), $"nexus_perm_{Guid.NewGuid():N}.db");
+        _db = new SqlSugarScope(new ConnectionConfig
+        {
+            DbType = DbType.Sqlite,
+            ConnectionString = $"DataSource={_dbFile}",
+            IsAutoCloseConnection = true,
+            InitKeyType = InitKeyType.Attribute,
+        });
+        DbInitializer.Initialize(_db);
+        _pool = DataSessionPool<PalSqliteProvider>.Create(
+            new DbOptions { ConnectionString = $"DataSource={_dbFile}" }, maxIdleSize: 2);
+
         _cache = new MemoryCache(new MemoryCacheOptions());
         _logger = Substitute.For<ILogger<PermissionService>>();
 
@@ -87,7 +105,7 @@ public class PermissionServicePropertyTests : IDisposable
         var roleServiceLogger = Substitute.For<ILogger<RoleService>>();
         _roleService = new RoleService(_cache, roleServiceLogger);
 
-        var userRepo = new UserRepository(_db, _cache);
+        var userRepo = new UserRepository(_pool, _cache);
         var fileRepo = new FileRepository(_db);
         var folderPermRepo = new FolderPermissionRepository(_db, _cache, Substitute.For<ILogger<FolderPermissionRepository>>());
 
@@ -102,7 +120,14 @@ public class PermissionServicePropertyTests : IDisposable
 
     public void Dispose()
     {
+        if (_pool is IAsyncDisposable ap) ap.DisposeAsync();
         if (_db is IDisposable d) d.Dispose();
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        foreach (var suffix in new[] { "", "-wal", "-shm" })
+        {
+            var path = _dbFile + suffix;
+            if (File.Exists(path)) File.Delete(path);
+        }
         _cache.Dispose();
     }
 
