@@ -1,161 +1,183 @@
 using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
-using SqlSugar;
+using PalORM;
+using PalORM.Sqlite;
 
 namespace Nexus.Infrastructure.Data;
 
 /// <summary>
-/// 备份仓储实现
+/// 备份仓储实现（PalORM）
 /// </summary>
 public class BackupRepository : IBackupRepository
 {
-    private readonly ISqlSugarClient _db;
+    private readonly DataSessionPool<SqliteProvider> _pool;
 
-    public BackupRepository(ISqlSugarClient db)
+    public BackupRepository(DataSessionPool<SqliteProvider> pool)
     {
-        _db = db;
+        _pool = pool;
     }
 
     public async Task<List<BackupPlan>> GetPlansAsync(CancellationToken cancellationToken = default)
     {
-        return await _db.Queryable<BackupPlan>()
+        await using var db = await _pool.RentAsync(cancellationToken);
+        return await db.From<BackupPlan>()
             .OrderByDescending(p => p.CreatedAt)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
     }
 
     public async Task<BackupPlan?> GetPlanByIdAsync(string id, CancellationToken cancellationToken = default)
     {
-        return await _db.Queryable<BackupPlan>().InSingleAsync(id);
+        await using var db = await _pool.RentAsync(cancellationToken);
+        return await db.GetAsync<BackupPlan>(id, cancellationToken);
     }
 
     public async Task<BackupPlan> CreatePlanAsync(BackupPlan plan, CancellationToken cancellationToken = default)
     {
-        await _db.Insertable(plan).ExecuteCommandAsync();
+        await using var db = await _pool.RentAsync(cancellationToken);
+        await db.InsertAsync(plan, cancellationToken);
         return plan;
     }
 
     public async Task<BackupPlan> UpdatePlanAsync(BackupPlan plan, CancellationToken cancellationToken = default)
     {
-        await _db.Updateable(plan).ExecuteCommandAsync();
+        await using var db = await _pool.RentAsync(cancellationToken);
+        await db.UpdateAsync(plan, cancellationToken);
         return plan;
     }
 
     public async Task DeletePlanAsync(string id, CancellationToken cancellationToken = default)
     {
-        await _db.Deleteable<BackupPlan>().In(id).ExecuteCommandAsync();
+        await using var db = await _pool.RentAsync(cancellationToken);
+        await db.DeleteAsync<BackupPlan>(id, cancellationToken);
     }
 
     public async Task<List<BackupPlan>> GetEnabledPlansAsync(CancellationToken cancellationToken = default)
     {
-        return await _db.Queryable<BackupPlan>()
-            .Where(p => p.IsEnabled)
-            .ToListAsync();
+        await using var db = await _pool.RentAsync(cancellationToken);
+        return await db.From<BackupPlan>().Where($"IsEnabled = {true}").ToListAsync(cancellationToken);
     }
 
     public async Task<List<BackupPlan>> GetDuePlansAsync(DateTime now, CancellationToken cancellationToken = default)
     {
-        return await _db.Queryable<BackupPlan>()
-            .Where(p => p.IsEnabled && p.NextRunTime <= now)
-            .ToListAsync();
+        await using var db = await _pool.RentAsync(cancellationToken);
+        return await db.From<BackupPlan>()
+            .Where($"IsEnabled = {true} AND NextRunTime <= {now}")
+            .ToListAsync(cancellationToken);
     }
 
     public async Task<List<BackupHistory>> GetHistoryAsync(string? planId = null, int page = 1, int pageSize = 20, CancellationToken cancellationToken = default)
     {
-        var query = _db.Queryable<BackupHistory>();
-
+        await using var db = await _pool.RentAsync(cancellationToken);
+        var query = db.From<BackupHistory>();
         if (!string.IsNullOrEmpty(planId))
         {
-            query = query.Where(h => h.PlanId == planId);
+            query = query.Where($"PlanId = {planId}");
         }
-
         return await query
             .OrderByDescending(h => h.StartTime)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
     }
 
     public async Task<BackupHistory?> GetHistoryByIdAsync(string id, CancellationToken cancellationToken = default)
     {
-        return await _db.Queryable<BackupHistory>().InSingleAsync(id);
+        await using var db = await _pool.RentAsync(cancellationToken);
+        return await db.GetAsync<BackupHistory>(id, cancellationToken);
     }
 
     public async Task<BackupHistory> CreateHistoryAsync(BackupHistory history, CancellationToken cancellationToken = default)
     {
-        await _db.Insertable(history).ExecuteCommandAsync();
+        await using var db = await _pool.RentAsync(cancellationToken);
+        await db.InsertAsync(history, cancellationToken);
         return history;
     }
 
     public async Task<BackupHistory> UpdateHistoryAsync(BackupHistory history, CancellationToken cancellationToken = default)
     {
-        await _db.Updateable(history).ExecuteCommandAsync();
+        await using var db = await _pool.RentAsync(cancellationToken);
+        await db.UpdateAsync(history, cancellationToken);
         return history;
     }
 
     public async Task DeleteHistoryAsync(string id, CancellationToken cancellationToken = default)
     {
-        await _db.Deleteable<BackupHistory>().In(id).ExecuteCommandAsync();
+        await using var db = await _pool.RentAsync(cancellationToken);
+        await db.DeleteAsync<BackupHistory>(id, cancellationToken);
     }
 
     public async Task<int> GetHistoryCountAsync(string planId, CancellationToken cancellationToken = default)
     {
-        return await _db.Queryable<BackupHistory>().Where(h => h.PlanId == planId).CountAsync();
+        await using var db = await _pool.RentAsync(cancellationToken);
+        return (int)await db.CountAsync<BackupHistory>($"PlanId = {planId}", cancellationToken);
     }
 
     public async Task<List<BackupHistory>> GetHistoryByPlanAsync(string planId, CancellationToken cancellationToken = default)
     {
-        return await _db.Queryable<BackupHistory>()
-            .Where(h => h.PlanId == planId)
+        await using var db = await _pool.RentAsync(cancellationToken);
+        return await db.From<BackupHistory>()
+            .Where($"PlanId = {planId}")
             .OrderByDescending(h => h.VersionNumber)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
     }
 
     public async Task<BackupHistory?> GetLatestHistoryAsync(string planId, CancellationToken cancellationToken = default)
     {
-        return await _db.Queryable<BackupHistory>()
-            .Where(h => h.PlanId == planId)
+        await using var db = await _pool.RentAsync(cancellationToken);
+        var rows = await db.From<BackupHistory>()
+            .Where($"PlanId = {planId}")
             .OrderByDescending(h => h.StartTime)
-            .FirstAsync();
+            .Take(1)
+            .ToListAsync(cancellationToken);
+        return rows.FirstOrDefault();
     }
 
     public async Task<List<BackupHistory>> GetOldHistoriesAsync(string planId, int keepCount, CancellationToken cancellationToken = default)
     {
-        return await _db.Queryable<BackupHistory>()
-            .Where(h => h.PlanId == planId && h.Status == "Completed")
+        await using var db = await _pool.RentAsync(cancellationToken);
+        return await db.From<BackupHistory>()
+            .Where($"PlanId = {planId} AND Status = {"Completed"}")
             .OrderByDescending(h => h.VersionNumber)
             .Skip(keepCount)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
     }
 
     public async Task<int> GetTotalPlansCountAsync(CancellationToken cancellationToken = default)
     {
-        return await _db.Queryable<BackupPlan>().CountAsync();
+        await using var db = await _pool.RentAsync(cancellationToken);
+        return (int)await db.CountAsync<BackupPlan>($"1 = 1", cancellationToken);
     }
 
     public async Task<int> GetActivePlansCountAsync(CancellationToken cancellationToken = default)
     {
-        return await _db.Queryable<BackupPlan>().Where(p => p.IsEnabled).CountAsync();
+        await using var db = await _pool.RentAsync(cancellationToken);
+        return (int)await db.CountAsync<BackupPlan>($"IsEnabled = {true}", cancellationToken);
     }
 
     public async Task<int> GetTotalBackupsCountAsync(CancellationToken cancellationToken = default)
     {
-        return await _db.Queryable<BackupHistory>().CountAsync();
+        await using var db = await _pool.RentAsync(cancellationToken);
+        return (int)await db.CountAsync<BackupHistory>($"1 = 1", cancellationToken);
     }
 
     public async Task<long> GetTotalBackupSizeAsync(CancellationToken cancellationToken = default)
     {
-        return await _db.Queryable<BackupHistory>()
-            .Where(h => h.Status == "Completed")
-            .SumAsync(h => h.TotalSize);
+        await using var db = await _pool.RentAsync(cancellationToken);
+        // SumAsync 收聚合表达式而非表达式树；空表 SUM 为 NULL，用 COALESCE 兜底
+        return await db.ScalarAsync<long>(
+            $"SELECT COALESCE(SUM(TotalSize), 0) FROM BackupHistories WHERE Status = {"Completed"}",
+            false, cancellationToken);
     }
 
     public async Task<int> GetSuccessfulBackupsCountAsync(CancellationToken cancellationToken = default)
     {
-        return await _db.Queryable<BackupHistory>().Where(h => h.Status == "Completed").CountAsync();
+        await using var db = await _pool.RentAsync(cancellationToken);
+        return (int)await db.CountAsync<BackupHistory>($"Status = {"Completed"}", cancellationToken);
     }
 
     public async Task<int> GetFailedBackupsCountAsync(CancellationToken cancellationToken = default)
     {
-        return await _db.Queryable<BackupHistory>().Where(h => h.Status == "Failed").CountAsync();
+        await using var db = await _pool.RentAsync(cancellationToken);
+        return (int)await db.CountAsync<BackupHistory>($"Status = {"Failed"}", cancellationToken);
     }
 }

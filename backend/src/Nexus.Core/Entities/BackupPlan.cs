@@ -1,3 +1,4 @@
+using PalORM;
 using SqlSugar;
 
 namespace Nexus.Core.Entities;
@@ -6,11 +7,13 @@ namespace Nexus.Core.Entities;
 /// 备份计划实体
 /// </summary>
 [SugarTable("BackupPlans")]
+[Table("BackupPlans")]
 [SugarIndex("IX_BackupPlans_CreatedBy", nameof(CreatedBy), OrderByType.Asc)]
 [SugarIndex("IX_BackupPlans_IsEnabled", nameof(IsEnabled), OrderByType.Asc)]
-public class BackupPlan
+public partial class BackupPlan
 {
     [SugarColumn(IsPrimaryKey = true, Length = 36)]
+    [Key(AutoIncrement = false)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
     public string Name { get; set; } = string.Empty;
     public string SourcePath { get; set; } = string.Empty;
@@ -33,6 +36,7 @@ public class BackupPlan
     
     // 导航属性
     [SugarColumn(IsIgnore = true)]
+    [NotMapped]
     public ICollection<BackupHistory> Histories { get; set; } = new List<BackupHistory>();
 }
 
@@ -40,11 +44,13 @@ public class BackupPlan
 /// 备份历史记录实体
 /// </summary>
 [SugarTable("BackupHistories")]
+[Table("BackupHistories")]
 [SugarIndex("IX_BackupHistories_PlanId_StartTime", nameof(PlanId), OrderByType.Asc, nameof(StartTime), OrderByType.Desc)]
 [SugarIndex("IX_BackupHistories_Status", nameof(Status), OrderByType.Asc)]
-public class BackupHistory
+public partial class BackupHistory
 {
     [SugarColumn(IsPrimaryKey = true, Length = 36)]
+    [Key(AutoIncrement = false)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
     public string PlanId { get; set; } = string.Empty;
     public string Type { get; set; } = "Full";
@@ -61,6 +67,7 @@ public class BackupHistory
     
     // 导航属性
     [SugarColumn(IsIgnore = true)]
+    [NotMapped]
     public BackupPlan? Plan { get; set; }
 }
 
