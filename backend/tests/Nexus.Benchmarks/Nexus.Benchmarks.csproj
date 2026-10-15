@@ -13,6 +13,7 @@
          0.15.x 不识别 .NET 11 运行时（GetRuntimeVersion NotImplemented），
          0.16.0-preview.2 起支持，GA 后切换到稳定版 -->
     <PackageReference Include="BenchmarkDotNet" Version="0.16.0-preview.2" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="11.0.0-rc.2.26504.105" />
   </ItemGroup>
 
   <ItemGroup>

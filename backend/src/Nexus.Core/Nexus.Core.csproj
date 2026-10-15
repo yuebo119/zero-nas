@@ -13,6 +13,7 @@
   <ItemGroup>
     <!-- ASP.NET Core 框架引用（用于 IHttpContextAccessor） -->
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.14" />
     
     <!-- SqlSugarCore ORM -->
     <PackageReference Include="SqlSugarCore" Version="5.1.4.211" />
@@ -21,8 +22,8 @@
     <PackageReference Include="BCrypt.Net-Next" Version="4.0.3" />
     
     <!-- JWT Token -->
-    <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.3.1" />
-    <PackageReference Include="Microsoft.IdentityModel.Tokens" Version="8.3.1" />
+    <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.23.0" />
+    <PackageReference Include="Microsoft.IdentityModel.Tokens" Version="8.23.0" />
     
     <!-- 图像处理 -->
     <PackageReference Include="SixLabors.ImageSharp" Version="3.1.6" />
@@ -33,6 +34,7 @@
     <!-- 输入验证 -->
     <PackageReference Include="FluentValidation" Version="11.11.0" />
     <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="11.11.0" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="11.0.0-rc.2.26504.105" />
   </ItemGroup>
 
 </Project>
