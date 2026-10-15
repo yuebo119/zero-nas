@@ -119,3 +119,44 @@ flowchart LR
 ## 十二、验收标准与进度
 
 阶段出口见各节。总体验收：三态基准报告齐、全量测试绿（计数贴行）、文档三方一致零残留、合入策略执行（net11 可合、palorm 待许可证）。人日估算：Phase 0 即时 / Phase 1 1-2 / Phase 2 0.5-1 / Phase 3 1.5-3.5 / Phase 4 27-42 / Phase 5 1，合计约 31-49 人日（不含法务谈判与 GA 等待）。实现进度与验证完成度分两列汇报，不合并陈述。
+
+## 十三、执行进度台账（2026-10-15 更新）
+
+### 已完成
+
+| 阶段 | 内容 | 验证状态 |
+|---|---|---|
+| Phase 0 | 分支创建（feat/net11-upgrade、feat/palorm-migration 堆叠） | 完成 |
+| Phase 0.5 | 方案落库本文档 | 完成 |
+| Phase 1 | Nexus.Benchmarks（seed/micro/load 三模式 + 聚合与对比脚本） | 完成，冒烟通过 |
+| Phase 2 | R1 基线（net10 + SqlSugar）：19 微基准 + 6 场景负载 + 2,117 测试快照；期间修复 3 个生产缺陷（suggestions SQL、6 端点必填参数、集成测试 EventLog 崩溃） | 完成，报告在 docs/performance/ |
+| Phase 3 | .NET 11 升级（8 csproj + 包线 + Docker/CI/文档） | 完成，全量测试绿 |
+| Phase 3b | R2 基准（net11 + SqlSugar）+ 框架归因；运行时被 RC2 替换后重测；微基准三层分离 SQLite/运行时效应 | 完成，报告在 docs/performance/ |
+| Phase 4.1 | PalORM 四项探针（双引擎共存 / 三个最难查询 / MigrateAsync 语义 / 枚举列存储） | 全部 PASS |
+| Phase 4.2 | ShareRepository 试点垂直迁移 | 完成，全量测试绿 |
+| Phase 4.3a | 已迁移仓储 7/17：Share、RefreshToken、Download、Role、Quota、User、Search | 每批全量测试绿 |
+
+### 关键迁移发现（已计入后续批次）
+
+1. 源生成器必须加在实体所在程序集（Nexus.Core），否则运行期 "not registered"。
+2. 标志枚举未命名组合值（AdminAll = -1）与 SqlSugar 的整数枚举列都需要 `[Converter]`；已有 EnumStoredAsIntConverter 体系。
+3. PalORM 插值字符串全孔参数化：PRAGMA/DDL 标识符必须用 FormattableStringFactory 拼接。
+4. 动态 WHERE 条件禁止先用 `$"..."` 插值再拼接（值被烘进 SQL），必须 `{N}` 占位符 + args。
+5. BulkInsertAsync 第二参是批量大小而非 CancellationToken。
+6. MigrateAsync 保守语义：缺列时读写都抛错，补齐机制必须先于任何 PalORM 访问。
+7. 默认列名约定为 PascalCase，与 SqlSugar 一致，25 表对齐无需批量改列名。
+8. SqlSugar 与 PalORM 的 SqliteProvider 类型同名，需 using 别名。
+
+### 剩余工作（按依赖顺序）
+
+| 项 | 内容 | 预估人日 |
+|---|---|---|
+| Phase 4.3b | Settings/Backup/Audit 仓储迁移（实体已大部分就绪） | 3-4 |
+| Phase 4.3c | FolderPermission/Compose/AI/Media/File 仓储迁移 + DbInitializer 重写（schema 所有权切 PalORM + PRAGMA table_info 缺列补齐机制） | 8-12 |
+| Phase 4.3d | 测试体系收尾（剩余直接构造仓储的测试改池注入）、全量回归 | 2-3 |
+| Phase 5 | R3 基准（micro + load）+ benchmark-comparison.md 三态对比 | 1-1.5 |
+| GA 收尾 | .NET 11 GA 后切 SDK/包/Docker 稳定版，全量测试 + 三态基准复跑 | 1 |
+
+### 停止条件（继承第八节）
+
+任一探针失败且无降级路线时回退 SqlSugar；本分支为实验分支，许可证（AGPL-3.0-only）未解决前不合入 master、不发布。
