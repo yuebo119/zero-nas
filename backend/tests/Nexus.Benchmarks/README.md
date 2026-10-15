@@ -52,3 +52,5 @@ dotnet run -c Release --project backend/tests/Nexus.Benchmarks -- load \
 - 微基准中写路径（WriteBenchmarks）每轮迭代从模板库恢复，读写互不污染；读路径（ReadBenchmarks）全程只读。
 - 三次运行必须同机、同 Release、同种子规模，重复 3 次取中位数，环境与方差记入报告。
 - 迁移到 net11.0 时本项目 TFM 随分支一起升级，种子文件在三态间通用。
+- 负载结果聚合用 `tools/aggregate-load.mjs`（node 脚本，对同组多次重复取中位数）：
+  `node tools/aggregate-load.mjs <raw json 目录>`

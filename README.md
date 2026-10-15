@@ -248,7 +248,7 @@ nexus-nas/
 │   │   └── Nexus.Shared/          # 共享工具库
 │   └── tests/
 │       ├── Nexus.Tests.Unit/       # 单元测试 (1915 cases)
-│       └── Nexus.Tests.Integration/ # 集成测试 (181 cases)
+│       └── Nexus.Tests.Integration/ # 集成测试 (202 cases)
 │
 ├── frontend/                       # Next.js 16 前端
 │   ├── src/
@@ -284,7 +284,7 @@ nexus-nas/
 | 层级 | 框架 | 用例数 | 状态 |
 |------|------|--------|------|
 | **单元测试** | xUnit + FluentAssertions | 1,915 | 全部通过 |
-| **集成测试** | WebApplicationFactory | 181 | 全部通过 |
+| **集成测试** | WebApplicationFactory | 202 | 全部通过 |
 | **E2E 测试** | Playwright | - | 框架已就绪 |
 | **前端测试** | Jest + Testing Library | - | 框架已就绪 |
 
@@ -336,6 +336,8 @@ npm run test:e2e
 | [08-错误码规范](./docs/08-错误码规范.md) | 统一错误码体系 |
 | [09-日志规范](./docs/09-日志规范.md) | 结构化日志规范 |
 | [10-开发规范](./docs/10-开发规范.md) | 编码风格、Git 工作流、命名约定 |
+| [迁移方案](./docs/plans/net11-palorm-migration-plan.md) | .NET 11 升级与 PalORM 替换执行方案（含三态性能基准设计） |
+| [性能基准基线](./docs/performance/benchmark-baseline-net10-sqlsugar.md) | R1 基线（net10 + SqlSugar）微基准与负载测试报告 |
 
 ---
 
