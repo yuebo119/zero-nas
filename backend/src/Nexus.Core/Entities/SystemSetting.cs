@@ -67,13 +67,15 @@ public partial class SystemSetting
 /// 存储用户个人偏好配置
 /// </summary>
 [SugarTable("UserPreferences")]
+[Table("UserPreferences")]
 [SugarIndex("UK_UserPreferences_UserId", nameof(UserId), OrderByType.Asc, true)]
-public class UserPreference
+public partial class UserPreference
 {
     /// <summary>
     /// 偏好设置唯一标识
     /// </summary>
     [SugarColumn(IsPrimaryKey = true, Length = 36)]
+    [Key(AutoIncrement = false)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>

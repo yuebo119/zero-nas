@@ -40,7 +40,7 @@ public class WriteBenchmarks
         _userRepo = new UserRepository(_pool, new MemoryCache(new MemoryCacheOptions()));
         _fileRepo = new FileRepository(_db);
         _auditRepo = new AuditRepository(_db);
-        _settingsRepo = new SettingsRepository(_db, NullLogger<SettingsRepository>.Instance);
+        _settingsRepo = new SettingsRepository(_pool, NullLogger<SettingsRepository>.Instance);
     }
 
     [IterationCleanup]
