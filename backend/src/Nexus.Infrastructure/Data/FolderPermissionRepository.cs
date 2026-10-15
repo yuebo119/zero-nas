@@ -1,18 +1,21 @@
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
-using SqlSugar;
+using PalORM;
+using PalORM.Sqlite;
 
 namespace Nexus.Infrastructure.Data;
 
 /// <summary>
-/// 文件夹权限仓储实现
-/// 提供文件夹权限数据的持久化操作，支持缓存
+/// 文件夹权限仓储实现（PalORM）
+/// 提供文件夹权限数据的持久化操作，支持缓存。
+/// 导航属性（User/Grantor/Folder）与原实现一致，用批量查询手工装配。
 /// </summary>
 public class FolderPermissionRepository : IFolderPermissionRepository
 {
-    private readonly ISqlSugarClient _db;
+    private readonly DataSessionPool<SqliteProvider> _pool;
     private readonly IMemoryCache _cache;
     private readonly ILogger<FolderPermissionRepository> _logger;
 
@@ -22,19 +25,21 @@ public class FolderPermissionRepository : IFolderPermissionRepository
     private static readonly TimeSpan CacheExpiration = TimeSpan.FromMinutes(5);
 
     public FolderPermissionRepository(
-        ISqlSugarClient db,
+        DataSessionPool<SqliteProvider> pool,
         IMemoryCache cache,
         ILogger<FolderPermissionRepository> logger)
     {
-        _db = db;
+        _pool = pool;
         _cache = cache;
         _logger = logger;
     }
 
     public async Task<FolderPermission?> GetByIdAsync(string id, CancellationToken ct = default)
     {
-        var perm = await _db.Queryable<FolderPermission>().FirstAsync(p => p.Id == id);
-        if (perm != null) await LoadNavigationPropertiesBatch(new List<FolderPermission> { perm });
+        await using var db = await _pool.RentAsync(ct);
+        var rows = await db.From<FolderPermission>().Where($"Id = {id}").ToListAsync(ct);
+        var perm = rows.FirstOrDefault();
+        if (perm != null) await LoadNavigationPropertiesBatch(db, new List<FolderPermission> { perm });
         return perm;
     }
 
@@ -44,11 +49,12 @@ public class FolderPermissionRepository : IFolderPermissionRepository
         if (_cache.TryGetValue(cacheKey, out IEnumerable<FolderPermission>? cached) && cached != null)
             return cached;
 
-        var permissions = await _db.Queryable<FolderPermission>()
-            .Where(p => p.FolderId == folderId)
-            .ToListAsync();
+        await using var db = await _pool.RentAsync(ct);
+        var permissions = await db.From<FolderPermission>()
+            .Where($"FolderId = {folderId}")
+            .ToListAsync(ct);
 
-        await LoadNavigationPropertiesBatch(permissions);
+        await LoadNavigationPropertiesBatch(db, permissions);
 
         _cache.Set(cacheKey, (IEnumerable<FolderPermission>)permissions, CacheExpiration);
         return permissions;
@@ -60,8 +66,11 @@ public class FolderPermissionRepository : IFolderPermissionRepository
         if (_cache.TryGetValue(cacheKey, out FolderPermission? cached))
             return cached;
 
-        var permission = await _db.Queryable<FolderPermission>()
-            .FirstAsync(p => p.FolderId == folderId && p.UserId == userId);
+        await using var db = await _pool.RentAsync(ct);
+        var rows = await db.From<FolderPermission>()
+            .Where($"FolderId = {folderId} AND UserId = {userId}")
+            .ToListAsync(ct);
+        var permission = rows.FirstOrDefault();
 
         if (permission != null)
             _cache.Set(cacheKey, permission, CacheExpiration);
@@ -75,17 +84,18 @@ public class FolderPermissionRepository : IFolderPermissionRepository
         if (_cache.TryGetValue(cacheKey, out IEnumerable<FolderPermission>? cached) && cached != null)
             return cached;
 
-        var permissions = await _db.Queryable<FolderPermission>()
-            .Where(p => p.UserId == userId)
-            .ToListAsync();
+        await using var db = await _pool.RentAsync(ct);
+        var permissions = await db.From<FolderPermission>()
+            .Where($"UserId = {userId}")
+            .ToListAsync(ct);
 
-        // 加载 Folder
+        // 加载 Folder（与原实现一致的批量加载）
         if (permissions.Count > 0)
         {
             var folderIds = permissions.Select(p => p.FolderId).Distinct().ToList();
-            var folders = await _db.Queryable<FileItem>()
-                .Where(f => folderIds.Contains(f.Id))
-                .ToListAsync();
+            var folders = await db.From<FileItem>()
+                .WhereIn(f => f.Id, folderIds)
+                .ToListAsync(ct);
             var folderDict = folders.ToDictionary(f => f.Id);
             foreach (var p in permissions)
                 if (folderDict.TryGetValue(p.FolderId, out var folder))
@@ -102,7 +112,8 @@ public class FolderPermissionRepository : IFolderPermissionRepository
         permission.CreatedAt = DateTime.UtcNow;
         permission.UpdatedAt = DateTime.UtcNow;
 
-        await _db.Insertable(permission).ExecuteCommandAsync();
+        await using var db = await _pool.RentAsync(ct);
+        await db.InsertAsync(permission, ct);
 
         InvalidateCache(permission.FolderId, permission.UserId);
         _logger.LogInformation("创建文件夹权限: FolderId={FolderId}, UserId={UserId}", permission.FolderId, permission.UserId);
@@ -112,17 +123,20 @@ public class FolderPermissionRepository : IFolderPermissionRepository
     public async Task UpdateAsync(FolderPermission permission, CancellationToken ct = default)
     {
         permission.UpdatedAt = DateTime.UtcNow;
-        await _db.Updateable(permission).ExecuteCommandAsync();
+        await using var db = await _pool.RentAsync(ct);
+        await db.UpdateAsync(permission, ct);
 
         InvalidateCache(permission.FolderId, permission.UserId);
     }
 
     public async Task<bool> DeleteAsync(string id, CancellationToken ct = default)
     {
-        var permission = await _db.Queryable<FolderPermission>().FirstAsync(p => p.Id == id);
+        await using var db = await _pool.RentAsync(ct);
+        var rows = await db.From<FolderPermission>().Where($"Id = {id}").ToListAsync(ct);
+        var permission = rows.FirstOrDefault();
         if (permission == null) return false;
 
-        await _db.Deleteable<FolderPermission>().In(id).ExecuteCommandAsync();
+        await db.DeleteAsync<FolderPermission>(id, ct);
 
         InvalidateCache(permission.FolderId, permission.UserId);
         return true;
@@ -130,22 +144,23 @@ public class FolderPermissionRepository : IFolderPermissionRepository
 
     public async Task<int> DeleteByFolderIdAsync(string folderId, CancellationToken ct = default)
     {
-        var permissions = await _db.Queryable<FolderPermission>()
-            .Where(p => p.FolderId == folderId).ToListAsync();
+        await using var db = await _pool.RentAsync(ct);
+        var permissions = await db.From<FolderPermission>()
+            .Where($"FolderId = {folderId}").ToListAsync(ct);
         if (permissions.Count == 0) return 0;
 
-        await _db.Deleteable<FolderPermission>()
-            .Where(p => p.FolderId == folderId).ExecuteCommandAsync();
+        var count = await db.ExecuteAsync(
+            $"DELETE FROM FolderPermissions WHERE FolderId = {folderId}", ct);
 
         foreach (var p in permissions) InvalidateCache(p.FolderId, p.UserId);
-        return permissions.Count;
+        return count;
     }
 
     public async Task<bool> DeleteByFolderAndUserAsync(string folderId, string userId, CancellationToken ct = default)
     {
-        var count = await _db.Deleteable<FolderPermission>()
-            .Where(p => p.FolderId == folderId && p.UserId == userId)
-            .ExecuteCommandAsync();
+        await using var db = await _pool.RentAsync(ct);
+        var count = await db.ExecuteAsync(
+            $"DELETE FROM FolderPermissions WHERE FolderId = {folderId} AND UserId = {userId}", ct);
         if (count == 0) return false;
 
         InvalidateCache(folderId, userId);
@@ -154,21 +169,23 @@ public class FolderPermissionRepository : IFolderPermissionRepository
 
     public async Task<int> DeleteByUserIdAsync(string userId, CancellationToken ct = default)
     {
-        var permissions = await _db.Queryable<FolderPermission>()
-            .Where(p => p.UserId == userId).ToListAsync();
+        await using var db = await _pool.RentAsync(ct);
+        var permissions = await db.From<FolderPermission>()
+            .Where($"UserId = {userId}").ToListAsync(ct);
         if (permissions.Count == 0) return 0;
 
-        await _db.Deleteable<FolderPermission>()
-            .Where(p => p.UserId == userId).ExecuteCommandAsync();
+        var count = await db.ExecuteAsync(
+            $"DELETE FROM FolderPermissions WHERE UserId = {userId}", ct);
 
         foreach (var p in permissions) InvalidateCache(p.FolderId, p.UserId);
-        return permissions.Count;
+        return count;
     }
 
     public async Task<bool> ExistsAsync(string folderId, string userId, CancellationToken ct = default)
     {
-        return await _db.Queryable<FolderPermission>()
-            .AnyAsync(p => p.FolderId == folderId && p.UserId == userId);
+        await using var db = await _pool.RentAsync(ct);
+        return await db.CountAsync<FolderPermission>(
+            $"FolderId = {folderId} AND UserId = {userId}", ct) > 0;
     }
 
     public async Task CreateBatchAsync(IEnumerable<FolderPermission> permissions, CancellationToken ct = default)
@@ -182,7 +199,8 @@ public class FolderPermissionRepository : IFolderPermissionRepository
             p.UpdatedAt = now;
         }
 
-        await _db.Insertable(list).ExecuteCommandAsync();
+        await using var db = await _pool.RentAsync(ct);
+        await db.BulkInsertAsync(list, 500, ct);
 
         foreach (var p in list) InvalidateCache(p.FolderId, p.UserId);
     }
@@ -193,7 +211,12 @@ public class FolderPermissionRepository : IFolderPermissionRepository
         var now = DateTime.UtcNow;
         foreach (var p in list) p.UpdatedAt = now;
 
-        await _db.Updateable(list).ExecuteCommandAsync();
+        await using var db = await _pool.RentAsync(ct);
+        // PalORM 无批量更新实体列表的入口，逐条 UpdateAsync（权限批规模小）
+        foreach (var p in list)
+        {
+            await db.UpdateAsync(p, ct);
+        }
 
         foreach (var p in list) InvalidateCache(p.FolderId, p.UserId);
     }
@@ -201,30 +224,47 @@ public class FolderPermissionRepository : IFolderPermissionRepository
     public async Task<int> DeleteBatchAsync(IEnumerable<string> ids, CancellationToken ct = default)
     {
         var idList = ids.ToList();
-        var permissions = await _db.Queryable<FolderPermission>()
-            .Where(p => idList.Contains(p.Id)).ToListAsync();
+        if (idList.Count == 0) return 0;
+
+        await using var db = await _pool.RentAsync(ct);
+        var permissions = await db.From<FolderPermission>()
+            .WhereIn(p => p.Id, idList)
+            .ToListAsync(ct);
         if (permissions.Count == 0) return 0;
 
-        await _db.Deleteable<FolderPermission>()
-            .Where(p => idList.Contains(p.Id)).ExecuteCommandAsync();
+        var placeholders = new List<string>();
+        var args = new List<object?>();
+        foreach (var id in idList)
+        {
+            placeholders.Add($"{{{args.Count}}}");
+            args.Add(id);
+        }
+        var count = await db.ExecuteAsync(
+            FormattableStringFactory.Create(
+                $"DELETE FROM FolderPermissions WHERE Id IN ({string.Join(",", placeholders)})", args.ToArray()),
+            ct);
 
         foreach (var p in permissions) InvalidateCache(p.FolderId, p.UserId);
-        return permissions.Count;
+        return count;
     }
 
     public async Task<IEnumerable<FolderPermission>> GetByGrantorAsync(string grantedBy, CancellationToken ct = default)
     {
-        var permissions = await _db.Queryable<FolderPermission>()
-            .Where(p => p.GrantedBy == grantedBy).ToListAsync();
+        await using var db = await _pool.RentAsync(ct);
+        var permissions = await db.From<FolderPermission>()
+            .Where($"GrantedBy = {grantedBy}")
+            .ToListAsync(ct);
 
-        await LoadNavigationPropertiesBatch(permissions);
+        await LoadNavigationPropertiesBatch(db, permissions);
         return permissions;
     }
 
     public async Task<FolderPermissionStats> GetFolderPermissionStatsAsync(string folderId, CancellationToken ct = default)
     {
-        var permissions = await _db.Queryable<FolderPermission>()
-            .Where(p => p.FolderId == folderId).ToListAsync();
+        await using var db = await _pool.RentAsync(ct);
+        var permissions = await db.From<FolderPermission>()
+            .Where($"FolderId = {folderId}")
+            .ToListAsync(ct);
 
         return new FolderPermissionStats(
             FolderId: folderId,
@@ -238,13 +278,17 @@ public class FolderPermissionRepository : IFolderPermissionRepository
 
     #region 辅助方法
 
-    private async Task LoadNavigationPropertiesBatch(List<FolderPermission> permissions)
+    /// <summary>
+    /// 批量加载 User/Grantor 导航（与原实现一致）
+    /// </summary>
+    private static async Task LoadNavigationPropertiesBatch(DataSession<SqliteProvider> db, List<FolderPermission> permissions)
     {
         if (permissions.Count == 0) return;
 
         var userIds = permissions.SelectMany(p => new[] { p.UserId, p.GrantedBy }).Distinct().ToList();
-        var users = await _db.Queryable<User>()
-            .Where(u => userIds.Contains(u.Id)).ToListAsync();
+        var users = await db.From<User>()
+            .WhereIn(u => u.Id, userIds)
+            .ToListAsync();
         var userDict = users.ToDictionary(u => u.Id);
 
         foreach (var p in permissions)

@@ -107,7 +107,7 @@ public class PermissionServicePropertyTests : IDisposable
 
         var userRepo = new UserRepository(_pool, _cache);
         var fileRepo = new FileRepository(_db);
-        var folderPermRepo = new FolderPermissionRepository(_db, _cache, Substitute.For<ILogger<FolderPermissionRepository>>());
+        var folderPermRepo = new FolderPermissionRepository(_pool, _cache, Substitute.For<ILogger<FolderPermissionRepository>>());
 
         _permissionService = new PermissionService(
             userRepo,

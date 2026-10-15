@@ -13,7 +13,7 @@ public class FolderPermissionRepositoryTests : RepositoryTestBase
 
     public FolderPermissionRepositoryTests()
     {
-        _repository = new FolderPermissionRepository(DbContext, Cache, CreateLogger<FolderPermissionRepository>());
+        _repository = new FolderPermissionRepository(PalormPool, Cache, CreateLogger<FolderPermissionRepository>());
     }
 
     #region GetByIdAsync 测试
