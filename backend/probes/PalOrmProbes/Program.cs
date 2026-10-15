@@ -10,7 +10,7 @@ using PalOrmProbes;
 
 if (args.Length == 0)
 {
-    Console.WriteLine("用法: PalOrmProbes <probe1|probe2|probe3|probe4>");
+    Console.WriteLine("用法: PalOrmProbes <probe1|probe2|probe3|probe4|probe5>");
     return 1;
 }
 
@@ -20,6 +20,7 @@ return args[0].ToLowerInvariant() switch
     "probe2" => await Probe2.RunAsync(),
     "probe3" => await Probe3.RunAsync(),
     "probe4" => await Probe4.RunAsync(),
+    "probe5" => await Probe5.RunAsync(),
     _ => Unknown(args[0])
 };
 

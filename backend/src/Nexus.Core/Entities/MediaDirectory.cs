@@ -8,13 +8,15 @@ namespace Nexus.Core.Entities;
 /// 用于配置媒体文件扫描目录
 /// </summary>
 [SugarTable("MediaDirectories")]
+[Table("MediaDirectories")]
 [SugarIndex("IX_MediaDirectories_OwnerId", nameof(OwnerId), OrderByType.Asc)]
-public class MediaDirectory
+public partial class MediaDirectory
 {
     /// <summary>
     /// 目录唯一标识
     /// </summary>
     [SugarColumn(IsPrimaryKey = true, Length = 36)]
+    [Key(AutoIncrement = false)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
@@ -62,6 +64,7 @@ public class MediaDirectory
 
     // 导航属性
     [SugarColumn(IsIgnore = true)]
+    [NotMapped]
     public User Owner { get; set; } = null!;
 }
 
