@@ -1,10 +1,11 @@
 # ============================================
 # Zero-NAS 后端 Docker 多阶段构建
-# 基于 .NET 10 SDK 构建，运行时使用 ASP.NET 精简镜像
+# 基于 .NET 11 SDK 构建，运行时使用 ASP.NET 精简镜像
+# 注：.NET 11 GA 前使用 11.0-preview 标签，GA 后切换为 11.0 稳定标签
 # ============================================
 
 # Stage 1: 构建阶段
-FROM mcr.microsoft.com/dotnet/sdk:10.0-preview AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0-preview AS build
 WORKDIR /src
 
 # 先复制 csproj 文件，利用 Docker 缓存层加速依赖恢复
@@ -23,7 +24,7 @@ RUN dotnet publish src/Nexus.API/Nexus.API.csproj \
     --no-restore
 
 # Stage 2: 运行阶段
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-preview AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:11.0-preview AS runtime
 WORKDIR /app
 
 # 安全：使用非 root 用户运行

@@ -170,7 +170,7 @@ OpenTelemetry 原生集成，生产环境开箱即用：
 
 ### 环境要求
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download)
+- [.NET 11 SDK](https://dotnet.microsoft.com/download)
 - [Node.js 20+](https://nodejs.org/)
 - [Docker](https://www.docker.com/)（可选，用于 Docker 管理功能）
 
@@ -240,7 +240,7 @@ stop.bat                # Windows 一键停止
 
 ```
 nexus-nas/
-├── backend/                        # .NET 10 后端
+├── backend/                        # .NET 11 后端
 │   ├── src/
 │   │   ├── Nexus.API/              # API 入口层（端点、中间件、Hub）
 │   │   ├── Nexus.Core/             # 核心层（实体、接口、DTO、验证器）

@@ -12,7 +12,7 @@ on:
     branches: [master, main]
 
 env:
-  DOTNET_VERSION: '10.0.x'
+  DOTNET_VERSION: '11.0.x'
   NODE_VERSION: '22'
 
 jobs:
@@ -35,13 +35,13 @@ jobs:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
       - name: 恢复依赖
-        run: dotnet restore
+        run: dotnet restore src/Nexus.slnx
 
       - name: 编译
-        run: dotnet build --no-restore --configuration Release
+        run: dotnet build src/Nexus.slnx --no-restore --configuration Release
 
       - name: 运行单元测试
-        run: dotnet test --no-build --configuration Release --verbosity normal --logger "trx;LogFileName=test-results.trx"
+        run: dotnet test src/Nexus.slnx --no-build --configuration Release --verbosity normal --logger "trx;LogFileName=test-results.trx"
 
       - name: 上传测试结果
         if: always()

@@ -65,9 +65,9 @@
 ## 技术栈
 
 ### 后端
-- **.NET 10** - 运行时和框架
+- **.NET 11** - 运行时和框架
 - **ASP.NET Core Minimal API** - API 框架
-- **EF Core + Dapper** - 数据访问
+- **SqlSugarCore** - 数据访问（ORM）
 - **SQLite** - 数据库
 - **SignalR** - 实时通信
 - **Hangfire** - 后台任务
@@ -94,7 +94,7 @@
 
 ```
 nas/
-├── backend/                    # .NET 10 API
+├── backend/                    # .NET 11 API
 │   ├── src/
 │   │   ├── Nexus.API/          # API 入口
 │   │   ├── Nexus.Core/         # 核心业务
@@ -126,7 +126,7 @@ nas/
 ## 快速开始
 
 ### 环境要求
-- .NET 10 SDK
+- .NET 11 SDK
 - Node.js 20+
 - Docker (可选)
 
