@@ -1,3 +1,5 @@
+using PalORM;
+
 namespace Nexus.Core.DTOs;
 
 /// <summary>
@@ -558,7 +560,8 @@ public record RestoreErrorDto
 /// 用于记录备份/恢复操作的详细步骤
 /// 需求: 4.2
 /// </summary>
-public record ExecutionLogEntryDto
+[Projection]
+public partial record ExecutionLogEntryDto
 {
     /// <summary>
     /// 日志 ID

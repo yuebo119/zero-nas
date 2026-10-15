@@ -295,39 +295,12 @@ try
     builder.Services.AddNexusOpenTelemetry(builder.Configuration);
 
     // ========================================
-    // SQLite + SqlSugar 配置
+    // SQLite + PalORM 配置（迁移后 schema 与数据访问均走 PalORM；
+    // SqlSugar 实体特性保留至迁移收尾，双栈经探针验证可同进程同库共存）
     // ========================================
-    var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") 
+    var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
         ?? "Data Source=nexus_dev.db";
-    
-    builder.Services.AddSingleton<ISqlSugarClient>(sp =>
-    {
-        var sqlSugar = new SqlSugarScope(new ConnectionConfig
-        {
-            DbType = DbType.Sqlite,
-            ConnectionString = connectionString,
-            IsAutoCloseConnection = true,
-            InitKeyType = InitKeyType.Attribute,
-        },
-        db =>
-        {
-            // 开发环境启用 SQL 日志（通过 Serilog 输出，支持级别控制）
-            if (builder.Environment.IsDevelopment())
-            {
-                db.Aop.OnLogExecuting = (sql, pars) =>
-                {
-                    if (sql.Length > 200) return;
-                    Log.Debug("[SqlSugar] {Sql}", sql);
-                };
-            }
-        });
-        return sqlSugar;
-    });
 
-    // ========================================
-    // PalORM 会话池（迁移过渡期：ShareRepository 试点使用；
-    // SqlSugar 与 PalORM 双栈经探针一验证可同进程同库共存）
-    // ========================================
     builder.Services.AddSingleton(DataSessionPool<PalSqliteProvider>.Create(
         new DbOptions { ConnectionString = connectionString }, maxIdleSize: 16));
 

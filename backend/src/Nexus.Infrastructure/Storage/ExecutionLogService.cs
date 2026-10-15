@@ -2,7 +2,9 @@ using System.Text;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.DTOs;
 using Nexus.Core.Interfaces;
-using SqlSugar;
+using PalORM;
+using PalORM.Sqlite;
+using System.Runtime.CompilerServices;
 
 namespace Nexus.Infrastructure.Storage;
 
@@ -14,7 +16,7 @@ namespace Nexus.Infrastructure.Storage;
 public class ExecutionLogService : IExecutionLogService
 {
     private readonly ILogger<ExecutionLogService> _logger;
-    private readonly ISqlSugarClient _db;
+    private readonly DataSessionPool<SqliteProvider> _pool;
     
     /// <summary>
     /// 有效的日志级别
@@ -34,12 +36,12 @@ public class ExecutionLogService : IExecutionLogService
 
     public ExecutionLogService(
         ILogger<ExecutionLogService> logger,
-        ISqlSugarClient db)
+        DataSessionPool<SqliteProvider> pool)
     {
         _logger = logger;
-        _db = db;
+        _pool = pool;
         
-        // 确保数据库表存在
+        // 确保数据库表存在（与原实现一致，构造时同步执行）
         EnsureTableExists();
     }
 
@@ -66,16 +68,15 @@ public class ExecutionLogService : IExecutionLogService
         
         if (string.IsNullOrEmpty(level))
         {
-            logs = await _db.Ado.SqlQueryAsync<ExecutionLogEntryDto>(
-                "SELECT Id, TaskId, Timestamp, Level, Message, Details FROM ExecutionLogs WHERE TaskId = @TaskId ORDER BY Timestamp ASC",
-                new SugarParameter("@TaskId", taskId));
+            await using var db = await _pool.RentAsync(cancellationToken);
+            logs = await db.QueryAsync<ExecutionLogEntryDto>(
+                $"SELECT Id, TaskId, Timestamp, Level, Message, Details FROM ExecutionLogs WHERE TaskId = {taskId} ORDER BY Timestamp ASC");
         }
         else
         {
-            logs = await _db.Ado.SqlQueryAsync<ExecutionLogEntryDto>(
-                "SELECT Id, TaskId, Timestamp, Level, Message, Details FROM ExecutionLogs WHERE TaskId = @TaskId AND Level = @Level ORDER BY Timestamp ASC",
-                new SugarParameter("@TaskId", taskId),
-                new SugarParameter("@Level", level.ToLowerInvariant()));
+            await using var db = await _pool.RentAsync(cancellationToken);
+            logs = await db.QueryAsync<ExecutionLogEntryDto>(
+                $"SELECT Id, TaskId, Timestamp, Level, Message, Details FROM ExecutionLogs WHERE TaskId = {taskId} AND Level = {level.ToLowerInvariant()} ORDER BY Timestamp ASC");
         }
         
         return logs;
@@ -127,16 +128,14 @@ public class ExecutionLogService : IExecutionLogService
             CreatedAt = DateTime.UtcNow.ToString("O")
         };
         
-        await _db.Ado.ExecuteCommandAsync(
-            "INSERT INTO ExecutionLogs (Id, TaskId, TaskType, Timestamp, Level, Message, Details, CreatedAt) VALUES (@Id, @TaskId, @TaskType, @Timestamp, @Level, @Message, @Details, @CreatedAt)",
-            new SugarParameter("@Id", logEntry.Id),
-            new SugarParameter("@TaskId", logEntry.TaskId),
-            new SugarParameter("@TaskType", logEntry.TaskType),
-            new SugarParameter("@Timestamp", logEntry.Timestamp),
-            new SugarParameter("@Level", logEntry.Level),
-            new SugarParameter("@Message", logEntry.Message),
-            new SugarParameter("@Details", logEntry.Details),
-            new SugarParameter("@CreatedAt", logEntry.CreatedAt));
+        await using var db = await _pool.RentAsync(cancellationToken);
+        await db.ExecuteAsync(
+            FormattableStringFactory.Create(
+                "INSERT INTO ExecutionLogs (Id, TaskId, TaskType, Timestamp, Level, Message, Details, CreatedAt) " +
+                "VALUES ({0},{1},{2},{3},{4},{5},{6},{7})",
+                logEntry.Id, logEntry.TaskId, logEntry.TaskType, logEntry.Timestamp,
+                logEntry.Level, logEntry.Message, logEntry.Details, logEntry.CreatedAt),
+            cancellationToken);
         
         _logger.LogDebug(
             "添加执行日志: TaskId={TaskId}, Level={Level}, Message={Message}",
@@ -249,9 +248,9 @@ public class ExecutionLogService : IExecutionLogService
             return;
         }
         
-        var deletedCount = await _db.Ado.ExecuteCommandAsync(
-            "DELETE FROM ExecutionLogs WHERE TaskId = @TaskId",
-            new SugarParameter("@TaskId", taskId));
+        await using var db = await _pool.RentAsync(cancellationToken);
+        var deletedCount = await db.ExecuteAsync(
+            $"DELETE FROM ExecutionLogs WHERE TaskId = {taskId}", cancellationToken);
         
         _logger.LogInformation("删除任务 {TaskId} 的 {Count} 条执行日志", taskId, deletedCount);
     }
@@ -266,15 +265,15 @@ public class ExecutionLogService : IExecutionLogService
             return new ExecutionLogStatsDto();
         }
         
-        var results = await _db.Ado.SqlQueryAsync<dynamic>(
-            "SELECT Level, COUNT(*) as Count FROM ExecutionLogs WHERE TaskId = @TaskId GROUP BY Level",
-            new SugarParameter("@TaskId", taskId));
+        await using var db = await _pool.RentAsync(cancellationToken);
+        var results = await db.QueryAsync<LevelCountProjection>(
+            $"SELECT Level, COUNT(*) AS Count FROM ExecutionLogs WHERE TaskId = {taskId} GROUP BY Level");
         
         var stats = new ExecutionLogStatsDto
         {
-            InfoCount = results.FirstOrDefault(r => (string)r.Level == "info")?.Count ?? 0,
-            WarningCount = results.FirstOrDefault(r => (string)r.Level == "warning")?.Count ?? 0,
-            ErrorCount = results.FirstOrDefault(r => (string)r.Level == "error")?.Count ?? 0
+            InfoCount = results.FirstOrDefault(r => r.Level == "info")?.Count ?? 0,
+            WarningCount = results.FirstOrDefault(r => r.Level == "warning")?.Count ?? 0,
+            ErrorCount = results.FirstOrDefault(r => r.Level == "error")?.Count ?? 0
         };
         
         return stats;
@@ -287,7 +286,11 @@ public class ExecutionLogService : IExecutionLogService
     {
         try
         {
-            _db.Ado.ExecuteCommand(@"
+            // DDL 标识符不能走插值参数化，Factory 包装后执行（一次性启动成本）
+            var db = _pool.RentAsync().GetAwaiter().GetResult();
+            try
+            {
+            db.ExecuteAsync(FormattableStringFactory.Create(@"
                 CREATE TABLE IF NOT EXISTS ExecutionLogs (
                     Id TEXT PRIMARY KEY,
                     TaskId TEXT NOT NULL,
@@ -300,7 +303,12 @@ public class ExecutionLogService : IExecutionLogService
                 );
                 CREATE INDEX IF NOT EXISTS IX_ExecutionLogs_TaskId ON ExecutionLogs(TaskId);
                 CREATE INDEX IF NOT EXISTS IX_ExecutionLogs_TaskId_Level ON ExecutionLogs(TaskId, Level);
-                CREATE INDEX IF NOT EXISTS IX_ExecutionLogs_Timestamp ON ExecutionLogs(Timestamp DESC);");
+                CREATE INDEX IF NOT EXISTS IX_ExecutionLogs_Timestamp ON ExecutionLogs(Timestamp DESC);", Array.Empty<object?>())).GetAwaiter().GetResult();
+            }
+            finally
+            {
+                db.DisposeAsync().GetAwaiter().GetResult();
+            }
             
             _logger.LogDebug("执行日志表已确保存在");
         }
@@ -310,4 +318,15 @@ public class ExecutionLogService : IExecutionLogService
             throw;
         }
     }
+}
+
+/// <summary>
+/// 执行日志按级别统计投影
+/// </summary>
+[Projection]
+public partial class LevelCountProjection
+{
+    public string Level { get; set; } = "";
+
+    public int Count { get; set; }
 }

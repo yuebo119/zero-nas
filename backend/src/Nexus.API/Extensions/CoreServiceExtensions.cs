@@ -8,7 +8,12 @@ using Nexus.Core.Validators;
 using Nexus.Infrastructure.AI;
 using Nexus.Infrastructure.Data;
 using Nexus.Infrastructure.Storage;
+using System.Runtime.CompilerServices;
+using PalORM;
+using PalORM.Sqlite;
 using SqlSugar;
+// SqlSugar 与 PalORM 都有 SqliteProvider 类型，迁移过渡期用别名区分
+using PalSqliteProvider = PalORM.Sqlite.SqliteProvider;
 
 namespace Nexus.API.Extensions;
 
@@ -44,12 +49,17 @@ public static class CoreServiceExtensions
             var fileRepository = sp.GetRequiredService<IFileRepository>();
             var userRepository = sp.GetRequiredService<IUserRepository>();
             var logger = sp.GetRequiredService<ILogger<SystemService>>();
-            var db = sp.GetRequiredService<ISqlSugarClient>();
+            var pool = sp.GetRequiredService<DataSessionPool<PalSqliteProvider>>();
             var modelManager = sp.GetRequiredService<OnnxModelManager>();
 
             Func<Task<bool>> checkDatabaseConnection = async () =>
             {
-                try { var r = await db.Ado.GetScalarAsync("SELECT 1"); return r != null; }
+                try
+                {
+                    await using var db = await pool.RentAsync();
+                    var r = await db.ScalarAsync<long>(FormattableStringFactory.Create("SELECT 1", Array.Empty<object?>()), false);
+                    return r == 1;
+                }
                 catch { return false; }
             };
             Func<bool> checkAiServiceStatus = () => modelManager.IsInitialized;

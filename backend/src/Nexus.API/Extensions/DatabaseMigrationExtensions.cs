@@ -24,12 +24,7 @@ public static class DatabaseMigrationExtensions
     /// </summary>
     public static async Task InitializeDatabaseAsync(this WebApplication app, WebApplicationBuilder builder)
     {
-        var db = app.Services.GetRequiredService<ISqlSugarClient>();
-
-        // SQLite 性能优化 PRAGMA 设置（SqlSugar 侧连接）
-        ApplySqlitePragmas(db);
-
-        // PalORM：建表 + 缺列补齐 + 角色/模板种子
+        // PalORM：PRAGMA + 建表 + 缺列补齐 + 角色/模板种子
         var palorm = app.Services.GetRequiredService<DataSessionPool<PalSqliteProvider>>();
         await using var session = await palorm.RentAsync();
         ApplySqlitePragmasPalorm(session);
@@ -70,28 +65,6 @@ public static class DatabaseMigrationExtensions
         catch (Exception ex)
         {
             Log.Warning(ex, "应用 SQLite PRAGMA 设置失败（PalORM）");
-        }
-    }
-
-    /// <summary>
-    /// 应用 SQLite PRAGMA 优化设置
-    /// </summary>
-    private static void ApplySqlitePragmas(ISqlSugarClient db)
-    {
-        try
-        {
-            db.Ado.ExecuteCommand("PRAGMA busy_timeout=5000;"); // 5秒等待锁释放
-            db.Ado.ExecuteCommand("PRAGMA journal_mode=WAL;");
-            db.Ado.ExecuteCommand("PRAGMA synchronous=NORMAL;");
-            db.Ado.ExecuteCommand("PRAGMA cache_size=-65536;"); // 64MB
-            db.Ado.ExecuteCommand("PRAGMA temp_store=MEMORY;");
-            db.Ado.ExecuteCommand("PRAGMA mmap_size=268435456;"); // 256MB
-            db.Ado.ExecuteCommand("PRAGMA foreign_keys=ON;");
-            Log.Information("SQLite PRAGMA 优化设置已应用");
-        }
-        catch (Exception ex)
-        {
-            Log.Warning(ex, "应用 SQLite PRAGMA 设置失败");
         }
     }
 
