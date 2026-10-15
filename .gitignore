@@ -86,3 +86,6 @@ forge
 [Oo]ut/
 # --- benchmarks ---
 BenchmarkDotNet.Artifacts/
+
+# --- hangfire sqlite 连接串被当作文件名的调试残file ---
+backend/src/Nexus.API/Data Source=*
