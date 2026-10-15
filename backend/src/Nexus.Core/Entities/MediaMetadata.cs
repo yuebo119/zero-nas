@@ -7,15 +7,17 @@ namespace Nexus.Core.Entities;
 /// 媒体元数据实体
 /// </summary>
 [SugarTable("MediaMetadata")]
+[Table("MediaMetadata")]
 [SugarIndex("UK_MediaMetadata_FileId", nameof(FileId), OrderByType.Asc, true)]
 [SugarIndex("IX_MediaMetadata_Type_IsProcessed", nameof(Type), OrderByType.Asc, nameof(IsProcessed), OrderByType.Asc)]
 [SugarIndex("IX_MediaMetadata_Type_TakenAt", nameof(Type), OrderByType.Asc, nameof(TakenAt), OrderByType.Desc)]
-public class MediaMetadata
+public partial class MediaMetadata
 {
     /// <summary>
     /// 元数据唯一标识
     /// </summary>
     [SugarColumn(IsPrimaryKey = true, Length = 36)]
+    [Key(AutoIncrement = false)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
@@ -83,6 +85,7 @@ public class MediaMetadata
 
     // 导航属性
     [SugarColumn(IsIgnore = true)]
+    [NotMapped]
     public FileItem File { get; set; } = null!;
 }
 

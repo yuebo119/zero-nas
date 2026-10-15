@@ -1,20 +1,25 @@
+using System.Runtime.CompilerServices;
+using Nexus.Core.DTOs;
 using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
-using SqlSugar;
+using PalORM;
+using PalORM.Sqlite;
 
 namespace Nexus.Infrastructure.Data;
 
 /// <summary>
-/// AI 数据仓储实现
-/// 封装 Faces、Persons、ImageEmbeddings 的数据访问
+/// AI 数据仓储实现（PalORM）
+/// 封装 Faces、Persons、ImageEmbeddings 的数据访问。
+/// InnerJoin 统计与标签搜索走原生 SQL（QueryBuilder 的 InnerJoin 需确认别名约定，
+/// 原生 SQL 更直接）；Mapper 导航保留原批量装配语义。
 /// </summary>
 public class AIRepository : IAIRepository
 {
-    private readonly ISqlSugarClient _db;
+    private readonly DataSessionPool<SqliteProvider> _pool;
 
-    public AIRepository(ISqlSugarClient db)
+    public AIRepository(DataSessionPool<SqliteProvider> pool)
     {
-        _db = db;
+        _pool = pool;
     }
 
     // ============ 文件/照片查询 ============
@@ -22,50 +27,65 @@ public class AIRepository : IAIRepository
     /// <inheritdoc />
     public async Task<FileItem?> GetFileWithMetadataAsync(string fileId, CancellationToken ct = default)
     {
-        return await _db.Queryable<FileItem>()
-            .Mapper(f => f.MediaMetadata, f => f.Id, f => f.MediaMetadata!.FileId)
-            .FirstAsync(f => f.Id == fileId);
+        await using var db = await _pool.RentAsync(ct);
+        var rows = await db.From<FileItem>().Where($"Id = {fileId}").ToListAsync(ct);
+        var file = rows.FirstOrDefault();
+        if (file != null) await LoadMediaMetadataBatch(db, new List<FileItem> { file });
+        return file;
     }
 
     /// <inheritdoc />
     public async Task<FileItem?> GetFileByIdAndOwnerAsync(string fileId, string userId, CancellationToken ct = default)
     {
-        return await _db.Queryable<FileItem>()
-            .FirstAsync(f => f.Id == fileId && f.OwnerId == userId && !f.IsDeleted);
+        await using var db = await _pool.RentAsync(ct);
+        var rows = await db.From<FileItem>()
+            .Where($"Id = {fileId} AND OwnerId = {userId} AND IsDeleted = 0")
+            .ToListAsync(ct);
+        return rows.FirstOrDefault();
     }
 
     /// <inheritdoc />
     public async Task<FileItem?> GetFileWithMetadataByIdAndOwnerAsync(string fileId, string userId, CancellationToken ct = default)
     {
-        return await _db.Queryable<FileItem>()
-            .Mapper(f => f.MediaMetadata, f => f.Id, f => f.MediaMetadata!.FileId)
-            .FirstAsync(f => f.Id == fileId && f.OwnerId == userId && !f.IsDeleted);
+        await using var db = await _pool.RentAsync(ct);
+        var rows = await db.From<FileItem>()
+            .Where($"Id = {fileId} AND OwnerId = {userId} AND IsDeleted = 0")
+            .ToListAsync(ct);
+        var file = rows.FirstOrDefault();
+        if (file != null) await LoadMediaMetadataBatch(db, new List<FileItem> { file });
+        return file;
     }
 
     /// <inheritdoc />
     public async Task<List<FileItem>> GetPhotosByIdsPagedAsync(List<string> photoIds, int page, int pageSize, CancellationToken ct = default)
     {
-        var files = await _db.Queryable<FileItem>()
-            .Where(f => photoIds.Contains(f.Id) && !f.IsDeleted)
+        if (photoIds.Count == 0) return new List<FileItem>();
+
+        await using var db = await _pool.RentAsync(ct);
+        var files = await db.From<FileItem>()
+            .WhereIn(f => f.Id, photoIds)
+            .Where($"IsDeleted = 0")
             .OrderByDescending(f => f.CreatedAt)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .ToListAsync();
+            .ToListAsync(ct);
 
-        await LoadMediaMetadataBatch(files);
+        await LoadMediaMetadataBatch(db, files);
         return files;
     }
 
     /// <inheritdoc />
     public async Task<List<FileItem>> SearchPhotosByTagAsync(string userId, string query, int limit, CancellationToken ct = default)
     {
-        var files = await _db.Queryable<FileItem>()
-            .InnerJoin<MediaMetadata>((f, m) => f.Id == m.FileId)
-            .Where((f, m) => f.OwnerId == userId && !f.IsDeleted && m.Tags != null && m.Tags.Contains(query))
-            .Take(limit)
-            .ToListAsync();
+        await using var db = await _pool.RentAsync(ct);
+        // InnerJoin + Tags LIKE 走原生 SQL（与原实现的连接语义一致）
+        var files = await db.QueryAsync<FileItem>(
+            FormattableStringFactory.Create(
+                "SELECT f.* FROM FileItems f INNER JOIN MediaMetadata m ON f.Id = m.FileId " +
+                "WHERE f.OwnerId = {0} AND f.IsDeleted = 0 AND m.Tags LIKE {1} LIMIT {2}",
+                userId, $"%{query}%", limit));
 
-        await LoadMediaMetadataBatch(files);
+        await LoadMediaMetadataBatch(db, files);
         return files;
     }
 
@@ -74,73 +94,84 @@ public class AIRepository : IAIRepository
     /// <inheritdoc />
     public async Task<(List<Person> Items, int Total)> GetPersonsByOwnerPagedAsync(string userId, int page, int pageSize)
     {
-        var total = await _db.Queryable<Person>()
-            .Where(p => p.OwnerId == userId)
-            .CountAsync();
+        await using var db = await _pool.RentAsync();
+        var total = await db.CountAsync<Person>($"OwnerId = {userId}");
 
-        var items = await _db.Queryable<Person>()
-            .Where(p => p.OwnerId == userId)
+        var items = await db.From<Person>()
+            .Where($"OwnerId = {userId}")
             .OrderByDescending(p => p.UpdatedAt)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync();
 
-        return (items, total);
+        return (items, (int)total);
     }
 
     /// <inheritdoc />
     public async Task<List<Person>> GetPersonsByOwnerWithEmbeddingAsync(string ownerId, CancellationToken ct = default)
     {
-        return await _db.Queryable<Person>()
-            .Where(p => p.OwnerId == ownerId && p.RepresentativeEmbedding != null)
-            .ToListAsync();
+        await using var db = await _pool.RentAsync(ct);
+        return await db.From<Person>()
+            .Where($"OwnerId = {ownerId} AND RepresentativeEmbedding IS NOT NULL")
+            .ToListAsync(ct);
     }
 
     /// <inheritdoc />
     public async Task<List<Person>> GetAllPersonsWithEmbeddingAsync(CancellationToken ct = default)
     {
-        return await _db.Queryable<Person>()
-            .Where(p => p.RepresentativeEmbedding != null)
-            .ToListAsync();
+        await using var db = await _pool.RentAsync(ct);
+        return await db.From<Person>()
+            .Where($"RepresentativeEmbedding IS NOT NULL")
+            .ToListAsync(ct);
     }
 
     /// <inheritdoc />
     public async Task<Person?> GetPersonByIdAndOwnerAsync(string personId, string userId, CancellationToken ct = default)
     {
-        return await _db.Queryable<Person>()
-            .FirstAsync(p => p.Id == personId && p.OwnerId == userId);
+        await using var db = await _pool.RentAsync(ct);
+        var rows = await db.From<Person>()
+            .Where($"Id = {personId} AND OwnerId = {userId}")
+            .ToListAsync(ct);
+        return rows.FirstOrDefault();
     }
 
     /// <inheritdoc />
     public async Task<List<Person>> GetPersonsByIdsAndOwnerAsync(string[] personIds, string userId, CancellationToken ct = default)
     {
-        return await _db.Queryable<Person>()
-            .Where(p => personIds.Contains(p.Id) && p.OwnerId == userId)
-            .ToListAsync();
+        if (personIds.Length == 0) return new List<Person>();
+
+        await using var db = await _pool.RentAsync(ct);
+        return await db.From<Person>()
+            .WhereIn(p => p.Id, personIds)
+            .Where($"OwnerId = {userId}")
+            .ToListAsync(ct);
     }
 
     /// <inheritdoc />
     public async Task AddPersonAsync(Person person, CancellationToken ct = default)
     {
-        await _db.Insertable(person).ExecuteCommandAsync();
+        await using var db = await _pool.RentAsync(ct);
+        await db.InsertAsync(person, ct);
     }
 
     /// <inheritdoc />
     public async Task RemovePersonsAsync(IEnumerable<Person> persons, CancellationToken ct = default)
     {
         var list = persons.ToList();
-        if (list.Count > 0)
+        if (list.Count == 0) return;
+
+        await using var db = await _pool.RentAsync(ct);
+        foreach (var person in list)
         {
-            await _db.Deleteable(list).ExecuteCommandAsync();
+            await db.DeleteAsync<Person>(person.Id, ct);
         }
     }
 
     /// <inheritdoc />
     public async Task<int> GetPersonCountByOwnerAsync(string userId, CancellationToken ct = default)
     {
-        return await _db.Queryable<Person>()
-            .Where(p => p.OwnerId == userId)
-            .CountAsync();
+        await using var db = await _pool.RentAsync(ct);
+        return (int)await db.CountAsync<Person>($"OwnerId = {userId}", ct);
     }
 
     // ============ 人脸查询 ============
@@ -148,49 +179,56 @@ public class AIRepository : IAIRepository
     /// <inheritdoc />
     public async Task AddFaceAsync(Face face, CancellationToken ct = default)
     {
-        await _db.Insertable(face).ExecuteCommandAsync();
+        await using var db = await _pool.RentAsync(ct);
+        await db.InsertAsync(face, ct);
     }
 
     /// <inheritdoc />
     public async Task<int> GetFaceCountByPersonIdAsync(string personId, CancellationToken ct = default)
     {
-        return await _db.Queryable<Face>()
-            .Where(f => f.PersonId == personId)
-            .CountAsync();
+        await using var db = await _pool.RentAsync(ct);
+        return (int)await db.CountAsync<Face>($"PersonId = {personId}", ct);
     }
 
     /// <inheritdoc />
     public async Task<List<string>> GetPhotoIdsByPersonIdAsync(string personId, CancellationToken ct = default)
     {
-        return await _db.Queryable<Face>()
-            .Where(f => f.PersonId == personId)
-            .Select(f => f.PhotoId)
-            .Distinct()
-            .ToListAsync();
+        await using var db = await _pool.RentAsync(ct);
+        // DISTINCT 走原生 SQL（QueryBuilder 无 Distinct 操作符）
+        var rows = await db.QueryAsync<NameProjection>(
+            FormattableStringFactory.Create(
+                "SELECT DISTINCT PhotoId AS Name FROM Faces WHERE PersonId = {0}", personId));
+        return rows.Select(r => r.Name).ToList();
     }
 
     /// <inheritdoc />
     public async Task<List<Face>> GetFacesByPersonIdsAsync(string[] personIds, CancellationToken ct = default)
     {
-        return await _db.Queryable<Face>()
-            .Where(f => personIds.Contains(f.PersonId!))
-            .ToListAsync();
+        if (personIds.Length == 0) return new List<Face>();
+
+        await using var db = await _pool.RentAsync(ct);
+        return await db.From<Face>()
+            .WhereIn(f => f.PersonId!, personIds)
+            .ToListAsync(ct);
     }
 
     /// <inheritdoc />
     public async Task<List<Face>> GetFacesByPhotoIdAsync(string photoId, CancellationToken ct = default)
     {
-        return await _db.Queryable<Face>()
-            .Where(f => f.PhotoId == photoId)
-            .ToListAsync();
+        await using var db = await _pool.RentAsync(ct);
+        return await db.From<Face>().Where($"PhotoId = {photoId}").ToListAsync(ct);
     }
 
     /// <inheritdoc />
     public async Task<int> GetFaceCountByOwnerAsync(string userId, CancellationToken ct = default)
     {
-        return await _db.Queryable<Face>()
-            .InnerJoin<FileItem>((face, fi) => face.PhotoId == fi.Id && fi.OwnerId == userId)
-            .CountAsync();
+        await using var db = await _pool.RentAsync(ct);
+        // InnerJoin 统计走原生 SQL
+        return await db.ScalarAsync<int>(
+            FormattableStringFactory.Create(
+                "SELECT COUNT(*) FROM Faces face INNER JOIN FileItems fi ON face.PhotoId = fi.Id " +
+                "WHERE fi.OwnerId = {0}", userId),
+            false, ct);
     }
 
     // ============ 图像嵌入 ============
@@ -198,14 +236,16 @@ public class AIRepository : IAIRepository
     /// <inheritdoc />
     public async Task<ImageEmbedding?> GetImageEmbeddingByFileIdAsync(string fileId, CancellationToken ct = default)
     {
-        return await _db.Queryable<ImageEmbedding>()
-            .FirstAsync(e => e.FileId == fileId);
+        await using var db = await _pool.RentAsync(ct);
+        var rows = await db.From<ImageEmbedding>().Where($"FileId = {fileId}").ToListAsync(ct);
+        return rows.FirstOrDefault();
     }
 
     /// <inheritdoc />
     public async Task AddImageEmbeddingAsync(ImageEmbedding embedding, CancellationToken ct = default)
     {
-        await _db.Insertable(embedding).ExecuteCommandAsync();
+        await using var db = await _pool.RentAsync(ct);
+        await db.InsertAsync(embedding, ct);
     }
 
     // ============ AI 状态查询 ============
@@ -213,19 +253,25 @@ public class AIRepository : IAIRepository
     /// <inheritdoc />
     public async Task<int> GetPhotoCountByOwnerAsync(string userId, CancellationToken ct = default)
     {
-        return await _db.Queryable<MediaMetadata>()
-            .InnerJoin<FileItem>((m, f) => m.FileId == f.Id && f.OwnerId == userId && !f.IsDeleted)
-            .Where(m => m.Type == MediaType.Photo)
-            .CountAsync();
+        await using var db = await _pool.RentAsync(ct);
+        return await db.ScalarAsync<int>(
+            FormattableStringFactory.Create(
+                "SELECT COUNT(*) FROM MediaMetadata m INNER JOIN FileItems f ON m.FileId = f.Id " +
+                "WHERE f.OwnerId = {0} AND f.IsDeleted = 0 AND m.Type = {1}",
+                userId, (int)MediaType.Photo),
+            false, ct);
     }
 
     /// <inheritdoc />
     public async Task<int> GetProcessedPhotoCountByOwnerAsync(string userId, CancellationToken ct = default)
     {
-        return await _db.Queryable<MediaMetadata>()
-            .InnerJoin<FileItem>((m, f) => m.FileId == f.Id && f.OwnerId == userId && !f.IsDeleted)
-            .Where(m => m.Type == MediaType.Photo && m.IsProcessed)
-            .CountAsync();
+        await using var db = await _pool.RentAsync(ct);
+        return await db.ScalarAsync<int>(
+            FormattableStringFactory.Create(
+                "SELECT COUNT(*) FROM MediaMetadata m INNER JOIN FileItems f ON m.FileId = f.Id " +
+                "WHERE f.OwnerId = {0} AND f.IsDeleted = 0 AND m.Type = {1} AND m.IsProcessed = {2}",
+                userId, (int)MediaType.Photo, true),
+            false, ct);
     }
 
     // ============ 重置操作 ============
@@ -233,28 +279,28 @@ public class AIRepository : IAIRepository
     /// <inheritdoc />
     public async Task<int> ResetAIStatusForUserAsync(string userId, CancellationToken ct = default)
     {
-        var userFileSubQuery = "SELECT Id FROM FileItems WHERE OwnerId = @userId AND IsDeleted = 0";
-
-        // 用子查询更新 MediaMetadata，避免先加载全部 FileId 到内存
-        var count = await _db.Ado.ExecuteCommandAsync(
-            $"UPDATE MediaMetadata SET IsProcessed = 0, Tags = NULL, Faces = NULL WHERE Type = @photoType AND FileId IN ({userFileSubQuery})",
-            new SugarParameter("@photoType", (int)MediaType.Photo),
-            new SugarParameter("@userId", userId));
+        await using var db = await _pool.RentAsync(ct);
+        // 子查询更新，避免先加载全部 FileId 到内存（与原实现一致）
+        var count = await db.ExecuteAsync(
+            FormattableStringFactory.Create(
+                "UPDATE MediaMetadata SET IsProcessed = {0}, Tags = NULL, Faces = NULL " +
+                "WHERE Type = {1} AND FileId IN (SELECT Id FROM FileItems WHERE OwnerId = {2} AND IsDeleted = {3})",
+                false, (int)MediaType.Photo, userId, false));
 
         // 删除人脸数据
-        await _db.Ado.ExecuteCommandAsync(
-            $"DELETE FROM Faces WHERE PhotoId IN ({userFileSubQuery})",
-            new SugarParameter("@userId", userId));
+        await db.ExecuteAsync(
+            FormattableStringFactory.Create(
+                "DELETE FROM Faces WHERE PhotoId IN (SELECT Id FROM FileItems WHERE OwnerId = {0} AND IsDeleted = {1})",
+                userId, false));
 
         // 删除图像嵌入向量
-        await _db.Ado.ExecuteCommandAsync(
-            $"DELETE FROM ImageEmbeddings WHERE FileId IN ({userFileSubQuery})",
-            new SugarParameter("@userId", userId));
+        await db.ExecuteAsync(
+            FormattableStringFactory.Create(
+                "DELETE FROM ImageEmbeddings WHERE FileId IN (SELECT Id FROM FileItems WHERE OwnerId = {0} AND IsDeleted = {1})",
+                userId, false));
 
         // 删除人物记录
-        await _db.Deleteable<Person>()
-            .Where(p => p.OwnerId == userId)
-            .ExecuteCommandAsync();
+        await db.ExecuteAsync($"DELETE FROM Persons WHERE OwnerId = {userId}");
 
         return count;
     }
@@ -264,62 +310,64 @@ public class AIRepository : IAIRepository
     /// <inheritdoc />
     public async Task<List<FileItem>> GetPendingPhotosAsync(int batchSize, CancellationToken ct = default)
     {
-        // 获取未处理的照片 FileId
-        var pendingFileIds = await _db.Queryable<MediaMetadata>()
-            .Where(m => m.Type == MediaType.Photo && !m.IsProcessed)
-            .Select(m => m.FileId)
-            .Take(batchSize)
-            .ToListAsync();
+        await using var db = await _pool.RentAsync(ct);
+        // 未处理照片 FileId + 文件详情一次原生 SQL 取回（LIMIT 在子查询内，与原实现一致）
+        var files = await db.QueryAsync<FileItem>(
+            FormattableStringFactory.Create(
+                "SELECT f.* FROM FileItems f INNER JOIN (" +
+                "  SELECT FileId FROM MediaMetadata WHERE Type = {0} AND IsProcessed = {1} LIMIT {2}" +
+                ") p ON f.Id = p.FileId WHERE f.IsDeleted = {3}",
+                (int)MediaType.Photo, false, batchSize, false));
 
-        var files = await _db.Queryable<FileItem>()
-            .Where(f => pendingFileIds.Contains(f.Id) && !f.IsDeleted)
-            .ToListAsync();
-
-        await LoadMediaMetadataBatch(files);
+        await LoadMediaMetadataBatch(db, files);
         return files;
     }
 
     /// <inheritdoc />
     public async Task<List<Face>> GetFacesByOwnerWithEmbeddingAsync(string userId, CancellationToken ct = default)
     {
-        return await _db.Queryable<Face>()
-            .InnerJoin<FileItem>((face, fi) => face.PhotoId == fi.Id && fi.OwnerId == userId)
-            .Where(face => face.Embedding != null)
-            .ToListAsync();
+        await using var db = await _pool.RentAsync(ct);
+        return await db.QueryAsync<Face>(
+            FormattableStringFactory.Create(
+                "SELECT face.* FROM Faces face INNER JOIN FileItems fi ON face.PhotoId = fi.Id " +
+                "WHERE fi.OwnerId = {0} AND face.Embedding IS NOT NULL", userId));
     }
 
     /// <inheritdoc />
     public async Task<Person?> GetPersonByIdAsync(string personId, CancellationToken ct = default)
     {
-        return await _db.Queryable<Person>().InSingleAsync(personId);
+        await using var db = await _pool.RentAsync(ct);
+        return await db.GetAsync<Person>(personId, ct);
     }
 
     /// <inheritdoc />
     public async Task<List<Person>> GetOrphanedPersonsAsync(CancellationToken ct = default)
     {
-        return await _db.Ado.SqlQueryAsync<Person>(
-            "SELECT p.* FROM Persons p WHERE NOT EXISTS (SELECT 1 FROM Faces f WHERE f.PersonId = p.Id)");
+        await using var db = await _pool.RentAsync(ct);
+        return await db.QueryAsync<Person>(
+            FormattableStringFactory.Create(
+                "SELECT p.* FROM Persons p WHERE NOT EXISTS (SELECT 1 FROM Faces f WHERE f.PersonId = p.Id)"));
     }
 
     /// <inheritdoc />
-    public async Task SaveChangesAsync(CancellationToken ct = default)
+    public Task SaveChangesAsync(CancellationToken ct = default)
     {
-        // SqlSugar 每次操作自动提交，无需显式 SaveChanges
-        await Task.CompletedTask;
+        // PalORM 每次操作自动提交，无需显式 SaveChanges
+        return Task.CompletedTask;
     }
 
     // ============ 私有辅助方法 ============
 
     /// <summary>
-    /// 批量加载 MediaMetadata 导航属性
+    /// 批量加载 MediaMetadata 导航属性（与原实现一致）
     /// </summary>
-    private async Task LoadMediaMetadataBatch(List<FileItem> files)
+    private static async Task LoadMediaMetadataBatch(DataSession<SqliteProvider> db, List<FileItem> files)
     {
         if (files.Count == 0) return;
 
         var fileIds = files.Select(f => f.Id).ToList();
-        var metadataList = await _db.Queryable<MediaMetadata>()
-            .Where(m => fileIds.Contains(m.FileId))
+        var metadataList = await db.From<MediaMetadata>()
+            .WhereIn(m => m.FileId, fileIds)
             .ToListAsync();
         var metaDict = metadataList.ToDictionary(m => m.FileId);
         foreach (var file in files)
