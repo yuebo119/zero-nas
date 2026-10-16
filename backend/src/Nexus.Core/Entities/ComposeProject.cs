@@ -13,6 +13,8 @@ namespace Nexus.Core.Entities;
 [Table("ComposeProjects")]
 [SugarIndex("IX_ComposeProjects_Name", nameof(Name), OrderByType.Asc)]
 [SugarIndex("IX_ComposeProjects_Status", nameof(Status), OrderByType.Asc)]
+[Index("IX_ComposeProjects_Name", nameof(Name))]
+[Index("IX_ComposeProjects_Status", nameof(Status))]
 public partial class ComposeProject
 {
     /// <summary>

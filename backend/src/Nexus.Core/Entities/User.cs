@@ -10,6 +10,8 @@ namespace Nexus.Core.Entities;
 [Table("Users")]
 [SugarIndex("UK_Users_Username", nameof(Username), OrderByType.Asc, true)]
 [SugarIndex("UK_Users_Email", nameof(Email), OrderByType.Asc, true)]
+[Index("UK_Users_Username", nameof(Username), Unique = true)]
+[Index("UK_Users_Email", nameof(Email), Unique = true)]
 public partial class User
 {
     /// <summary>

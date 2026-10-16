@@ -10,6 +10,7 @@ namespace Nexus.Core.Entities;
 [SugarTable("MediaDirectories")]
 [Table("MediaDirectories")]
 [SugarIndex("IX_MediaDirectories_OwnerId", nameof(OwnerId), OrderByType.Asc)]
+[Index("IX_MediaDirectories_OwnerId", nameof(OwnerId))]
 public partial class MediaDirectory
 {
     /// <summary>

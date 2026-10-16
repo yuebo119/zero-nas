@@ -16,6 +16,14 @@ namespace Nexus.Core.Entities;
 [SugarIndex("IX_FileItems_Hash", nameof(Hash), OrderByType.Asc)]
 [SugarIndex("IX_FileItems_PhysicalPath", nameof(PhysicalPath), OrderByType.Asc)]
 [SugarIndex("IX_FileItems_OwnerId_IsDeleted_DeletedAt", nameof(OwnerId), OrderByType.Asc, nameof(IsDeleted), OrderByType.Asc, nameof(DeletedAt), OrderByType.Desc)]
+[Index("IX_FileItems_OwnerId_ParentId_IsDeleted", nameof(OwnerId), nameof(ParentId), nameof(IsDeleted))]
+[Index("IX_FileItems_OwnerId_IsDeleted_UpdatedAt", nameof(OwnerId), nameof(IsDeleted), nameof(UpdatedAt))]
+[Index("IX_FileItems_Path_OwnerId", nameof(Path), nameof(OwnerId))]
+[Index("IX_FileItems_Name_ParentId_OwnerId", nameof(Name), nameof(ParentId), nameof(OwnerId))]
+[Index("IX_FileItems_OwnerId_IsDirectory_Size", nameof(OwnerId), nameof(IsDirectory), nameof(Size))]
+[Index("IX_FileItems_Hash", nameof(Hash))]
+[Index("IX_FileItems_PhysicalPath", nameof(PhysicalPath))]
+[Index("IX_FileItems_OwnerId_IsDeleted_DeletedAt", nameof(OwnerId), nameof(IsDeleted), nameof(DeletedAt))]
 public partial class FileItem
 {
     /// <summary>

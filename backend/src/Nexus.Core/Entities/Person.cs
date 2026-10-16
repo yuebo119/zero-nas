@@ -9,6 +9,7 @@ namespace Nexus.Core.Entities;
 [SugarTable("Persons")]
 [Table("Persons")]
 [SugarIndex("IX_Persons_OwnerId", nameof(OwnerId), OrderByType.Asc)]
+[Index("IX_Persons_OwnerId", nameof(OwnerId))]
 public partial class Person
 {
     /// <summary>
@@ -67,6 +68,8 @@ public partial class Person
 [Table("Faces")]
 [SugarIndex("IX_Faces_PersonId", nameof(PersonId), OrderByType.Asc)]
 [SugarIndex("IX_Faces_PhotoId", nameof(PhotoId), OrderByType.Asc)]
+[Index("IX_Faces_PersonId", nameof(PersonId))]
+[Index("IX_Faces_PhotoId", nameof(PhotoId))]
 public partial class Face
 {
     /// <summary>
@@ -138,6 +141,7 @@ public partial class Face
 [SugarTable("ImageEmbeddings")]
 [Table("ImageEmbeddings")]
 [SugarIndex("UK_ImageEmbeddings_FileId", nameof(FileId), OrderByType.Asc, true)]
+[Index("UK_ImageEmbeddings_FileId", nameof(FileId), Unique = true)]
 public partial class ImageEmbedding
 {
     /// <summary>

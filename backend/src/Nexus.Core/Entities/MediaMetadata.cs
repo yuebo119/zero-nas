@@ -11,6 +11,9 @@ namespace Nexus.Core.Entities;
 [SugarIndex("UK_MediaMetadata_FileId", nameof(FileId), OrderByType.Asc, true)]
 [SugarIndex("IX_MediaMetadata_Type_IsProcessed", nameof(Type), OrderByType.Asc, nameof(IsProcessed), OrderByType.Asc)]
 [SugarIndex("IX_MediaMetadata_Type_TakenAt", nameof(Type), OrderByType.Asc, nameof(TakenAt), OrderByType.Desc)]
+[Index("UK_MediaMetadata_FileId", nameof(FileId), Unique = true)]
+[Index("IX_MediaMetadata_Type_IsProcessed", nameof(Type), nameof(IsProcessed))]
+[Index("IX_MediaMetadata_Type_TakenAt", nameof(Type), nameof(TakenAt))]
 public partial class MediaMetadata
 {
     /// <summary>

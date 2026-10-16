@@ -12,6 +12,7 @@ namespace Nexus.Core.Entities;
 [SugarTable("ComposeTemplates")]
 [Table("ComposeTemplates")]
 [SugarIndex("IX_ComposeTemplates_Category", nameof(Category), OrderByType.Asc)]
+[Index("IX_ComposeTemplates_Category", nameof(Category))]
 public partial class ComposeTemplate
 {
     /// <summary>

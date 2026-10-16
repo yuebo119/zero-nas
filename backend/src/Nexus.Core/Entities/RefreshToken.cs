@@ -14,6 +14,10 @@ namespace Nexus.Core.Entities;
 [SugarIndex("IX_RefreshTokens_FamilyId_RevokedAt", nameof(FamilyId), OrderByType.Asc, nameof(RevokedAt), OrderByType.Asc)]
 [SugarIndex("IX_RefreshTokens_UserId_RevokedAt", nameof(UserId), OrderByType.Asc, nameof(RevokedAt), OrderByType.Asc)]
 [SugarIndex("IX_RefreshTokens_ExpiresAt", nameof(ExpiresAt), OrderByType.Asc)]
+[Index("UK_RefreshTokens_TokenHash", nameof(TokenHash), Unique = true)]
+[Index("IX_RefreshTokens_FamilyId_RevokedAt", nameof(FamilyId), nameof(RevokedAt))]
+[Index("IX_RefreshTokens_UserId_RevokedAt", nameof(UserId), nameof(RevokedAt))]
+[Index("IX_RefreshTokens_ExpiresAt", nameof(ExpiresAt))]
 public partial class RefreshToken
 {
     [SugarColumn(IsPrimaryKey = true, Length = 36)]

@@ -12,6 +12,7 @@ namespace Nexus.Core.Entities;
 [SugarTable("ComposeEnvironments")]
 [Table("ComposeEnvironments")]
 [SugarIndex("IX_ComposeEnvironments_ProjectId", nameof(ProjectId), OrderByType.Asc)]
+[Index("IX_ComposeEnvironments_ProjectId", nameof(ProjectId))]
 public partial class ComposeEnvironment
 {
     /// <summary>

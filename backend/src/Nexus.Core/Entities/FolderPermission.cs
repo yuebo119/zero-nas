@@ -11,6 +11,8 @@ namespace Nexus.Core.Entities;
 [Table("FolderPermissions")]
 [SugarIndex("UK_FolderPermissions_FolderId_UserId", nameof(FolderId), OrderByType.Asc, nameof(UserId), OrderByType.Asc, true)]
 [SugarIndex("IX_FolderPermissions_UserId", nameof(UserId), OrderByType.Asc)]
+[Index("UK_FolderPermissions_FolderId_UserId", nameof(FolderId), nameof(UserId), Unique = true)]
+[Index("IX_FolderPermissions_UserId", nameof(UserId))]
 public partial class FolderPermission
 {
     /// <summary>

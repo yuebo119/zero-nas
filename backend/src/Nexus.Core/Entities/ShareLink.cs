@@ -13,6 +13,10 @@ namespace Nexus.Core.Entities;
 [SugarIndex("IX_ShareLinks_FileId", nameof(FileId), OrderByType.Asc)]
 [SugarIndex("IX_ShareLinks_CreatedAt", nameof(CreatedAt), OrderByType.Desc)]
 [SugarIndex("IX_ShareLinks_CreatedBy", nameof(CreatedBy), OrderByType.Asc)]
+[Index("UK_ShareLinks_Token", nameof(Token), Unique = true)]
+[Index("IX_ShareLinks_FileId", nameof(FileId))]
+[Index("IX_ShareLinks_CreatedAt", nameof(CreatedAt))]
+[Index("IX_ShareLinks_CreatedBy", nameof(CreatedBy))]
 public partial class ShareLink
 {
     /// <summary>

@@ -10,6 +10,8 @@ namespace Nexus.Core.Entities;
 [Table("BackupPlans")]
 [SugarIndex("IX_BackupPlans_CreatedBy", nameof(CreatedBy), OrderByType.Asc)]
 [SugarIndex("IX_BackupPlans_IsEnabled", nameof(IsEnabled), OrderByType.Asc)]
+[Index("IX_BackupPlans_CreatedBy", nameof(CreatedBy))]
+[Index("IX_BackupPlans_IsEnabled", nameof(IsEnabled))]
 public partial class BackupPlan
 {
     [SugarColumn(IsPrimaryKey = true, Length = 36)]
@@ -47,6 +49,8 @@ public partial class BackupPlan
 [Table("BackupHistories")]
 [SugarIndex("IX_BackupHistories_PlanId_StartTime", nameof(PlanId), OrderByType.Asc, nameof(StartTime), OrderByType.Desc)]
 [SugarIndex("IX_BackupHistories_Status", nameof(Status), OrderByType.Asc)]
+[Index("IX_BackupHistories_PlanId_StartTime", nameof(PlanId), nameof(StartTime))]
+[Index("IX_BackupHistories_Status", nameof(Status))]
 public partial class BackupHistory
 {
     [SugarColumn(IsPrimaryKey = true, Length = 36)]

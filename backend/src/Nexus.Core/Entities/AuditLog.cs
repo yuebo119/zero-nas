@@ -12,6 +12,10 @@ namespace Nexus.Core.Entities;
 [SugarIndex("IX_AuditLogs_UserId_CreatedAt", nameof(UserId), OrderByType.Asc, nameof(CreatedAt), OrderByType.Desc)]
 [SugarIndex("IX_AuditLogs_Action", nameof(Action), OrderByType.Asc)]
 [SugarIndex("IX_AuditLogs_EntityType_EntityId", nameof(EntityType), OrderByType.Asc, nameof(EntityId), OrderByType.Asc)]
+[Index("IX_AuditLogs_CreatedAt", nameof(CreatedAt))]
+[Index("IX_AuditLogs_UserId_CreatedAt", nameof(UserId), nameof(CreatedAt))]
+[Index("IX_AuditLogs_Action", nameof(Action))]
+[Index("IX_AuditLogs_EntityType_EntityId", nameof(EntityType), nameof(EntityId))]
 public partial class AuditLog
 {
     /// <summary>

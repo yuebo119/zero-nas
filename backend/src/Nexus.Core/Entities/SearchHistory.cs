@@ -9,6 +9,7 @@ namespace Nexus.Core.Entities;
 [SugarTable("SearchHistories")]
 [Table("SearchHistories")]
 [SugarIndex("IX_SearchHistories_UserId_SearchedAt", nameof(UserId), OrderByType.Asc, nameof(SearchedAt), OrderByType.Desc)]
+[Index("IX_SearchHistories_UserId_SearchedAt", nameof(UserId), nameof(SearchedAt))]
 public partial class SearchHistory
 {
     /// <summary>

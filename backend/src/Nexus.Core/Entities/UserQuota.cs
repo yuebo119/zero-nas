@@ -11,6 +11,7 @@ namespace Nexus.Core.Entities;
 [SugarTable("UserQuotas")]
 [Table("UserQuotas")]
 [SugarIndex("UK_UserQuotas_UserId", nameof(UserId), OrderByType.Asc, true)]
+[Index("UK_UserQuotas_UserId", nameof(UserId), Unique = true)]
 public partial class UserQuota
 {
     /// <summary>

@@ -10,6 +10,7 @@ namespace Nexus.Core.Entities;
 [SugarTable("StorageUsageHistories")]
 [Table("StorageUsageHistories")]
 [SugarIndex("IX_StorageUsageHistories_UserId_RecordedAt", nameof(UserId), OrderByType.Asc, nameof(RecordedAt), OrderByType.Desc)]
+[Index("IX_StorageUsageHistories_UserId_RecordedAt", nameof(UserId), nameof(RecordedAt))]
 public partial class StorageUsageHistory
 {
     /// <summary>

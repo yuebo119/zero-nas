@@ -12,6 +12,7 @@ namespace Nexus.Core.Entities;
 [SugarTable("ComposeVersions")]
 [Table("ComposeVersions")]
 [SugarIndex("IX_ComposeVersions_ProjectId_VersionNumber", nameof(ProjectId), OrderByType.Asc, nameof(VersionNumber), OrderByType.Desc)]
+[Index("IX_ComposeVersions_ProjectId_VersionNumber", nameof(ProjectId), nameof(VersionNumber))]
 public partial class ComposeVersion
 {
     /// <summary>

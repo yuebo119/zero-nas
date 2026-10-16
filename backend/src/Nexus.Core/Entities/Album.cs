@@ -9,6 +9,7 @@ namespace Nexus.Core.Entities;
 [SugarTable("Albums")]
 [Table("Albums")]
 [SugarIndex("IX_Albums_OwnerId", nameof(OwnerId), OrderByType.Asc)]
+[Index("IX_Albums_OwnerId", nameof(OwnerId))]
 public class Album
 {
     [SugarColumn(IsPrimaryKey = true, Length = 36)]

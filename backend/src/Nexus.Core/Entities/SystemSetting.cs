@@ -11,6 +11,8 @@ namespace Nexus.Core.Entities;
 [Table("SystemSettings")]
 [SugarIndex("UK_SystemSettings_Key", nameof(Key), OrderByType.Asc, true)]
 [SugarIndex("IX_SystemSettings_Category", nameof(Category), OrderByType.Asc)]
+[Index("UK_SystemSettings_Key", nameof(Key), Unique = true)]
+[Index("IX_SystemSettings_Category", nameof(Category))]
 public partial class SystemSetting
 {
     /// <summary>
@@ -69,6 +71,7 @@ public partial class SystemSetting
 [SugarTable("UserPreferences")]
 [Table("UserPreferences")]
 [SugarIndex("UK_UserPreferences_UserId", nameof(UserId), OrderByType.Asc, true)]
+[Index("UK_UserPreferences_UserId", nameof(UserId), Unique = true)]
 public partial class UserPreference
 {
     /// <summary>
