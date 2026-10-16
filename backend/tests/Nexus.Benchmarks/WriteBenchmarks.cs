@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using BenchmarkDotNet.Attributes;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -31,12 +32,20 @@ public class WriteBenchmarks
     private SettingsRepository _settingsRepo = null!;
 
     [IterationSetup]
-    public void Setup()
+    public async Task Setup()
     {
         var workDb = BenchmarkPaths.WorkDb("write");
         BenchmarkDb.CopyFresh(workDb);
         _db = BenchmarkDb.Create(workDb);
         _pool = BenchmarkDb.CreatePool(workDb);
+        // 预热池：PalORM 连接初始化含一次性 PRAGMA optimize（在本基准库上即一次
+        // ANALYZE，实测约 15ms）。写基准每迭代新建池，不预热会被 BDN 摊进
+        // 当轮前几次调用，把冷启动成本误记成每操作写成本（探针八实证：
+        // 热池 UPDATE 19.8μs/INSERT 41.3μs，冷池摊销后读数 3.2ms）。
+        await using (var warm = await _pool.RentAsync())
+        {
+            await warm.CountAsync<FileItem>(FormattableStringFactory.Create("1 = 1", Array.Empty<object?>()));
+        }
         _userRepo = new UserRepository(_pool, new MemoryCache(new MemoryCacheOptions()));
         _fileRepo = new FileRepository(_pool);
         _auditRepo = new AuditRepository(_pool);

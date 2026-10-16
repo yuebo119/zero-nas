@@ -13,6 +13,7 @@
          本项目不加入 Nexus.slnx，由探针流程显式构建运行。
          注意：PalORM.Sqlite 不传递引入 palorm.sourcegen，实体映射代码
          需要显式引用源生成器包才会生成 -->
+    <PackageReference Include="BenchmarkDotNet" Version="0.16.0-preview.2" />
     <PackageReference Include="SqlSugarCore" Version="5.1.4.211" />
     <PackageReference Include="PalORM.Sqlite" Version="6.5.0" />
     <PackageReference Include="palorm.sourcegen" Version="6.5.0" />

@@ -232,6 +232,9 @@ public class FileRepository : IFileRepository
         if (itemList.Count == 0) return itemList;
 
         await using var db = await _pool.RentAsync();
+        // 探针九实证：BulkInsertAsync 与多行 VALUES（50 行/批）持平（约 5.9ms/100 行），
+        // 单条 100 行大语句因 SQL 解析开销反而 10.9ms；SqlSugar 同操作约 2-3ms，
+        // 差距在库实现。批量创建在 NAS 场景（批量上传/拷贝）量级可接受，保持 idiomatic API。
         await db.BulkInsertAsync(itemList, 500);
         return itemList;
     }
