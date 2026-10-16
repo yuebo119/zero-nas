@@ -7,17 +7,16 @@ using PalORM.Sqlite;
 namespace Nexus.Infrastructure.Data;
 
 /// <summary>
-/// PalORM 版数据库初始化（schema 所有权从 SqlSugar 切换到 PalORM）。
+/// PalORM 版数据库初始化（schema 所有权在 PalORM）。
 /// 流程：MigrateAsync 建缺失表与索引（幂等）→ PRAGMA table_info 差集补齐缺列
 /// （MigrateAsync 保守语义：已存在表不 ALTER，探针三实证）→ 种子数据。
-/// 与原 SqlSugar DbInitializer 并存于过渡期；测试基底仍用 SqlSugar 版建表。
 /// </summary>
 public static class DbInitializerPalorm
 {
     /// <summary>
-    /// PalORM 映射的实体类型（与 SqlSugar EntityTypes 对应）。
-    /// AlbumPhoto 是复合主键，PalORM 不支持（PALORM019），不在列；
-    /// 其表由 SqlSugar CodeFirst 存量创建（测试基底）或需单独 DDL。
+    /// PalORM 映射的实体类型。
+    /// AlbumPhoto 与 ShareLinkFile 是复合主键，PalORM 不支持（PALORM019），不在列；
+    /// 两表由 ExtraTablesDdl 显式 DDL 创建（含索引）。
     /// </summary>
     private static readonly Type[] PalormEntityTypes =
     [

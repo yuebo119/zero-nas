@@ -6,8 +6,6 @@ using Nexus.Core.Entities;
 using Nexus.Infrastructure.Data;
 using PalORM;
 using PalORM.Sqlite;
-using SqlSugar;
-// SqlSugar 与 PalORM 都有 SqliteProvider 类型，迁移过渡期用别名区分
 using PalSqliteProvider = PalORM.Sqlite.SqliteProvider;
 
 namespace Nexus.Benchmarks;
@@ -27,7 +25,6 @@ public class ReadBenchmarks
     private const string DeepFileId = "bench-file-050-02-03-04";
     private const string SettingKey = "bench.storage.key001";
 
-    private ISqlSugarClient _db = null!;
     private DataSessionPool<PalSqliteProvider> _pool = null!;
     private UserRepository _userRepo = null!;
     private FileRepository _fileRepo = null!;
@@ -41,7 +38,7 @@ public class ReadBenchmarks
     {
         var workDb = BenchmarkPaths.WorkDb("read");
         BenchmarkDb.CopyFresh(workDb);
-        _db = BenchmarkDb.Create(workDb);
+        BenchmarkDb.ApplyPragmasAsync(workDb).GetAwaiter().GetResult();
         _pool = BenchmarkDb.CreatePool(workDb);
         _userRepo = new UserRepository(_pool, new MemoryCache(new MemoryCacheOptions()));
         _fileRepo = new FileRepository(_pool);
@@ -54,7 +51,6 @@ public class ReadBenchmarks
     [GlobalCleanup]
     public void Cleanup()
     {
-        (_db as IDisposable)?.Dispose();
         (_pool as IAsyncDisposable)?.DisposeAsync();
     }
 

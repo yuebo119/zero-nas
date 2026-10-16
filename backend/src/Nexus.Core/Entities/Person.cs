@@ -1,28 +1,23 @@
 using PalORM;
-using SqlSugar;
 
 namespace Nexus.Core.Entities;
 
 /// <summary>
 /// 人物实体 - 存储 AI 识别的人物信息
 /// </summary>
-[SugarTable("Persons")]
 [Table("Persons")]
-[SugarIndex("IX_Persons_OwnerId", nameof(OwnerId), OrderByType.Asc)]
 [Index("IX_Persons_OwnerId", nameof(OwnerId))]
 public partial class Person
 {
     /// <summary>
     /// 人物唯一标识
     /// </summary>
-    [SugarColumn(IsPrimaryKey = true, Length = 36)]
     [Key(AutoIncrement = false)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
     /// 人物名称（用户命名）
     /// </summary>
-    [SugarColumn(IsNullable = true)]
     public string? Name { get; set; }
 
     /// <summary>
@@ -33,13 +28,11 @@ public partial class Person
     /// <summary>
     /// 封面照片 ID
     /// </summary>
-    [SugarColumn(IsNullable = true)]
     public string? CoverPhotoId { get; set; }
 
     /// <summary>
     /// 代表性人脸特征向量（JSON 数组）
     /// </summary>
-    [SugarColumn(IsNullable = true)]
     public string? RepresentativeEmbedding { get; set; }
 
     /// <summary>
@@ -53,10 +46,8 @@ public partial class Person
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
     // 导航属性
-    [SugarColumn(IsIgnore = true)]
     [NotMapped]
     public User Owner { get; set; } = null!;
-    [SugarColumn(IsIgnore = true)]
     [NotMapped]
     public ICollection<Face> Faces { get; set; } = new List<Face>();
 }
@@ -64,10 +55,7 @@ public partial class Person
 /// <summary>
 /// 人脸实体 - 存储检测到的人脸信息
 /// </summary>
-[SugarTable("Faces")]
 [Table("Faces")]
-[SugarIndex("IX_Faces_PersonId", nameof(PersonId), OrderByType.Asc)]
-[SugarIndex("IX_Faces_PhotoId", nameof(PhotoId), OrderByType.Asc)]
 [Index("IX_Faces_PersonId", nameof(PersonId))]
 [Index("IX_Faces_PhotoId", nameof(PhotoId))]
 public partial class Face
@@ -75,7 +63,6 @@ public partial class Face
     /// <summary>
     /// 人脸唯一标识
     /// </summary>
-    [SugarColumn(IsPrimaryKey = true, Length = 36)]
     [Key(AutoIncrement = false)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
@@ -87,7 +74,6 @@ public partial class Face
     /// <summary>
     /// 关联的人物 ID
     /// </summary>
-    [SugarColumn(IsNullable = true)]
     public string? PersonId { get; set; }
 
     /// <summary>
@@ -118,7 +104,6 @@ public partial class Face
     /// <summary>
     /// 人脸特征向量（JSON 数组）
     /// </summary>
-    [SugarColumn(IsNullable = true)]
     public string? Embedding { get; set; }
 
     /// <summary>
@@ -127,10 +112,8 @@ public partial class Face
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     // 导航属性
-    [SugarColumn(IsIgnore = true)]
     [NotMapped]
     public FileItem Photo { get; set; } = null!;
-    [SugarColumn(IsIgnore = true)]
     [NotMapped]
     public Person? Person { get; set; }
 }
@@ -138,16 +121,13 @@ public partial class Face
 /// <summary>
 /// 图像嵌入实体 - 存储图像的语义嵌入向量
 /// </summary>
-[SugarTable("ImageEmbeddings")]
 [Table("ImageEmbeddings")]
-[SugarIndex("UK_ImageEmbeddings_FileId", nameof(FileId), OrderByType.Asc, true)]
 [Index("UK_ImageEmbeddings_FileId", nameof(FileId), Unique = true)]
 public partial class ImageEmbedding
 {
     /// <summary>
     /// 唯一标识
     /// </summary>
-    [SugarColumn(IsPrimaryKey = true, Length = 36)]
     [Key(AutoIncrement = false)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
@@ -167,7 +147,6 @@ public partial class ImageEmbedding
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     // 导航属性
-    [SugarColumn(IsIgnore = true)]
     [NotMapped]
     public FileItem File { get; set; } = null!;
 }

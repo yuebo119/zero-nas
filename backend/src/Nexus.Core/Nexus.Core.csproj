@@ -15,10 +15,7 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.14" />
     
-    <!-- SqlSugarCore ORM -->
-    <PackageReference Include="SqlSugarCore" Version="5.1.4.211" />
-    
-    <!-- PalORM（迁移过渡期与 SqlSugar 并存；实体特性需要 PalORM.Core。
+    <!-- PalORM（实体特性与列映射需要 PalORM.Core。
          注意：源生成器必须加在实体所在的程序集，否则运行期报 "not registered" -->
     <PackageReference Include="PalORM.Core" Version="6.5.0" />
     <PackageReference Include="palorm.sourcegen" Version="6.5.0" />

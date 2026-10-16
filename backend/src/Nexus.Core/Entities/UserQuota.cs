@@ -1,23 +1,18 @@
 using PalORM;
-using SqlSugar;
 
 namespace Nexus.Core.Entities;
 
 /// <summary>
 /// 用户配额实体
 /// 存储用户的存储配额和使用情况
-/// PalORM 迁移过渡期：Sugar 特性与 PalORM 特性并存
 /// </summary>
-[SugarTable("UserQuotas")]
 [Table("UserQuotas")]
-[SugarIndex("UK_UserQuotas_UserId", nameof(UserId), OrderByType.Asc, true)]
 [Index("UK_UserQuotas_UserId", nameof(UserId), Unique = true)]
 public partial class UserQuota
 {
     /// <summary>
     /// 配额记录唯一标识
     /// </summary>
-    [SugarColumn(IsPrimaryKey = true, Length = 36)]
     [Key(AutoIncrement = false)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
@@ -47,7 +42,6 @@ public partial class UserQuota
     /// 文件数量限制
     /// null 表示无限制
     /// </summary>
-    [SugarColumn(IsNullable = true)]
     public int? FileCountLimit { get; set; }
 
     /// <summary>
@@ -59,7 +53,6 @@ public partial class UserQuota
     /// <summary>
     /// 最后一次计算存储使用量的时间
     /// </summary>
-    [SugarColumn(IsNullable = true)]
     public DateTime? LastCalculatedAt { get; set; }
 
     /// <summary>
@@ -77,7 +70,6 @@ public partial class UserQuota
     /// <summary>
     /// 关联的用户
     /// </summary>
-    [SugarColumn(IsIgnore = true)]
     [NotMapped]
     public User User { get; set; } = null!;
 
@@ -89,7 +81,6 @@ public partial class UserQuota
     /// 可用存储空间（字节）
     /// 如果是无限存储或配额为 -1，返回 long.MaxValue
     /// </summary>
-    [SugarColumn(IsIgnore = true)]
     [NotMapped]
     public long StorageAvailable => UnlimitedStorage || StorageLimit < 0
         ? long.MaxValue
@@ -99,7 +90,6 @@ public partial class UserQuota
     /// 存储使用百分比
     /// 如果是无限存储或配额 <= 0，返回 0
     /// </summary>
-    [SugarColumn(IsIgnore = true)]
     [NotMapped]
     public double UsagePercent => UnlimitedStorage || StorageLimit <= 0
         ? 0
@@ -108,14 +98,12 @@ public partial class UserQuota
     /// <summary>
     /// 是否接近配额限制（使用量 >= 80%）
     /// </summary>
-    [SugarColumn(IsIgnore = true)]
     [NotMapped]
     public bool IsNearLimit => !UnlimitedStorage && StorageLimit > 0 && UsagePercent >= 80;
 
     /// <summary>
     /// 是否达到配额限制（使用量 >= 95%）
     /// </summary>
-    [SugarColumn(IsIgnore = true)]
     [NotMapped]
     public bool IsAtLimit => !UnlimitedStorage && StorageLimit > 0 && UsagePercent >= 95;
 

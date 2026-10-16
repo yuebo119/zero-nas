@@ -3,8 +3,6 @@ using Microsoft.Extensions.Logging;
 using Nexus.Infrastructure.Health;
 using PalORM;
 using PalORM.Sqlite;
-using SqlSugar;
-// SqlSugar 与 PalORM 都有 SqliteProvider 类型，迁移过渡期用别名区分
 using PalSqliteProvider = PalORM.Sqlite.SqliteProvider;
 
 namespace Nexus.Tests.Unit.Infrastructure.Health;

@@ -20,6 +20,8 @@ PalORM 迁移在数据访问层是一次数量级提升：19 个微基准里 14 
 
 微基准与负载的种子数据、规模、规程完全一致（确定性种子 20261015，负载 30s × 3 次取中位）。原始数据：`raw/r1b-*`、`raw/r1b2-*`、`raw/r2-*`、`raw/r2rc1-*`、`raw/r3-*`。
 
+> **复现链路注记（2026-10-17 迁移收尾）**：R1/R2/R3 三轮数据采于当时模板库（SqlSugar InitTables 建表）。迁移收尾删除了 SqlSugar 依赖，模板库改由 `SeedData`（DbInitializerPalorm + BulkInsertAsync + ANALYZE）生成；新旧模板库已逐项比对一致（表 28=28、索引 53=53、唯一索引 10=10、enum 存储均为整数、行数相同）。未来复跑三态用新模板库，与归档数据可比。
+
 ## 三、微基准对比（Mean）
 
 读路径（14 项，除 File_GetStats 外全部为 PalORM 重写路径）：
@@ -115,4 +117,5 @@ PalORM 迁移在数据访问层是一次数量级提升：19 个微基准里 14 
 | BenchmarkDotNet 0.16.0-preview.2 → GA 稳定版 | GA 收尾项 |
 | SixLabors.ImageSharp 3.1.6 漏洞（4.x 商业许可阻塞） | 用户已决策：保持 3.x 开源版本，不升级商业版本；漏洞风险接受 |
 | PalORM AGPL-3.0-only 许可证 | 用户已决策：不阻塞，正常提交 |
-| 实体层 Sugar 特性清理、旧 DbInitializer 与测试基底统一 | 迁移收尾项 |
+| 实体层 Sugar 特性清理、旧 DbInitializer 与测试基底统一 | 已完成（2026-10-17）：216 处 Sugar 特性、26 处 using、2 个 csproj 包引用清零，SqlSugar 版 DbInitializer 删除，测试基底与基准种子统一到 DbInitializerPalorm |
+| PalORM 生产新库索引补齐 | 已完成（commit b58dd7c）：迁移中发现新库仅 3 个索引（模板库 53 个的差距来自实体缺 [Index] 特性，R3 数据跑在带索引的种子库上不受影响）；53 个 [Index] 特性补齐后新库索引 3→53，与 SqlSugar 模板库逐一比对一致，10 个 UK_ 唯一索引实测生效 |

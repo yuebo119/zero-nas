@@ -5,8 +5,6 @@ using Nexus.Infrastructure.Data;
 using PalORM;
 using PalORM.Sqlite;
 using Serilog;
-using SqlSugar;
-// SqlSugar 与 PalORM 都有 SqliteProvider 类型，迁移过渡期用别名区分
 using PalSqliteProvider = PalORM.Sqlite.SqliteProvider;
 using System.Runtime.CompilerServices;
 
@@ -19,8 +17,7 @@ public static class DatabaseMigrationExtensions
 {
     /// <summary>
     /// 初始化数据库：PalORM 建表 + 缺列补齐 + PRAGMA 优化 + 种子数据。
-    /// 迁移过渡期：schema 所有权已切到 PalORM（MigrateAsync + PRAGMA 差集补齐），
-    /// SqlSugar 客户端仍保留给健康检查与 ExecutionLogService 使用。
+    /// schema 所有权在 PalORM（MigrateAsync + PRAGMA 差集补齐）。
     /// </summary>
     public static async Task InitializeDatabaseAsync(this WebApplication app, WebApplicationBuilder builder)
     {
@@ -48,7 +45,7 @@ public static class DatabaseMigrationExtensions
     }
 
     /// <summary>
-    /// 应用 SQLite PRAGMA 优化设置（PalORM 侧连接，与 SqlSugar 侧一致）
+    /// 应用 SQLite PRAGMA 优化设置（PalORM 会话连接）
     /// </summary>
     private static void ApplySqlitePragmasPalorm(DataSession<PalSqliteProvider> db)
     {

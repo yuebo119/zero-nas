@@ -2,17 +2,13 @@
 // Docker Compose 项目实体
 
 using PalORM;
-using SqlSugar;
 
 namespace Nexus.Core.Entities;
 
 /// <summary>
 /// Docker Compose 项目实体
 /// </summary>
-[SugarTable("ComposeProjects")]
 [Table("ComposeProjects")]
-[SugarIndex("IX_ComposeProjects_Name", nameof(Name), OrderByType.Asc)]
-[SugarIndex("IX_ComposeProjects_Status", nameof(Status), OrderByType.Asc)]
 [Index("IX_ComposeProjects_Name", nameof(Name))]
 [Index("IX_ComposeProjects_Status", nameof(Status))]
 public partial class ComposeProject
@@ -20,7 +16,6 @@ public partial class ComposeProject
     /// <summary>
     /// 项目唯一标识（GUID）
     /// </summary>
-    [SugarColumn(IsPrimaryKey = true, Length = 36)]
     [Key(AutoIncrement = false)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
@@ -32,7 +27,6 @@ public partial class ComposeProject
     /// <summary>
     /// 项目描述
     /// </summary>
-    [SugarColumn(IsNullable = true)]
     public string? Description { get; set; }
 
     /// <summary>
@@ -63,7 +57,6 @@ public partial class ComposeProject
     /// <summary>
     /// 最后部署时间
     /// </summary>
-    [SugarColumn(IsNullable = true)]
     public DateTime? LastDeployedAt { get; set; }
 
     #region 导航属性
@@ -71,14 +64,12 @@ public partial class ComposeProject
     /// <summary>
     /// 版本历史记录集合
     /// </summary>
-    [SugarColumn(IsIgnore = true)]
     [NotMapped]
     public ICollection<ComposeVersion> Versions { get; set; } = new List<ComposeVersion>();
 
     /// <summary>
     /// 环境变量集合
     /// </summary>
-    [SugarColumn(IsIgnore = true)]
     [NotMapped]
     public ICollection<ComposeEnvironment> Environments { get; set; } = new List<ComposeEnvironment>();
 

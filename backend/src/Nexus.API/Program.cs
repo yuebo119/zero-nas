@@ -8,8 +8,6 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using PalORM;
 using PalORM.Sqlite;
-using SqlSugar;
-// SqlSugar 与 PalORM 都有 SqliteProvider 类型，迁移过渡期用别名区分
 using PalSqliteProvider = PalORM.Sqlite.SqliteProvider;
 using Microsoft.IdentityModel.Tokens;
 using Nexus.API.Endpoints;
@@ -311,8 +309,7 @@ try
     builder.Services.AddNexusOpenTelemetry(builder.Configuration);
 
     // ========================================
-    // SQLite + PalORM 配置（迁移后 schema 与数据访问均走 PalORM；
-    // SqlSugar 实体特性保留至迁移收尾，双栈经探针验证可同进程同库共存）
+    // SQLite + PalORM 配置（schema 与数据访问均走 PalORM）
     // ========================================
     var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
         ?? "Data Source=nexus_dev.db";

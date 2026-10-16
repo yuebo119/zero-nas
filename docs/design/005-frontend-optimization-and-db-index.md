@@ -68,6 +68,8 @@ Zero-NAS 经过四轮后端性能优化后，前端和数据库索引成为下�
 
 **影响**: 仅修改实体类，不需要手动 SQL 迁移脚本
 
+> **迁移注记（2026-10-17）**：PalORM 替换后，索引定义迁到实体类的 `[Index]` 特性（53 个与本文清单逐一对应），由 `DbInitializerPalorm` 的 MigrateAsync 创建；`[SugarIndex]` 已随 SqlSugar 一并移除。`[Index]` 不支持逐列 OrderByType 方向，统一按 ASC 建（SQLite B-tree 索引可反向扫描）。
+
 #### D6: 索引优先级分层
 
 | 优先级 | 表 | 索引数 | 理由 |

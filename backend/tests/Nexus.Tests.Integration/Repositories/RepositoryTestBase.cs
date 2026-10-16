@@ -6,7 +6,6 @@ using Nexus.Core.Entities;
 using Nexus.Infrastructure.Data;
 using PalORM;
 using PalORM.Sqlite;
-// SqlSugar 与 PalORM 都有 SqliteProvider 类型，迁移过渡期用别名区分
 using PalSqliteProvider = PalORM.Sqlite.SqliteProvider;
 
 namespace Nexus.Tests.Integration.Repositories;
@@ -14,7 +13,7 @@ namespace Nexus.Tests.Integration.Repositories;
 /// <summary>
 /// Repository 集成测试基类
 /// 提供 PalORM 会话池（SQLite 临时文件库）和通用测试辅助方法。
-/// 迁移收尾：原 SqlSugar CodeFirst 建表改为 PalORM DbInitializerPalorm。
+/// 迁移记录：原 SqlSugar CodeFirst 建表已改为 PalORM DbInitializerPalorm。
 /// </summary>
 public abstract class RepositoryTestBase : IDisposable
 {

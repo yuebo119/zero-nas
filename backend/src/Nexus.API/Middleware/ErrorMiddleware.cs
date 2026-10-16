@@ -184,8 +184,8 @@ public class ErrorMiddleware
                 null
             ),
 
-            // 数据库相关异常（SqlSugar 数据库操作异常）
-            _ when exception.GetType().FullName?.StartsWith("SqlSugar.") == true => (
+            // 数据库相关异常（PalORM 数据库操作异常，含唯一约束冲突）
+            _ when exception.GetType().FullName?.StartsWith("PalORM.") == true => (
                 (int)HttpStatusCode.Conflict,
                 "DATABASE_ERROR",
                 GetLocalizedMessage("DATABASE_ERROR", "数据库操作失败"),

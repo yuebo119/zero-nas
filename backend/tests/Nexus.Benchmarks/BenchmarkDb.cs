@@ -1,16 +1,15 @@
+using Nexus.Infrastructure.Data;
 using PalORM;
 using PalORM.Sqlite;
-using SqlSugar;
-// SqlSugar 与 PalORM 都有 SqliteProvider 类型，迁移过渡期用别名区分
 using PalSqliteProvider = PalORM.Sqlite.SqliteProvider;
+using System.Runtime.CompilerServices;
 
 namespace Nexus.Benchmarks;
 
 /// <summary>
 /// 基准库客户端工厂与路径约定。
-/// SqlSugarScope 配置与 SQLite PRAGMA 对齐生产代码
-/// （Nexus.API/Program.cs 注册处与 DatabaseMigrationExtensions.ApplySqlitePragmas）。
-/// PalORM 迁移过渡期：同时提供指向同一库的 DataSessionPool 工厂。
+/// PalORM 迁移收尾：schema 由 DbInitializerPalorm（MigrateAsync + 缺列补齐 + 索引）
+/// 负责，SQLite PRAGMA 对齐生产代码（DatabaseMigrationExtensions.ApplySqlitePragmasPalorm）。
 /// </summary>
 public static class BenchmarkDb
 {
@@ -22,35 +21,62 @@ public static class BenchmarkDb
     public static string ConnectionStringFor(string dbPath) =>
         $"Data Source={dbPath};Cache=Shared;Mode=ReadWriteCreate;Pooling=True";
 
-    public static ISqlSugarClient Create(string dbPath)
+    /// <summary>
+    /// 创建指向基准库的 PalORM 会话池（含 PRAGMA、建表与种子）。
+    /// 生产路径与基准路径同用 DbInitializerPalorm，保证 schema 一致。
+    /// </summary>
+    public static async Task<DataSessionPool<PalSqliteProvider>> CreateAsync(string dbPath)
     {
-        var db = new SqlSugarScope(new ConnectionConfig
-        {
-            DbType = DbType.Sqlite,
-            ConnectionString = ConnectionStringFor(dbPath),
-            IsAutoCloseConnection = true,
-            InitKeyType = InitKeyType.Attribute,
-        });
-        ApplySqlitePragmas(db);
-        return db;
+        var pool = DataSessionPool<PalSqliteProvider>.Create(
+            new DbOptions { ConnectionString = ConnectionStringFor(dbPath) }, maxIdleSize: 4);
+        await using var session = await pool.RentAsync();
+        ApplySqlitePragmas(session);
+        await DbInitializerPalorm.InitializeAsync(session);
+        return pool;
     }
 
     /// <summary>
-    /// PalORM 会话池（迁移过渡期，已迁移仓储用）
+    /// 对已存在的库套用 PRAGMA（不建表），供基准迭代 Setup 复用
+    /// </summary>
+    public static async Task ApplyPragmasAsync(string dbPath)
+    {
+        var pool = DataSessionPool<PalSqliteProvider>.Create(
+            new DbOptions { ConnectionString = ConnectionStringFor(dbPath) }, maxIdleSize: 1);
+        var session = await pool.RentAsync();
+        try
+        {
+            ApplySqlitePragmas(session);
+        }
+        finally
+        {
+            await session.DisposeAsync();
+            if (pool is IAsyncDisposable disposable) await disposable.DisposeAsync();
+        }
+    }
+
+    /// <summary>
+    /// PalORM 会话池（表已由模板库或 CreateAsync 建好）
     /// </summary>
     public static DataSessionPool<PalSqliteProvider> CreatePool(string dbPath) =>
         DataSessionPool<PalSqliteProvider>.Create(
             new DbOptions { ConnectionString = ConnectionStringFor(dbPath) }, maxIdleSize: 4);
 
-    private static void ApplySqlitePragmas(ISqlSugarClient db)
+    private static void ApplySqlitePragmas(DataSession<PalSqliteProvider> db)
     {
-        db.Ado.ExecuteCommand("PRAGMA busy_timeout=5000;");
-        db.Ado.ExecuteCommand("PRAGMA journal_mode=WAL;");
-        db.Ado.ExecuteCommand("PRAGMA synchronous=NORMAL;");
-        db.Ado.ExecuteCommand("PRAGMA cache_size=-65536;");
-        db.Ado.ExecuteCommand("PRAGMA temp_store=MEMORY;");
-        db.Ado.ExecuteCommand("PRAGMA mmap_size=268435456;");
-        db.Ado.ExecuteCommand("PRAGMA foreign_keys=ON;");
+        foreach (var pragma in new[]
+        {
+            "PRAGMA busy_timeout=5000;",
+            "PRAGMA journal_mode=WAL;",
+            "PRAGMA synchronous=NORMAL;",
+            "PRAGMA cache_size=-65536;",
+            "PRAGMA temp_store=MEMORY;",
+            "PRAGMA mmap_size=268435456;",
+            "PRAGMA foreign_keys=ON;"
+        })
+        {
+            db.ExecuteAsync(FormattableStringFactory.Create(pragma, Array.Empty<object?>()))
+                .GetAwaiter().GetResult();
+        }
     }
 
     /// <summary>

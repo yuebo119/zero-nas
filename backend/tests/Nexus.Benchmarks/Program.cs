@@ -1,4 +1,3 @@
-using BenchmarkDotNet.Configs;
 using BenchmarkDotNet.Running;
 using Nexus.Benchmarks;
 // 用法：
@@ -35,10 +34,7 @@ switch (args[0].ToLowerInvariant())
     case "micro":
         // micro 之后的参数透传给 BenchmarkDotNet（支持 --filter / --job short 等），
         // Switcher 按全程序集匹配，过滤器可同时选中读/写两类基准。
-        // 关闭 JIT 优化校验器：SqlSugarCore 5.1.4.211 包体带禁用优化的 DebuggableAttribute，
-        // 触发校验即静默中止（退出码 0 无产物）；本包无法重建，且三态基准使用同一份依赖，对比公平性不受影响。
-        var config = DefaultConfig.Instance.WithOptions(BenchmarkDotNet.Configs.ConfigOptions.DisableOptimizationsValidator);
-        BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args.Skip(1).ToArray(), config);
+        BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args.Skip(1).ToArray());
         return 0;
 
     case "load":

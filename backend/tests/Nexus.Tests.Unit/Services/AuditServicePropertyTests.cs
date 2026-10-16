@@ -1,6 +1,5 @@
 using PalORM;
 using PalORM.Sqlite;
-// SqlSugar 与 PalORM 都有 SqliteProvider 类型，迁移过渡期用别名区分
 using PalSqliteProvider = PalORM.Sqlite.SqliteProvider;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.DTOs;
@@ -9,7 +8,6 @@ using Nexus.Core.Interfaces;
 using Nexus.Core.Services;
 using Nexus.Infrastructure.Data;
 using Nexus.Tests.Unit.Helpers;
-using SqlSugar;
 
 namespace Nexus.Tests.Unit.Services;
 
@@ -20,7 +18,6 @@ namespace Nexus.Tests.Unit.Services;
 /// </summary>
 public class AuditServicePropertyTests : IDisposable
 {
-    private readonly ISqlSugarClient _db;
     private readonly DataSessionPool<PalSqliteProvider> _pool;
     private readonly string _dbFile;
     private readonly AuditRepository _auditRepository;
@@ -46,19 +43,19 @@ public class AuditServicePropertyTests : IDisposable
 
     public AuditServicePropertyTests()
     {
-        // PalORM 迁移后 AuditRepository 需要 DataSessionPool；:memory: 库无法跨引擎共享，
-        // 改用临时文件库（表结构由 SqlSugar CodeFirst 创建，PalORM 池指向同一文件）
+        // PalORM 迁移后 AuditRepository 需要 DataSessionPool；schema 由 DbInitializerPalorm 建表+种子
         _dbFile = Path.Combine(Path.GetTempPath(), $"nexus_audit_{Guid.NewGuid():N}.db");
-        _db = new SqlSugarScope(new ConnectionConfig
-        {
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbFile}",
-            IsAutoCloseConnection = true,
-            InitKeyType = InitKeyType.Attribute,
-        });
-        DbInitializer.Initialize(_db);
         _pool = DataSessionPool<PalSqliteProvider>.Create(
             new DbOptions { ConnectionString = $"DataSource={_dbFile}" }, maxIdleSize: 2);
+        var session = _pool.RentAsync().GetAwaiter().GetResult();
+        try
+        {
+            DbInitializerPalorm.InitializeAsync(session).GetAwaiter().GetResult();
+        }
+        finally
+        {
+            session.DisposeAsync().GetAwaiter().GetResult();
+        }
         _auditRepository = new AuditRepository(_pool);
         _settingsService = Substitute.For<ISettingsService>();
         _logger = Substitute.For<ILogger<AuditService>>();
@@ -90,14 +87,20 @@ public class AuditServicePropertyTests : IDisposable
             new User { Id = "user-3", Username = "user2", Email = "user2@test.com", PasswordHash = "hash", Role = UserRole.User },
         };
 
-        _db.Insertable(users.ToList()).ExecuteCommand();
+        var session = _pool.RentAsync().GetAwaiter().GetResult();
+        try
+        {
+            session.BulkInsertAsync(users.ToList(), 500, CancellationToken.None).GetAwaiter().GetResult();
+        }
+        finally
+        {
+            session.DisposeAsync().GetAwaiter().GetResult();
+        }
     }
 
     public void Dispose()
     {
         if (_pool is IAsyncDisposable ap) ap.DisposeAsync();
-        if (_db is IDisposable disposable)
-            disposable.Dispose();
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
         foreach (var suffix in new[] { "", "-wal", "-shm" })
         {

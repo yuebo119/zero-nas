@@ -67,7 +67,7 @@
 ### 后端
 - **.NET 11** - 运行时和框架
 - **ASP.NET Core Minimal API** - API 框架
-- **SqlSugarCore** - 数据访问（ORM）
+- **PalORM** - 数据访问（ORM）
 - **SQLite** - 数据库
 - **SignalR** - 实时通信
 - **Hangfire** - 后台任务

@@ -1,5 +1,4 @@
 using PalORM;
-using SqlSugar;
 
 namespace Nexus.Core.Entities;
 
@@ -7,10 +6,7 @@ namespace Nexus.Core.Entities;
 /// 系统设置实体
 /// 存储系统级别的配置项
 /// </summary>
-[SugarTable("SystemSettings")]
 [Table("SystemSettings")]
-[SugarIndex("UK_SystemSettings_Key", nameof(Key), OrderByType.Asc, true)]
-[SugarIndex("IX_SystemSettings_Category", nameof(Category), OrderByType.Asc)]
 [Index("UK_SystemSettings_Key", nameof(Key), Unique = true)]
 [Index("IX_SystemSettings_Category", nameof(Category))]
 public partial class SystemSetting
@@ -18,7 +14,6 @@ public partial class SystemSetting
     /// <summary>
     /// 设置项唯一标识
     /// </summary>
-    [SugarColumn(IsPrimaryKey = true, Length = 36)]
     [Key(AutoIncrement = false)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
@@ -40,7 +35,6 @@ public partial class SystemSetting
     /// <summary>
     /// 设置描述
     /// </summary>
-    [SugarColumn(IsNullable = true)]
     public string? Description { get; set; }
 
     /// <summary>
@@ -68,16 +62,13 @@ public partial class SystemSetting
 /// 用户偏好设置实体
 /// 存储用户个人偏好配置
 /// </summary>
-[SugarTable("UserPreferences")]
 [Table("UserPreferences")]
-[SugarIndex("UK_UserPreferences_UserId", nameof(UserId), OrderByType.Asc, true)]
 [Index("UK_UserPreferences_UserId", nameof(UserId), Unique = true)]
 public partial class UserPreference
 {
     /// <summary>
     /// 偏好设置唯一标识
     /// </summary>
-    [SugarColumn(IsPrimaryKey = true, Length = 36)]
     [Key(AutoIncrement = false)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
@@ -142,7 +133,6 @@ public partial class UserPreference
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
     // 导航属性
-    [SugarColumn(IsIgnore = true)]
     [NotMapped]
     public User User { get; set; } = null!;
 }

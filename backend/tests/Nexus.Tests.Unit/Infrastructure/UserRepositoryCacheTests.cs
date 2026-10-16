@@ -6,8 +6,6 @@ using Nexus.Core.Entities;
 using Nexus.Infrastructure.Data;
 using PalORM;
 using PalORM.Sqlite;
-using SqlSugar;
-// SqlSugar 与 PalORM 都有 SqliteProvider 类型，迁移过渡期用别名区分
 using PalSqliteProvider = PalORM.Sqlite.SqliteProvider;
 
 namespace Nexus.Tests.Unit.Infrastructure;
@@ -16,13 +14,12 @@ namespace Nexus.Tests.Unit.Infrastructure;
 /// UserRepository 缓存层单元测试
 /// 验证 GetByIdAsync 的缓存行为和缓存失效逻辑。
 /// PalORM 迁移说明：原实现 mock ISqlSugarClient 的查询链；DataSessionPool 是具体类
-/// 无法 mock，改为真实临时 SQLite 库（表结构仍由 SqlSugar CodeFirst 创建，
+/// 无法 mock，改为真实临时 SQLite 库（schema 由 DbInitializerPalorm 建表+种子，
 /// 与 RepositoryTestBase 同模式），缓存行为通过"库内数据变更后缓存是否反映"来验证。
 /// </summary>
 public class UserRepositoryCacheTests : IDisposable
 {
     private readonly IMemoryCache _cache;
-    private readonly ISqlSugarClient _db;
     private readonly DataSessionPool<PalSqliteProvider> _pool;
     private readonly UserRepository _repository;
     private readonly string _dbFile;
@@ -30,16 +27,17 @@ public class UserRepositoryCacheTests : IDisposable
     public UserRepositoryCacheTests()
     {
         _dbFile = Path.Combine(Path.GetTempPath(), $"nexus_cache_{Guid.NewGuid():N}.db");
-        _db = new SqlSugarScope(new ConnectionConfig
-        {
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={_dbFile}",
-            IsAutoCloseConnection = true,
-            InitKeyType = InitKeyType.Attribute,
-        });
-        DbInitializer.Initialize(_db);
         _pool = DataSessionPool<PalSqliteProvider>.Create(
             new DbOptions { ConnectionString = $"DataSource={_dbFile}" }, maxIdleSize: 2);
+        var session = _pool.RentAsync().GetAwaiter().GetResult();
+        try
+        {
+            DbInitializerPalorm.InitializeAsync(session).GetAwaiter().GetResult();
+        }
+        finally
+        {
+            session.DisposeAsync().GetAwaiter().GetResult();
+        }
         _cache = new MemoryCache(new MemoryCacheOptions());
         _repository = new UserRepository(_pool, _cache);
     }
@@ -179,7 +177,8 @@ public class UserRepositoryCacheTests : IDisposable
     private async Task<User> SeedUserAsync(string userId)
     {
         var user = CreateTestUser(userId);
-        await _db.Insertable(user).ExecuteCommandAsync();
+        await using var db = await _pool.RentAsync();
+        await db.InsertAsync(user);
         return user;
     }
 
@@ -203,7 +202,6 @@ public class UserRepositoryCacheTests : IDisposable
     public void Dispose()
     {
         (_pool as IAsyncDisposable)?.DisposeAsync();
-        (_db as IDisposable)?.Dispose();
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
         foreach (var suffix in new[] { "", "-wal", "-shm" })
         {

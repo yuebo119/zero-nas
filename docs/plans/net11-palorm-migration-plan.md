@@ -155,17 +155,22 @@ flowchart LR
 | Phase 4.3c | AI/Media/File 仓储迁移 + DbInitializer 重写（schema 所有权切 PalORM + PRAGMA 差集补齐）+ ExecutionLogService/健康检查迁移 + 移除 SqlSugar DI 死依赖 | 已完成 |
 | Phase 4.3d | 测试体系收尾（mock 改真实库、池注入）+ 全量回归 | 已完成，2,117 条全绿 |
 | Phase 5 | R3 基准（micro + load）+ benchmark-comparison.md 三态对比 | 已完成，报告在 docs/performance/ |
-| GA 收尾 | .NET 11 GA 后切 SDK/包/Docker 稳定版，全量测试 + 三态基准复跑 | 待办 |
-| 后续定位 | mixed c32 扩展性悬崖（池容量/写锁）、写路径 +150%~200% 劣化归因 | 待办，实验方案见对比报告第六节 |
-| 迁移收尾 | 实体层 Sugar 特性清理、旧 DbInitializer 与测试基底统一 | 待办，双栈验证期结束后 |
+| 后续定位 | mixed c32 悬崖（SQLite 并发天花板，闸门修复）；写路径劣化（冷池假象，harness 预热修复后 4 项快 4.7-11 倍） | 已完成，见对比报告第五、六节 |
+| 迁移收尾 | 实体层 Sugar 特性清理（216 处特性 + 26 处 using 清零）、旧 DbInitializer 删除、测试基底与基准种子统一 DbInitializerPalorm、SqlSugarCore 包引用移除、ErrorMiddleware 异常匹配改 PalORM | 已完成（2026-10-17），Unit 1,915 + Integration 202 全绿 |
+| 索引补齐 | 迁移收尾中发现 PalORM 新库仅 3 个索引（vs 模板库 53），补齐 53 个 [Index] 特性 | 已完成（commit b58dd7c），新库索引 3→53 与模板库逐一一致 |
+| GA 收尾 | .NET 11 GA 后切 SDK/包/Docker 稳定版，全量测试 + 三态基准复跑 | 待办（截至 2026-10-16 GA 未发布；清单见 ga-switch-checklist.md） |
 
-### 迁移结果摘要（2026-10-15）
+### 迁移结果摘要（2026-10-15 首版，2026-10-17 收尾更新）
 
 15/15 仓储 + DbInitializer + ExecutionLogService + 健康检查全部迁移 PalORM；
-微基准读路径快 64%~96%、写路径慢 150%~200%；负载 mixed c8 +209% vs R1。
-两个待定位问题（mixed c32 悬崖、RC 管线回归）与两项用户决策
-（ImageSharp 许可、PalORM AGPL）见对比报告第六、七节。
+微基准读路径快 64%~96%、写路径（harness 修复后）4 项快 4.7-11 倍、批量插入 +72%；
+负载 mixed c8 +209% vs R1；mixed c32 悬崖以请求并发闸门修复。
+2026-10-17 收尾：SqlSugar 完全移除（特性/using/包引用/旧 DbInitializer 清零），
+测试基底与基准种子统一到 DbInitializerPalorm，生产新库索引补齐到 53 个。
+剩余事项：GA 切换复跑（清单就绪）、net11 RC 管线回归 GA 后复测、ImageSharp 漏洞
+（用户决策保持 3.1.6）。合入策略：PalORM AGPL 用户已决策不阻塞，可正常提交合入。
 
 ### 停止条件（继承第八节）
 
-任一探针失败且无降级路线时回退 SqlSugar；本分支为实验分支，许可证（AGPL-3.0-only）未解决前不合入 master、不发布。
+任一探针失败且无降级路线时回退 SqlSugar（探针阶段已全部 PASS，未触发）。
+许可证：用户 2026-10-16 决策 PalORM AGPL-3.0-only 不阻塞，正常提交。

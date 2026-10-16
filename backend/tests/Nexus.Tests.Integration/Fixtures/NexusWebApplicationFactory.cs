@@ -5,7 +5,6 @@ using Microsoft.Extensions.Options;
 using PalORM;
 using PalORM.Sqlite;
 using Serilog;
-// SqlSugar 与 PalORM 都有 SqliteProvider 类型，迁移过渡期用别名区分
 using PalSqliteProvider = PalORM.Sqlite.SqliteProvider;
 
 namespace Nexus.Tests.Integration.Fixtures;

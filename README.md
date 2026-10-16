@@ -122,14 +122,14 @@ OpenTelemetry 原生集成，生产环境开箱即用：
 
 | 技术 | 版本 | 用途 |
 |------|------|------|
-| **.NET** | 10.0 | 运行时 |
-| **ASP.NET Core Minimal API** | 10.0 | Web API 框架 |
-| **SqlSugarCore** | 5.1 | ORM（Code-First + 自动建表） |
-| **SignalR** | 10.0 | 实时双向通信 |
+| **.NET** | 11.0 | 运行时 |
+| **ASP.NET Core Minimal API** | 11.0 | Web API 框架 |
+| **PalORM** | 6.5 | ORM（源码生成 + MigrateAsync 建表） |
+| **SignalR** | 11.0 | 实时双向通信 |
 | **Hangfire** | 1.8 | 定时/后台任务调度 |
 | **SQLite** | 3.x | 嵌入式数据库（开发）/ PostgreSQL（生产可选） |
-| **Serilog** | 10.0 | 结构化日志 |
-| **OpenTelemetry** | 1.15 | 分布式追踪 + Metrics |
+| **Serilog** | 4.3 | 结构化日志 |
+| **OpenTelemetry** | 1.19 | 分布式追踪 + Metrics |
 | **Scalar** | 2.12 | 交互式 API 文档 |
 | **FluentValidation** | - | 输入验证 |
 | **Docker.DotNet** | 3.x | Docker 引擎 API |
