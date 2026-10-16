@@ -1,30 +1,57 @@
 using Nexus.Infrastructure.Data;
-using SqlSugar;
+using PalORM;
+using PalORM.Sqlite;
+using PalSqliteProvider = PalORM.Sqlite.SqliteProvider;
 
 namespace Nexus.Tests.Unit.Helpers;
 
 /// <summary>
-/// SqlSugar 测试数据库辅助类
-/// 使用内存 SQLite 创建临时测试数据库
+/// 测试数据库辅助类（PalORM）
+/// 使用临时文件 SQLite 创建测试数据库（:memory: 无法跨会话共享，
+/// 池化场景用文件库）。schema 由 DbInitializerPalorm 建表 + 种子。
 /// </summary>
 public static class TestDbHelper
 {
-    /// <summary>
-    /// 创建内存 SQLite 的 SqlSugarClient 实例（用于测试）
-    /// </summary>
-    public static ISqlSugarClient CreateMemoryDb()
+    private static readonly List<string> CreatedFiles = [];
+    private static readonly object Gate = new();
+
+    static TestDbHelper()
     {
-        var db = new SqlSugarScope(new ConnectionConfig
+        // 临时文件库在进程退出时统一清理（原 :memory: 实现无文件残留）
+        AppDomain.CurrentDomain.ProcessExit += (_, _) =>
         {
-            DbType = DbType.Sqlite,
-            ConnectionString = "DataSource=:memory:",
-            IsAutoCloseConnection = false, // 内存数据库需要保持连接
-            InitKeyType = InitKeyType.Attribute,
-        });
+            lock (Gate)
+            {
+                foreach (var f in CreatedFiles)
+                {
+                    foreach (var suffix in new[] { "", "-wal", "-shm" })
+                    {
+                        try { File.Delete(f + suffix); } catch { /* 忽略 */ }
+                    }
+                }
+            }
+        };
+    }
 
-        // CodeFirst 建表
-        DbInitializer.Initialize(db);
+    /// <summary>
+    /// 创建指向新建临时文件库的 PalORM 会话池（含建表与种子）
+    /// </summary>
+    public static DataSessionPool<PalSqliteProvider> CreateMemoryDb()
+    {
+        var dbFile = Path.Combine(Path.GetTempPath(), $"nexus_unit_{Guid.NewGuid():N}.db");
+        lock (Gate) { CreatedFiles.Add(dbFile); }
+        var pool = DataSessionPool<PalSqliteProvider>.Create(
+            new DbOptions { ConnectionString = $"DataSource={dbFile}" }, maxIdleSize: 2);
 
-        return db;
+        var session = pool.RentAsync().GetAwaiter().GetResult();
+        try
+        {
+            DbInitializerPalorm.InitializeAsync(session).GetAwaiter().GetResult();
+        }
+        finally
+        {
+            session.DisposeAsync().GetAwaiter().GetResult();
+        }
+        return pool;
     }
 }

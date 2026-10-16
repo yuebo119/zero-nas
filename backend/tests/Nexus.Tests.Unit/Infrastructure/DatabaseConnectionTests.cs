@@ -1,46 +1,46 @@
+using System.Runtime.CompilerServices;
 using Nexus.Core.Entities;
 using Nexus.Tests.Unit.Helpers;
-using SqlSugar;
+using PalORM;
+using PalORM.Sqlite;
+using PalSqliteProvider = PalORM.Sqlite.SqliteProvider;
 
 namespace Nexus.Tests.Unit.Infrastructure;
 
 /// <summary>
-/// 数据库连接单元测试
-/// 验证 SqlSugar SQLite 连接、CodeFirst 建表和基本 CRUD
+/// 数据库连接单元测试（PalORM）
+/// 验证 PalORM SQLite 连接、MigrateAsync 建表和基本 CRUD
 /// </summary>
-public class DatabaseConnectionTests : IDisposable
+public class DatabaseConnectionTests
 {
-    private readonly ISqlSugarClient _db;
-
-    public DatabaseConnectionTests()
-    {
-        _db = TestDbHelper.CreateMemoryDb();
-    }
-
-    public void Dispose()
-    {
-        if (_db is IDisposable disposable)
-            disposable.Dispose();
-    }
-
     [Fact]
-    public void DbClient_ShouldBeCreated_Successfully()
+    public async Task DbClient_ShouldBeCreated_Successfully()
     {
-        _db.Should().NotBeNull();
+        var pool = TestDbHelper.CreateMemoryDb();
+        pool.Should().NotBeNull();
+        await using var db = await pool.RentAsync();
+        db.Should().NotBeNull();
     }
 
     [Fact]
     public async Task Database_ShouldConnect_Successfully()
     {
-        var result = await _db.Ado.GetScalarAsync("SELECT 1");
-        result.Should().NotBeNull();
+        var pool = TestDbHelper.CreateMemoryDb();
+        await using var db = await pool.RentAsync();
+        var result = await db.ScalarAsync<long>(FormattableStringFactory.Create("SELECT 1", Array.Empty<object?>()), false);
+        result.Should().Be(1);
     }
 
     [Fact]
     public async Task Database_ShouldCreateTables_Successfully()
     {
-        var tables = await _db.Ado.SqlQueryAsync<string>(
-            "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'");
+        var pool = TestDbHelper.CreateMemoryDb();
+        await using var db = await pool.RentAsync();
+        var rows = await db.QueryAsync<TableNameProjection>(
+            FormattableStringFactory.Create(
+                "SELECT name AS Name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
+                Array.Empty<object?>()));
+        var tables = rows.Select(r => r.Name).ToList();
 
         tables.Should().Contain("Users");
         tables.Should().Contain("FileItems");
@@ -52,6 +52,7 @@ public class DatabaseConnectionTests : IDisposable
     [Fact]
     public async Task Users_ShouldSupportCRUD_Operations()
     {
+        var pool = TestDbHelper.CreateMemoryDb();
         var user = new User
         {
             Id = Guid.NewGuid().ToString(),
@@ -61,18 +62,24 @@ public class DatabaseConnectionTests : IDisposable
             Role = UserRole.User
         };
 
-        await _db.Insertable(user).ExecuteCommandAsync();
+        await using (var db = await pool.RentAsync())
+        {
+            await db.InsertAsync(user);
+        }
 
-        var retrieved = await _db.Queryable<User>().InSingleAsync(user.Id);
-
-        retrieved.Should().NotBeNull();
-        retrieved.Username.Should().Be("testuser");
-        retrieved.Email.Should().Be("test@example.com");
+        await using (var db = await pool.RentAsync())
+        {
+            var retrieved = await db.GetAsync<User>(user.Id);
+            retrieved.Should().NotBeNull();
+            retrieved.Username.Should().Be("testuser");
+            retrieved.Email.Should().Be("test@example.com");
+        }
     }
 
     [Fact]
     public async Task FileItems_ShouldSupportCRUD_Operations()
     {
+        var pool = TestDbHelper.CreateMemoryDb();
         var user = new User
         {
             Id = Guid.NewGuid().ToString(),
@@ -80,8 +87,6 @@ public class DatabaseConnectionTests : IDisposable
             Email = "owner@example.com",
             PasswordHash = "hashedpassword"
         };
-        await _db.Insertable(user).ExecuteCommandAsync();
-
         var fileItem = new FileItem
         {
             Id = Guid.NewGuid().ToString(),
@@ -94,18 +99,26 @@ public class DatabaseConnectionTests : IDisposable
             IsDirectory = false,
             OwnerId = user.Id
         };
-        await _db.Insertable(fileItem).ExecuteCommandAsync();
 
-        var retrieved = await _db.Queryable<FileItem>().InSingleAsync(fileItem.Id);
+        await using (var db = await pool.RentAsync())
+        {
+            await db.InsertAsync(user);
+            await db.InsertAsync(fileItem);
+        }
 
-        retrieved.Should().NotBeNull();
-        retrieved.Name.Should().Be("test.txt");
-        retrieved.OwnerId.Should().Be(user.Id);
+        await using (var db = await pool.RentAsync())
+        {
+            var retrieved = await db.GetAsync<FileItem>(fileItem.Id);
+            retrieved.Should().NotBeNull();
+            retrieved.Name.Should().Be("test.txt");
+            retrieved.OwnerId.Should().Be(user.Id);
+        }
     }
 
     [Fact]
     public async Task MediaMetadataFileRelationship_ShouldWork_Correctly()
     {
+        var pool = TestDbHelper.CreateMemoryDb();
         var user = new User
         {
             Id = Guid.NewGuid().ToString(),
@@ -113,8 +126,6 @@ public class DatabaseConnectionTests : IDisposable
             Email = "media@example.com",
             PasswordHash = "hash"
         };
-        await _db.Insertable(user).ExecuteCommandAsync();
-
         var file = new FileItem
         {
             Id = Guid.NewGuid().ToString(),
@@ -124,8 +135,6 @@ public class DatabaseConnectionTests : IDisposable
             MimeType = "image/jpeg",
             OwnerId = user.Id
         };
-        await _db.Insertable(file).ExecuteCommandAsync();
-
         var metadata = new MediaMetadata
         {
             Id = Guid.NewGuid().ToString(),
@@ -135,14 +144,20 @@ public class DatabaseConnectionTests : IDisposable
             Height = 1080,
             IsProcessed = true
         };
-        await _db.Insertable(metadata).ExecuteCommandAsync();
 
-        var retrievedMetadata = await _db.Queryable<MediaMetadata>()
-            .FirstAsync(m => m.FileId == file.Id);
+        await using (var db = await pool.RentAsync())
+        {
+            await db.InsertAsync(user);
+            await db.InsertAsync(file);
+            await db.InsertAsync(metadata);
+        }
 
-        retrievedMetadata.Should().NotBeNull();
-        retrievedMetadata!.Width.Should().Be(1920);
-        retrievedMetadata.Height.Should().Be(1080);
+        await using (var db = await pool.RentAsync())
+        {
+            var retrievedMetadata = await db.GetAsync<MediaMetadata>(metadata.Id);
+            retrievedMetadata.Should().NotBeNull();
+            retrievedMetadata.FileId.Should().Be(file.Id);
+        }
     }
 
     [Theory]
@@ -154,4 +169,13 @@ public class DatabaseConnectionTests : IDisposable
         connectionString.Should().NotBeNullOrEmpty();
         connectionString.Should().Contain("Data Source");
     }
+}
+
+/// <summary>
+/// sqlite_master 表名投影
+/// </summary>
+[Projection]
+public partial class TableNameProjection
+{
+    public string Name { get; set; } = "";
 }

@@ -5,7 +5,6 @@ using Microsoft.Extensions.Options;
 using PalORM;
 using PalORM.Sqlite;
 using Serilog;
-using SqlSugar;
 // SqlSugar 与 PalORM 都有 SqliteProvider 类型，迁移过渡期用别名区分
 using PalSqliteProvider = PalORM.Sqlite.SqliteProvider;
 
@@ -38,27 +37,7 @@ public class NexusWebApplicationFactory : WebApplicationFactory<Program>
             services.Configure<LoggerFilterOptions>(options =>
                 options.Rules.Add(new LoggerFilterRule("EventLog", null, LogLevel.None, null)));
 
-            // 移除现有的 SqlSugar 客户端注册
-            var sqlSugarDescriptor = services.SingleOrDefault(
-                d => d.ServiceType == typeof(ISqlSugarClient));
-            if (sqlSugarDescriptor != null)
-            {
-                services.Remove(sqlSugarDescriptor);
-            }
-
-            // 注册测试用的 SqlSugar 客户端（独立 SQLite 文件）
-            services.AddSingleton<ISqlSugarClient>(_ =>
-            {
-                return new SqlSugarScope(new ConnectionConfig
-                {
-                    DbType = DbType.Sqlite,
-                    ConnectionString = $"DataSource={_testDbPath}",
-                    IsAutoCloseConnection = true,
-                    InitKeyType = InitKeyType.Attribute,
-                });
-            });
-
-            // 迁移过渡期：PalORM 会话池同样重定向到测试库
+            // PalORM 会话池重定向到测试库
             // （Program.cs 里按生产连接串注册，不替换则测试连到另一个空库）
             var poolDescriptor = services.SingleOrDefault(
                 d => d.ServiceType == typeof(DataSessionPool<PalSqliteProvider>));

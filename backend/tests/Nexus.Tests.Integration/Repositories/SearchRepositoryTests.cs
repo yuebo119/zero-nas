@@ -1,6 +1,5 @@
 using Nexus.Core.Entities;
 using Nexus.Infrastructure.Data;
-using SqlSugar;
 using Xunit;
 
 namespace Nexus.Tests.Integration.Repositories;
@@ -15,12 +14,13 @@ public class SearchRepositoryTests : RepositoryTestBase
     public async Task GetFileNameSuggestionsAsync_Should_Return_Matching_File_Names()
     {
         var user = await CreateTestUserAsync();
-        await DbContext.Insertable(new List<FileItem>
+        await using var db = await PalormPool.RentAsync();
+        await db.BulkInsertAsync(new List<FileItem>
         {
             NewFile("file-alpha.bin", user.Id),
             NewFile("file-beta.bin", user.Id),
             NewFile("other.bin", user.Id)
-        }).ExecuteCommandAsync();
+        }, 100);
 
         var repo = new SearchRepository(PalormPool, CreateLogger<SearchRepository>());
 
@@ -35,12 +35,13 @@ public class SearchRepositoryTests : RepositoryTestBase
     public async Task GetFileNameSuggestionsAsync_Should_Not_Throw_And_Respect_Limit()
     {
         var user = await CreateTestUserAsync();
-        await DbContext.Insertable(new List<FileItem>
+        await using var db = await PalormPool.RentAsync();
+        await db.BulkInsertAsync(new List<FileItem>
         {
             NewFile("file-a.bin", user.Id),
             NewFile("file-b.bin", user.Id),
             NewFile("file-c.bin", user.Id)
-        }).ExecuteCommandAsync();
+        }, 100);
 
         var repo = new SearchRepository(PalormPool, CreateLogger<SearchRepository>());
 
