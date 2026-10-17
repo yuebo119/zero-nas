@@ -9,6 +9,7 @@ import { useFiles, GetFilesParams } from '@/hooks/useFiles';
 import { useUploadManager } from '@/hooks/useUploadManager';
 import { useFileStore } from '@/stores/fileStore';
 import { useRootDirectory } from '@/hooks/useSettings';
+import { Button } from '@/components/ui/button';
 import {
   Breadcrumbs,
   FileList,
@@ -74,6 +75,9 @@ interface ContextMenuPosition {
   y: number;
 }
 
+// 每页文件数，需与后端 GetFilesAsync 的 pageSize 行为一致
+const PAGE_SIZE = 20;
+
 /**
  * 文件管理页面
  * 优化：对话框组件使用动态导入，减少首屏加载
@@ -83,6 +87,9 @@ export default function FilesPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const folderId = searchParams.get('folderId') || null;
+
+  // 当前页码
+  const [page, setPage] = useState(1);
 
   // 获取根目录配置
   const { data: rootDirectory, isLoading: isLoadingRootDir } = useRootDirectory();
@@ -116,19 +123,28 @@ export default function FilesPage() {
     clearClipboard,
   } = useFileStore();
 
+  // 切换文件夹或搜索词时回到第一页（后端不钳位越界页码，会返回空列表）
+  useEffect(() => {
+    setPage(1);
+  }, [folderId, searchQuery]);
+
   // 构建查询参数
   const queryParams: GetFilesParams = {
     folderId,
     search: searchQuery || undefined,
     sortBy: sortOption.field,
     sortOrder: sortOption.order,
+    page,
+    pageSize: PAGE_SIZE,
   };
 
   // 使用文件 Hook
   const {
     files,
     breadcrumbs,
+    pagination,
     isLoading,
+    isFetching,
     createFolder,
     rename,
     move,
@@ -144,6 +160,18 @@ export default function FilesPage() {
     startSync,
     getSyncStatus,
   } = useFiles(queryParams);
+
+  // 删除导致总页数变小时，钳位回最后一页，避免停留在空页
+  useEffect(() => {
+    if (pagination && pagination.totalPages > 0 && page > pagination.totalPages) {
+      setPage(pagination.totalPages);
+    }
+  }, [pagination, page]);
+
+  // 翻页后清空选择，避免工具栏显示已选数量但当前页看不到选中项
+  useEffect(() => {
+    clearSelection();
+  }, [page, clearSelection]);
 
   // 右键菜单状态
   const [contextMenu, setContextMenu] = useState<{
@@ -530,6 +558,36 @@ export default function FilesPage() {
           onNewFolder={handleNewFolder}
           onClearSearch={() => setSearchQuery('')}
         />
+
+        {/* 分页控件 */}
+        {pagination && pagination.totalPages > 1 && (
+          <div className="flex items-center justify-between gap-4 border-t pt-3 mt-3">
+            <span className="text-sm text-muted-foreground">
+              {t('pagination.total', { total: pagination.total })}
+            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page === 1 || isFetching}
+                onClick={() => setPage((p) => p - 1)}
+              >
+                {t('pagination.prev')}
+              </Button>
+              <span className="text-sm text-muted-foreground min-w-[80px] text-center">
+                {t('pagination.page', { page, totalPages: pagination.totalPages })}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page === pagination.totalPages || isFetching}
+                onClick={() => setPage((p) => p + 1)}
+              >
+                {t('pagination.next')}
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* 动态加载的对话框组件 */}

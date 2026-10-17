@@ -46,6 +46,12 @@
     "headerSize": "Size",
     "headerModified": "Modified"
   },
+  "pagination": {
+    "prev": "Previous",
+    "next": "Next",
+    "page": "Page {page} of {totalPages}",
+    "total": "{total} items total"
+  },
   "empty": {
     "title": "Folder is empty",
     "description": "This folder has no files yet. Upload files or create a new folder to get started",
