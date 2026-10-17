@@ -73,7 +73,7 @@ public static class DatabaseMigrationExtensions
         try
         {
             // 检查是否已有用户
-            var userCount = await db.CountAsync<User>(FormattableStringFactory.Create("1 = 1", Array.Empty<object?>()));
+            var userCount = await db.CountAsync<User>(FormattableStringFactory.Create("1 = 1", []));
             if (userCount > 0) return;
 
             var adminPassword = builder.Configuration["DefaultAdmin:Password"] ?? "admin123";

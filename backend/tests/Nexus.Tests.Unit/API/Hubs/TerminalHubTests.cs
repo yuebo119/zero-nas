@@ -307,7 +307,7 @@ public class TerminalHubTests : IDisposable
     public async Task SendInput_ValidBase64_ShouldDecodeAndCallWriteInput()
     {
         // Arrange
-        var originalData = new byte[] { 0x6C, 0x73, 0x0A }; // "ls\n"
+        var originalData = "ls\n"u8.ToArray(); // "ls\n"
         var base64Data = Convert.ToBase64String(originalData);
         var sessionId = "session-001";
 
@@ -365,7 +365,7 @@ public class TerminalHubTests : IDisposable
     {
         // Arrange
         var sessionId = "session-001";
-        var base64Data = Convert.ToBase64String(new byte[] { 0x41 });
+        var base64Data = Convert.ToBase64String("A"u8.ToArray());
         var errorMessage = "终端会话不存在 (TERM_003)";
 
         _mockTerminalService.WriteInputAsync(
@@ -545,7 +545,7 @@ public class TerminalHubTests : IDisposable
         // Arrange
         _mockTerminalService.GetActiveSessionsAsync()
             .Returns(Task.FromResult<IReadOnlyList<TerminalSessionDto>>(
-                Array.Empty<TerminalSessionDto>()));
+                []));
 
         // Act
         await _hub.GetSessions();
@@ -609,7 +609,7 @@ public class TerminalHubTests : IDisposable
         capturedOnOutput.Should().NotBeNull();
 
         // 模拟终端输出
-        var outputData = new byte[] { 0x48, 0x65, 0x6C, 0x6C, 0x6F }; // "Hello"
+        var outputData = "Hello"u8.ToArray(); // "Hello"
         var expectedBase64 = Convert.ToBase64String(outputData);
 
         await capturedOnOutput!("session-001", outputData);

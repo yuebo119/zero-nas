@@ -140,7 +140,7 @@ public class QuotaWarningJobTests
     public async Task ExecuteAsync_WhenNoActiveUsers_CompletesWithoutError()
     {
         // Arrange
-        _userRepoMock.Setup(r => r.GetAllActiveUsersAsync()).ReturnsAsync(new List<User>());
+        _userRepoMock.Setup(r => r.GetAllActiveUsersAsync()).ReturnsAsync([]);
 
         var job = CreateJob();
 

@@ -101,8 +101,8 @@ public class ComposeDTOTests
         // Arrange
         var services = new List<ComposeServiceDto>
         {
-            new("web", "nginx:latest", "running", 1, 1, new[] { "80:80" }, 5.5, 1024 * 1024 * 100),
-            new("db", "mysql:8.0", "running", 1, 1, new[] { "3306:3306" }, 10.2, 1024 * 1024 * 500)
+            new("web", "nginx:latest", "running", 1, 1, ["80:80"], 5.5, 1024 * 1024 * 100),
+            new("db", "mysql:8.0", "running", 1, 1, ["3306:3306"], 10.2, 1024 * 1024 * 500)
         };
 
         // Act
@@ -139,7 +139,7 @@ public class ComposeDTOTests
             Status: "running",
             Replicas: 3,
             RunningReplicas: 2,
-            Ports: new[] { "80:80", "443:443" },
+            Ports: ["80:80", "443:443"],
             CpuPercent: 15.5,
             MemoryUsage: 1024 * 1024 * 256
         );
@@ -165,7 +165,7 @@ public class ComposeDTOTests
             Status: "stopped",
             Replicas: 1,
             RunningReplicas: 0,
-            Ports: Array.Empty<string>(),
+            Ports: [],
             CpuPercent: null,
             MemoryUsage: null
         );
@@ -221,13 +221,13 @@ public class ComposeDTOTests
         // Arrange
         var servicePreviews = new List<ComposeServicePreview>
         {
-            new("web", "nginx", new[] { "80:80" }, new[] { "./html:/usr/share/nginx/html" }, Array.Empty<string>())
+            new("web", "nginx", ["80:80"], ["./html:/usr/share/nginx/html"], [])
         };
 
         // Act
         var result = new ComposeValidationResult(
             IsValid: true,
-            Errors: Array.Empty<ComposeValidationError>(),
+            Errors: [],
             ServicePreviews: servicePreviews
         );
 
@@ -302,9 +302,9 @@ public class ComposeDTOTests
         var preview = new ComposeServicePreview(
             Name: "web",
             Image: "nginx:1.21",
-            Ports: new[] { "80:80", "443:443" },
-            Volumes: new[] { "./html:/usr/share/nginx/html", "./conf:/etc/nginx/conf.d" },
-            DependsOn: new[] { "db", "redis" }
+            Ports: ["80:80", "443:443"],
+            Volumes: ["./html:/usr/share/nginx/html", "./conf:/etc/nginx/conf.d"],
+            DependsOn: ["db", "redis"]
         );
 
         // Assert
@@ -324,9 +324,9 @@ public class ComposeDTOTests
         var preview = new ComposeServicePreview(
             Name: "simple",
             Image: "alpine",
-            Ports: Array.Empty<string>(),
-            Volumes: Array.Empty<string>(),
-            DependsOn: Array.Empty<string>()
+            Ports: [],
+            Volumes: [],
+            DependsOn: []
         );
 
         // Assert

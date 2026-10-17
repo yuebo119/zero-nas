@@ -467,7 +467,7 @@ public class AuthServiceTests
         var token = loginResult.Tokens.AccessToken;
         
         // 篡改 Token
-        var tamperedToken = token.Substring(0, token.Length - 5) + "XXXXX";
+        var tamperedToken = token[..^5] + "XXXXX";
 
         // Act
         var isValid = await _authService.ValidateTokenAsync(tamperedToken);

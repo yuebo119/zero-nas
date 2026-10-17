@@ -12,16 +12,10 @@ namespace Nexus.Infrastructure.Data;
 /// 搜索仓储实现（PalORM）
 /// 提供全文搜索、搜索建议、搜索历史等数据访问功能
 /// </summary>
-public class SearchRepository : ISearchRepository
+public class SearchRepository(DataSessionPool<SqliteProvider> pool, ILogger<SearchRepository> logger) : ISearchRepository
 {
-    private readonly DataSessionPool<SqliteProvider> _pool;
-    private readonly ILogger<SearchRepository> _logger;
-
-    public SearchRepository(DataSessionPool<SqliteProvider> pool, ILogger<SearchRepository> logger)
-    {
-        _pool = pool;
-        _logger = logger;
-    }
+    private readonly DataSessionPool<SqliteProvider> _pool = pool;
+    private readonly ILogger<SearchRepository> _logger = logger;
 
     /// <summary>
     /// 全文搜索文件和文件夹
@@ -84,7 +78,7 @@ public class SearchRepository : ISearchRepository
         if (items.Count > 0)
         {
             var owners = await db.From<User>()
-                .WhereIn(u => u.Id, items.Select(i => i.OwnerId).Distinct().ToList())
+                .WhereIn(u => u.Id, [.. items.Select(i => i.OwnerId).Distinct()])
                 .ToListAsync();
             var ownerDict = owners.ToDictionary(u => u.Id);
             foreach (var item in items)
@@ -107,7 +101,7 @@ public class SearchRepository : ISearchRepository
     {
         if (string.IsNullOrWhiteSpace(prefix))
         {
-            return Enumerable.Empty<string>();
+            return [];
         }
 
         await using var db = await _pool.RentAsync(ct);

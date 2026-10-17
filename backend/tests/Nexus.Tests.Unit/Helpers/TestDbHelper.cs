@@ -13,7 +13,7 @@ namespace Nexus.Tests.Unit.Helpers;
 public static class TestDbHelper
 {
     private static readonly List<string> CreatedFiles = [];
-    private static readonly object Gate = new();
+    private static readonly Lock Gate = new();
 
     static TestDbHelper()
     {

@@ -138,17 +138,17 @@ public record VersionComparisonDto
     /// <summary>
     /// 新增的文件列表
     /// </summary>
-    public List<string> AddedFiles { get; init; } = new();
+    public List<string> AddedFiles { get; init; } = [];
     
     /// <summary>
     /// 删除的文件列表
     /// </summary>
-    public List<string> RemovedFiles { get; init; } = new();
+    public List<string> RemovedFiles { get; init; } = [];
     
     /// <summary>
     /// 修改的文件列表
     /// </summary>
-    public List<string> ModifiedFiles { get; init; } = new();
+    public List<string> ModifiedFiles { get; init; } = [];
     
     /// <summary>
     /// 新增文件总大小（字节）
@@ -354,7 +354,7 @@ public record BackupProgressDto
     /// <summary>
     /// 错误列表
     /// </summary>
-    public List<string> Errors { get; init; } = new();
+    public List<string> Errors { get; init; } = [];
 }
 
 /// <summary>

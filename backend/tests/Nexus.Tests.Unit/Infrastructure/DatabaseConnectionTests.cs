@@ -27,7 +27,7 @@ public class DatabaseConnectionTests
     {
         var pool = TestDbHelper.CreateMemoryDb();
         await using var db = await pool.RentAsync();
-        var result = await db.ScalarAsync<long>(FormattableStringFactory.Create("SELECT 1", Array.Empty<object?>()), false);
+        var result = await db.ScalarAsync<long>(FormattableStringFactory.Create("SELECT 1", []), false);
         result.Should().Be(1);
     }
 
@@ -39,7 +39,7 @@ public class DatabaseConnectionTests
         var rows = await db.QueryAsync<TableNameProjection>(
             FormattableStringFactory.Create(
                 "SELECT name AS Name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
-                Array.Empty<object?>()));
+                []));
         var tables = rows.Select(r => r.Name).ToList();
 
         tables.Should().Contain("Users");

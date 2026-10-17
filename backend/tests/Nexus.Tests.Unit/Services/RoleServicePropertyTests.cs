@@ -42,7 +42,7 @@ public class RoleServicePropertyTests
 
     // 所有有效角色
     private static readonly UserRole[] AllRoles = 
-        { UserRole.Admin, UserRole.Power, UserRole.User, UserRole.Guest };
+        [UserRole.Admin, UserRole.Power, UserRole.User, UserRole.Guest];
 
     #endregion
 
@@ -341,22 +341,22 @@ public class RoleServicePropertyTests
         {
             // 随机选择一个角色
             var role = AllRoles[random.Next(AllRoles.Length)];
-            var expected = expectedQuotas[role];
+            var (StorageLimit, SingleFileLimit, UnlimitedStorage) = expectedQuotas[role];
 
             // Act
             var quota = await _roleService.GetRoleQuotaDefaultsAsync(role);
 
             // Assert - 存储限制
-            quota.StorageLimit.Should().Be(expected.StorageLimit,
-                $"迭代 {i + 1}: 角色 {role} 的存储限制应为 {expected.StorageLimit}");
+            quota.StorageLimit.Should().Be(StorageLimit,
+                $"迭代 {i + 1}: 角色 {role} 的存储限制应为 {StorageLimit}");
 
             // Assert - 单文件限制
-            quota.SingleFileLimit.Should().Be(expected.SingleFileLimit,
-                $"迭代 {i + 1}: 角色 {role} 的单文件限制应为 {expected.SingleFileLimit}");
+            quota.SingleFileLimit.Should().Be(SingleFileLimit,
+                $"迭代 {i + 1}: 角色 {role} 的单文件限制应为 {SingleFileLimit}");
 
             // Assert - 无限存储标志
-            quota.UnlimitedStorage.Should().Be(expected.UnlimitedStorage,
-                $"迭代 {i + 1}: 角色 {role} 的无限存储标志应为 {expected.UnlimitedStorage}");
+            quota.UnlimitedStorage.Should().Be(UnlimitedStorage,
+                $"迭代 {i + 1}: 角色 {role} 的无限存储标志应为 {UnlimitedStorage}");
         }
     }
 

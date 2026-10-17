@@ -10,18 +10,21 @@ namespace Nexus.Core.Services;
 /// 搜索服务实现
 /// 提供全局搜索、搜索建议、搜索历史等功能
 /// </summary>
-public class SearchService : ISearchService
+public class SearchService(
+    ISearchRepository searchRepository,
+    IAuthService authService,
+    ILogger<SearchService> logger) : ISearchService
 {
-    private readonly ISearchRepository _searchRepository;
-    private readonly IAuthService _authService;
-    private readonly ILogger<SearchService> _logger;
+    private readonly ISearchRepository _searchRepository = searchRepository;
+    private readonly IAuthService _authService = authService;
+    private readonly ILogger<SearchService> _logger = logger;
     
     // 缩略图 URL 基础路径
     private const string ThumbnailBaseUrl = "/api/v1/files";
     
     // 预定义的设置项（用于搜索设置）
-    private static readonly List<SettingSearchResult> SettingItems = new()
-    {
+    private static readonly List<SettingSearchResult> SettingItems =
+    [
         new("general", "常规设置", "站点名称、语言、时区等基本配置", "/settings/general", "系统"),
         new("storage", "存储设置", "存储路径、配额、清理策略配置", "/settings/storage", "系统"),
         new("security", "安全设置", "密码策略、登录保护、防火墙配置", "/settings/security", "安全"),
@@ -32,29 +35,14 @@ public class SearchService : ISearchService
         new("docker", "Docker 管理", "容器管理、镜像管理、网络配置", "/settings/docker", "应用"),
         new("download", "下载设置", "下载路径、速度限制、BT 配置", "/settings/download", "下载"),
         new("ai", "AI 设置", "人脸识别、图像分类、模型配置", "/settings/ai", "智能"),
-    };
-
-    public SearchService(
-        ISearchRepository searchRepository,
-        IAuthService authService,
-        ILogger<SearchService> logger)
-    {
-        _searchRepository = searchRepository;
-        _authService = authService;
-        _logger = logger;
-    }
+    ];
 
     /// <summary>
     /// 全局搜索
     /// </summary>
     public async Task<SearchResponse> SearchAsync(SearchRequest request)
     {
-        var currentUser = await _authService.GetCurrentUserAsync();
-        if (currentUser == null)
-        {
-            throw new UnauthorizedAccessException("用户未登录");
-        }
-        
+        var currentUser = await _authService.GetCurrentUserAsync() ?? throw new UnauthorizedAccessException("用户未登录");
         var stopwatch = Stopwatch.StartNew();
         
         _logger.LogDebug("开始搜索: UserId={UserId}, Query={Query}, Type={Type}", 
@@ -100,7 +88,7 @@ public class SearchService : ISearchService
         }
 
         // 按相关性得分排序
-        results = results.OrderByDescending(r => r.Score).ToList();
+        results = [.. results.OrderByDescending(r => r.Score)];
 
         stopwatch.Stop();
         
@@ -123,12 +111,7 @@ public class SearchService : ISearchService
     /// </summary>
     public async Task<SearchSuggestionsResponse> GetSuggestionsAsync(string query, int limit = 10)
     {
-        var currentUser = await _authService.GetCurrentUserAsync();
-        if (currentUser == null)
-        {
-            throw new UnauthorizedAccessException("用户未登录");
-        }
-
+        var currentUser = await _authService.GetCurrentUserAsync() ?? throw new UnauthorizedAccessException("用户未登录");
         var suggestions = new List<SearchSuggestion>();
 
         if (string.IsNullOrWhiteSpace(query))
@@ -183,12 +166,7 @@ public class SearchService : ISearchService
     /// </summary>
     public async Task<SearchHistoryResponse> GetHistoryAsync(int limit = 10)
     {
-        var currentUser = await _authService.GetCurrentUserAsync();
-        if (currentUser == null)
-        {
-            throw new UnauthorizedAccessException("用户未登录");
-        }
-
+        var currentUser = await _authService.GetCurrentUserAsync() ?? throw new UnauthorizedAccessException("用户未登录");
         var history = await _searchRepository.GetSearchHistoryAsync(currentUser.Id, limit);
         
         var items = history.Select(h => new SearchHistoryItem(
@@ -206,12 +184,7 @@ public class SearchService : ISearchService
     /// </summary>
     public async Task ClearHistoryAsync()
     {
-        var currentUser = await _authService.GetCurrentUserAsync();
-        if (currentUser == null)
-        {
-            throw new UnauthorizedAccessException("用户未登录");
-        }
-
+        var currentUser = await _authService.GetCurrentUserAsync() ?? throw new UnauthorizedAccessException("用户未登录");
         await _searchRepository.ClearSearchHistoryAsync(currentUser.Id);
         
         _logger.LogInformation("已清除搜索历史: UserId={UserId}", currentUser.Id);
@@ -222,12 +195,7 @@ public class SearchService : ISearchService
     /// </summary>
     public async Task DeleteHistoryItemAsync(string historyId)
     {
-        var currentUser = await _authService.GetCurrentUserAsync();
-        if (currentUser == null)
-        {
-            throw new UnauthorizedAccessException("用户未登录");
-        }
-
+        var currentUser = await _authService.GetCurrentUserAsync() ?? throw new UnauthorizedAccessException("用户未登录");
         await _searchRepository.DeleteSearchHistoryItemAsync(currentUser.Id, historyId);
         
         _logger.LogDebug("已删除搜索历史: HistoryId={HistoryId}", historyId);
@@ -241,16 +209,15 @@ public class SearchService : ISearchService
     private static List<SettingSearchResult> SearchSettings(string query)
     {
         if (string.IsNullOrWhiteSpace(query))
-            return new List<SettingSearchResult>();
+            return [];
 
         var lowerQuery = query.ToLowerInvariant();
         
-        return SettingItems
+        return [.. SettingItems
             .Where(s => 
                 s.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                 s.Description.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                s.Category.Contains(query, StringComparison.OrdinalIgnoreCase))
-            .ToList();
+                s.Category.Contains(query, StringComparison.OrdinalIgnoreCase))];
     }
 
     /// <summary>
@@ -278,7 +245,6 @@ public class SearchService : ISearchService
     /// </summary>
     private static double CalculateSettingScore(SettingSearchResult setting, string query)
     {
-        var lowerQuery = query.ToLowerInvariant();
         
         // 名称完全匹配
         if (setting.Name.Equals(query, StringComparison.OrdinalIgnoreCase))

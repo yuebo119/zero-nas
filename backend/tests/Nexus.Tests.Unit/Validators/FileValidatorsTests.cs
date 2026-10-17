@@ -176,7 +176,7 @@ public class MoveFilesRequestValidatorTests
     public void ItemIds_WhenEmpty_ShouldHaveError()
     {
         // Arrange
-        var request = new MoveFilesRequest(Array.Empty<string>());
+        var request = new MoveFilesRequest([]);
 
         // Act
         var result = _validator.TestValidate(request);
@@ -205,7 +205,7 @@ public class MoveFilesRequestValidatorTests
     public void ValidRequest_ShouldPassValidation()
     {
         // Arrange
-        var request = new MoveFilesRequest(new[] { "id-1", "id-2" }, "target-folder");
+        var request = new MoveFilesRequest(["id-1", "id-2"], "target-folder");
 
         // Act
         var result = _validator.TestValidate(request);
@@ -226,7 +226,7 @@ public class CopyFilesRequestValidatorTests
     public void ItemIds_WhenEmpty_ShouldHaveError()
     {
         // Arrange
-        var request = new CopyFilesRequest(Array.Empty<string>());
+        var request = new CopyFilesRequest([]);
 
         // Act
         var result = _validator.TestValidate(request);
@@ -255,7 +255,7 @@ public class CopyFilesRequestValidatorTests
     public void ValidRequest_ShouldPassValidation()
     {
         // Arrange
-        var request = new CopyFilesRequest(new[] { "id-1", "id-2" }, "target-folder");
+        var request = new CopyFilesRequest(["id-1", "id-2"], "target-folder");
 
         // Act
         var result = _validator.TestValidate(request);
@@ -276,7 +276,7 @@ public class BatchDeleteRequestValidatorTests
     public void FileIds_WhenEmpty_ShouldHaveError()
     {
         // Arrange
-        var request = new BatchDeleteRequest(new List<string>());
+        var request = new BatchDeleteRequest([]);
 
         // Act
         var result = _validator.TestValidate(request);
@@ -305,7 +305,7 @@ public class BatchDeleteRequestValidatorTests
     public void ValidRequest_ShouldPassValidation()
     {
         // Arrange
-        var request = new BatchDeleteRequest(new List<string> { "id-1", "id-2" });
+        var request = new BatchDeleteRequest(["id-1", "id-2"]);
 
         // Act
         var result = _validator.TestValidate(request);
@@ -326,7 +326,7 @@ public class BatchDownloadRequestValidatorTests
     public void FileIds_WhenEmpty_ShouldHaveError()
     {
         // Arrange
-        var request = new BatchDownloadRequest(new List<string>());
+        var request = new BatchDownloadRequest([]);
 
         // Act
         var result = _validator.TestValidate(request);
@@ -355,7 +355,7 @@ public class BatchDownloadRequestValidatorTests
     public void ValidRequest_ShouldPassValidation()
     {
         // Arrange
-        var request = new BatchDownloadRequest(new List<string> { "id-1", "id-2" });
+        var request = new BatchDownloadRequest(["id-1", "id-2"]);
 
         // Act
         var result = _validator.TestValidate(request);

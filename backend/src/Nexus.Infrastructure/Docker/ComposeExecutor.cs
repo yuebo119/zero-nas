@@ -13,18 +13,13 @@ namespace Nexus.Infrastructure.Docker;
 /// Docker Compose CLI 执行器实现
 /// 封装 docker compose 命令行调用
 /// </summary>
-public class ComposeExecutor : IComposeExecutor
+public class ComposeExecutor(ILogger<ComposeExecutor> logger) : IComposeExecutor
 {
-    private readonly ILogger<ComposeExecutor> _logger;
+    private readonly ILogger<ComposeExecutor> _logger = logger;
     
     // docker compose 命令（新版 Docker 使用 docker compose，旧版使用 docker-compose）
     private const string DockerComposeCommand = "docker";
     private static readonly string[] ComposeSubCommand = ["compose"];
-
-    public ComposeExecutor(ILogger<ComposeExecutor> logger)
-    {
-        _logger = logger;
-    }
 
     /// <inheritdoc />
     public async Task<bool> IsAvailableAsync()
@@ -56,7 +51,7 @@ public class ComposeExecutor : IComposeExecutor
         CancellationToken cancellationToken = default)
     {
         var args = new List<string> { "-p", projectName, "up", "-d", "--remove-orphans" };
-        return await ExecuteAsync(workingDirectory, args.ToArray(), onOutput, cancellationToken);
+        return await ExecuteAsync(workingDirectory, [.. args], onOutput, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -67,14 +62,14 @@ public class ComposeExecutor : IComposeExecutor
         CancellationToken cancellationToken = default)
     {
         var args = new List<string> { "-p", projectName, "down", "--remove-orphans" };
-        return await ExecuteAsync(workingDirectory, args.ToArray(), onOutput, cancellationToken);
+        return await ExecuteAsync(workingDirectory, [.. args], onOutput, cancellationToken);
     }
 
     /// <inheritdoc />
     public async Task<ComposeExecutionResult> PsAsync(string workingDirectory, string projectName)
     {
         var args = new List<string> { "-p", projectName, "ps", "--format", "json" };
-        return await ExecuteAsync(workingDirectory, args.ToArray());
+        return await ExecuteAsync(workingDirectory, [.. args]);
     }
 
     /// <inheritdoc />
@@ -85,7 +80,7 @@ public class ComposeExecutor : IComposeExecutor
         int tail = 100)
     {
         var args = new List<string> { "-p", projectName, "logs", "--tail", tail.ToString(), serviceName };
-        return await ExecuteAsync(workingDirectory, args.ToArray());
+        return await ExecuteAsync(workingDirectory, [.. args]);
     }
 
     /// <inheritdoc />
@@ -98,14 +93,14 @@ public class ComposeExecutor : IComposeExecutor
         CancellationToken cancellationToken = default)
     {
         var args = new List<string> { "-p", projectName, "up", "-d", "--scale", $"{serviceName}={replicas}" };
-        return await ExecuteAsync(workingDirectory, args.ToArray(), onOutput, cancellationToken);
+        return await ExecuteAsync(workingDirectory, [.. args], onOutput, cancellationToken);
     }
 
     /// <inheritdoc />
     public async Task<ComposeExecutionResult> ConfigAsync(string workingDirectory)
     {
         var args = new List<string> { "config", "--quiet" };
-        return await ExecuteAsync(workingDirectory, args.ToArray());
+        return await ExecuteAsync(workingDirectory, [.. args]);
     }
 
     /// <inheritdoc />
@@ -266,7 +261,7 @@ public class ComposeExecutor : IComposeExecutor
     {
         var args = new List<string> { "-p", projectName, command };
         args.AddRange(additionalArgs);
-        return args.ToArray();
+        return [.. args];
     }
 
     /// <summary>
@@ -299,7 +294,7 @@ public class ComposeExecutor : IComposeExecutor
             .Replace('_', '-');
 
         // 移除非法字符
-        normalized = new string(normalized.Where(c => char.IsLetterOrDigit(c) || c == '-').ToArray());
+        normalized = new string([.. normalized.Where(c => char.IsLetterOrDigit(c) || c == '-')]);
 
         // 移除连续的连字符
         while (normalized.Contains("--"))

@@ -115,7 +115,7 @@ public partial class FileItem
     /// 子文件/文件夹集合
     /// </summary>
     [NotMapped]
-    public ICollection<FileItem> Children { get; set; } = new List<FileItem>();
+    public ICollection<FileItem> Children { get; set; } = [];
 
     /// <summary>
     /// 媒体元数据（仅媒体文件有）
@@ -127,7 +127,7 @@ public partial class FileItem
     /// 文件夹的权限设置集合（仅文件夹有）
     /// </summary>
     [NotMapped]
-    public ICollection<FolderPermission> FolderPermissions { get; set; } = new List<FolderPermission>();
+    public ICollection<FolderPermission> FolderPermissions { get; set; } = [];
 
     #endregion
 }

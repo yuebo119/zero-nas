@@ -70,11 +70,14 @@ public interface ITerminalHubClient
 /// Requirements: 2.1, 2.2, 2.3, 2.4, 3.2, 5.4, 5.5, 5.6, 6.1, 6.2, 7.2, 9.2, 9.4
 /// </summary>
 [Authorize(Policy = "AdminOnly")]
-public class TerminalHub : Hub<ITerminalHubClient>
+public class TerminalHub(
+    ITerminalService terminalService,
+    ITerminalSessionManager sessionManager,
+    ILogger<TerminalHub> logger) : Hub<ITerminalHubClient>
 {
-    private readonly ITerminalService _terminalService;
-    private readonly ITerminalSessionManager _sessionManager;
-    private readonly ILogger<TerminalHub> _logger;
+    private readonly ITerminalService _terminalService = terminalService;
+    private readonly ITerminalSessionManager _sessionManager = sessionManager;
+    private readonly ILogger<TerminalHub> _logger = logger;
 
     /// <summary>
     /// connectionId → userId 映射，用于断开连接时查找用户
@@ -85,16 +88,6 @@ public class TerminalHub : Hub<ITerminalHubClient>
     /// userId → CancellationTokenSource 映射，用于取消延迟清理定时器（用户在 60 秒内重连时取消清理）
     /// </summary>
     private static readonly ConcurrentDictionary<string, CancellationTokenSource> DisconnectCleanupTokens = new();
-
-    public TerminalHub(
-        ITerminalService terminalService,
-        ITerminalSessionManager sessionManager,
-        ILogger<TerminalHub> logger)
-    {
-        _terminalService = terminalService;
-        _sessionManager = sessionManager;
-        _logger = logger;
-    }
 
     /// <summary>
     /// 客户端连接时调用。

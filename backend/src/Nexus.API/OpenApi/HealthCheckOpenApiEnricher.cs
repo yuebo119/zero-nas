@@ -196,7 +196,7 @@ public static class HealthCheckOpenApiEnricher
                 ["ai-model"] = Entry("Healthy", "ONNX AI 模型已加载", "startup")
             }
         },
-        _ => new JsonObject()
+        _ => []
     };
 
     private static JsonNode CreateUnhealthyExample() => new JsonObject

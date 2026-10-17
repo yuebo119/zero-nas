@@ -196,7 +196,7 @@ public class TerminalHubIntegrationTests
             Arg.Any<CancellationToken>())
             .Returns(callInfo =>
             {
-                var emptyStream = new MemoryStream(Array.Empty<byte>());
+                var emptyStream = new MemoryStream([]);
                 var multiplexedStream = new MultiplexedStream(emptyStream, multiplexed: true);
                 return Task.FromResult(multiplexedStream);
             });

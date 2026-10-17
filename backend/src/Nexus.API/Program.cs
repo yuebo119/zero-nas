@@ -126,7 +126,7 @@ try
         options.Providers.Add<Microsoft.AspNetCore.ResponseCompression.BrotliCompressionProvider>();
         options.Providers.Add<Microsoft.AspNetCore.ResponseCompression.GzipCompressionProvider>();
         options.MimeTypes = Microsoft.AspNetCore.ResponseCompression.ResponseCompressionDefaults.MimeTypes.Concat(
-            new[] { "application/json", "text/json", "application/javascript", "text/css" });
+            ["application/json", "text/json", "application/javascript", "text/css"]);
     });
 
     builder.Services.Configure<Microsoft.AspNetCore.ResponseCompression.BrotliCompressionProviderOptions>(options =>
@@ -294,14 +294,14 @@ try
             tags: ["live"]);
 
     // 注册 SignalRHealthCheck 所需的 Hub 类型列表
-    builder.Services.AddSingleton<IEnumerable<Type>>(new Type[]
-    {
+    builder.Services.AddSingleton<IEnumerable<Type>>(
+    [
         typeof(AIProcessingHub),
         typeof(BackupHub),
         typeof(ComposeHub),
         typeof(NotificationHub),
         typeof(TerminalHub)
-    });
+    ]);
 
     // ========================================
     // OpenTelemetry 可观测性配置

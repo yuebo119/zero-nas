@@ -71,14 +71,14 @@ public partial class ShareLink
     /// 批量分享关联文件集合（第一范式关联表）
     /// </summary>
     [NotMapped]
-    public ICollection<ShareLinkFile> ShareFiles { get; set; } = new List<ShareLinkFile>();
+    public ICollection<ShareLinkFile> ShareFiles { get; set; } = [];
 
     /// <summary>
     /// 获取所有关联文件 ID 列表（统一封装逗号分隔逻辑）
     /// </summary>
     [NotMapped]
     public string[] FileIds => IsBatch
-        ? FileId.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(id => id.Trim()).ToArray()
+        ? [.. FileId.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(id => id.Trim())]
         : string.IsNullOrEmpty(FileId) ? [] : [FileId];
 }
 

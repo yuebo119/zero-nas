@@ -6,9 +6,8 @@ namespace Nexus.Tests.Integration.Endpoints;
 /// 权限端点集成测试
 /// 测试 /api/v1/permissions/* 端点
 /// </summary>
-public class PermissionEndpointsTests : IntegrationTestBase
+public class PermissionEndpointsTests(NexusWebApplicationFactory factory) : IntegrationTestBase(factory)
 {
-    public PermissionEndpointsTests(NexusWebApplicationFactory factory) : base(factory) { }
 
     #region 获取当前用户权限测试
 

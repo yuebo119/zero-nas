@@ -23,7 +23,7 @@ public class Album
     [NotMapped]
     public FileItem? CoverPhoto { get; set; }
     [NotMapped]
-    public ICollection<AlbumPhoto> Photos { get; set; } = new List<AlbumPhoto>();
+    public ICollection<AlbumPhoto> Photos { get; set; } = [];
 }
 
 /// <summary>

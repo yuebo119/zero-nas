@@ -48,7 +48,7 @@ public class DockerServiceTests
         {
             ["80/tcp"] = new List<PortBindingDto>
             {
-                new PortBindingDto("0.0.0.0", "8080")
+                new("0.0.0.0", "8080")
             }.AsReadOnly()
         };
 
@@ -59,7 +59,7 @@ public class DockerServiceTests
 
         var mounts = new List<MountDto>
         {
-            new MountDto(
+            new(
                 Type: "bind",
                 Source: "/host/data",
                 Destination: "/container/data",
@@ -127,9 +127,9 @@ public class DockerServiceTests
             Hostname: "",
             User: "",
             WorkingDir: "",
-            Entrypoint: Array.Empty<string>(),
-            Cmd: Array.Empty<string>(),
-            Env: Array.Empty<string>()
+            Entrypoint: [],
+            Cmd: [],
+            Env: []
         );
 
         // Assert
@@ -224,7 +224,7 @@ public class DockerServiceTests
             CpuShares: 512,
             NanoCpus: 500000000, // 0.5 CPU
             RestartPolicy: restartPolicy,
-            Binds: Array.Empty<string>(),
+            Binds: [],
             NetworkMode: "host"
         );
 
@@ -268,12 +268,12 @@ public class DockerServiceTests
         {
             ["80/tcp"] = new List<PortBindingDto>
             {
-                new PortBindingDto("0.0.0.0", "8080"),
-                new PortBindingDto("0.0.0.0", "8081")
+                new("0.0.0.0", "8080"),
+                new("0.0.0.0", "8081")
             }.AsReadOnly(),
             ["443/tcp"] = new List<PortBindingDto>
             {
-                new PortBindingDto("0.0.0.0", "8443")
+                new("0.0.0.0", "8443")
             }.AsReadOnly()
         };
 
@@ -314,8 +314,8 @@ public class DockerServiceTests
             Hostname: "test",
             User: "",
             WorkingDir: "/app",
-            Entrypoint: Array.Empty<string>(),
-            Cmd: Array.Empty<string>(),
+            Entrypoint: [],
+            Cmd: [],
             Env: envVars
         );
 
@@ -369,7 +369,7 @@ public class DockerServiceTests
             Driver: "default",
             Config: new List<IpamPoolConfigDto>
             {
-                new IpamPoolConfigDto(
+                new(
                     Subnet: "172.18.0.0/16",
                     Gateway: "172.18.0.1",
                     IpRange: null
@@ -457,12 +457,12 @@ public class DockerServiceTests
             Driver: "default",
             Config: new List<IpamPoolConfigDto>
             {
-                new IpamPoolConfigDto(
+                new(
                     Subnet: "10.0.0.0/24",
                     Gateway: "10.0.0.1",
                     IpRange: "10.0.0.128/25"
                 ),
-                new IpamPoolConfigDto(
+                new(
                     Subnet: "10.0.1.0/24",
                     Gateway: "10.0.1.1",
                     IpRange: null
@@ -610,7 +610,7 @@ public class DockerServiceTests
         // Arrange
         var ipamConfig = new IpamConfigDto(
             Driver: "default",
-            Config: Array.Empty<IpamPoolConfigDto>()
+            Config: []
         );
 
         // Act
@@ -793,7 +793,7 @@ public class DockerServiceTests
             Scope: "local",
             Created: DateTime.UtcNow,
             Options: null,
-            UsedByContainers: Array.Empty<string>()
+            UsedByContainers: []
         );
 
         // Assert
@@ -1130,10 +1130,10 @@ public class DockerServiceTests
         // Arrange
         var results = new List<ImageSearchResultDto>
         {
-            new ImageSearchResultDto("image-a", "Description A", 100, false, false),
-            new ImageSearchResultDto("image-b", "Description B", 5000, true, false),
-            new ImageSearchResultDto("image-c", "Description C", 500, false, true),
-            new ImageSearchResultDto("image-d", "Description D", 10000, true, false)
+            new("image-a", "Description A", 100, false, false),
+            new("image-b", "Description B", 5000, true, false),
+            new("image-c", "Description C", 500, false, true),
+            new("image-d", "Description D", 10000, true, false)
         };
 
         // Act
@@ -1157,10 +1157,10 @@ public class DockerServiceTests
         // Arrange
         var results = new List<ImageSearchResultDto>
         {
-            new ImageSearchResultDto("nginx", "Official Nginx", 18000, true, false),
-            new ImageSearchResultDto("bitnami/nginx", "Bitnami Nginx", 200, false, true),
-            new ImageSearchResultDto("redis", "Official Redis", 12000, true, false),
-            new ImageSearchResultDto("custom/redis", "Custom Redis", 50, false, false)
+            new("nginx", "Official Nginx", 18000, true, false),
+            new("bitnami/nginx", "Bitnami Nginx", 200, false, true),
+            new("redis", "Official Redis", 12000, true, false),
+            new("custom/redis", "Custom Redis", 50, false, false)
         };
 
         // Act
@@ -1184,10 +1184,10 @@ public class DockerServiceTests
         // Arrange
         var results = new List<ImageSearchResultDto>
         {
-            new ImageSearchResultDto("nginx", "Official Nginx", 18000, true, false),
-            new ImageSearchResultDto("nginx-proxy", "Nginx Proxy", 8000, false, true),
-            new ImageSearchResultDto("redis", "Official Redis", 12000, true, false),
-            new ImageSearchResultDto("nginx-ingress", "Nginx Ingress Controller", 5000, false, false)
+            new("nginx", "Official Nginx", 18000, true, false),
+            new("nginx-proxy", "Nginx Proxy", 8000, false, true),
+            new("redis", "Official Redis", 12000, true, false),
+            new("nginx-ingress", "Nginx Ingress Controller", 5000, false, false)
         };
 
         // Act
@@ -1317,7 +1317,7 @@ public class DockerServiceTests
     {
         // Arrange & Act
         var request = new BatchContainerOperationRequest(
-            ContainerIds: Array.Empty<string>(),
+            ContainerIds: [],
             Operation: "start"
         );
 
@@ -1361,9 +1361,9 @@ public class DockerServiceTests
         // Arrange
         var results = new List<ContainerOperationResultItem>
         {
-            new ContainerOperationResultItem("id-1", "container-1", true, "容器已启动"),
-            new ContainerOperationResultItem("id-2", "container-2", true, "容器已启动"),
-            new ContainerOperationResultItem("id-3", "container-3", true, "容器已启动")
+            new("id-1", "container-1", true, "容器已启动"),
+            new("id-2", "container-2", true, "容器已启动"),
+            new("id-3", "container-3", true, "容器已启动")
         }.AsReadOnly();
 
         // Act
@@ -1394,9 +1394,9 @@ public class DockerServiceTests
         // Arrange
         var results = new List<ContainerOperationResultItem>
         {
-            new ContainerOperationResultItem("id-1", "container-1", true, "容器已停止"),
-            new ContainerOperationResultItem("id-2", "container-2", false, "容器不存在"),
-            new ContainerOperationResultItem("id-3", "container-3", true, "容器已停止")
+            new("id-1", "container-1", true, "容器已停止"),
+            new("id-2", "container-2", false, "容器不存在"),
+            new("id-3", "container-3", true, "容器已停止")
         }.AsReadOnly();
 
         // Act
@@ -1428,9 +1428,9 @@ public class DockerServiceTests
         // Arrange
         var results = new List<ContainerOperationResultItem>
         {
-            new ContainerOperationResultItem("id-1", "container-1", false, "容器不存在"),
-            new ContainerOperationResultItem("id-2", "container-2", false, "权限不足"),
-            new ContainerOperationResultItem("id-3", "container-3", false, "容器正在运行")
+            new("id-1", "container-1", false, "容器不存在"),
+            new("id-2", "container-2", false, "权限不足"),
+            new("id-3", "container-3", false, "容器正在运行")
         }.AsReadOnly();
 
         // Act
@@ -1463,7 +1463,7 @@ public class DockerServiceTests
             TotalCount: 0,
             SuccessCount: 0,
             FailedCount: 0,
-            Results: Array.Empty<ContainerOperationResultItem>()
+            Results: []
         );
 
         // Assert
@@ -1568,11 +1568,11 @@ public class DockerServiceTests
         // Arrange
         var results = new List<ContainerOperationResultItem>
         {
-            new ContainerOperationResultItem("id-1", "web-1", true, "已启动"),
-            new ContainerOperationResultItem("id-2", "web-2", false, "启动失败"),
-            new ContainerOperationResultItem("id-3", "db-1", true, "已启动"),
-            new ContainerOperationResultItem("id-4", "cache-1", false, "镜像不存在"),
-            new ContainerOperationResultItem("id-5", "worker-1", true, "已启动")
+            new("id-1", "web-1", true, "已启动"),
+            new("id-2", "web-2", false, "启动失败"),
+            new("id-3", "db-1", true, "已启动"),
+            new("id-4", "cache-1", false, "镜像不存在"),
+            new("id-5", "worker-1", true, "已启动")
         }.AsReadOnly();
 
         var batchResult = new BatchContainerOperationResult(
@@ -1604,11 +1604,11 @@ public class DockerServiceTests
         // Arrange
         var results = new List<ContainerOperationResultItem>
         {
-            new ContainerOperationResultItem("id-1", "c1", true, null),
-            new ContainerOperationResultItem("id-2", "c2", true, null),
-            new ContainerOperationResultItem("id-3", "c3", false, "错误"),
-            new ContainerOperationResultItem("id-4", "c4", true, null),
-            new ContainerOperationResultItem("id-5", "c5", false, "错误")
+            new("id-1", "c1", true, null),
+            new("id-2", "c2", true, null),
+            new("id-3", "c3", false, "错误"),
+            new("id-4", "c4", true, null),
+            new("id-5", "c5", false, "错误")
         }.AsReadOnly();
 
         // Act
@@ -1694,7 +1694,7 @@ public class DockerServiceTests
         // Arrange
         var results = new List<ContainerOperationResultItem>
         {
-            new ContainerOperationResultItem("single-id", "single-container", true, "操作成功")
+            new("single-id", "single-container", true, "操作成功")
         }.AsReadOnly();
 
         // Act

@@ -12,16 +12,10 @@ namespace Nexus.Infrastructure.Data;
 /// 注：原 SqlSugar 的 Storageable(WhereColumns(Key)) 按 Key 列 upsert；
 /// PalORM 的 SaveAsync 按主键 upsert（探针二实证），这里用先查后写等价实现。
 /// </summary>
-public class SettingsRepository : ISettingsRepository
+public class SettingsRepository(DataSessionPool<SqliteProvider> pool, ILogger<SettingsRepository> logger) : ISettingsRepository
 {
-    private readonly DataSessionPool<SqliteProvider> _pool;
-    private readonly ILogger<SettingsRepository> _logger;
-
-    public SettingsRepository(DataSessionPool<SqliteProvider> pool, ILogger<SettingsRepository> logger)
-    {
-        _pool = pool;
-        _logger = logger;
-    }
+    private readonly DataSessionPool<SqliteProvider> _pool = pool;
+    private readonly ILogger<SettingsRepository> _logger = logger;
 
     #region 系统设置
 
@@ -65,7 +59,7 @@ public class SettingsRepository : ISettingsRepository
     public async Task<Dictionary<string, SystemSetting>> GetSettingsByKeysAsync(IEnumerable<string> keys)
     {
         var keyList = keys.ToList();
-        if (keyList.Count == 0) return new Dictionary<string, SystemSetting>();
+        if (keyList.Count == 0) return [];
 
         await using var db = await _pool.RentAsync();
         var settings = await db.From<SystemSetting>()

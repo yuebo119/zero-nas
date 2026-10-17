@@ -10,26 +10,19 @@ namespace Nexus.Infrastructure.Health;
 /// 通过 IServiceProvider 验证 SignalR Hub 服务是否已注册到 DI 容器
 /// SignalR 为非核心服务，不可用时返回 Degraded（而非 Unhealthy）
 /// </summary>
-public class SignalRHealthCheck : IHealthCheck
+public class SignalRHealthCheck(
+    IServiceProvider serviceProvider,
+    ILogger<SignalRHealthCheck> logger,
+    IEnumerable<Type>? hubTypes = null) : IHealthCheck
 {
-    private readonly IServiceProvider _serviceProvider;
-    private readonly ILogger<SignalRHealthCheck> _logger;
+    private readonly IServiceProvider _serviceProvider = serviceProvider ?? throw new ArgumentNullException(nameof(serviceProvider));
+    private readonly ILogger<SignalRHealthCheck> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
     /// <summary>
     /// 需要检查的 Hub 类型列表
     /// 通过构造函数注入，允许灵活配置需要检查的 Hub
     /// </summary>
-    private readonly Type[] _hubTypes;
-
-    public SignalRHealthCheck(
-        IServiceProvider serviceProvider,
-        ILogger<SignalRHealthCheck> logger,
-        IEnumerable<Type>? hubTypes = null)
-    {
-        _serviceProvider = serviceProvider ?? throw new ArgumentNullException(nameof(serviceProvider));
-        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-        _hubTypes = hubTypes?.ToArray() ?? [];
-    }
+    private readonly Type[] _hubTypes = hubTypes?.ToArray() ?? [];
 
     /// <summary>
     /// 执行 SignalR 健康检查

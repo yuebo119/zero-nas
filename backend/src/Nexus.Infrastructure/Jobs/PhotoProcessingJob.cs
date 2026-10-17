@@ -9,24 +9,16 @@ namespace Nexus.Infrastructure.Jobs;
 /// 支持 SignalR 实时通知处理进度
 /// Requirements: 8.1, 8.2, 8.3, 8.4, 8.5
 /// </summary>
-public class PhotoProcessingJob
+public class PhotoProcessingJob(
+    ILogger<PhotoProcessingJob> logger,
+    IAIService aiService,
+    IAIRepository aiRepository,
+    IAIProcessingNotifier? notifier = null)
 {
-    private readonly ILogger<PhotoProcessingJob> _logger;
-    private readonly IAIService _aiService;
-    private readonly IAIRepository _aiRepository;
-    private readonly IAIProcessingNotifier? _notifier;
-
-    public PhotoProcessingJob(
-        ILogger<PhotoProcessingJob> logger,
-        IAIService aiService,
-        IAIRepository aiRepository,
-        IAIProcessingNotifier? notifier = null)
-    {
-        _logger = logger;
-        _aiService = aiService;
-        _aiRepository = aiRepository;
-        _notifier = notifier;
-    }
+    private readonly ILogger<PhotoProcessingJob> _logger = logger;
+    private readonly IAIService _aiService = aiService;
+    private readonly IAIRepository _aiRepository = aiRepository;
+    private readonly IAIProcessingNotifier? _notifier = notifier;
 
     /// <summary>
     /// 处理单张照片
@@ -117,7 +109,7 @@ public class PhotoProcessingJob
                             ProcessedCount: processedCount,
                             TotalCount: totalCount,
                             DetectedFaces: facesInPhoto,
-                            NewPersonIds: newPersonsInPhoto.ToArray(),
+                            NewPersonIds: [.. newPersonsInPhoto],
                             Status: "processing",
                             Error: null
                         );
@@ -208,7 +200,7 @@ public class PhotoProcessingJob
             var faceEmbeddings = faces
                 .Select(f => new FaceEmbedding(
                     f.PhotoId,
-                    System.Text.Json.JsonSerializer.Deserialize<float[]>(f.Embedding!) ?? Array.Empty<float>()
+                    System.Text.Json.JsonSerializer.Deserialize<float[]>(f.Embedding!) ?? []
                 ))
                 .Where(f => f.Embedding.Length > 0)
                 .ToList();

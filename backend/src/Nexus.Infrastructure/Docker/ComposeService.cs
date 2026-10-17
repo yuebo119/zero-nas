@@ -173,12 +173,7 @@ public class ComposeService : IComposeService
     /// <inheritdoc />
     public async Task<ComposeProjectDto> UpdateProjectAsync(string projectId, UpdateComposeProjectRequest request)
     {
-        var project = await _composeRepository.GetProjectByIdAsync(projectId);
-
-        if (project == null)
-        {
-            throw new KeyNotFoundException($"项目不存在: {projectId}");
-        }
+        var project = await _composeRepository.GetProjectByIdAsync(projectId) ?? throw new KeyNotFoundException($"项目不存在: {projectId}");
 
         // 更新名称
         if (!string.IsNullOrWhiteSpace(request.Name))
@@ -415,14 +410,14 @@ public class ComposeService : IComposeService
 
         if (project == null)
         {
-            return Array.Empty<ComposeServiceDto>();
+            return [];
         }
 
         // 从 Compose 文件解析服务定义
         var servicePreviews = _validator.ParseServicePreviews(project.ComposeContent);
         if (servicePreviews == null)
         {
-            return Array.Empty<ComposeServiceDto>();
+            return [];
         }
 
         // 如果项目未部署，返回基本信息
@@ -449,7 +444,7 @@ public class ComposeService : IComposeService
         {
             var containers = ParsePsOutput(psResult.Output);
             
-            return servicePreviews.Select(preview =>
+            return [.. servicePreviews.Select(preview =>
             {
                 var container = containers.FirstOrDefault(c => c.Service == preview.Name);
                 return new ComposeServiceDto(
@@ -462,7 +457,7 @@ public class ComposeService : IComposeService
                     CpuPercent: null,
                     MemoryUsage: null
                 );
-            }).ToList();
+            })];
         }
         catch (Exception ex)
         {
@@ -562,13 +557,7 @@ public class ComposeService : IComposeService
     /// <inheritdoc />
     public async Task UpdateEnvironmentAsync(string projectId, IReadOnlyList<ComposeEnvVarDto> variables)
     {
-        var project = await _composeRepository.GetProjectByIdAsync(projectId);
-
-        if (project == null)
-        {
-            throw new KeyNotFoundException($"项目不存在: {projectId}");
-        }
-
+        var project = await _composeRepository.GetProjectByIdAsync(projectId) ?? throw new KeyNotFoundException($"项目不存在: {projectId}");
         await _envManager.SetEnvironmentVariablesAsync(projectId, variables);
 
         project.UpdatedAt = DateTime.UtcNow;
@@ -578,13 +567,7 @@ public class ComposeService : IComposeService
     /// <inheritdoc />
     public async Task ImportEnvironmentAsync(string projectId, string envFileContent)
     {
-        var project = await _composeRepository.GetProjectByIdAsync(projectId);
-
-        if (project == null)
-        {
-            throw new KeyNotFoundException($"项目不存在: {projectId}");
-        }
-
+        var project = await _composeRepository.GetProjectByIdAsync(projectId) ?? throw new KeyNotFoundException($"项目不存在: {projectId}");
         var variables = _envManager.ParseEnvFile(envFileContent);
         await _envManager.SetEnvironmentVariablesAsync(projectId, variables);
 
@@ -608,12 +591,12 @@ public class ComposeService : IComposeService
     {
         var versions = await _composeRepository.GetVersionsByProjectIdAsync(projectId);
 
-        return versions.Select(v => new ComposeVersionDto(
+        return [.. versions.Select(v => new ComposeVersionDto(
             Id: v.Id,
             VersionNumber: v.VersionNumber,
             ChangeSummary: v.ChangeSummary,
             CreatedAt: v.CreatedAt
-        )).ToList();
+        ))];
     }
 
     /// <inheritdoc />
@@ -739,7 +722,7 @@ public class ComposeService : IComposeService
     private static IReadOnlyList<ComposeServiceDto> BuildDefaultServiceDtos(
         IEnumerable<ComposeServicePreview> previews, string status)
     {
-        return previews.Select(s => new ComposeServiceDto(
+        return [.. previews.Select(s => new ComposeServiceDto(
             Name: s.Name,
             Image: s.Image,
             Status: status,
@@ -748,7 +731,7 @@ public class ComposeService : IComposeService
             Ports: s.Ports,
             CpuPercent: null,
             MemoryUsage: null
-        )).ToList();
+        ))];
     }
 
     /// <summary>

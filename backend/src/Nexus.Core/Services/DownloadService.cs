@@ -15,11 +15,14 @@ namespace Nexus.Core.Services;
 /// <summary>
 /// 下载服务实现
 /// </summary>
-public class DownloadService : IDownloadService
+public class DownloadService(
+    ILogger<DownloadService> logger,
+    IHttpClientFactory httpClientFactory,
+    IServiceScopeFactory scopeFactory) : IDownloadService
 {
-    private readonly ILogger<DownloadService> _logger;
-    private readonly HttpClient _httpClient;
-    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly ILogger<DownloadService> _logger = logger;
+    private readonly HttpClient _httpClient = httpClientFactory.CreateClient("DownloadClient");
+    private readonly IServiceScopeFactory _scopeFactory = scopeFactory;
     
     // 内存中存储活跃下载任务的运行时状态（速度、取消令牌等）
     private static readonly ConcurrentDictionary<string, DownloadTaskRuntime> _runtimes = new();
@@ -31,16 +34,6 @@ public class DownloadService : IDownloadService
         public long CurrentSpeed { get; set; }
         public DateTime LastSpeedUpdate { get; set; } = DateTime.UtcNow;
         public long LastDownloadedSize { get; set; }
-    }
-
-    public DownloadService(
-        ILogger<DownloadService> logger, 
-        IHttpClientFactory httpClientFactory,
-        IServiceScopeFactory scopeFactory)
-    {
-        _logger = logger;
-        _httpClient = httpClientFactory.CreateClient("DownloadClient");
-        _scopeFactory = scopeFactory;
     }
 
     /// <inheritdoc />
@@ -73,7 +66,7 @@ public class DownloadService : IDownloadService
         
         var tasks = await repo.GetByOwnerAsync(userId, status);
         
-        return tasks.Select(MapToDto).ToList();
+        return [.. tasks.Select(MapToDto)];
     }
 
     /// <inheritdoc />

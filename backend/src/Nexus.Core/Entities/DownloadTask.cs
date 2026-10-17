@@ -3,6 +3,7 @@
 
 using Nexus.Core.DTOs;
 using PalORM;
+using Nexus.Core.Converters;
 
 namespace Nexus.Core.Entities;
 

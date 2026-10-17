@@ -6,22 +6,16 @@ namespace Nexus.Tests.Integration.Fixtures;
 /// 集成测试基类
 /// 提供通用的测试辅助方法
 /// </summary>
-public abstract class IntegrationTestBase : IClassFixture<NexusWebApplicationFactory>
+public abstract class IntegrationTestBase(NexusWebApplicationFactory factory) : IClassFixture<NexusWebApplicationFactory>
 {
-    protected readonly HttpClient Client;
-    protected readonly NexusWebApplicationFactory Factory;
+    protected readonly HttpClient Client = factory.CreateClient();
+    protected readonly NexusWebApplicationFactory Factory = factory;
     
     protected static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         PropertyNameCaseInsensitive = true
     };
-
-    protected IntegrationTestBase(NexusWebApplicationFactory factory)
-    {
-        Factory = factory;
-        Client = factory.CreateClient();
-    }
 
     /// <summary>
     /// 注册测试用户并返回访问令牌

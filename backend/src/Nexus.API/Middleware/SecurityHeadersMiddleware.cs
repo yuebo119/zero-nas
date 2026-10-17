@@ -4,16 +4,10 @@ namespace Nexus.API.Middleware;
 /// 安全响应头中间件
 /// 为所有响应添加安全相关的 HTTP 头，防止常见 Web 攻击
 /// </summary>
-public class SecurityHeadersMiddleware
+public class SecurityHeadersMiddleware(RequestDelegate next, IWebHostEnvironment env)
 {
-    private readonly RequestDelegate _next;
-    private readonly bool _isProduction;
-
-    public SecurityHeadersMiddleware(RequestDelegate next, IWebHostEnvironment env)
-    {
-        _next = next;
-        _isProduction = env.IsProduction();
-    }
+    private readonly RequestDelegate _next = next;
+    private readonly bool _isProduction = env.IsProduction();
 
     public async Task InvokeAsync(HttpContext context)
     {

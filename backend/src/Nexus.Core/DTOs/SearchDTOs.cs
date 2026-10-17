@@ -93,7 +93,7 @@ public record SearchResultItem(
     public static SearchResultItem FromFileItem(FileItem item, string query, string? thumbnailBaseUrl = null)
     {
         // 确定类型
-        var type = item.IsDirectory ? "folder" : DetermineFileType(item.MimeType, item.Extension);
+        var type = item.IsDirectory ? "folder" : DetermineFileType(item.MimeType);
         
         // 生成高亮文本
         var highlight = GenerateHighlight(item.Name, query);
@@ -120,7 +120,7 @@ public record SearchResultItem(
     /// <summary>
     /// 根据 MIME 类型确定文件类型
     /// </summary>
-    private static string DetermineFileType(string? mimeType, string? extension)
+    private static string DetermineFileType(string? mimeType)
     {
         if (string.IsNullOrEmpty(mimeType))
             return "file";

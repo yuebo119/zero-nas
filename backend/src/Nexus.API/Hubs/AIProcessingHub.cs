@@ -11,17 +11,12 @@ namespace Nexus.API.Hubs;
 /// Requirements: 8.1, 8.2, 8.3, 8.4, 8.5
 /// </summary>
 [Authorize]
-public class AIProcessingHub : Hub
+public class AIProcessingHub(ILogger<AIProcessingHub> logger) : Hub
 {
-    private readonly ILogger<AIProcessingHub> _logger;
+    private readonly ILogger<AIProcessingHub> _logger = logger;
 
     // 连接 ID 到用户 ID 的映射（线程安全）
     private static readonly ConcurrentDictionary<string, string> ConnectionUserMap = new();
-
-    public AIProcessingHub(ILogger<AIProcessingHub> logger)
-    {
-        _logger = logger;
-    }
 
     /// <summary>
     /// 客户端连接时调用
@@ -45,7 +40,7 @@ public class AIProcessingHub : Hub
             // 发送连接成功确认
             await Clients.Caller.SendAsync("Connected", new
             {
-                ConnectionId = Context.ConnectionId,
+                Context.ConnectionId,
                 UserId = userId,
                 Timestamp = DateTime.UtcNow
             });
@@ -135,7 +130,7 @@ public class AIProcessingHub : Hub
         await Clients.Caller.SendAsync("Pong", new
         {
             Timestamp = DateTime.UtcNow,
-            ConnectionId = Context.ConnectionId
+            Context.ConnectionId
         });
     }
 
@@ -148,7 +143,7 @@ public class AIProcessingHub : Hub
 
         await Clients.Caller.SendAsync("ConnectionStatus", new
         {
-            ConnectionId = Context.ConnectionId,
+            Context.ConnectionId,
             UserId = userId,
             ConnectedAt = DateTime.UtcNow
         });
@@ -256,18 +251,12 @@ public interface IAIProcessingNotificationService
 /// <summary>
 /// AI 处理通知服务实现
 /// </summary>
-public class AIProcessingNotificationService : IAIProcessingNotificationService
+public class AIProcessingNotificationService(
+    IHubContext<AIProcessingHub> hubContext,
+    ILogger<AIProcessingNotificationService> logger) : IAIProcessingNotificationService
 {
-    private readonly IHubContext<AIProcessingHub> _hubContext;
-    private readonly ILogger<AIProcessingNotificationService> _logger;
-
-    public AIProcessingNotificationService(
-        IHubContext<AIProcessingHub> hubContext, 
-        ILogger<AIProcessingNotificationService> logger)
-    {
-        _hubContext = hubContext;
-        _logger = logger;
-    }
+    private readonly IHubContext<AIProcessingHub> _hubContext = hubContext;
+    private readonly ILogger<AIProcessingNotificationService> _logger = logger;
 
     public async Task NotifyProcessingStartedAsync(string userId, int totalPhotos)
     {

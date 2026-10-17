@@ -317,7 +317,7 @@ public class AuthServicePropertyTests
             var originalChar = signature[position];
             var newChar = originalChar == 'X' ? 'Y' : 'X';
             
-            var tamperedSignature = signature.Substring(0, position) + newChar + signature.Substring(position + 1);
+            var tamperedSignature = signature[..position] + newChar + signature[(position + 1)..];
             var tamperedToken = $"{parts[0]}.{parts[1]}.{tamperedSignature}";
 
             // Act

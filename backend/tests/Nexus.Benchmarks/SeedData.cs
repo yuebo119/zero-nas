@@ -98,10 +98,10 @@ public static class SeedData
 
         // 灌数后 ANALYZE：生成 sqlite_stat1 查询规划统计，与旧 SqlSugar 种子库行为对齐
         // （旧库种子过程触发 optimize/ANALYZE，缺它查询规划器退化为默认启发式，基准读数失真）
-        await session.ExecuteAsync(FormattableStringFactory.Create("ANALYZE;", Array.Empty<object?>()));
+        await session.ExecuteAsync(FormattableStringFactory.Create("ANALYZE;", []));
 
         // WAL 检查点回主库，再释放连接；连接池（Pooling=True）会延迟释放文件句柄，清池后带重试删除
-        await session.ExecuteAsync(FormattableStringFactory.Create("PRAGMA wal_checkpoint(TRUNCATE);", Array.Empty<object?>()));
+        await session.ExecuteAsync(FormattableStringFactory.Create("PRAGMA wal_checkpoint(TRUNCATE);", []));
         await session.DisposeAsync();
         if (pool is IAsyncDisposable poolDisposable) await poolDisposable.DisposeAsync();
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
@@ -167,9 +167,9 @@ public static class SeedData
     /// </summary>
     private static User BuildLoadUser(string passwordHash, out List<FileItem> folders, out List<FileItem> files, out List<MediaMetadata> media)
     {
-        folders = new List<FileItem>();
-        files = new List<FileItem>();
-        media = new List<MediaMetadata>();
+        folders = [];
+        files = [];
+        media = [];
         var userId = "bench-user-load";
 
         for (var t = 0; t < 20; t++)

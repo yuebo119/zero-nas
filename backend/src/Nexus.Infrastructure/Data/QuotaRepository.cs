@@ -11,27 +11,20 @@ namespace Nexus.Infrastructure.Data;
 /// 配额仓储实现（PalORM）
 /// 提供用户配额数据的持久化操作，支持缓存
 /// </summary>
-public class QuotaRepository : IQuotaRepository
+public class QuotaRepository(
+    DataSessionPool<SqliteProvider> pool,
+    IMemoryCache cache,
+    ILogger<QuotaRepository> logger) : IQuotaRepository
 {
-    private readonly DataSessionPool<SqliteProvider> _pool;
-    private readonly IMemoryCache _cache;
-    private readonly ILogger<QuotaRepository> _logger;
+    private readonly DataSessionPool<SqliteProvider> _pool = pool;
+    private readonly IMemoryCache _cache = cache;
+    private readonly ILogger<QuotaRepository> _logger = logger;
 
     // 缓存键前缀
     private const string QuotaByUserIdCacheKeyPrefix = "repo:quota:user:";
 
     // 缓存过期时间
     private static readonly TimeSpan CacheExpiration = TimeSpan.FromMinutes(5);
-
-    public QuotaRepository(
-        DataSessionPool<SqliteProvider> pool,
-        IMemoryCache cache,
-        ILogger<QuotaRepository> logger)
-    {
-        _pool = pool;
-        _cache = cache;
-        _logger = logger;
-    }
 
     public async Task<UserQuota?> GetByUserIdAsync(string userId, CancellationToken ct = default)
     {

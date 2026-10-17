@@ -8,9 +8,8 @@ namespace Nexus.Tests.Integration.Endpoints;
 /// 文件端点集成测试
 /// 测试 /api/v1/files/* 端点
 /// </summary>
-public class FileEndpointsTests : IntegrationTestBase
+public class FileEndpointsTests(NexusWebApplicationFactory factory) : IntegrationTestBase(factory)
 {
-    public FileEndpointsTests(NexusWebApplicationFactory factory) : base(factory) { }
 
     #region 文件列表测试
 

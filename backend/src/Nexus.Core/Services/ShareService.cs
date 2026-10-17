@@ -11,29 +11,19 @@ namespace Nexus.Core.Services;
 /// <summary>
 /// 分享服务实现
 /// </summary>
-public class ShareService : IShareService
+public class ShareService(
+    IShareRepository shareRepository,
+    IFileRepository fileRepository,
+    IStorageProvider storageProvider,
+    IAuthService authService,
+    ILogger<ShareService> logger) : IShareService
 {
-    private readonly IShareRepository _shareRepository;
-    private readonly IFileRepository _fileRepository;
-    private readonly IStorageProvider _storageProvider;
-    private readonly IAuthService _authService;
-    private readonly ILogger<ShareService> _logger;
-    private readonly FileExtensionContentTypeProvider _contentTypeProvider;
-
-    public ShareService(
-        IShareRepository shareRepository,
-        IFileRepository fileRepository,
-        IStorageProvider storageProvider,
-        IAuthService authService,
-        ILogger<ShareService> logger)
-    {
-        _shareRepository = shareRepository;
-        _fileRepository = fileRepository;
-        _storageProvider = storageProvider;
-        _authService = authService;
-        _logger = logger;
-        _contentTypeProvider = new FileExtensionContentTypeProvider();
-    }
+    private readonly IShareRepository _shareRepository = shareRepository;
+    private readonly IFileRepository _fileRepository = fileRepository;
+    private readonly IStorageProvider _storageProvider = storageProvider;
+    private readonly IAuthService _authService = authService;
+    private readonly ILogger<ShareService> _logger = logger;
+    private readonly FileExtensionContentTypeProvider _contentTypeProvider = new();
 
     /// <summary>
     /// 创建分享链接
@@ -158,12 +148,7 @@ public class ShareService : IShareService
     {
         _logger.LogDebug("获取分享信息: Token={Token}", token);
 
-        var shareLink = await _shareRepository.GetByTokenAsync(token);
-        if (shareLink == null)
-        {
-            throw new ShareNotFoundException(token);
-        }
-
+        var shareLink = await _shareRepository.GetByTokenAsync(token) ?? throw new ShareNotFoundException(token);
         var isExpired = shareLink.ExpiresAt.HasValue && shareLink.ExpiresAt.Value < DateTime.UtcNow;
         var isMaxDownloadsReached = shareLink.MaxDownloads.HasValue && 
             shareLink.AccessCount >= shareLink.MaxDownloads.Value;
@@ -209,11 +194,7 @@ public class ShareService : IShareService
         }
 
         // 单文件分享
-        var singleFile = await _fileRepository.GetByIdAsync(shareLink.FileId);
-        if (singleFile == null)
-        {
-            throw new FileNotFoundException("文件不存在");
-        }
+        var singleFile = await _fileRepository.GetByIdAsync(shareLink.FileId) ?? throw new FileNotFoundException("文件不存在");
 
         // 如果是文件夹，获取子项列表
         List<ShareFileItemDto>? folderFiles = null;
@@ -314,12 +295,7 @@ public class ShareService : IShareService
     /// </summary>
     public async Task<bool> ValidateSharePasswordAsync(string token, string password)
     {
-        var shareLink = await _shareRepository.GetByTokenAsync(token);
-        if (shareLink == null)
-        {
-            throw new ShareNotFoundException(token);
-        }
-
+        var shareLink = await _shareRepository.GetByTokenAsync(token) ?? throw new ShareNotFoundException(token);
         if (shareLink.Password == null)
         {
             return true; // 无密码保护
@@ -335,11 +311,7 @@ public class ShareService : IShareService
     {
         _logger.LogDebug("通过分享下载: Token={Token}", token);
 
-        var shareLink = await _shareRepository.GetByTokenAsync(token);
-        if (shareLink == null)
-        {
-            throw new ShareNotFoundException(token);
-        }
+        var shareLink = await _shareRepository.GetByTokenAsync(token) ?? throw new ShareNotFoundException(token);
 
         // 检查是否过期
         if (shareLink.ExpiresAt.HasValue && shareLink.ExpiresAt.Value < DateTime.UtcNow)
@@ -616,11 +588,7 @@ public class ShareService : IShareService
         
         _logger.LogDebug("删除分享链接: ShareId={ShareId}", shareId);
 
-        var shareLink = await _shareRepository.GetByIdAsync(shareId);
-        if (shareLink == null)
-        {
-            throw new ShareNotFoundException();
-        }
+        var shareLink = await _shareRepository.GetByIdAsync(shareId) ?? throw new ShareNotFoundException();
 
         // 验证权限：检查第一个文件的所有者
         var firstFileId = shareLink.FileIds.FirstOrDefault();
@@ -649,11 +617,7 @@ public class ShareService : IShareService
         
         _logger.LogDebug("更新分享链接: ShareId={ShareId}", shareId);
 
-        var shareLink = await _shareRepository.GetByIdAsync(shareId);
-        if (shareLink == null)
-        {
-            throw new ShareNotFoundException();
-        }
+        var shareLink = await _shareRepository.GetByIdAsync(shareId) ?? throw new ShareNotFoundException();
 
         // 验证权限：检查第一个文件的所有者
         var firstFileId = shareLink.FileIds.FirstOrDefault();
@@ -710,11 +674,7 @@ public class ShareService : IShareService
     /// </summary>
     private async Task<User> GetCurrentUserOrThrowAsync()
     {
-        var user = await _authService.GetCurrentUserAsync();
-        if (user == null)
-        {
-            throw new UnauthorizedAccessException("用户未登录");
-        }
+        var user = await _authService.GetCurrentUserAsync() ?? throw new UnauthorizedAccessException("用户未登录");
         return user;
     }
 

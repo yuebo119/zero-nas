@@ -11,9 +11,9 @@ namespace Nexus.Core.Services;
 /// <summary>
 /// 安全服务实现
 /// </summary>
-public class SecurityService : ISecurityService
+public class SecurityService(ILogger<SecurityService> logger) : ISecurityService
 {
-    private readonly ILogger<SecurityService> _logger;
+    private readonly ILogger<SecurityService> _logger = logger;
     
     // 内存存储（生产环境应使用数据库）
     private static readonly ConcurrentDictionary<string, FirewallRuleDto> _firewallRules = new();
@@ -28,15 +28,10 @@ public class SecurityService : ISecurityService
         MaxFailedAttempts = 5,
         LockoutDurationMinutes = 15,
         IpWhitelistEnabled = false,
-        IpWhitelist = new List<string>(),
+        IpWhitelist = [],
         CaptchaEnabled = false,
         CaptchaThreshold = 3
     };
-
-    public SecurityService(ILogger<SecurityService> logger)
-    {
-        _logger = logger;
-    }
 
     public Task<SecurityStatusDto> GetSecurityStatusAsync(string userId, CancellationToken cancellationToken = default)
     {
@@ -209,7 +204,7 @@ public class SecurityService : ISecurityService
 
     public Task RecordFailedLoginAsync(string ipAddress, string? username, CancellationToken cancellationToken = default)
     {
-        var attempts = _failedLogins.GetOrAdd(ipAddress, _ => new List<FailedLoginAttempt>());
+        var attempts = _failedLogins.GetOrAdd(ipAddress, _ => []);
         attempts.Add(new FailedLoginAttempt
         {
             IpAddress = ipAddress,
@@ -336,7 +331,7 @@ public class SecurityService : ISecurityService
         }
 
         // 简化的 TOTP 验证（生产环境应使用专业库）
-        var expectedCode = GenerateTotpCode(data.Secret);
+        var expectedCode = GenerateTotpCode();
         var isValid = code == expectedCode;
 
         if (isValid && !data.IsEnabled)
@@ -460,7 +455,7 @@ public class SecurityService : ISecurityService
         return BitConverter.ToUInt32(bytes, 0).ToString("D8")[..8];
     }
 
-    private string GenerateTotpCode(string secret)
+    private string GenerateTotpCode()
     {
         // 简化的 TOTP 实现（生产环境应使用 OtpNet 等库）
         var counter = DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 30;
@@ -474,7 +469,7 @@ public class SecurityService : ISecurityService
         public bool IsEnabled { get; set; }
         public TwoFactorMethod Method { get; set; }
         public string Secret { get; set; } = string.Empty;
-        public List<string> BackupCodes { get; set; } = new();
+        public List<string> BackupCodes { get; set; } = [];
         public string? Email { get; set; }
         public string? PhoneNumber { get; set; }
         public DateTime? EnabledAt { get; set; }

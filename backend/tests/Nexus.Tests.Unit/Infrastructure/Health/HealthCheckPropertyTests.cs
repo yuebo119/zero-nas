@@ -358,16 +358,10 @@ public class HealthCheckPropertyTests
     /// 桩健康检查实现，返回预设的状态
     /// 用于 Property 测试中注册到 HealthCheckService
     /// </summary>
-    private sealed class StubHealthCheck : IHealthCheck
+    private sealed class StubHealthCheck(HealthStatus status, string description) : IHealthCheck
     {
-        private readonly HealthStatus _status;
-        private readonly string _description;
-
-        public StubHealthCheck(HealthStatus status, string description)
-        {
-            _status = status;
-            _description = description;
-        }
+        private readonly HealthStatus _status = status;
+        private readonly string _description = description;
 
         public Task<HealthCheckResult> CheckHealthAsync(
             HealthCheckContext context,

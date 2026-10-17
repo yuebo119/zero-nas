@@ -10,10 +10,10 @@ namespace Nexus.API.Middleware;
 /// 审计日志中间件
 /// 自动记录所有 API 请求的审计日志
 /// </summary>
-public class AuditMiddleware
+public class AuditMiddleware(RequestDelegate next, ILogger<AuditMiddleware> logger)
 {
-    private readonly RequestDelegate _next;
-    private readonly ILogger<AuditMiddleware> _logger;
+    private readonly RequestDelegate _next = next;
+    private readonly ILogger<AuditMiddleware> _logger = logger;
 
     // 需要记录审计日志的路径前缀
     private static readonly string[] AuditablePaths =
@@ -54,12 +54,6 @@ public class AuditMiddleware
         ["PATCH"] = "UPDATE",
         ["DELETE"] = "DELETE"
     };
-
-    public AuditMiddleware(RequestDelegate next, ILogger<AuditMiddleware> logger)
-    {
-        _next = next;
-        _logger = logger;
-    }
 
     public async Task InvokeAsync(HttpContext context, IAuditService auditService)
     {

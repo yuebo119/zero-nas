@@ -1,4 +1,5 @@
 using PalORM;
+using Nexus.Core.Converters;
 
 namespace Nexus.Core.Entities;
 

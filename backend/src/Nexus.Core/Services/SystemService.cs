@@ -11,13 +11,18 @@ namespace Nexus.Core.Services;
 /// 系统服务实现
 /// 提供系统状态和统计信息
 /// </summary>
-public class SystemService : ISystemService
+public class SystemService(
+    IFileRepository fileRepository,
+    IUserRepository userRepository,
+    ILogger<SystemService> logger,
+    Func<Task<bool>>? checkDatabaseConnection = null,
+    Func<bool>? checkAiServiceStatus = null) : ISystemService
 {
-    private readonly IFileRepository _fileRepository;
-    private readonly IUserRepository _userRepository;
-    private readonly ILogger<SystemService> _logger;
-    private readonly Func<Task<bool>> _checkDatabaseConnection;
-    private readonly Func<bool> _checkAiServiceStatus;
+    private readonly IFileRepository _fileRepository = fileRepository;
+    private readonly IUserRepository _userRepository = userRepository;
+    private readonly ILogger<SystemService> _logger = logger;
+    private readonly Func<Task<bool>> _checkDatabaseConnection = checkDatabaseConnection ?? (() => Task.FromResult(true));
+    private readonly Func<bool> _checkAiServiceStatus = checkAiServiceStatus ?? (() => false);
     
     // 系统版本（从程序集获取）
     private static readonly string SystemVersion = Assembly.GetEntryAssembly()?.GetName().Version?.ToString() ?? "1.0.0";
@@ -31,20 +36,6 @@ public class SystemService : ISystemService
     private static long _lastBytesSent;
     private static long _lastBytesReceived;
     private static DateTime _lastNetworkCheck = DateTime.MinValue;
-
-    public SystemService(
-        IFileRepository fileRepository,
-        IUserRepository userRepository,
-        ILogger<SystemService> logger,
-        Func<Task<bool>>? checkDatabaseConnection = null,
-        Func<bool>? checkAiServiceStatus = null)
-    {
-        _fileRepository = fileRepository;
-        _userRepository = userRepository;
-        _logger = logger;
-        _checkDatabaseConnection = checkDatabaseConnection ?? (() => Task.FromResult(true));
-        _checkAiServiceStatus = checkAiServiceStatus ?? (() => false);
-    }
 
     /// <summary>
     /// 获取系统状态
@@ -403,7 +394,7 @@ public class SystemService : ISystemService
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "获取磁盘信息失败");
-            return Array.Empty<DiskInfo>();
+            return [];
         }
     }
 
@@ -568,18 +559,18 @@ public class SystemService : ISystemService
             // 获取最近的文件操作
             var recentFiles = await _fileRepository.GetRecentFilesAsync(limit);
             
-            return recentFiles.Select(f => new RecentActivity(
+            return [.. recentFiles.Select(f => new RecentActivity(
                 f.Id,
                 f.IsDirectory ? "folder_created" : "file_uploaded",
                 f.IsDirectory ? $"创建文件夹 {f.Name}" : $"上传文件 {f.Name}",
                 "用户", // 简化处理
                 f.CreatedAt
-            )).ToArray();
+            ))];
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "获取最近活动失败");
-            return Array.Empty<RecentActivity>();
+            return [];
         }
     }
 
@@ -622,13 +613,13 @@ public class SystemService : ISystemService
             _logger.LogWarning(ex, "获取存储分布信息失败");
             
             // 返回空的分布数据
-            return new StorageDistributionResponse(new List<StorageCategory>
-            {
+            return new StorageDistributionResponse(
+            [
                 new StorageCategory("images", "图片", 0, 0),
                 new StorageCategory("videos", "视频", 0, 0),
                 new StorageCategory("documents", "文档", 0, 0),
                 new StorageCategory("others", "其他", 0, 0)
-            });
+            ]);
         }
     }
 

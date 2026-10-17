@@ -15,16 +15,16 @@ namespace Nexus.Infrastructure.Docker;
 /// 环境变量管理器实现
 /// 负责 .env 文件的解析、生成和环境变量的 CRUD 操作
 /// </summary>
-public partial class EnvironmentManager : IEnvironmentManager
+public partial class EnvironmentManager(IComposeRepository composeRepository, ILogger<EnvironmentManager> logger) : IEnvironmentManager
 {
-    private readonly IComposeRepository _composeRepository;
-    private readonly ILogger<EnvironmentManager> _logger;
+    private readonly IComposeRepository _composeRepository = composeRepository;
+    private readonly ILogger<EnvironmentManager> _logger = logger;
 
     // 敏感变量关键词（不区分大小写）
     private static readonly string[] SensitiveKeywords = 
-    {
+    [
         "PASSWORD", "SECRET", "KEY", "TOKEN", "CREDENTIAL", "AUTH", "PRIVATE"
-    };
+    ];
 
     // 掩码字符串
     private const string MaskString = "••••••••";
@@ -37,12 +37,6 @@ public partial class EnvironmentManager : IEnvironmentManager
     [GeneratedRegex(@"^([""'])(.*)(\1)$")]
     private static partial Regex QuotedValueRegex();
 
-    public EnvironmentManager(IComposeRepository composeRepository, ILogger<EnvironmentManager> logger)
-    {
-        _composeRepository = composeRepository;
-        _logger = logger;
-    }
-
     #region .env 文件解析与生成
 
     /// <inheritdoc />
@@ -50,7 +44,7 @@ public partial class EnvironmentManager : IEnvironmentManager
     {
         if (string.IsNullOrEmpty(envFileContent))
         {
-            return Array.Empty<ComposeEnvVarDto>();
+            return [];
         }
 
         var variables = new List<ComposeEnvVarDto>();
@@ -111,7 +105,7 @@ public partial class EnvironmentManager : IEnvironmentManager
     {
         var entities = await _composeRepository.GetEnvironmentsByProjectIdAsync(projectId);
 
-        return entities.Select(e => new ComposeEnvVarDto(e.Key, e.Value, e.IsSensitive)).ToList();
+        return [.. entities.Select(e => new ComposeEnvVarDto(e.Key, e.Value, e.IsSensitive))];
     }
 
     /// <inheritdoc />
@@ -210,11 +204,11 @@ public partial class EnvironmentManager : IEnvironmentManager
     {
         var variables = await GetEnvironmentVariablesAsync(projectId);
 
-        return variables.Select(v => new ComposeEnvVarDto(
+        return [.. variables.Select(v => new ComposeEnvVarDto(
             v.Key,
             v.IsSensitive ? MaskSensitiveValue(v.Value) : v.Value,
             v.IsSensitive
-        )).ToList();
+        ))];
     }
 
     #endregion

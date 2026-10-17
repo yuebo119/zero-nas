@@ -11,11 +11,14 @@ namespace Nexus.Infrastructure.Data;
 /// 角色仓储实现（PalORM）
 /// 提供角色数据的持久化操作，支持缓存
 /// </summary>
-public class RoleRepository : IRoleRepository
+public class RoleRepository(
+    DataSessionPool<SqliteProvider> pool,
+    IMemoryCache cache,
+    ILogger<RoleRepository> logger) : IRoleRepository
 {
-    private readonly DataSessionPool<SqliteProvider> _pool;
-    private readonly IMemoryCache _cache;
-    private readonly ILogger<RoleRepository> _logger;
+    private readonly DataSessionPool<SqliteProvider> _pool = pool;
+    private readonly IMemoryCache _cache = cache;
+    private readonly ILogger<RoleRepository> _logger = logger;
 
     // 缓存键
     private const string AllRolesCacheKey = "repo:roles:all";
@@ -30,16 +33,6 @@ public class RoleRepository : IRoleRepository
     private const long KB = 1024L;
     private const long MB = KB * 1024;
     private const long GB = MB * 1024;
-
-    public RoleRepository(
-        DataSessionPool<SqliteProvider> pool,
-        IMemoryCache cache,
-        ILogger<RoleRepository> logger)
-    {
-        _pool = pool;
-        _cache = cache;
-        _logger = logger;
-    }
 
     /// <summary>
     /// 获取所有角色定义
@@ -271,8 +264,8 @@ public class RoleRepository : IRoleRepository
     /// </summary>
     private static List<Role> GetDefaultSystemRoles()
     {
-        return new List<Role>
-        {
+        return
+        [
             new Role
             {
                 Id = "role-admin",
@@ -317,7 +310,7 @@ public class RoleRepository : IRoleRepository
                 DefaultSingleFileLimit = 100 * MB,
                 IsSystem = true
             }
-        };
+        ];
     }
 
     /// <summary>

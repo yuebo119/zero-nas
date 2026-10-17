@@ -6,9 +6,8 @@ namespace Nexus.Tests.Integration.Endpoints;
 /// 下载管理端点集成测试
 /// 测试 /api/v1/downloads/* 端点
 /// </summary>
-public class DownloadEndpointsTests : IntegrationTestBase
+public class DownloadEndpointsTests(NexusWebApplicationFactory factory) : IntegrationTestBase(factory)
 {
-    public DownloadEndpointsTests(NexusWebApplicationFactory factory) : base(factory) { }
 
     #region 认证测试
 

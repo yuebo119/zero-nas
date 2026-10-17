@@ -10,21 +10,15 @@ namespace Nexus.Infrastructure.Storage;
 /// 本地文件系统存储提供者
 /// 使用操作系统原生 API 进行文件操作
 /// </summary>
-public class LocalStorageProvider : IStorageProvider
+public class LocalStorageProvider(
+    ILogger<LocalStorageProvider> logger,
+    IRecycleBin recycleBin) : IStorageProvider
 {
-    private readonly ILogger<LocalStorageProvider> _logger;
-    private readonly IRecycleBin _recycleBin;
+    private readonly ILogger<LocalStorageProvider> _logger = logger;
+    private readonly IRecycleBin _recycleBin = recycleBin;
 
     // 大文件复制的缓冲区大小（4MB）
     private const int BufferSize = 4 * 1024 * 1024;
-
-    public LocalStorageProvider(
-        ILogger<LocalStorageProvider> logger,
-        IRecycleBin recycleBin)
-    {
-        _logger = logger;
-        _recycleBin = recycleBin;
-    }
 
     /// <summary>
     /// 保存文件到物理路径

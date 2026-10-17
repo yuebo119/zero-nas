@@ -7,23 +7,17 @@ namespace Nexus.Infrastructure.Jobs;
 /// SQLite 数据库自动备份后台任务
 /// 每天对 nexus.db 执行 VACUUM INTO 备份，保留最近 7 天的备份文件
 /// </summary>
-public class DatabaseBackupJob
+public class DatabaseBackupJob(
+    IConfiguration configuration,
+    ILogger<DatabaseBackupJob> logger)
 {
-    private readonly IConfiguration _configuration;
-    private readonly ILogger<DatabaseBackupJob> _logger;
+    private readonly IConfiguration _configuration = configuration;
+    private readonly ILogger<DatabaseBackupJob> _logger = logger;
 
     /// <summary>
     /// 保留备份文件的天数
     /// </summary>
     private const int RetentionDays = 7;
-
-    public DatabaseBackupJob(
-        IConfiguration configuration,
-        ILogger<DatabaseBackupJob> logger)
-    {
-        _configuration = configuration;
-        _logger = logger;
-    }
 
     /// <summary>
     /// 执行数据库备份

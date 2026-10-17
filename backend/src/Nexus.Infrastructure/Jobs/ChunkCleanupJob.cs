@@ -7,9 +7,9 @@ namespace Nexus.Infrastructure.Jobs;
 /// 定期扫描分片临时目录，删除超过 24 小时未修改的分片目录
 /// 解决客户端上传中断后分片文件永远不会被清理的问题
 /// </summary>
-public class ChunkCleanupJob
+public class ChunkCleanupJob(ILogger<ChunkCleanupJob> logger)
 {
-    private readonly ILogger<ChunkCleanupJob> _logger;
+    private readonly ILogger<ChunkCleanupJob> _logger = logger;
 
     /// <summary>
     /// 分片临时目录（与 FileService.ChunkTempDir 保持一致）
@@ -20,11 +20,6 @@ public class ChunkCleanupJob
     /// 超过此时间未修改的分片目录将被清理
     /// </summary>
     private static readonly TimeSpan MaxAge = TimeSpan.FromHours(24);
-
-    public ChunkCleanupJob(ILogger<ChunkCleanupJob> logger)
-    {
-        _logger = logger;
-    }
 
     /// <summary>
     /// 执行分片孤儿清理

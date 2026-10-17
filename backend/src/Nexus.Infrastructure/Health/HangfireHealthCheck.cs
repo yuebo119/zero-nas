@@ -10,14 +10,9 @@ namespace Nexus.Infrastructure.Health;
 /// 通过 JobStorage.Current 验证 Hangfire 服务是否可用
 /// Hangfire 为非核心服务，不可用时返回 Degraded（而非 Unhealthy）
 /// </summary>
-public class HangfireHealthCheck : IHealthCheck
+public class HangfireHealthCheck(ILogger<HangfireHealthCheck> logger) : IHealthCheck
 {
-    private readonly ILogger<HangfireHealthCheck> _logger;
-
-    public HangfireHealthCheck(ILogger<HangfireHealthCheck> logger)
-    {
-        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-    }
+    private readonly ILogger<HangfireHealthCheck> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
     /// <summary>
     /// 执行 Hangfire 后台任务服务健康检查

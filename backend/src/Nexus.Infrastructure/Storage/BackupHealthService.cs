@@ -10,12 +10,16 @@ namespace Nexus.Infrastructure.Storage;
 /// 用于监控备份系统的整体健康状态
 /// 需求: 7.1, 7.2, 7.3, 7.4, 7.6
 /// </summary>
-public class BackupHealthService : IBackupHealthService
+public class BackupHealthService(
+    ILogger<BackupHealthService> logger,
+    IBackupRepository backupRepository,
+    IStorageProvider storageProvider,
+    IMemoryCache cache) : IBackupHealthService
 {
-    private readonly ILogger<BackupHealthService> _logger;
-    private readonly IBackupRepository _backupRepository;
-    private readonly IStorageProvider _storageProvider;
-    private readonly IMemoryCache _cache;
+    private readonly ILogger<BackupHealthService> _logger = logger;
+    private readonly IBackupRepository _backupRepository = backupRepository;
+    private readonly IStorageProvider _storageProvider = storageProvider;
+    private readonly IMemoryCache _cache = cache;
     
     /// <summary>
     /// 存储空间警告阈值（10GB）
@@ -46,18 +50,6 @@ public class BackupHealthService : IBackupHealthService
     /// 缓存有效期（秒）
     /// </summary>
     private const int CacheDurationSeconds = 300;
-
-    public BackupHealthService(
-        ILogger<BackupHealthService> logger,
-        IBackupRepository backupRepository,
-        IStorageProvider storageProvider,
-        IMemoryCache cache)
-    {
-        _logger = logger;
-        _backupRepository = backupRepository;
-        _storageProvider = storageProvider;
-        _cache = cache;
-    }
 
     /// <inheritdoc />
     public async Task<HealthStatusDto> GetHealthStatusAsync(CancellationToken cancellationToken = default)
@@ -564,7 +556,7 @@ public class BackupHealthService : IBackupHealthService
     /// <returns>格式化后的字符串</returns>
     private static string FormatSize(long bytes)
     {
-        string[] sizes = { "B", "KB", "MB", "GB", "TB" };
+        string[] sizes = ["B", "KB", "MB", "GB", "TB"];
         double len = bytes;
         int order = 0;
         

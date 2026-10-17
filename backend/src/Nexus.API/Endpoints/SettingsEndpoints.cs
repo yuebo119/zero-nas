@@ -464,7 +464,7 @@ public static class SettingsEndpoints
             var response = new BrowseDirectoryResponse(
                 CurrentPath: normalizedPath,
                 ParentPath: parentPath,
-                Directories: directories.ToArray(),
+                Directories: [.. directories],
                 IsRoot: false
             );
 
@@ -555,7 +555,7 @@ public static class SettingsEndpoints
         var response = new BrowseDirectoryResponse(
             CurrentPath: "",
             ParentPath: null,
-            Directories: directories.ToArray(),
+            Directories: [.. directories],
             IsRoot: true
         );
 

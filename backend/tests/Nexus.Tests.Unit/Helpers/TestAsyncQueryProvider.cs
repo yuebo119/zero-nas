@@ -8,14 +8,9 @@ namespace Nexus.Tests.Unit.Helpers;
 /// 支持 EF Core 的异步查询操作
 /// </summary>
 /// <typeparam name="TEntity">实体类型</typeparam>
-public class TestAsyncQueryProvider<TEntity> : IAsyncQueryProvider
+public class TestAsyncQueryProvider<TEntity>(IQueryProvider inner) : IAsyncQueryProvider
 {
-    private readonly IQueryProvider _inner;
-
-    public TestAsyncQueryProvider(IQueryProvider inner)
-    {
-        _inner = inner;
-    }
+    private readonly IQueryProvider _inner = inner;
 
     public IQueryable CreateQuery(Expression expression)
     {
@@ -44,12 +39,12 @@ public class TestAsyncQueryProvider<TEntity> : IAsyncQueryProvider
             .GetMethod(
                 name: nameof(IQueryProvider.Execute),
                 genericParameterCount: 1,
-                types: new[] { typeof(Expression) })!
+                types: [typeof(Expression)])!
             .MakeGenericMethod(expectedResultType)
-            .Invoke(this, new[] { expression });
+            .Invoke(this, [expression]);
 
         return (TResult)typeof(Task).GetMethod(nameof(Task.FromResult))!
             .MakeGenericMethod(expectedResultType)
-            .Invoke(null, new[] { executionResult })!;
+            .Invoke(null, [executionResult])!;
     }
 }

@@ -193,7 +193,7 @@ public class AiModelHealthCheckTests
     public async Task CheckHealthAsync_IsInitialized抛出异常_应返回Degraded()
     {
         // Arrange
-        _mockModelManager.GetModelStatus().Returns(new Dictionary<string, bool>());
+        _mockModelManager.GetModelStatus().Returns([]);
         _mockModelManager.IsInitialized.Returns(_ => throw new ObjectDisposedException("OnnxModelManager"));
 
         var context = CreateContext(_sut);

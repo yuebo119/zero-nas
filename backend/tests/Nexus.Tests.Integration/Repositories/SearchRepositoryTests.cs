@@ -15,12 +15,12 @@ public class SearchRepositoryTests : RepositoryTestBase
     {
         var user = await CreateTestUserAsync();
         await using var db = await PalormPool.RentAsync();
-        await db.BulkInsertAsync(new List<FileItem>
-        {
+        await db.BulkInsertAsync(
+        [
             NewFile("file-alpha.bin", user.Id),
             NewFile("file-beta.bin", user.Id),
             NewFile("other.bin", user.Id)
-        }, 100);
+        ], 100);
 
         var repo = new SearchRepository(PalormPool, CreateLogger<SearchRepository>());
 
@@ -36,12 +36,12 @@ public class SearchRepositoryTests : RepositoryTestBase
     {
         var user = await CreateTestUserAsync();
         await using var db = await PalormPool.RentAsync();
-        await db.BulkInsertAsync(new List<FileItem>
-        {
+        await db.BulkInsertAsync(
+        [
             NewFile("file-a.bin", user.Id),
             NewFile("file-b.bin", user.Id),
             NewFile("file-c.bin", user.Id)
-        }, 100);
+        ], 100);
 
         var repo = new SearchRepository(PalormPool, CreateLogger<SearchRepository>());
 

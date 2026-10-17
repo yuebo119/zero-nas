@@ -61,7 +61,7 @@ public class AIServicePropertyTests
             // 模拟增量聚类逻辑
             var shouldMatch = SimulateIncrementalClusteringDecision(
                 similarEmbedding, 
-                new List<float[]> { baseEmbedding }
+                [baseEmbedding]
             );
             
             // 属性：当距离小于阈值时，应该匹配到现有人物
@@ -102,7 +102,7 @@ public class AIServicePropertyTests
             // 模拟增量聚类逻辑
             var shouldMatch = SimulateIncrementalClusteringDecision(
                 differentEmbedding, 
-                new List<float[]> { existingEmbedding }
+                [existingEmbedding]
             );
             
             // 属性：当距离大于等于阈值时，应该创建新人物（不匹配）
@@ -189,7 +189,7 @@ public class AIServicePropertyTests
             // 模拟增量聚类，没有现有人物
             var shouldMatch = SimulateIncrementalClusteringDecision(
                 newFaceEmbedding, 
-                new List<float[]>() // 空列表
+                [] // 空列表
             );
             
             // 属性：当没有现有人物时，应该创建新人物（不匹配）
@@ -388,7 +388,7 @@ public class AIServicePropertyTests
             // 场景1：没有现有人物
             var shouldMatchEmpty = SimulateIncrementalClusteringDecision(
                 newFaceEmbedding, 
-                new List<float[]>()
+                []
             );
             shouldMatchEmpty.Should().BeFalse(
                 $"迭代 {iteration + 1}: 无现有人物时，单个人脸应创建新人物");
@@ -397,7 +397,7 @@ public class AIServicePropertyTests
             var similarPerson = GenerateSimilarEmbedding(newFaceEmbedding, random, maxDistance: 0.5f);
             var shouldMatchSimilar = SimulateIncrementalClusteringDecision(
                 newFaceEmbedding, 
-                new List<float[]> { similarPerson }
+                [similarPerson]
             );
             var distanceToSimilar = CalculateCosineDistance(newFaceEmbedding, similarPerson);
             if (distanceToSimilar < ClusteringThreshold)
@@ -410,7 +410,7 @@ public class AIServicePropertyTests
             var differentPerson = GenerateDifferentEmbedding(newFaceEmbedding, random, minDistance: 0.65f);
             var shouldMatchDifferent = SimulateIncrementalClusteringDecision(
                 newFaceEmbedding, 
-                new List<float[]> { differentPerson }
+                [differentPerson]
             );
             var distanceToDifferent = CalculateCosineDistance(newFaceEmbedding, differentPerson);
             if (distanceToDifferent >= ClusteringThreshold)
@@ -447,7 +447,7 @@ public class AIServicePropertyTests
             var distance = CalculateCosineDistance(existingEmbedding, nearThresholdEmbedding);
             var shouldMatch = SimulateIncrementalClusteringDecision(
                 nearThresholdEmbedding, 
-                new List<float[]> { existingEmbedding }
+                [existingEmbedding]
             );
             
             // 验证：距离 < 阈值时应匹配，距离 >= 阈值时应创建新人物
@@ -542,7 +542,7 @@ public class AIServicePropertyTests
         var norm = (float)Math.Sqrt(embedding.Sum(x => x * x));
         if (norm > 0)
         {
-            return embedding.Select(x => x / norm).ToArray();
+            return [.. embedding.Select(x => x / norm)];
         }
         return embedding;
     }
@@ -787,7 +787,6 @@ public class AIServicePropertyTests
     [Fact]
     public void PersonList_WhenNoPersons_ShouldReturnEmptyList()
     {
-        var random = new Random(42);
         
         for (int iteration = 0; iteration < 100; iteration++)
         {
@@ -1226,10 +1225,9 @@ public class AIServicePropertyTests
             .ToHashSet();
         
         // 只返回有人脸的人物
-        return persons
+        return [.. persons
             .Where(p => personIdsWithFaces.Contains(p.Id))
-            .OrderByDescending(p => p.UpdatedAt)
-            .ToList();
+            .OrderByDescending(p => p.UpdatedAt)];
     }
 
     /// <summary>
@@ -1246,11 +1244,10 @@ public class AIServicePropertyTests
             .ToDictionary(g => g.Key, g => g.Count());
         
         // 只返回有人脸的人物，并附带人脸数量
-        return persons
+        return [.. persons
             .Where(p => faceCountByPerson.ContainsKey(p.Id))
             .OrderByDescending(p => p.UpdatedAt)
-            .Select(p => (p, faceCountByPerson[p.Id]))
-            .ToList();
+            .Select(p => (p, faceCountByPerson[p.Id]))];
     }
 
     /// <summary>
@@ -1269,10 +1266,9 @@ public class AIServicePropertyTests
             .ToHashSet();
         
         // 只返回当前用户的、有人脸的人物
-        return persons
+        return [.. persons
             .Where(p => p.OwnerId == userId && personIdsWithFaces.Contains(p.Id))
-            .OrderByDescending(p => p.UpdatedAt)
-            .ToList();
+            .OrderByDescending(p => p.UpdatedAt)];
     }
 
     #endregion

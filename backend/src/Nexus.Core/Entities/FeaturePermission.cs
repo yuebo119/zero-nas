@@ -1,3 +1,5 @@
+using Nexus.Core.Converters;
+
 namespace Nexus.Core.Entities;
 
 /// <summary>

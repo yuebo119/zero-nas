@@ -65,13 +65,13 @@ public partial class ComposeProject
     /// 版本历史记录集合
     /// </summary>
     [NotMapped]
-    public ICollection<ComposeVersion> Versions { get; set; } = new List<ComposeVersion>();
+    public ICollection<ComposeVersion> Versions { get; set; } = [];
 
     /// <summary>
     /// 环境变量集合
     /// </summary>
     [NotMapped]
-    public ICollection<ComposeEnvironment> Environments { get; set; } = new List<ComposeEnvironment>();
+    public ICollection<ComposeEnvironment> Environments { get; set; } = [];
 
     #endregion
 }

@@ -104,7 +104,7 @@ public static class MiddlewarePipelineExtensions
             app.UseHangfireDashboard(hangfirePath, new DashboardOptions
             {
                 DashboardTitle = "Nexus NAS 后台任务",
-                Authorization = new[] { new Nexus.API.Filters.HangfireAuthorizationFilter() }
+                Authorization = [new Nexus.API.Filters.HangfireAuthorizationFilter()]
             });
         }
 

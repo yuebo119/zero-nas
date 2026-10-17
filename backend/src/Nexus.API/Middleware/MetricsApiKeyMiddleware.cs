@@ -15,23 +15,17 @@ namespace Nexus.API.Middleware;
 /// 3. ?api_key=&lt;key&gt; 查询参数 — API Key 匹配
 /// 当 API Key 未配置时，仅接受管理员 JWT
 /// </summary>
-public class MetricsApiKeyMiddleware
+public class MetricsApiKeyMiddleware(
+    RequestDelegate next,
+    ILogger<MetricsApiKeyMiddleware> logger)
 {
-    private readonly RequestDelegate _next;
-    private readonly ILogger<MetricsApiKeyMiddleware> _logger;
+    private readonly RequestDelegate _next = next;
+    private readonly ILogger<MetricsApiKeyMiddleware> _logger = logger;
 
     /// <summary>
     /// 需要保护的路径前缀
     /// </summary>
     private const string MetricsPathPrefix = "/metrics";
-
-    public MetricsApiKeyMiddleware(
-        RequestDelegate next,
-        ILogger<MetricsApiKeyMiddleware> logger)
-    {
-        _next = next;
-        _logger = logger;
-    }
 
     /// <summary>
     /// 中间件执行方法

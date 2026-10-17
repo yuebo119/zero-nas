@@ -7,18 +7,12 @@ namespace Nexus.Infrastructure.Jobs;
 /// 审计日志清理后台任务
 /// 定期清理超过保留期限的审计日志
 /// </summary>
-public class AuditCleanupJob
+public class AuditCleanupJob(
+    IAuditService auditService,
+    ILogger<AuditCleanupJob> logger)
 {
-    private readonly IAuditService _auditService;
-    private readonly ILogger<AuditCleanupJob> _logger;
-
-    public AuditCleanupJob(
-        IAuditService auditService,
-        ILogger<AuditCleanupJob> logger)
-    {
-        _auditService = auditService;
-        _logger = logger;
-    }
+    private readonly IAuditService _auditService = auditService;
+    private readonly ILogger<AuditCleanupJob> _logger = logger;
 
     /// <summary>
     /// 执行审计日志清理

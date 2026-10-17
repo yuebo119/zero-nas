@@ -62,7 +62,7 @@ public class AIServicePropertyTests
             var associatedPhotos = Enumerable.Range(1, photoCount).Select(_ => random.Next(1, 1000)).Distinct().ToList();
             
             // 模拟人物搜索逻辑
-            var searchResults = SimulatePersonSearch(personName, associatedPhotos);
+            var searchResults = SimulatePersonSearch(associatedPhotos);
             
             // 验证所有关联照片都在搜索结果中
             var allFound = associatedPhotos.All(id => searchResults.Contains(id));
@@ -198,7 +198,7 @@ public class AIServicePropertyTests
         var norm = (float)Math.Sqrt(embedding.Sum(x => x * x));
         if (norm > 0)
         {
-            return embedding.Select(x => x / norm).ToArray();
+            return [.. embedding.Select(x => x / norm)];
         }
         return embedding;
     }
@@ -225,10 +225,10 @@ public class AIServicePropertyTests
         );
     }
 
-    private static List<int> SimulatePersonSearch(string personName, List<int> associatedPhotoIds)
+    private static List<int> SimulatePersonSearch(List<int> associatedPhotoIds)
     {
         // 模拟搜索逻辑：返回所有关联的照片 ID
-        return associatedPhotoIds.ToList();
+        return [.. associatedPhotoIds];
     }
 
     private static List<float[]> GenerateClusteredPoints(Random random, int numPoints, int numClusters)
@@ -248,11 +248,11 @@ public class AIServicePropertyTests
             
             for (int p = 0; p < currentClusterPoints; p++)
             {
-                points.Add(new float[]
-                {
+                points.Add(
+                [
                     (float)(centerX + random.NextDouble() * 0.5 - 0.25),
                     (float)(centerY + random.NextDouble() * 0.5 - 0.25)
-                });
+                ]);
             }
         }
         

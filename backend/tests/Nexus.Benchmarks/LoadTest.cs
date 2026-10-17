@@ -48,7 +48,7 @@ public static class LoadTest
 
         var workers = Enumerable.Range(0, concurrency).Select(worker => Task.Run(async () =>
         {
-            var latencies = workerLatencies[worker] = new List<double>();
+            var latencies = workerLatencies[worker] = [];
             var rng = new Random(9000 + worker);
             while (!cts.IsCancellationRequested)
             {
@@ -86,7 +86,7 @@ public static class LoadTest
         })).ToArray();
 
         await Task.WhenAll(workers);
-        var sample = sampler.Stop();
+        var (CpuPercent, WorkingSetMb) = sampler.Stop();
 
         var allLatencies = workerLatencies.SelectMany(x => x).OrderBy(x => x).ToList();
         var totalRequests = workerRequests.Sum();
@@ -118,8 +118,8 @@ public static class LoadTest
                 ["max"] = max
             },
             ["statusCounts"] = statusCounts.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value),
-            ["serverCpuPercent"] = sample.CpuPercent is null ? "n/a" : Math.Round(sample.CpuPercent.Value, 1),
-            ["serverWorkingSetMb"] = sample.WorkingSetMb is null ? "n/a" : Math.Round(sample.WorkingSetMb.Value, 1)
+            ["serverCpuPercent"] = CpuPercent is null ? "n/a" : Math.Round(CpuPercent.Value, 1),
+            ["serverWorkingSetMb"] = WorkingSetMb is null ? "n/a" : Math.Round(WorkingSetMb.Value, 1)
         };
 
         var dir = Path.GetDirectoryName(outPath);
@@ -133,9 +133,9 @@ public static class LoadTest
             Dictionary<string, double> d => $"{d["mean"]:F1}/{d["p50"]:F1}/{d["p90"]:F1}/{d["p95"]:F1}/{d["p99"]:F1}/{d["max"]:F1} ms",
             _ => "-"
         }}");
-        if (sample.CpuPercent is not null)
+        if (CpuPercent is not null)
         {
-            Console.WriteLine($"  服务端 CPU 均值 {sample.CpuPercent:F1}%，工作集峰值 {sample.WorkingSetMb:F0} MB");
+            Console.WriteLine($"  服务端 CPU 均值 {CpuPercent:F1}%，工作集峰值 {WorkingSetMb:F0} MB");
         }
         Console.WriteLine($"  结果已写入: {outPath}");
         return totalErrors > 0 ? 3 : 0;

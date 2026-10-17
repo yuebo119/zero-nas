@@ -64,9 +64,9 @@ public interface IComposeHubClient
 /// Requirements: 3.4, 4.3, 4.4, 9.1, 9.2, 9.3, 9.4
 /// </summary>
 [Authorize]
-public class ComposeHub : Hub<IComposeHubClient>
+public class ComposeHub(ILogger<ComposeHub> logger) : Hub<IComposeHubClient>
 {
-    private readonly ILogger<ComposeHub> _logger;
+    private readonly ILogger<ComposeHub> _logger = logger;
 
     // 连接 ID 到用户 ID 的映射（线程安全）
     private static readonly ConcurrentDictionary<string, string> ConnectionUserMap = new();
@@ -74,11 +74,6 @@ public class ComposeHub : Hub<IComposeHubClient>
     private static readonly ConcurrentDictionary<string, HashSet<string>> ConnectionProjectSubscriptions = new();
     // 连接 ID 到订阅的服务日志组集合的映射
     private static readonly ConcurrentDictionary<string, HashSet<string>> ConnectionLogSubscriptions = new();
-
-    public ComposeHub(ILogger<ComposeHub> logger)
-    {
-        _logger = logger;
-    }
 
     /// <summary>
     /// 客户端连接时调用
@@ -95,8 +90,8 @@ public class ComposeHub : Hub<IComposeHubClient>
         if (!string.IsNullOrEmpty(userId))
         {
             ConnectionUserMap[Context.ConnectionId] = userId;
-            ConnectionProjectSubscriptions[Context.ConnectionId] = new HashSet<string>();
-            ConnectionLogSubscriptions[Context.ConnectionId] = new HashSet<string>();
+            ConnectionProjectSubscriptions[Context.ConnectionId] = [];
+            ConnectionLogSubscriptions[Context.ConnectionId] = [];
         }
 
         await base.OnConnectedAsync();

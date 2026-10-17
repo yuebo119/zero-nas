@@ -34,7 +34,7 @@ switch (args[0].ToLowerInvariant())
     case "micro":
         // micro 之后的参数透传给 BenchmarkDotNet（支持 --filter / --job short 等），
         // Switcher 按全程序集匹配，过滤器可同时选中读/写两类基准。
-        BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args.Skip(1).ToArray());
+        BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run([.. args.Skip(1)]);
         return 0;
 
     case "load":

@@ -11,20 +11,14 @@ namespace Nexus.Infrastructure.Data;
 /// 用户仓储实现（PalORM）
 /// 提供用户数据的 CRUD 操作，带内存缓存优化
 /// </summary>
-public class UserRepository : IUserRepository
+public class UserRepository(DataSessionPool<SqliteProvider> pool, IMemoryCache cache) : IUserRepository
 {
-    private readonly DataSessionPool<SqliteProvider> _pool;
-    private readonly IMemoryCache _cache;
+    private readonly DataSessionPool<SqliteProvider> _pool = pool;
+    private readonly IMemoryCache _cache = cache;
 
     // 缓存配置
     private const string UserCacheKeyPrefix = "user:id:";
     private static readonly TimeSpan UserCacheExpiration = TimeSpan.FromMinutes(5);
-
-    public UserRepository(DataSessionPool<SqliteProvider> pool, IMemoryCache cache)
-    {
-        _pool = pool;
-        _cache = cache;
-    }
 
     /// <summary>
     /// 根据 ID 获取用户（带缓存）
@@ -249,7 +243,7 @@ public class UserRepository : IUserRepository
     public async Task<List<User>> GetByIdsAsync(IEnumerable<string> ids, CancellationToken cancellationToken = default)
     {
         var idList = ids.ToList();
-        if (idList.Count == 0) return new List<User>();
+        if (idList.Count == 0) return [];
 
         await using var db = await _pool.RentAsync(cancellationToken);
         return await db.From<User>().WhereIn(u => u.Id, idList).ToListAsync(cancellationToken);

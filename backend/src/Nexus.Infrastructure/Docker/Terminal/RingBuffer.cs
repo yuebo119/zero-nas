@@ -13,7 +13,7 @@ public class RingBuffer
     private readonly byte[] _buffer;
     private int _writePosition;
     private int _count;
-    private readonly object _lock = new();
+    private readonly Lock _lock = new();
 
     /// <summary>
     /// 创建指定容量的环形缓冲区

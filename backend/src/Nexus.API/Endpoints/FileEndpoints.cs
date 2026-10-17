@@ -430,7 +430,6 @@ public static class FileEndpoints
         var result = await fileService.DownloadAsync(id);
         
         // 设置 Content-Disposition 头，支持中文文件名
-        var encodedFileName = Uri.EscapeDataString(result.FileName);
 
         // 记录文件下载指标
         metricsService?.IncrementFileOperation("download");

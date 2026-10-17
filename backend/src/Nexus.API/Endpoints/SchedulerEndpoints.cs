@@ -63,13 +63,13 @@ public static class SchedulerEndpoints
 
         var result = hangfireJobs.Select(j =>
         {
-            var meta = JobMeta.GetValueOrDefault(j.Id);
+            var (DisplayName, Description, Category) = JobMeta.GetValueOrDefault(j.Id);
             return new RecurringJobResponse
             {
                 Id = j.Id,
-                DisplayName = meta.DisplayName ?? j.Id,
-                Description = meta.Description ?? "",
-                Category = meta.Category ?? "system",
+                DisplayName = DisplayName ?? j.Id,
+                Description = Description ?? "",
+                Category = Category ?? "system",
                 Cron = j.Cron,
                 CronDescription = CronToHuman(j.Cron),
                 Queue = j.Queue,

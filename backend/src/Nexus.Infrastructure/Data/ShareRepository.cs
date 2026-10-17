@@ -11,19 +11,14 @@ namespace Nexus.Infrastructure.Data;
 /// 每次操作从 DataSessionPool 租约会话（PalORM 文档推荐的 Web 场景用法）。
 /// 与原 SqlSugar 版的行为对照由 Nexus.Tests.Integration/Repositories/ShareRepositoryTests 锁定。
 /// </summary>
-public class ShareRepository : IShareRepository
+public class ShareRepository(DataSessionPool<SqliteProvider> pool) : IShareRepository
 {
     /// <summary>
     /// 单条 WHERE 的 IN + LIKE 参数按 2×N 计，每片 2000 个文件 ID 远低于 SQLite 参数上限
     /// </summary>
     private const int FileIdChunkSize = 2000;
 
-    private readonly DataSessionPool<SqliteProvider> _pool;
-
-    public ShareRepository(DataSessionPool<SqliteProvider> pool)
-    {
-        _pool = pool;
-    }
+    private readonly DataSessionPool<SqliteProvider> _pool = pool;
 
     /// <summary>
     /// 根据 ID 获取分享链接

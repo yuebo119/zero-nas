@@ -50,17 +50,17 @@ public static class CoreServiceExtensions
             var pool = sp.GetRequiredService<DataSessionPool<PalSqliteProvider>>();
             var modelManager = sp.GetRequiredService<OnnxModelManager>();
 
-            Func<Task<bool>> checkDatabaseConnection = async () =>
+            async Task<bool> checkDatabaseConnection()
             {
                 try
                 {
                     await using var db = await pool.RentAsync();
-                    var r = await db.ScalarAsync<long>(FormattableStringFactory.Create("SELECT 1", Array.Empty<object?>()), false);
+                    var r = await db.ScalarAsync<long>(FormattableStringFactory.Create("SELECT 1", []), false);
                     return r == 1;
                 }
                 catch { return false; }
-            };
-            Func<bool> checkAiServiceStatus = () => modelManager.IsInitialized;
+            }
+            bool checkAiServiceStatus() => modelManager.IsInitialized;
 
             return new SystemService(fileRepository, userRepository, logger, checkDatabaseConnection, checkAiServiceStatus);
         });

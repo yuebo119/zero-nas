@@ -107,8 +107,8 @@ public static class DbInitializerPalorm
         // 表值函数并只取 name 一列。表名来自实体特性（非用户输入）。
         var rows = await db.QueryAsync<ColumnNameProjection>(
             FormattableStringFactory.Create(
-                "SELECT name AS Name FROM pragma_table_info('" + table + "')", Array.Empty<object?>()));
-        return rows.Select(r => r.Name).ToList();
+                "SELECT name AS Name FROM pragma_table_info('" + table + "')", []));
+        return [.. rows.Select(r => r.Name)];
     }
 
     /// <summary>
@@ -129,7 +129,7 @@ public static class DbInitializerPalorm
 
     private static async Task SeedRolesAsync(DataSession<SqliteProvider> db)
     {
-        if (await db.CountAsync<Role>(FormattableStringFactory.Create("1 = 1", Array.Empty<object?>())) > 0) return;
+        if (await db.CountAsync<Role>(FormattableStringFactory.Create("1 = 1", [])) > 0) return;
 
         var now = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         var roles = new List<Role>
@@ -145,7 +145,7 @@ public static class DbInitializerPalorm
 
     private static async Task SeedComposeTemplatesAsync(DataSession<SqliteProvider> db)
     {
-        if (await db.CountAsync<ComposeTemplate>(FormattableStringFactory.Create("1 = 1", Array.Empty<object?>())) > 0) return;
+        if (await db.CountAsync<ComposeTemplate>(FormattableStringFactory.Create("1 = 1", [])) > 0) return;
 
         var now = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         var templates = new List<ComposeTemplate>

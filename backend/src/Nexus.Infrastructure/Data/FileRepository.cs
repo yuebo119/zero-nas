@@ -13,14 +13,9 @@ namespace Nexus.Infrastructure.Data;
 /// 动态筛选与排序走 {N} 占位符 + FormattableStringFactory；
 /// 递归 CTE（面包屑/后代）与统计查询走原生 SQL + 实体/投影映射。
 /// </summary>
-public class FileRepository : IFileRepository
+public class FileRepository(DataSessionPool<SqliteProvider> pool) : IFileRepository
 {
-    private readonly DataSessionPool<SqliteProvider> _pool;
-
-    public FileRepository(DataSessionPool<SqliteProvider> pool)
-    {
-        _pool = pool;
-    }
+    private readonly DataSessionPool<SqliteProvider> _pool = pool;
 
     /// <summary>
     /// 根据 ID 获取文件
@@ -54,7 +49,7 @@ public class FileRepository : IFileRepository
     public async Task<List<FileItem>> GetByIdsAsync(IEnumerable<string> ids)
     {
         var idList = ids.ToList();
-        if (idList.Count == 0) return new List<FileItem>();
+        if (idList.Count == 0) return [];
 
         await using var db = await _pool.RentAsync();
         return await db.From<FileItem>().WhereIn(f => f.Id, idList).ToListAsync();
@@ -158,7 +153,7 @@ public class FileRepository : IFileRepository
     /// </summary>
     public async Task<IEnumerable<FileItem>> GetBreadcrumbsAsync(string? fileId)
     {
-        if (fileId == null) return new List<FileItem>();
+        if (fileId == null) return [];
 
         await using var db = await _pool.RentAsync();
         var breadcrumbs = await db.QueryAsync<FileItem>(
@@ -210,7 +205,7 @@ public class FileRepository : IFileRepository
         }
 
         return await db.CountAsync<FileItem>(
-            FormattableStringFactory.Create(string.Join(" AND ", conditions), args.ToArray())) > 0;
+            FormattableStringFactory.Create(string.Join(" AND ", conditions), [.. args])) > 0;
     }
 
     /// <summary>
@@ -298,7 +293,7 @@ public class FileRepository : IFileRepository
         await using var db = await _pool.RentAsync();
         await db.ExecuteAsync(
             FormattableStringFactory.Create(
-                $"DELETE FROM FileItems WHERE Id IN ({string.Join(",", placeholders)})", args.ToArray()));
+                $"DELETE FROM FileItems WHERE Id IN ({string.Join(",", placeholders)})", [.. args]));
     }
 
     /// <summary>
@@ -447,7 +442,7 @@ public class FileRepository : IFileRepository
         }
 
         var items = await db.From<FileItem>()
-            .Where(FormattableStringFactory.Create(string.Join(" AND ", conditions), args.ToArray()))
+            .Where(FormattableStringFactory.Create(string.Join(" AND ", conditions), [.. args]))
             .OrderByDescending(f => f.Size)
             .Take(limit)
             .ToListAsync();
@@ -471,7 +466,7 @@ public class FileRepository : IFileRepository
         }
 
         var items = await db.From<FileItem>()
-            .Where(FormattableStringFactory.Create(string.Join(" AND ", conditions), args.ToArray()))
+            .Where(FormattableStringFactory.Create(string.Join(" AND ", conditions), [.. args]))
             .OrderBy(f => f.OwnerId)
             .Take(50000)
             .ToListAsync();

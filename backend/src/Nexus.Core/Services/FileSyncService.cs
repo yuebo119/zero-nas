@@ -13,32 +13,22 @@ namespace Nexus.Core.Services;
 /// 文件同步服务
 /// 负责将物理文件系统与数据库元数据进行同步
 /// </summary>
-public class FileSyncService : IFileSyncService
+public class FileSyncService(
+    IFileRepository fileRepository,
+    IAuthService authService,
+    ISettingsService settingsService,
+    IServiceScopeFactory serviceScopeFactory,
+    ILogger<FileSyncService> logger) : IFileSyncService
 {
-    private readonly IFileRepository _fileRepository;
-    private readonly IAuthService _authService;
-    private readonly ISettingsService _settingsService;
-    private readonly IServiceScopeFactory _serviceScopeFactory;
-    private readonly ILogger<FileSyncService> _logger;
-    private readonly FileExtensionContentTypeProvider _contentTypeProvider;
+    private readonly IFileRepository _fileRepository = fileRepository;
+    private readonly IAuthService _authService = authService;
+    private readonly ISettingsService _settingsService = settingsService;
+    private readonly IServiceScopeFactory _serviceScopeFactory = serviceScopeFactory;
+    private readonly ILogger<FileSyncService> _logger = logger;
+    private readonly FileExtensionContentTypeProvider _contentTypeProvider = new();
 
     // 同步任务状态存储（内存缓存，生产环境可使用 Redis）
     private static readonly ConcurrentDictionary<string, SyncTaskState> _syncTasks = new();
-
-    public FileSyncService(
-        IFileRepository fileRepository,
-        IAuthService authService,
-        ISettingsService settingsService,
-        IServiceScopeFactory serviceScopeFactory,
-        ILogger<FileSyncService> logger)
-    {
-        _fileRepository = fileRepository;
-        _authService = authService;
-        _settingsService = settingsService;
-        _serviceScopeFactory = serviceScopeFactory;
-        _logger = logger;
-        _contentTypeProvider = new FileExtensionContentTypeProvider();
-    }
 
     /// <summary>
     /// 启动文件同步任务
@@ -72,7 +62,7 @@ public class FileSyncService : IFileSyncService
             AddedFiles = 0,
             RemovedFiles = 0,
             UpdatedFiles = 0,
-            Errors = new List<string>(),
+            Errors = [],
             CreatedAt = DateTime.UtcNow
         };
 
@@ -116,7 +106,7 @@ public class FileSyncService : IFileSyncService
             taskState.AddedFiles,
             taskState.RemovedFiles,
             taskState.UpdatedFiles,
-            taskState.Errors.ToList(),
+            [.. taskState.Errors],
             taskState.StartedAt,
             taskState.CompletedAt
         );
@@ -159,7 +149,7 @@ public class FileSyncService : IFileSyncService
             var physicalFiles = await ScanPhysicalFilesAsync(syncPath, syncRootPath, taskState.Recursive, taskState);
 
             // 2. 以物理文件为准进行同步（删除数据库中不存在的记录，添加新记录）
-            await SyncWithPhysicalFilesAsync(physicalFiles, taskState, syncRootPath, fileRepository);
+            await SyncWithPhysicalFilesAsync(physicalFiles, taskState, fileRepository);
 
             taskState.Status = "completed";
             taskState.CompletedAt = DateTime.UtcNow;
@@ -269,7 +259,6 @@ public class FileSyncService : IFileSyncService
     private async Task SyncWithPhysicalFilesAsync(
         Dictionary<string, PhysicalFileInfo> physicalFiles,
         SyncTaskState taskState,
-        string rootPath,
         IFileRepository fileRepository)
     {
         taskState.CurrentOperation = "清理旧记录";
@@ -288,7 +277,7 @@ public class FileSyncService : IFileSyncService
         foreach (var (relativePath, physicalFile) in physicalFiles)
         {
             taskState.ProcessedFiles++;
-            var newFile = CreateFileItem(physicalFile, taskState.UserId, rootPath);
+            var newFile = CreateFileItem(physicalFile, taskState.UserId);
             
             // 确保路径唯一
             if (!addedPaths.Contains(newFile.Path))
@@ -403,7 +392,7 @@ public class FileSyncService : IFileSyncService
     /// <summary>
     /// 创建文件实体
     /// </summary>
-    private FileItem CreateFileItem(PhysicalFileInfo physicalFile, string userId, string userRootPath)
+    private FileItem CreateFileItem(PhysicalFileInfo physicalFile, string userId)
     {
         var extension = physicalFile.IsDirectory ? null : Path.GetExtension(physicalFile.Name).ToLowerInvariant();
         string? mimeType = null;
@@ -452,11 +441,7 @@ public class FileSyncService : IFileSyncService
     /// </summary>
     private async Task<User> GetCurrentUserOrThrowAsync()
     {
-        var user = await _authService.GetCurrentUserAsync();
-        if (user == null)
-        {
-            throw new UnauthorizedAccessException("用户未登录");
-        }
+        var user = await _authService.GetCurrentUserAsync() ?? throw new UnauthorizedAccessException("用户未登录");
         return user;
     }
 }
@@ -477,7 +462,7 @@ internal class SyncTaskState
     public int AddedFiles { get; set; }
     public int RemovedFiles { get; set; }
     public int UpdatedFiles { get; set; }
-    public List<string> Errors { get; set; } = new();
+    public List<string> Errors { get; set; } = [];
     public DateTime CreatedAt { get; set; }
     public DateTime? StartedAt { get; set; }
     public DateTime? CompletedAt { get; set; }

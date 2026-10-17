@@ -1,4 +1,5 @@
 using PalORM;
+using Nexus.Core.Converters;
 
 namespace Nexus.Core.Entities;
 
@@ -94,13 +95,13 @@ public partial class User
     /// 用户拥有的文件集合
     /// </summary>
     [NotMapped]
-    public ICollection<FileItem> Files { get; set; } = new List<FileItem>();
+    public ICollection<FileItem> Files { get; set; } = [];
 
     /// <summary>
     /// 用户的审计日志集合
     /// </summary>
     [NotMapped]
-    public ICollection<AuditLog> AuditLogs { get; set; } = new List<AuditLog>();
+    public ICollection<AuditLog> AuditLogs { get; set; } = [];
 
     /// <summary>
     /// 用户的配额信息
@@ -112,19 +113,19 @@ public partial class User
     /// 用户被授予的文件夹权限集合
     /// </summary>
     [NotMapped]
-    public ICollection<FolderPermission> FolderPermissions { get; set; } = new List<FolderPermission>();
+    public ICollection<FolderPermission> FolderPermissions { get; set; } = [];
 
     /// <summary>
     /// 用户授予他人的文件夹权限集合
     /// </summary>
     [NotMapped]
-    public ICollection<FolderPermission> GrantedPermissions { get; set; } = new List<FolderPermission>();
+    public ICollection<FolderPermission> GrantedPermissions { get; set; } = [];
 
     /// <summary>
     /// 用户的存储使用历史记录
     /// </summary>
     [NotMapped]
-    public ICollection<StorageUsageHistory> StorageUsageHistories { get; set; } = new List<StorageUsageHistory>();
+    public ICollection<StorageUsageHistory> StorageUsageHistories { get; set; } = [];
 
     #endregion
 

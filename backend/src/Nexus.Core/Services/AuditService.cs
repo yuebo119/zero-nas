@@ -12,11 +12,14 @@ namespace Nexus.Core.Services;
 /// 审计日志服务实现
 /// 提供审计日志的记录、查询、导出和清理功能
 /// </summary>
-public class AuditService : IAuditService
+public class AuditService(
+    IAuditRepository auditRepository,
+    ISettingsService settingsService,
+    ILogger<AuditService> logger) : IAuditService
 {
-    private readonly IAuditRepository _auditRepository;
-    private readonly ISettingsService _settingsService;
-    private readonly ILogger<AuditService> _logger;
+    private readonly IAuditRepository _auditRepository = auditRepository;
+    private readonly ISettingsService _settingsService = settingsService;
+    private readonly ILogger<AuditService> _logger = logger;
 
     // 操作类型映射表
     private static readonly Dictionary<string, (string DisplayName, string Category)> ActionTypeMap = new()
@@ -84,16 +87,6 @@ public class AuditService : IAuditService
     private const string CleanupLastTimeKey = "audit.cleanup.lastTime";
     private const string CleanupLastCountKey = "audit.cleanup.lastCount";
 
-    public AuditService(
-        IAuditRepository auditRepository,
-        ISettingsService settingsService,
-        ILogger<AuditService> logger)
-    {
-        _auditRepository = auditRepository;
-        _settingsService = settingsService;
-        _logger = logger;
-    }
-
     #region 日志记录
 
     /// <summary>
@@ -116,7 +109,7 @@ public class AuditService : IAuditService
         // 如果是失败操作，在详情中添加结果标记
         if (request.Result != "success" && request.Details != null)
         {
-            var detailsDict = request.Details as Dictionary<string, object> ?? new Dictionary<string, object>();
+            var detailsDict = request.Details as Dictionary<string, object> ?? [];
             detailsDict["_result"] = request.Result;
             auditLog.Details = JsonSerializer.Serialize(detailsDict);
         }

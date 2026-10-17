@@ -30,7 +30,7 @@ public partial class BackupPlan
     
     // 导航属性
     [NotMapped]
-    public ICollection<BackupHistory> Histories { get; set; } = new List<BackupHistory>();
+    public ICollection<BackupHistory> Histories { get; set; } = [];
 }
 
 /// <summary>

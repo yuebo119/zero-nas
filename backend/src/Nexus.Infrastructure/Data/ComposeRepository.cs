@@ -8,14 +8,9 @@ namespace Nexus.Infrastructure.Data;
 /// <summary>
 /// Docker Compose 项目数据仓储实现（PalORM）
 /// </summary>
-public class ComposeRepository : IComposeRepository
+public class ComposeRepository(DataSessionPool<SqliteProvider> pool) : IComposeRepository
 {
-    private readonly DataSessionPool<SqliteProvider> _pool;
-
-    public ComposeRepository(DataSessionPool<SqliteProvider> pool)
-    {
-        _pool = pool;
-    }
+    private readonly DataSessionPool<SqliteProvider> _pool = pool;
 
     public async Task<List<ComposeProject>> GetAllProjectsAsync(CancellationToken ct = default)
     {

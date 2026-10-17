@@ -12,14 +12,23 @@ namespace Nexus.Core.Services;
 /// 提供功能权限和资源权限的检查与管理
 /// 使用内存缓存提高性能
 /// </summary>
-public class PermissionService : IPermissionService
+/// <remarks>
+/// 构造函数
+/// </remarks>
+public class PermissionService(
+    IUserRepository userRepository,
+    IFileRepository fileRepository,
+    IFolderPermissionRepository folderPermissionRepository,
+    IRoleService roleService,
+    IMemoryCache cache,
+    ILogger<PermissionService> logger) : IPermissionService
 {
-    private readonly IUserRepository _userRepository;
-    private readonly IFileRepository _fileRepository;
-    private readonly IFolderPermissionRepository _folderPermissionRepository;
-    private readonly IRoleService _roleService;
-    private readonly IMemoryCache _cache;
-    private readonly ILogger<PermissionService> _logger;
+    private readonly IUserRepository _userRepository = userRepository;
+    private readonly IFileRepository _fileRepository = fileRepository;
+    private readonly IFolderPermissionRepository _folderPermissionRepository = folderPermissionRepository;
+    private readonly IRoleService _roleService = roleService;
+    private readonly IMemoryCache _cache = cache;
+    private readonly ILogger<PermissionService> _logger = logger;
 
     // 缓存键前缀
     private const string UserFeaturePermissionCacheKeyPrefix = "permission:feature:user:";
@@ -30,25 +39,6 @@ public class PermissionService : IPermissionService
     private static readonly TimeSpan FeaturePermissionCacheExpiration = TimeSpan.FromMinutes(15);
     private static readonly TimeSpan ResourcePermissionCacheExpiration = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan FolderPermissionsCacheExpiration = TimeSpan.FromMinutes(10);
-
-    /// <summary>
-    /// 构造函数
-    /// </summary>
-    public PermissionService(
-        IUserRepository userRepository,
-        IFileRepository fileRepository,
-        IFolderPermissionRepository folderPermissionRepository,
-        IRoleService roleService,
-        IMemoryCache cache,
-        ILogger<PermissionService> logger)
-    {
-        _userRepository = userRepository;
-        _fileRepository = fileRepository;
-        _folderPermissionRepository = folderPermissionRepository;
-        _roleService = roleService;
-        _cache = cache;
-        _logger = logger;
-    }
 
 
     #region 功能权限检查
@@ -272,11 +262,7 @@ public class PermissionService : IPermissionService
         }
 
         // 验证目标用户存在
-        var targetUser = await _userRepository.GetByIdAsync(targetUserId);
-        if (targetUser == null)
-        {
-            throw new UserNotFoundException($"目标用户不存在: {targetUserId}");
-        }
+        _ = await _userRepository.GetByIdAsync(targetUserId) ?? throw new UserNotFoundException($"目标用户不存在: {targetUserId}");
 
         // 查找现有权限记录
         var existingPermission = await _folderPermissionRepository.GetByFolderAndUserAsync(folderId, targetUserId);
@@ -528,29 +514,29 @@ public class PermissionService : IPermissionService
         }
 
         // 检查是否尝试撤销所有者权限
-        foreach (var request in requestList)
+        foreach (var (FolderId, UserId) in requestList)
         {
-            if (folders.TryGetValue(request.FolderId, out var folder) && folder.OwnerId == request.UserId)
+            if (folders.TryGetValue(FolderId, out var folder) && folder.OwnerId == UserId)
             {
-                throw new CannotRevokeOwnerPermissionException(request.FolderId);
+                throw new CannotRevokeOwnerPermissionException(FolderId);
             }
         }
 
         // 逐个删除权限记录
         var removedCount = 0;
-        foreach (var request in requestList)
+        foreach (var (FolderId, UserId) in requestList)
         {
-            if (await _folderPermissionRepository.DeleteByFolderAndUserAsync(request.FolderId, request.UserId))
+            if (await _folderPermissionRepository.DeleteByFolderAndUserAsync(FolderId, UserId))
             {
                 removedCount++;
             }
         }
 
         // 清除相关缓存
-        foreach (var request in requestList)
+        foreach (var (FolderId, UserId) in requestList)
         {
-            await RefreshFolderPermissionCacheAsync(request.FolderId);
-            InvalidateUserResourcePermissionCache(request.UserId, request.FolderId);
+            await RefreshFolderPermissionCacheAsync(FolderId);
+            InvalidateUserResourcePermissionCache(UserId, FolderId);
         }
 
         _logger.LogInformation("批量移除文件夹权限完成: Count={Count}", removedCount);
@@ -631,12 +617,7 @@ public class PermissionService : IPermissionService
         _logger.LogDebug("获取用户完整权限信息: UserId={UserId}", userId);
 
         // 获取用户信息（包含 Quota 导航属性）
-        var user = await _userRepository.GetByIdWithQuotaAsync(userId);
-
-        if (user == null)
-        {
-            throw new UserNotFoundException($"用户不存在: {userId}");
-        }
+        var user = await _userRepository.GetByIdWithQuotaAsync(userId) ?? throw new UserNotFoundException($"用户不存在: {userId}");
 
         // 获取功能权限
         var featurePermissions = await GetUserFeaturePermissionsAsync(userId);

@@ -22,8 +22,7 @@ public class ValidationFilter<T> : IEndpointFilter where T : class
         }
 
         // 从端点参数中查找目标类型
-        var argument = context.Arguments.FirstOrDefault(a => a is T) as T;
-        if (argument is null)
+        if (context.Arguments.FirstOrDefault(a => a is T) is not T argument)
         {
             return await next(context);
         }

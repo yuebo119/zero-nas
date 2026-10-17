@@ -290,8 +290,8 @@ public static class AIEndpoints
             f.MediaMetadata != null ? f.MediaMetadata.Width ?? 0 : 0,
             f.MediaMetadata != null ? f.MediaMetadata.Height ?? 0 : 0,
             f.MediaMetadata != null ? f.MediaMetadata.TakenAt : f.CreatedAt,
-            f.MediaMetadata != null ? f.MediaMetadata.Location : null,
-            Array.Empty<string>()
+            f.MediaMetadata?.Location,
+            []
         )).ToList();
 
         return Results.Ok(new
@@ -544,7 +544,7 @@ public static class AIEndpoints
             var tagArray = JsonSerializer.Deserialize<string[]>(file.MediaMetadata.Tags);
             if (tagArray != null)
             {
-                tags = tagArray.Select(t => new ImageTagDto(t, 1.0f)).ToList();
+                tags = [.. tagArray.Select(t => new ImageTagDto(t, 1.0f))];
             }
         }
 
@@ -570,9 +570,9 @@ public static class AIEndpoints
             Success = true,
             Data = new
             {
-                IsInitialized = modelManager.IsInitialized,
+                modelManager.IsInitialized,
                 Models = modelManager.GetModelStatus(),
-                ModelsPath = modelManager.ModelsPath
+                modelManager.ModelsPath
             }
         });
     }
@@ -638,7 +638,7 @@ public static class AIEndpoints
         // 启动所有模型的下载
         foreach (var modelKey in _modelConfigs.Keys)
         {
-            _ = StartSingleModelDownloadAsync(modelKey, modelManager, logger);
+            _ = StartSingleModelDownloadAsync(modelKey, modelManager);
         }
 
         return Results.Ok(new { Success = true, Message = "所有模型下载已开始" });
@@ -669,7 +669,7 @@ public static class AIEndpoints
             return Results.BadRequest(new { Success = false, Error = new { Code = "DOWNLOAD_IN_PROGRESS", Message = $"{_modelConfigs[modelKey].DisplayName} 正在下载中" } });
         }
 
-        _ = StartSingleModelDownloadAsync(modelKey, modelManager, logger);
+        _ = StartSingleModelDownloadAsync(modelKey, modelManager);
 
         return Results.Ok(new { Success = true, Message = $"{_modelConfigs[modelKey].DisplayName} 下载已开始" });
     }
@@ -677,7 +677,7 @@ public static class AIEndpoints
     /// <summary>
     /// 启动单个模型下载任务
     /// </summary>
-    private static async Task StartSingleModelDownloadAsync(string modelKey, OnnxModelManager modelManager, ILogger logger)
+    private static async Task StartSingleModelDownloadAsync(string modelKey, OnnxModelManager modelManager)
     {
         if (!_modelConfigs.TryGetValue(modelKey, out var modelConfig)) return;
 

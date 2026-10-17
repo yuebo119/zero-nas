@@ -74,7 +74,7 @@ public static class BenchmarkDb
             "PRAGMA foreign_keys=ON;"
         })
         {
-            db.ExecuteAsync(FormattableStringFactory.Create(pragma, Array.Empty<object?>()))
+            db.ExecuteAsync(FormattableStringFactory.Create(pragma, []))
                 .GetAwaiter().GetResult();
         }
     }

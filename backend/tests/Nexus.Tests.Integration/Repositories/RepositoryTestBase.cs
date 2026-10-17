@@ -124,11 +124,11 @@ public abstract class RepositoryTestBase : IDisposable
     {
         // 清理所有非种子数据
         await using var db = await PalormPool.RentAsync();
-        await db.ExecuteAsync(FormattableStringFactory.Create("DELETE FROM FolderPermissions", Array.Empty<object?>()));
-        await db.ExecuteAsync(FormattableStringFactory.Create("DELETE FROM UserQuotas", Array.Empty<object?>()));
-        await db.ExecuteAsync(FormattableStringFactory.Create("DELETE FROM StorageUsageHistories", Array.Empty<object?>()));
-        await db.ExecuteAsync(FormattableStringFactory.Create("DELETE FROM FileItems", Array.Empty<object?>()));
-        await db.ExecuteAsync(FormattableStringFactory.Create("DELETE FROM Users", Array.Empty<object?>()));
+        await db.ExecuteAsync(FormattableStringFactory.Create("DELETE FROM FolderPermissions", []));
+        await db.ExecuteAsync(FormattableStringFactory.Create("DELETE FROM UserQuotas", []));
+        await db.ExecuteAsync(FormattableStringFactory.Create("DELETE FROM StorageUsageHistories", []));
+        await db.ExecuteAsync(FormattableStringFactory.Create("DELETE FROM FileItems", []));
+        await db.ExecuteAsync(FormattableStringFactory.Create("DELETE FROM Users", []));
     }
 
     public void Dispose()

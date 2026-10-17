@@ -14,19 +14,13 @@ namespace Nexus.API.Hubs;
 /// Requirements: 12.1, 12.2, 12.3, 12.4, 12.5
 /// </summary>
 [Authorize]
-public class NotificationHub : Hub
+public class NotificationHub(ILogger<NotificationHub> logger, IMetricsService? metricsService = null) : Hub
 {
-    private readonly ILogger<NotificationHub> _logger;
-    private readonly IMetricsService? _metricsService;
+    private readonly ILogger<NotificationHub> _logger = logger;
+    private readonly IMetricsService? _metricsService = metricsService;
 
     // 连接 ID 到用户 ID 的映射（线程安全）
     private static readonly ConcurrentDictionary<string, string> ConnectionUserMap = new();
-
-    public NotificationHub(ILogger<NotificationHub> logger, IMetricsService? metricsService = null)
-    {
-        _logger = logger;
-        _metricsService = metricsService;
-    }
 
     /// <summary>
     /// 客户端连接时调用
@@ -189,7 +183,7 @@ public class NotificationHub : Hub
         await Clients.Caller.SendAsync("Pong", new
         {
             Timestamp = DateTime.UtcNow,
-            ConnectionId = Context.ConnectionId
+            Context.ConnectionId
         });
     }
 
@@ -203,7 +197,7 @@ public class NotificationHub : Hub
 
         await Clients.Caller.SendAsync("ConnectionStatus", new
         {
-            ConnectionId = Context.ConnectionId,
+            Context.ConnectionId,
             UserId = userId,
             IsAdmin = isAdmin,
             ConnectedAt = DateTime.UtcNow
@@ -243,16 +237,10 @@ public class NotificationHub : Hub
 /// <summary>
 /// 通知服务实现
 /// </summary>
-public class NotificationService : INotificationService
+public class NotificationService(IHubContext<NotificationHub> hubContext, ILogger<NotificationService> logger) : INotificationService
 {
-    private readonly IHubContext<NotificationHub> _hubContext;
-    private readonly ILogger<NotificationService> _logger;
-
-    public NotificationService(IHubContext<NotificationHub> hubContext, ILogger<NotificationService> logger)
-    {
-        _hubContext = hubContext;
-        _logger = logger;
-    }
+    private readonly IHubContext<NotificationHub> _hubContext = hubContext;
+    private readonly ILogger<NotificationService> _logger = logger;
 
     public async Task NotifyFolderChangedAsync(string? folderId, FileChangeType changeType, object fileInfo)
     {

@@ -6,9 +6,8 @@ namespace Nexus.Tests.Integration.Endpoints;
 /// 系统设置端点集成测试
 /// 测试 /api/v1/system/settings/* 和 /api/v1/public/settings/* 端点
 /// </summary>
-public class SettingsEndpointsTests : IntegrationTestBase
+public class SettingsEndpointsTests(NexusWebApplicationFactory factory) : IntegrationTestBase(factory)
 {
-    public SettingsEndpointsTests(NexusWebApplicationFactory factory) : base(factory) { }
 
     #region 公开设置端点
 

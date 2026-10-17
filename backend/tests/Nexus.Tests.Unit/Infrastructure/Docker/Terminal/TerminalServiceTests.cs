@@ -163,7 +163,7 @@ public class TerminalServiceTests : IDisposable
             Arg.Any<CancellationToken>())
             .Returns(callInfo =>
             {
-                var emptyStream = new MemoryStream(Array.Empty<byte>());
+                var emptyStream = new MemoryStream([]);
                 return Task.FromResult(new MultiplexedStream(emptyStream, multiplexed: true));
             });
 
@@ -694,7 +694,7 @@ public class TerminalServiceTests : IDisposable
     public void GetSessionHistory_ShouldDelegateToSessionManager()
     {
         // Arrange
-        var historyData = new byte[] { 0x48, 0x65, 0x6C, 0x6C, 0x6F }; // "Hello"
+        var historyData = "Hello"u8.ToArray(); // "Hello"
         _mockSessionManager.GetHistory("hist-001").Returns(historyData);
 
         // Act
@@ -711,7 +711,7 @@ public class TerminalServiceTests : IDisposable
     public void GetSessionHistory_NonExistentSession_ShouldReturnEmpty()
     {
         // Arrange
-        _mockSessionManager.GetHistory("ghost").Returns(Array.Empty<byte>());
+        _mockSessionManager.GetHistory("ghost").Returns([]);
 
         // Act
         var result = _service.GetSessionHistory("ghost");

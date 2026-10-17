@@ -24,7 +24,7 @@ public class PermissionAuditServiceTests
         _mockAuditRepository = Substitute.For<IAuditRepository>();
         _mockSettingsService = Substitute.For<ISettingsService>();
         _mockLogger = Substitute.For<ILogger<AuditService>>();
-        _capturedLogs = new List<AuditLog>();
+        _capturedLogs = [];
 
         // 捕获所有添加的审计日志
         _mockAuditRepository
@@ -393,7 +393,7 @@ public class PermissionAuditPropertyTests
         _mockAuditRepository = Substitute.For<IAuditRepository>();
         _mockSettingsService = Substitute.For<ISettingsService>();
         _mockLogger = Substitute.For<ILogger<AuditService>>();
-        _capturedLogs = new List<AuditLog>();
+        _capturedLogs = [];
 
         _mockAuditRepository
             .AddAsync(Arg.Any<AuditLog>())

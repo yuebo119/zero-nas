@@ -12,15 +12,25 @@ namespace Nexus.Core.Services;
 /// 提供存储配额的检查、消费和管理
 /// 使用内存缓存提高性能
 /// </summary>
-public class QuotaService : IQuotaService
+/// <remarks>
+/// 构造函数
+/// </remarks>
+public class QuotaService(
+    IUserRepository userRepository,
+    IQuotaRepository quotaRepository,
+    IFileRepository fileRepository,
+    IRoleService roleService,
+    INotificationService notificationService,
+    IMemoryCache cache,
+    ILogger<QuotaService> logger) : IQuotaService
 {
-    private readonly IUserRepository _userRepository;
-    private readonly IQuotaRepository _quotaRepository;
-    private readonly IFileRepository _fileRepository;
-    private readonly IRoleService _roleService;
-    private readonly INotificationService _notificationService;
-    private readonly IMemoryCache _cache;
-    private readonly ILogger<QuotaService> _logger;
+    private readonly IUserRepository _userRepository = userRepository;
+    private readonly IQuotaRepository _quotaRepository = quotaRepository;
+    private readonly IFileRepository _fileRepository = fileRepository;
+    private readonly IRoleService _roleService = roleService;
+    private readonly INotificationService _notificationService = notificationService;
+    private readonly IMemoryCache _cache = cache;
+    private readonly ILogger<QuotaService> _logger = logger;
 
     // 缓存键前缀
     private const string UserQuotaCacheKeyPrefix = "quota:user:";
@@ -31,27 +41,6 @@ public class QuotaService : IQuotaService
     // 配额警告阈值
     private const double NearLimitThreshold = 0.80; // 80%
     private const double AtLimitThreshold = 0.95;   // 95%
-
-    /// <summary>
-    /// 构造函数
-    /// </summary>
-    public QuotaService(
-        IUserRepository userRepository,
-        IQuotaRepository quotaRepository,
-        IFileRepository fileRepository,
-        IRoleService roleService,
-        INotificationService notificationService,
-        IMemoryCache cache,
-        ILogger<QuotaService> logger)
-    {
-        _userRepository = userRepository;
-        _quotaRepository = quotaRepository;
-        _fileRepository = fileRepository;
-        _roleService = roleService;
-        _notificationService = notificationService;
-        _cache = cache;
-        _logger = logger;
-    }
 
     #region 配额查询
 
@@ -70,13 +59,7 @@ public class QuotaService : IQuotaService
         }
 
         // 获取用户和配额信息
-        var user = await _userRepository.GetByIdWithQuotaAsync(userId);
-
-        if (user == null)
-        {
-            throw new UserNotFoundException($"用户不存在: {userId}");
-        }
-
+        var user = await _userRepository.GetByIdWithQuotaAsync(userId) ?? throw new UserNotFoundException($"用户不存在: {userId}");
         UserQuotaDto quotaDto;
 
         if (user.Quota != null)
@@ -122,11 +105,11 @@ public class QuotaService : IQuotaService
     }
 
     /// <summary>
-    /// 获取用户存储使用趋势（最近 30 天）
+    /// 获取用户存储使用趋势
     /// </summary>
-    public async Task<IEnumerable<StorageUsageTrendDto>> GetStorageUsageTrendAsync(string userId)
+    public async Task<IEnumerable<StorageUsageTrendDto>> GetStorageUsageTrendAsync(string userId, int days = 30)
     {
-        var usageHistory = await _quotaRepository.GetStorageUsageHistoryAsync(userId, 30);
+        var usageHistory = await _quotaRepository.GetStorageUsageHistoryAsync(userId, days);
 
         var history = usageHistory
             .OrderBy(h => h.RecordedAt)
@@ -400,12 +383,7 @@ public class QuotaService : IQuotaService
         _logger.LogInformation("更新用户配额: AdminId={AdminId}, UserId={UserId}", adminId, userId);
 
         // 验证用户存在
-        var user = await _userRepository.GetByIdWithQuotaAsync(userId);
-
-        if (user == null)
-        {
-            throw new UserNotFoundException($"用户不存在: {userId}");
-        }
+        var user = await _userRepository.GetByIdWithQuotaAsync(userId) ?? throw new UserNotFoundException($"用户不存在: {userId}");
 
         // 获取或创建配额记录
         var quota = user.Quota ?? await CreateUserQuotaAsync(user);
@@ -463,13 +441,7 @@ public class QuotaService : IQuotaService
     {
         _logger.LogInformation("初始化用户配额: UserId={UserId}", userId);
 
-        var user = await _userRepository.GetByIdWithQuotaAsync(userId);
-
-        if (user == null)
-        {
-            throw new UserNotFoundException($"用户不存在: {userId}");
-        }
-
+        var user = await _userRepository.GetByIdWithQuotaAsync(userId) ?? throw new UserNotFoundException($"用户不存在: {userId}");
         if (user.Quota == null)
         {
             await CreateUserQuotaAsync(user);
@@ -567,13 +539,7 @@ public class QuotaService : IQuotaService
     /// </summary>
     private async Task<UserQuota> GetOrCreateUserQuotaAsync(string userId)
     {
-        var user = await _userRepository.GetByIdWithQuotaAsync(userId);
-
-        if (user == null)
-        {
-            throw new UserNotFoundException($"用户不存在: {userId}");
-        }
-
+        var user = await _userRepository.GetByIdWithQuotaAsync(userId) ?? throw new UserNotFoundException($"用户不存在: {userId}");
         if (user.Quota != null)
         {
             return user.Quota;

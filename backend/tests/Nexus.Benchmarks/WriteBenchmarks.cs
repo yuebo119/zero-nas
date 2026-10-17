@@ -41,7 +41,7 @@ public class WriteBenchmarks
         // 热池 UPDATE 19.8μs/INSERT 41.3μs，冷池摊销后读数 3.2ms）。
         await using (var warm = await _pool.RentAsync())
         {
-            await warm.CountAsync<FileItem>(FormattableStringFactory.Create("1 = 1", Array.Empty<object?>()));
+            await warm.CountAsync<FileItem>(FormattableStringFactory.Create("1 = 1", []));
         }
         _userRepo = new UserRepository(_pool, new MemoryCache(new MemoryCacheOptions()));
         _fileRepo = new FileRepository(_pool);

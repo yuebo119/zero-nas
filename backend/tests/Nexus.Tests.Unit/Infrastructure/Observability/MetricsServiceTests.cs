@@ -67,13 +67,14 @@ public class MetricsServiceTests : IDisposable
     private (MeterListener listener, CounterCapture capture) ListenLongCounter(string instrumentName)
     {
         var capture = new CounterCapture();
-        var listener = new MeterListener();
-
-        listener.InstrumentPublished = (instrument, meterListener) =>
+        var listener = new MeterListener
         {
-            if (instrument.Name == instrumentName && instrument.Meter.Name == _meterName)
+            InstrumentPublished = (instrument, meterListener) =>
             {
-                meterListener.EnableMeasurementEvents(instrument);
+                if (instrument.Name == instrumentName && instrument.Meter.Name == _meterName)
+                {
+                    meterListener.EnableMeasurementEvents(instrument);
+                }
             }
         };
 
@@ -92,13 +93,14 @@ public class MetricsServiceTests : IDisposable
     private (MeterListener listener, HistogramCapture capture) ListenDoubleHistogram(string instrumentName)
     {
         var capture = new HistogramCapture();
-        var listener = new MeterListener();
-
-        listener.InstrumentPublished = (instrument, meterListener) =>
+        var listener = new MeterListener
         {
-            if (instrument.Name == instrumentName && instrument.Meter.Name == _meterName)
+            InstrumentPublished = (instrument, meterListener) =>
             {
-                meterListener.EnableMeasurementEvents(instrument);
+                if (instrument.Name == instrumentName && instrument.Meter.Name == _meterName)
+                {
+                    meterListener.EnableMeasurementEvents(instrument);
+                }
             }
         };
 
@@ -136,7 +138,7 @@ public class MetricsServiceTests : IDisposable
     private sealed class HistogramCapture
     {
         private readonly List<double> _values = [];
-        private readonly object _lock = new();
+        private readonly Lock _lock = new();
 
         public IReadOnlyList<double> Values
         {

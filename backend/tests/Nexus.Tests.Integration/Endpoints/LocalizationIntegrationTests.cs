@@ -15,9 +15,8 @@ namespace Nexus.Tests.Integration.Endpoints;
 /// 
 /// **Validates: Requirements 7.2, 5.2, 5.3**
 /// </summary>
-public class LocalizationIntegrationTests : IntegrationTestBase
+public class LocalizationIntegrationTests(NexusWebApplicationFactory factory) : IntegrationTestBase(factory)
 {
-    public LocalizationIntegrationTests(NexusWebApplicationFactory factory) : base(factory) { }
 
     #region 辅助方法
 
@@ -724,7 +723,7 @@ public class LocalizationIntegrationTests : IntegrationTestBase
 
         // Assert
         result!.Data!.SupportedLocales.Should().BeEquivalentTo(
-            new[] { "zh-CN", "en" },
+            ["zh-CN", "en"],
             "SupportedLocales 应包含 zh-CN 和 en");
 
         ClearAuthHeader();

@@ -10,10 +10,10 @@ namespace Nexus.API.Middleware;
 /// 权限验证中间件
 /// 基于角色的功能权限验证，在请求处理前检查用户是否有权限访问特定功能
 /// </summary>
-public class PermissionMiddleware
+public class PermissionMiddleware(RequestDelegate next, ILogger<PermissionMiddleware> logger)
 {
-    private readonly RequestDelegate _next;
-    private readonly ILogger<PermissionMiddleware> _logger;
+    private readonly RequestDelegate _next = next;
+    private readonly ILogger<PermissionMiddleware> _logger = logger;
 
     /// <summary>
     /// 功能模块与所需权限的映射
@@ -96,12 +96,6 @@ public class PermissionMiddleware
         "/api/v1/quota/me",
         "/api/v1/permissions/me"
     ];
-
-    public PermissionMiddleware(RequestDelegate next, ILogger<PermissionMiddleware> logger)
-    {
-        _next = next;
-        _logger = logger;
-    }
 
     public async Task InvokeAsync(
         HttpContext context,

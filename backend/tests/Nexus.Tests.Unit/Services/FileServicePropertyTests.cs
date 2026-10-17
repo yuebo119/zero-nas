@@ -142,7 +142,7 @@ public class FileServicePropertyTests : IDisposable
             .Returns(false);
 
         _mockFileRepository.GetBreadcrumbsAsync(Arg.Any<string?>())
-            .Returns(Task.FromResult<IEnumerable<FileItem>>(Array.Empty<FileItem>()));
+            .Returns(Task.FromResult<IEnumerable<FileItem>>([]));
 
         var fileService = new FileService(
             _mockFileRepository,
@@ -225,7 +225,7 @@ public class FileServicePropertyTests : IDisposable
                 .Returns(false);
 
             _mockFileRepository.GetBreadcrumbsAsync(Arg.Any<string?>())
-                .Returns(Task.FromResult<IEnumerable<FileItem>>(Array.Empty<FileItem>()));
+                .Returns(Task.FromResult<IEnumerable<FileItem>>([]));
 
             var fileService = new FileService(
                 _mockFileRepository,
@@ -686,7 +686,7 @@ public class FileServicePropertyTests : IDisposable
         // 单元素列表
         var singleItem = new List<FileItem>
         {
-            new FileItem { Id = "1", Name = "single.txt", Size = 100 }
+            new() { Id = "1", Name = "single.txt", Size = 100 }
         };
         var sortedSingle = singleItem.OrderBy(f => f.Name).ToList();
         sortedSingle.Should().HaveCount(1, "单元素列表排序后应仍有一个元素");
@@ -724,7 +724,7 @@ public class FileServicePropertyTests : IDisposable
         var extensions = new[] { ".txt", ".pdf", ".jpg", ".png", ".doc", ".zip", ".json", ".xml", ".mp4", ".mp3" };
         var nameLength = random.Next(5, 20);
         var chars = "abcdefghijklmnopqrstuvwxyz0123456789_-";
-        var name = new string(Enumerable.Range(0, nameLength).Select(_ => chars[random.Next(chars.Length)]).ToArray());
+        var name = new string([.. Enumerable.Range(0, nameLength).Select(_ => chars[random.Next(chars.Length)])]);
         return name + extensions[random.Next(extensions.Length)];
     }
 

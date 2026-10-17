@@ -10,9 +10,9 @@ namespace Nexus.Infrastructure.Storage;
 /// 使用 Shell32 API 和 COM 接口进行回收站操作
 /// </summary>
 [SupportedOSPlatform("windows")]
-public class WindowsRecycleBin : IRecycleBin
+public class WindowsRecycleBin(ILogger<WindowsRecycleBin> logger) : IRecycleBin
 {
-    private readonly ILogger<WindowsRecycleBin> _logger;
+    private readonly ILogger<WindowsRecycleBin> _logger = logger;
 
     // Shell32 常量
     private const int FO_DELETE = 0x0003;
@@ -20,11 +20,6 @@ public class WindowsRecycleBin : IRecycleBin
     private const int FOF_NOCONFIRMATION = 0x0010;
     private const int FOF_SILENT = 0x0004;
     private const int FOF_NOERRORUI = 0x0400;
-
-    public WindowsRecycleBin(ILogger<WindowsRecycleBin> logger)
-    {
-        _logger = logger;
-    }
 
     /// <summary>
     /// 将文件移动到 Windows 回收站

@@ -6,10 +6,14 @@ namespace Nexus.Infrastructure.AI;
 /// <summary>
 /// ONNX 模型管理器 - 负责加载和管理 AI 模型
 /// </summary>
-public class OnnxModelManager : IDisposable
+public class OnnxModelManager(ILogger<OnnxModelManager> logger) : IDisposable
 {
-    private readonly ILogger<OnnxModelManager> _logger;
-    private readonly string _modelsPath;
+    private readonly ILogger<OnnxModelManager> _logger = logger;
+    private readonly string _modelsPath = Path.Combine(
+            Environment.GetEnvironmentVariable("NEXUS_DATA_PATH")
+            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "NexusData"),
+            "models"
+        );
     
     private InferenceSession? _faceDetectionSession;
     private InferenceSession? _faceRecognitionSession;
@@ -17,17 +21,7 @@ public class OnnxModelManager : IDisposable
     private InferenceSession? _clipTextSession;
     
     private bool _isInitialized;
-    private readonly object _initLock = new();
-
-    public OnnxModelManager(ILogger<OnnxModelManager> logger)
-    {
-        _logger = logger;
-        _modelsPath = Path.Combine(
-            Environment.GetEnvironmentVariable("NEXUS_DATA_PATH") 
-            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "NexusData"),
-            "models"
-        );
-    }
+    private readonly Lock _initLock = new();
 
     /// <summary>
     /// 是否已初始化

@@ -13,14 +13,9 @@ namespace Nexus.Infrastructure.Data;
 /// InnerJoin 统计与标签搜索走原生 SQL（QueryBuilder 的 InnerJoin 需确认别名约定，
 /// 原生 SQL 更直接）；Mapper 导航保留原批量装配语义。
 /// </summary>
-public class AIRepository : IAIRepository
+public class AIRepository(DataSessionPool<SqliteProvider> pool) : IAIRepository
 {
-    private readonly DataSessionPool<SqliteProvider> _pool;
-
-    public AIRepository(DataSessionPool<SqliteProvider> pool)
-    {
-        _pool = pool;
-    }
+    private readonly DataSessionPool<SqliteProvider> _pool = pool;
 
     // ============ 文件/照片查询 ============
 
@@ -30,7 +25,7 @@ public class AIRepository : IAIRepository
         await using var db = await _pool.RentAsync(ct);
         var rows = await db.From<FileItem>().Where($"Id = {fileId}").ToListAsync(ct);
         var file = rows.FirstOrDefault();
-        if (file != null) await LoadMediaMetadataBatch(db, new List<FileItem> { file });
+        if (file != null) await LoadMediaMetadataBatch(db, [file]);
         return file;
     }
 
@@ -52,14 +47,14 @@ public class AIRepository : IAIRepository
             .Where($"Id = {fileId} AND OwnerId = {userId} AND IsDeleted = 0")
             .ToListAsync(ct);
         var file = rows.FirstOrDefault();
-        if (file != null) await LoadMediaMetadataBatch(db, new List<FileItem> { file });
+        if (file != null) await LoadMediaMetadataBatch(db, [file]);
         return file;
     }
 
     /// <inheritdoc />
     public async Task<List<FileItem>> GetPhotosByIdsPagedAsync(List<string> photoIds, int page, int pageSize, CancellationToken ct = default)
     {
-        if (photoIds.Count == 0) return new List<FileItem>();
+        if (photoIds.Count == 0) return [];
 
         await using var db = await _pool.RentAsync(ct);
         var files = await db.From<FileItem>()
@@ -138,7 +133,7 @@ public class AIRepository : IAIRepository
     /// <inheritdoc />
     public async Task<List<Person>> GetPersonsByIdsAndOwnerAsync(string[] personIds, string userId, CancellationToken ct = default)
     {
-        if (personIds.Length == 0) return new List<Person>();
+        if (personIds.Length == 0) return [];
 
         await using var db = await _pool.RentAsync(ct);
         return await db.From<Person>()
@@ -198,13 +193,13 @@ public class AIRepository : IAIRepository
         var rows = await db.QueryAsync<NameProjection>(
             FormattableStringFactory.Create(
                 "SELECT DISTINCT PhotoId AS Name FROM Faces WHERE PersonId = {0}", personId));
-        return rows.Select(r => r.Name).ToList();
+        return [.. rows.Select(r => r.Name)];
     }
 
     /// <inheritdoc />
     public async Task<List<Face>> GetFacesByPersonIdsAsync(string[] personIds, CancellationToken ct = default)
     {
-        if (personIds.Length == 0) return new List<Face>();
+        if (personIds.Length == 0) return [];
 
         await using var db = await _pool.RentAsync(ct);
         return await db.From<Face>()

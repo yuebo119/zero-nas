@@ -5,12 +5,8 @@ namespace Nexus.Core.Exceptions;
 /// <summary>
 /// 存储相关异常基类
 /// </summary>
-public class StorageException : NexusException
+public class StorageException(string errorCode, string message, int statusCode = 500, object? details = null) : NexusException(errorCode, message, statusCode, details)
 {
-    public StorageException(string errorCode, string message, int statusCode = 500, object? details = null)
-        : base(errorCode, message, statusCode, details)
-    {
-    }
 }
 
 /// <summary>

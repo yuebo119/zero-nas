@@ -21,18 +21,18 @@ public class ExecutionLogService : IExecutionLogService
     /// <summary>
     /// 有效的日志级别
     /// </summary>
-    private static readonly HashSet<string> ValidLevels = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "info", "warning", "error"
-    };
+    private static readonly HashSet<string> ValidLevels =
+    [
+with(StringComparer.OrdinalIgnoreCase),         "info", "warning", "error"
+    ];
     
     /// <summary>
     /// 有效的任务类型
     /// </summary>
-    private static readonly HashSet<string> ValidTaskTypes = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "backup", "restore"
-    };
+    private static readonly HashSet<string> ValidTaskTypes =
+    [
+with(StringComparer.OrdinalIgnoreCase),         "backup", "restore"
+    ];
 
     public ExecutionLogService(
         ILogger<ExecutionLogService> logger,
@@ -54,14 +54,14 @@ public class ExecutionLogService : IExecutionLogService
         if (string.IsNullOrEmpty(taskId))
         {
             _logger.LogWarning("获取日志时任务 ID 为空");
-            return new List<ExecutionLogEntryDto>();
+            return [];
         }
         
         // 验证日志级别
         if (!string.IsNullOrEmpty(level) && !ValidLevels.Contains(level))
         {
             _logger.LogWarning("无效的日志级别: {Level}", level);
-            return new List<ExecutionLogEntryDto>();
+            return [];
         }
         
         List<ExecutionLogEntryDto> logs;
@@ -303,7 +303,7 @@ public class ExecutionLogService : IExecutionLogService
                 );
                 CREATE INDEX IF NOT EXISTS IX_ExecutionLogs_TaskId ON ExecutionLogs(TaskId);
                 CREATE INDEX IF NOT EXISTS IX_ExecutionLogs_TaskId_Level ON ExecutionLogs(TaskId, Level);
-                CREATE INDEX IF NOT EXISTS IX_ExecutionLogs_Timestamp ON ExecutionLogs(Timestamp DESC);", Array.Empty<object?>())).GetAwaiter().GetResult();
+                CREATE INDEX IF NOT EXISTS IX_ExecutionLogs_Timestamp ON ExecutionLogs(Timestamp DESC);", [])).GetAwaiter().GetResult();
             }
             finally
             {

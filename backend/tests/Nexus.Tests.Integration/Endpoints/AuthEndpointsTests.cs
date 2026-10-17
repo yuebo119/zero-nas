@@ -6,9 +6,8 @@ namespace Nexus.Tests.Integration.Endpoints;
 /// 认证端点集成测试
 /// 测试 /api/v1/auth/* 端点
 /// </summary>
-public class AuthEndpointsTests : IntegrationTestBase
+public class AuthEndpointsTests(NexusWebApplicationFactory factory) : IntegrationTestBase(factory)
 {
-    public AuthEndpointsTests(NexusWebApplicationFactory factory) : base(factory) { }
 
     #region 注册测试
 

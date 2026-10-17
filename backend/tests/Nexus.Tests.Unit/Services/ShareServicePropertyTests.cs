@@ -230,8 +230,7 @@ public class ShareServicePropertyTests
         {
             // 生成随机密码
             var length = random.Next(4, 20);
-            var password = new string(Enumerable.Range(0, length)
-                .Select(_ => chars[random.Next(chars.Length)]).ToArray());
+            var password = new string([.. Enumerable.Range(0, length).Select(_ => chars[random.Next(chars.Length)])]);
 
             // Arrange
             var token = $"test-token-{i}";

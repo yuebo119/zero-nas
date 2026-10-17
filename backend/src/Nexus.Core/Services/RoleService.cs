@@ -12,10 +12,17 @@ namespace Nexus.Core.Services;
 /// 提供角色定义和默认配额的管理
 /// 使用内存缓存提高性能
 /// </summary>
-public class RoleService : IRoleService
+/// <remarks>
+/// 构造函数
+/// </remarks>
+/// <param name="cache">内存缓存服务</param>
+/// <param name="logger">日志服务</param>
+public class RoleService(
+    IMemoryCache cache,
+    ILogger<RoleService> logger) : IRoleService
 {
-    private readonly IMemoryCache _cache;
-    private readonly ILogger<RoleService> _logger;
+    private readonly IMemoryCache _cache = cache;
+    private readonly ILogger<RoleService> _logger = logger;
 
     // 缓存键常量
     private const string AllRolesCacheKey = "roles:all";
@@ -98,19 +105,6 @@ public class RoleService : IRoleService
         FeaturePermission.AuditView,
         FeaturePermission.AuditExport
     ];
-
-    /// <summary>
-    /// 构造函数
-    /// </summary>
-    /// <param name="cache">内存缓存服务</param>
-    /// <param name="logger">日志服务</param>
-    public RoleService(
-        IMemoryCache cache,
-        ILogger<RoleService> logger)
-    {
-        _cache = cache;
-        _logger = logger;
-    }
 
     #region 角色默认配置查询
 
@@ -322,7 +316,7 @@ public class RoleService : IRoleService
         // 如果是 AdminAll（所有权限），返回所有单独权限
         if (permissions == FeaturePermission.AdminAll)
         {
-            return AllIndividualPermissions.Select(p => p.ToString()).ToList();
+            return [.. AllIndividualPermissions.Select(p => p.ToString())];
         }
 
         // 遍历所有单独权限，检查是否包含

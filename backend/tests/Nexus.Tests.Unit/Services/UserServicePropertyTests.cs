@@ -39,7 +39,6 @@ public class UserServicePropertyTests
     [Fact]
     public async Task UserPermissionIsolation_DifferentUsers_CannotAccessEachOther()
     {
-        var random = new Random(42);
 
         for (int i = 0; i < 100; i++)
         {

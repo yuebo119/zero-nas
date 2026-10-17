@@ -19,17 +19,26 @@ namespace Nexus.Core.Services;
 /// 认证服务实现
 /// 提供用户登录、注册、Token 管理等功能
 /// </summary>
-public class AuthService : IAuthService
+public class AuthService(
+    IUserRepository userRepository,
+    IOptions<JwtSettings> jwtSettings,
+    IOptions<AuthSettings> authSettings,
+    ILogger<AuthService> logger,
+    IHttpContextAccessor httpContextAccessor,
+    IRefreshTokenRepository? refreshTokenRepository = null,
+    IPermissionService? permissionService = null,
+    IQuotaService? quotaService = null,
+    IMetricsService? metricsService = null) : IAuthService
 {
-    private readonly IUserRepository _userRepository;
-    private readonly IRefreshTokenRepository? _refreshTokenRepository;
-    private readonly IPermissionService? _permissionService;
-    private readonly IQuotaService? _quotaService;
-    private readonly JwtSettings _jwtSettings;
-    private readonly AuthSettings _authSettings;
-    private readonly ILogger<AuthService> _logger;
-    private readonly IHttpContextAccessor _httpContextAccessor;
-    private readonly IMetricsService? _metricsService;
+    private readonly IUserRepository _userRepository = userRepository;
+    private readonly IRefreshTokenRepository? _refreshTokenRepository = refreshTokenRepository;
+    private readonly IPermissionService? _permissionService = permissionService;
+    private readonly IQuotaService? _quotaService = quotaService;
+    private readonly JwtSettings _jwtSettings = jwtSettings.Value;
+    private readonly AuthSettings _authSettings = authSettings.Value;
+    private readonly ILogger<AuthService> _logger = logger;
+    private readonly IHttpContextAccessor _httpContextAccessor = httpContextAccessor;
+    private readonly IMetricsService? _metricsService = metricsService;
 
     // 活跃会话计数器（线程安全）
     private static int _activeSessionCount;
@@ -38,28 +47,6 @@ public class AuthService : IAuthService
     private static readonly Regex PasswordRegex = new(
         @"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$",
         RegexOptions.Compiled);
-
-    public AuthService(
-        IUserRepository userRepository,
-        IOptions<JwtSettings> jwtSettings,
-        IOptions<AuthSettings> authSettings,
-        ILogger<AuthService> logger,
-        IHttpContextAccessor httpContextAccessor,
-        IRefreshTokenRepository? refreshTokenRepository = null,
-        IPermissionService? permissionService = null,
-        IQuotaService? quotaService = null,
-        IMetricsService? metricsService = null)
-    {
-        _userRepository = userRepository;
-        _refreshTokenRepository = refreshTokenRepository;
-        _jwtSettings = jwtSettings.Value;
-        _authSettings = authSettings.Value;
-        _logger = logger;
-        _httpContextAccessor = httpContextAccessor;
-        _permissionService = permissionService;
-        _quotaService = quotaService;
-        _metricsService = metricsService;
-    }
 
     /// <summary>
     /// 用户登录
@@ -469,6 +456,9 @@ public class AuthService : IAuthService
     /// </summary>
     private TokenResult GenerateTokens(User user, bool rememberMe, long? featurePermissions = null)
     {
+        // 已知缺口：rememberMe 当前未影响 token 时长（登录"记住我"静默失效）。
+        // 需在 JwtSettings 增加 extended 过期配置后接通，属功能变更另行处理。
+        _ = rememberMe;
         var accessToken = GenerateAccessToken(user, featurePermissions);
         var refreshToken = GenerateRefreshToken();
         var expiresIn = _jwtSettings.AccessTokenExpirationMinutes * 60; // 转换为秒
@@ -545,6 +535,8 @@ public class AuthService : IAuthService
     /// </summary>
     private async Task HandleSuccessfulLoginAsync(User user, bool rememberMe)
     {
+        // 已知缺口：rememberMe 未向下传递（见 GenerateTokens 内注释）
+        _ = rememberMe;
         user.FailedLoginAttempts = 0;
         user.LockoutEnd = null;
         user.LastLoginAt = DateTime.UtcNow;

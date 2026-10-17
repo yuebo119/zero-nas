@@ -51,8 +51,8 @@ public class MediaServicePropertyTests : IDisposable
         // 配置 HttpContext Mock
         var claims = new List<Claim>
         {
-            new Claim("sub", _testUser.Id),
-            new Claim("userId", _testUser.Id)
+            new("sub", _testUser.Id),
+            new("userId", _testUser.Id)
         };
         var identity = new ClaimsIdentity(claims, "TestAuth");
         var principal = new ClaimsPrincipal(identity);
@@ -235,15 +235,12 @@ public class MediaServicePropertyTests : IDisposable
     public void ThumbnailPath_ShouldBeGeneratedCorrectly_100Iterations()
     {
         var random = new Random(42);
-        var extensions = new[] { ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp" };
         var sizes = new[] { ThumbnailSize.Small, ThumbnailSize.Medium, ThumbnailSize.Large, ThumbnailSize.XLarge };
 
         for (int i = 0; i < 100; i++)
         {
             // 生成随机文件名
             var baseName = $"photo_{random.Next(10000)}_{(char)('a' + random.Next(26))}";
-            var ext = extensions[random.Next(extensions.Length)];
-            var fileName = baseName + ext;
             var size = sizes[random.Next(sizes.Length)];
 
             // 生成缩略图文件名

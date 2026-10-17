@@ -51,7 +51,7 @@ public sealed class HealthCheckOpenApiTransformer : IOpenApiDocumentTransformer
         var healthReportSchema = CreateHealthReportSchema();
 
         // 200 OK 响应
-        operation.Responses ??= new OpenApiResponses();
+        operation.Responses ??= [];
         operation.Responses["200"] = new OpenApiResponse
         {
             Description = "健康检查通过（所有组件 Healthy 或 Degraded）",
@@ -102,7 +102,7 @@ public sealed class HealthCheckOpenApiTransformer : IOpenApiDocumentTransformer
             return;
 #pragma warning restore CS8602
 
-        operation.Responses ??= new OpenApiResponses();
+        operation.Responses ??= [];
 
         // 200 OK — Prometheus 文本格式
         operation.Responses["200"] = new OpenApiResponse
@@ -235,7 +235,7 @@ public sealed class HealthCheckOpenApiTransformer : IOpenApiDocumentTransformer
                     ["ai-model"] = CreateEntryNode("Healthy", "ONNX AI 模型已加载", "startup")
                 }
             },
-            _ => new JsonObject()
+            _ => []
         };
     }
 

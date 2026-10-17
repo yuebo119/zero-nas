@@ -388,7 +388,7 @@ public class RoleDefaultsTests
         // Assert
         roles.Should().HaveCount(4, "应该有 4 个系统内置角色");
         roles.Select(r => r.Name).Should().BeEquivalentTo(
-            new[] { "Admin", "Power", "User", "Guest" },
+            ["Admin", "Power", "User", "Guest"],
             "系统角色应该包含 Admin、Power、User、Guest");
     }
 
@@ -451,7 +451,7 @@ public class RoleDefaultsTests
         var db = CreateInMemoryDb();
 
         // Act
-        var adminRole = await PalormQuery<Role>(db, "Admin", "Name");
+        _ = await PalormQuery<Role>(db, "Admin", "Name");
         var powerRole = await PalormQuery<Role>(db, "Power", "Name");
         var userRole = await PalormQuery<Role>(db, "User", "Name");
         var guestRole = await PalormQuery<Role>(db, "Guest", "Name");
@@ -470,7 +470,7 @@ public class RoleDefaultsTests
         var db = CreateInMemoryDb();
 
         // Act
-        var adminRole = await PalormQuery<Role>(db, "Admin", "Name");
+        _ = await PalormQuery<Role>(db, "Admin", "Name");
         var powerRole = await PalormQuery<Role>(db, "Power", "Name");
         var userRole = await PalormQuery<Role>(db, "User", "Name");
         var guestRole = await PalormQuery<Role>(db, "Guest", "Name");

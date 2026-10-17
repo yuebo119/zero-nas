@@ -14,14 +14,9 @@ namespace Nexus.Infrastructure.Data;
 /// 不做实体映射、不改 schema。
 /// InnerJoin 统计与分组查询走原生 SQL；Mapper 导航保留批量装配。
 /// </summary>
-public partial class MediaRepository : IMediaRepository
+public partial class MediaRepository(DataSessionPool<SqliteProvider> pool) : IMediaRepository
 {
-    private readonly DataSessionPool<SqliteProvider> _pool;
-
-    public MediaRepository(DataSessionPool<SqliteProvider> pool)
-    {
-        _pool = pool;
-    }
+    private readonly DataSessionPool<SqliteProvider> _pool = pool;
 
     /// <summary>
     /// 根据文件 ID 获取媒体元数据
@@ -31,7 +26,7 @@ public partial class MediaRepository : IMediaRepository
         await using var db = await _pool.RentAsync(ct);
         var rows = await db.From<MediaMetadata>().Where($"FileId = {fileId}").ToListAsync(ct);
         var metadata = rows.FirstOrDefault();
-        if (metadata != null) await LoadFilesForMetadata(db, new List<MediaMetadata> { metadata });
+        if (metadata != null) await LoadFilesForMetadata(db, [metadata]);
         return metadata;
     }
 
@@ -210,7 +205,7 @@ public partial class MediaRepository : IMediaRepository
             var photoRows = await db.QueryAsync<AlbumPhotoProjection>(
                 FormattableStringFactory.Create(
                     $"SELECT AlbumId, PhotoId, SortOrder, AddedAt FROM AlbumPhotos WHERE AlbumId IN ({string.Join(",", placeholders)})",
-                    args.ToArray()));
+                    [.. args]));
 
             var photosByAlbum = photoRows
                 .GroupBy(p => p.AlbumId)
@@ -235,7 +230,7 @@ public partial class MediaRepository : IMediaRepository
             var photoRows = await db.QueryAsync<AlbumPhotoProjection>(
                 FormattableStringFactory.Create(
                     "SELECT AlbumId, PhotoId, SortOrder, AddedAt FROM AlbumPhotos WHERE AlbumId = {0}", albumId));
-            album.Photos = photoRows.Select(ToEntity).ToList();
+            album.Photos = [.. photoRows.Select(ToEntity)];
         }
         return album;
     }
@@ -267,7 +262,7 @@ public partial class MediaRepository : IMediaRepository
         await db.ExecuteAsync(
             FormattableStringFactory.Create(
                 $"INSERT INTO AlbumPhotos (AlbumId, PhotoId, SortOrder, AddedAt) VALUES {string.Join(",", placeholders)}",
-                args.ToArray()),
+                [.. args]),
             ct);
     }
 

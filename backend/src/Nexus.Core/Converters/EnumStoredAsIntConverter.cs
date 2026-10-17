@@ -1,7 +1,8 @@
+using Nexus.Core.Entities;
 using System.Globalization;
 using Nexus.Core.DTOs;
 
-namespace Nexus.Core.Entities;
+namespace Nexus.Core.Converters;
 
 /// <summary>
 /// 枚举列的 PalORM 值转换器：按整数存取（与 SqlSugar 的存量存储一致）。

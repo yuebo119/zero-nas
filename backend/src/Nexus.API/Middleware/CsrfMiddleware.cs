@@ -5,10 +5,10 @@ namespace Nexus.API.Middleware;
 /// 对状态变更请求（POST/PUT/PATCH/DELETE）验证 X-CSRF-Token 头与 Cookie 中的值一致
 /// 排除：匿名端点（login/register/refresh/client-errors）和 SignalR Hub
 /// </summary>
-public class CsrfMiddleware
+public class CsrfMiddleware(RequestDelegate next, ILogger<CsrfMiddleware> logger)
 {
-    private readonly RequestDelegate _next;
-    private readonly ILogger<CsrfMiddleware> _logger;
+    private readonly RequestDelegate _next = next;
+    private readonly ILogger<CsrfMiddleware> _logger = logger;
 
     private const string CsrfCookieName = "nexus_csrf_token";
     private const string CsrfHeaderName = "X-CSRF-Token";
@@ -26,12 +26,6 @@ public class CsrfMiddleware
         "/health",
         "/metrics"
     ];
-
-    public CsrfMiddleware(RequestDelegate next, ILogger<CsrfMiddleware> logger)
-    {
-        _next = next;
-        _logger = logger;
-    }
 
     public async Task InvokeAsync(HttpContext context)
     {

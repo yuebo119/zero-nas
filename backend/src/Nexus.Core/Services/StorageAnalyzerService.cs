@@ -12,11 +12,14 @@ namespace Nexus.Core.Services;
 /// 存储分析服务实现
 /// 提供磁盘健康检测、大文件扫描、重复文件检测、临时文件识别和清理功能
 /// </summary>
-public class StorageAnalyzerService : IStorageAnalyzerService
+public class StorageAnalyzerService(
+    IFileRepository fileRepository,
+    IStorageProvider storageProvider,
+    ILogger<StorageAnalyzerService> logger) : IStorageAnalyzerService
 {
-    private readonly IFileRepository _fileRepository;
-    private readonly IStorageProvider _storageProvider;
-    private readonly ILogger<StorageAnalyzerService> _logger;
+    private readonly IFileRepository _fileRepository = fileRepository;
+    private readonly IStorageProvider _storageProvider = storageProvider;
+    private readonly ILogger<StorageAnalyzerService> _logger = logger;
 
     // 用于计算磁盘读写速度
     private static long _lastDiskReadBytes;
@@ -24,31 +27,23 @@ public class StorageAnalyzerService : IStorageAnalyzerService
     private static DateTime _lastDiskCheck = DateTime.MinValue;
 
     // 临时文件扩展名
-    private static readonly HashSet<string> TempExtensions = new(StringComparer.OrdinalIgnoreCase)
-    {
+    private static readonly HashSet<string> TempExtensions =
+    [
+        with(StringComparer.OrdinalIgnoreCase),
         ".tmp", ".temp", ".bak", ".old", ".swp", ".swo",
         ".log", ".cache", ".thumbs", ".ds_store"
-    };
+    ];
 
     // 临时文件目录名
-    private static readonly HashSet<string> TempDirectories = new(StringComparer.OrdinalIgnoreCase)
-    {
+    private static readonly HashSet<string> TempDirectories =
+    [
+        with(StringComparer.OrdinalIgnoreCase),
         "temp", "tmp", "cache", ".cache", "thumbs", ".thumbs",
         "logs", ".logs", "__pycache__", "node_modules", ".git"
-    };
+    ];
 
     // 缓冲区大小（用于哈希计算）
     private const int HashBufferSize = 1024 * 1024; // 1MB
-
-    public StorageAnalyzerService(
-        IFileRepository fileRepository,
-        IStorageProvider storageProvider,
-        ILogger<StorageAnalyzerService> logger)
-    {
-        _fileRepository = fileRepository;
-        _storageProvider = storageProvider;
-        _logger = logger;
-    }
 
     /// <summary>
     /// 获取存储状态
@@ -154,7 +149,7 @@ public class StorageAnalyzerService : IStorageAnalyzerService
                     
                     if (!hashGroups.ContainsKey(hash))
                     {
-                        hashGroups[hash] = new List<(string, string, string, DateTime, string)>();
+                        hashGroups[hash] = [];
                     }
                     
                     hashGroups[hash].Add((
@@ -205,7 +200,7 @@ public class StorageAnalyzerService : IStorageAnalyzerService
             duplicateGroups.Count, totalDuplicates, totalSavableSpace);
 
         return new DuplicatesResponse(
-            duplicateGroups.ToArray(),
+            [.. duplicateGroups],
             duplicateGroups.Count,
             totalDuplicates,
             totalSavableSpace
@@ -247,7 +242,7 @@ public class StorageAnalyzerService : IStorageAnalyzerService
 
         _logger.LogInformation("找到 {Count} 个临时文件，总大小: {TotalSize} bytes", tempFiles.Count, totalSize);
 
-        return new TempFilesResponse(tempFiles.ToArray(), tempFiles.Count, totalSize);
+        return new TempFilesResponse([.. tempFiles], tempFiles.Count, totalSize);
     }
 
     /// <summary>
@@ -300,8 +295,8 @@ public class StorageAnalyzerService : IStorageAnalyzerService
             errors.Count == 0,
             totalCleanedFiles,
             totalFreedSpace,
-            details.ToArray(),
-            errors.Count > 0 ? errors.ToArray() : null
+            [.. details],
+            errors.Count > 0 ? [.. errors] : null
         );
     }
 
@@ -358,11 +353,11 @@ public class StorageAnalyzerService : IStorageAnalyzerService
                 };
 
                 // 尝试获取磁盘温度和运行时间（需要 S.M.A.R.T. 支持）
-                var (temperature, powerOnHours) = await GetSmartInfoAsync(drive.Name);
+                var (temperature, powerOnHours) = await GetSmartInfoAsync();
 
                 diskInfos.Add(new DiskStatusInfo(
                     drive.Name,
-                    GetDiskModel(drive.Name),
+                    GetDiskModel(),
                     drive.TotalSize,
                     usedSpace,
                     drive.AvailableFreeSpace,
@@ -379,13 +374,13 @@ public class StorageAnalyzerService : IStorageAnalyzerService
             _logger.LogWarning(ex, "获取磁盘状态信息失败");
         }
 
-        return diskInfos.ToArray();
+        return [.. diskInfos];
     }
 
     /// <summary>
     /// 获取磁盘型号
     /// </summary>
-    private string GetDiskModel(string driveName)
+    private string GetDiskModel()
     {
         try
         {
@@ -409,7 +404,7 @@ public class StorageAnalyzerService : IStorageAnalyzerService
     /// <summary>
     /// 获取 S.M.A.R.T. 信息（温度和运行时间）
     /// </summary>
-    private async Task<(int Temperature, long PowerOnHours)> GetSmartInfoAsync(string driveName)
+    private async Task<(int Temperature, long PowerOnHours)> GetSmartInfoAsync()
     {
         // S.M.A.R.T. 信息获取需要特殊权限和工具
         // 这里返回模拟值，实际实现需要使用 smartctl 或 WMI
@@ -431,7 +426,7 @@ public class StorageAnalyzerService : IStorageAnalyzerService
 
             if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
             {
-                return GetWindowsDiskIoSpeed(elapsed);
+                return GetWindowsDiskIoSpeed();
             }
             else
             {
@@ -448,11 +443,10 @@ public class StorageAnalyzerService : IStorageAnalyzerService
     /// <summary>
     /// Windows 获取磁盘 I/O 速度
     /// </summary>
-    private (long ReadSpeed, long WriteSpeed) GetWindowsDiskIoSpeed(double elapsed)
+    private (long ReadSpeed, long WriteSpeed) GetWindowsDiskIoSpeed()
     {
         // 使用性能计数器获取磁盘 I/O
         // 简化实现，返回进程级别的 I/O
-        var process = Process.GetCurrentProcess();
         
         // 注意：这些值是累计值，需要计算差值
         // 实际实现应该使用 PerformanceCounter

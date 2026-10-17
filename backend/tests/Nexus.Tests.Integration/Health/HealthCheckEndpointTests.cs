@@ -16,14 +16,12 @@ namespace Nexus.Tests.Integration.Health;
 /// 
 /// Validates: Requirements 1.1, 1.2, 1.3, 1.4, 6.1, 6.2, 6.4
 /// </summary>
-public class HealthCheckEndpointTests : IntegrationTestBase
+public class HealthCheckEndpointTests(NexusWebApplicationFactory factory) : IntegrationTestBase(factory)
 {
     /// <summary>
     /// 所有健康检查端点（均允许匿名访问）
     /// </summary>
     private static readonly string[] AllEndpoints = ["/health/live", "/health/startup", "/health", "/health/ready"];
-
-    public HealthCheckEndpointTests(NexusWebApplicationFactory factory) : base(factory) { }
 
     #region 辅助方法
 

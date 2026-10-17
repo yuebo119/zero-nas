@@ -8,14 +8,9 @@ namespace Nexus.API.Middleware;
 /// 将当前已认证用户的 UserId 推入 Serilog LogContext，
 /// 使所有后续日志自动包含 UserId 属性
 /// </summary>
-public class UserIdEnricherMiddleware
+public class UserIdEnricherMiddleware(RequestDelegate next)
 {
-    private readonly RequestDelegate _next;
-
-    public UserIdEnricherMiddleware(RequestDelegate next)
-    {
-        _next = next;
-    }
+    private readonly RequestDelegate _next = next;
 
     public async Task InvokeAsync(HttpContext context)
     {

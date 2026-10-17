@@ -11,23 +11,17 @@ namespace Nexus.Core.Services;
 /// <summary>
 /// 备份服务实现
 /// </summary>
-public class BackupService : IBackupService
+public class BackupService(IBackupRepository repository, ILogger<BackupService> logger) : IBackupService
 {
-    private readonly IBackupRepository _repository;
-    private readonly ILogger<BackupService> _logger;
+    private readonly IBackupRepository _repository = repository;
+    private readonly ILogger<BackupService> _logger = logger;
     private readonly ConcurrentDictionary<string, RestoreProgressDto> _restoreProgress = new();
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _runningTasks = new();
-
-    public BackupService(IBackupRepository repository, ILogger<BackupService> logger)
-    {
-        _repository = repository;
-        _logger = logger;
-    }
 
     public async Task<List<BackupPlanDto>> GetPlansAsync(CancellationToken cancellationToken = default)
     {
         var plans = await _repository.GetPlansAsync(cancellationToken);
-        return plans.Select(MapToDto).ToList();
+        return [.. plans.Select(MapToDto)];
     }
 
     public async Task<BackupPlanDto?> GetPlanByIdAsync(string id, CancellationToken cancellationToken = default)
@@ -286,7 +280,7 @@ public class BackupService : IBackupService
         var plans = await _repository.GetPlansAsync(cancellationToken);
         var planDict = plans.ToDictionary(p => p.Id, p => p.Name);
         
-        return histories.Select(h => MapHistoryToDto(h, planDict.GetValueOrDefault(h.PlanId, "未知"))).ToList();
+        return [.. histories.Select(h => MapHistoryToDto(h, planDict.GetValueOrDefault(h.PlanId, "未知")))];
     }
 
     public async Task<BackupHistoryDto?> GetHistoryByIdAsync(string id, CancellationToken cancellationToken = default)
@@ -313,7 +307,7 @@ public class BackupService : IBackupService
     public async Task<List<BackupVersionDto>> GetVersionsAsync(string planId, CancellationToken cancellationToken = default)
     {
         var histories = await _repository.GetHistoryByPlanAsync(planId, cancellationToken);
-        return histories
+        return [.. histories
             .Where(h => h.Status == "Completed")
             .OrderByDescending(h => h.VersionNumber)
             .Select(h => new BackupVersionDto
@@ -333,8 +327,7 @@ public class BackupService : IBackupService
                     ModifiedFiles = 0,
                     DeletedFiles = 0
                 }
-            })
-            .ToList();
+            })];
     }
 
     /// <summary>
@@ -436,7 +429,7 @@ public class BackupService : IBackupService
             Path = path,
             Type = "directory",
             Size = totalSize,
-            Children = children.OrderBy(c => c.Type == "file" ? 1 : 0).ThenBy(c => c.Name).ToList()
+            Children = [.. children.OrderBy(c => c.Type == "file" ? 1 : 0).ThenBy(c => c.Name)]
         };
     }
 
@@ -498,11 +491,11 @@ public class BackupService : IBackupService
         var modifiedFiles = new List<string>();
         foreach (var file in commonFiles)
         {
-            var info1 = files1[file];
+            var (Size, LastModified) = files1[file];
             var info2 = files2[file];
             
             // 如果大小不同，认为是修改过的
-            if (info1.Size != info2.Size)
+            if (Size != info2.Size)
             {
                 modifiedFiles.Add(file);
             }

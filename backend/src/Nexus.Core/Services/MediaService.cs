@@ -17,16 +17,24 @@ namespace Nexus.Core.Services;
 /// 媒体服务实现
 /// 提供照片、视频的管理和处理功能
 /// </summary>
-public class MediaService : IMediaService
+public class MediaService(
+    IMediaRepository mediaRepository,
+    IFileRepository fileRepository,
+    IStorageProvider storageProvider,
+    IHttpContextAccessor httpContextAccessor,
+    ISettingsRepository settingsRepository,
+    IServiceScopeFactory serviceScopeFactory,
+    ILogger<MediaService> logger,
+    MediaMetadataExtractor metadataExtractor) : IMediaService
 {
-    private readonly IMediaRepository _mediaRepository;
-    private readonly IFileRepository _fileRepository;
-    private readonly IStorageProvider _storageProvider;
-    private readonly IHttpContextAccessor _httpContextAccessor;
-    private readonly ISettingsRepository _settingsRepository;
-    private readonly IServiceScopeFactory _serviceScopeFactory;
-    private readonly ILogger<MediaService> _logger;
-    private readonly MediaMetadataExtractor _metadataExtractor;
+    private readonly IMediaRepository _mediaRepository = mediaRepository;
+    private readonly IFileRepository _fileRepository = fileRepository;
+    private readonly IStorageProvider _storageProvider = storageProvider;
+    private readonly IHttpContextAccessor _httpContextAccessor = httpContextAccessor;
+    private readonly ISettingsRepository _settingsRepository = settingsRepository;
+    private readonly IServiceScopeFactory _serviceScopeFactory = serviceScopeFactory;
+    private readonly ILogger<MediaService> _logger = logger;
+    private readonly MediaMetadataExtractor _metadataExtractor = metadataExtractor;
 
     // 媒体扫描任务状态存储（使用线程安全的字典）
     private static readonly ConcurrentDictionary<string, MediaScanStatusResponse> _scanTasks = new();
@@ -46,36 +54,16 @@ public class MediaService : IMediaService
     }, null, TimeSpan.FromMinutes(10), TimeSpan.FromMinutes(10));
 
     // 支持的图片格式
-    private static readonly HashSet<string> SupportedImageTypes = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "image/jpeg", "image/jpg", "image/png", "image/gif", "image/webp", "image/bmp", "image/tiff"
-    };
+    private static readonly HashSet<string> SupportedImageTypes =
+    [
+with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/jpg", "image/png", "image/gif", "image/webp", "image/bmp", "image/tiff"
+    ];
 
     // 支持的视频格式
-    private static readonly HashSet<string> SupportedVideoTypes = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "video/mp4", "video/webm", "video/ogg", "video/quicktime", "video/x-msvideo", "video/x-matroska"
-    };
-
-    public MediaService(
-        IMediaRepository mediaRepository,
-        IFileRepository fileRepository,
-        IStorageProvider storageProvider,
-        IHttpContextAccessor httpContextAccessor,
-        ISettingsRepository settingsRepository,
-        IServiceScopeFactory serviceScopeFactory,
-        ILogger<MediaService> logger,
-        MediaMetadataExtractor metadataExtractor)
-    {
-        _mediaRepository = mediaRepository;
-        _fileRepository = fileRepository;
-        _storageProvider = storageProvider;
-        _httpContextAccessor = httpContextAccessor;
-        _settingsRepository = settingsRepository;
-        _serviceScopeFactory = serviceScopeFactory;
-        _logger = logger;
-        _metadataExtractor = metadataExtractor;
-    }
+    private static readonly HashSet<string> SupportedVideoTypes =
+    [
+with(StringComparer.OrdinalIgnoreCase),         "video/mp4", "video/webm", "video/ogg", "video/quicktime", "video/x-msvideo", "video/x-matroska"
+    ];
 
     /// <summary>
     /// 获取当前用户 ID
@@ -229,13 +217,7 @@ public class MediaService : IMediaService
     public async Task<Stream> GetThumbnailAsync(string fileId, ThumbnailSize size)
     {
         var userId = GetCurrentUserId();
-        var file = await _fileRepository.GetByIdAsync(fileId);
-        
-        if (file == null)
-        {
-            throw new FileNotFoundException("文件不存在");
-        }
-
+        var file = await _fileRepository.GetByIdAsync(fileId) ?? throw new FileNotFoundException("文件不存在");
         if (file.OwnerId != userId)
         {
             throw new UnauthorizedAccessException("无权访问此文件");
@@ -272,13 +254,7 @@ public class MediaService : IMediaService
     public async Task<Stream> GetVideoStreamAsync(string fileId, long? rangeStart, long? rangeEnd)
     {
         var userId = GetCurrentUserId();
-        var file = await _fileRepository.GetByIdAsync(fileId);
-        
-        if (file == null)
-        {
-            throw new FileNotFoundException("文件不存在");
-        }
-
+        var file = await _fileRepository.GetByIdAsync(fileId) ?? throw new FileNotFoundException("文件不存在");
         if (file.OwnerId != userId)
         {
             throw new UnauthorizedAccessException("无权访问此文件");
@@ -432,16 +408,16 @@ public class MediaService : IMediaService
     {
         if (string.IsNullOrEmpty(tagsJson))
         {
-            return Array.Empty<string>();
+            return [];
         }
 
         try
         {
-            return System.Text.Json.JsonSerializer.Deserialize<string[]>(tagsJson) ?? Array.Empty<string>();
+            return System.Text.Json.JsonSerializer.Deserialize<string[]>(tagsJson) ?? [];
         }
         catch
         {
-            return Array.Empty<string>();
+            return [];
         }
     }
 
@@ -628,7 +604,7 @@ public class MediaService : IMediaService
             taskId,
             "pending",
             0, 0, 0, 0,
-            new List<string>(),
+            [],
             DateTime.UtcNow,
             null
         );
@@ -672,7 +648,7 @@ public class MediaService : IMediaService
             // 如果指定了目录 ID，只扫描该目录
             if (!string.IsNullOrEmpty(directoryId))
             {
-                directories = directories.Where(d => d.Id == directoryId).ToList();
+                directories = [.. directories.Where(d => d.Id == directoryId)];
             }
 
             if (directories.Count == 0)
@@ -754,7 +730,7 @@ public class MediaService : IMediaService
                         ProcessedFiles = processedFiles,
                         PhotosFound = photosFound,
                         VideosFound = videosFound,
-                        Errors = errors.Take(100).ToList() // 限制错误数量
+                        Errors = [.. errors.Take(100)] // 限制错误数量
                     });
                 }
             }
@@ -780,7 +756,7 @@ public class MediaService : IMediaService
                 ProcessedFiles = processedFiles,
                 PhotosFound = photosFound,
                 VideosFound = videosFound,
-                Errors = errors.Take(100).ToList(),
+                Errors = [.. errors.Take(100)],
                 CompletedAt = DateTime.UtcNow
             });
 
@@ -795,7 +771,7 @@ public class MediaService : IMediaService
             UpdateScanStatus(taskId, s => s with
             {
                 Status = "failed",
-                Errors = new List<string> { $"扫描失败: {ex.Message}" },
+                Errors = [$"扫描失败: {ex.Message}"],
                 CompletedAt = DateTime.UtcNow
             });
         }
@@ -1033,14 +1009,14 @@ public class MediaService : IMediaService
 
             foreach (var date in allDates)
             {
-                var datePhotos = photosByDate.FirstOrDefault(g => g.Key == date)?.ToList() ?? new List<MediaMetadata>();
-                var dateVideos = videosByDate.FirstOrDefault(g => g.Key == date)?.ToList() ?? new List<MediaMetadata>();
+                var datePhotos = photosByDate.FirstOrDefault(g => g.Key == date)?.ToList() ?? [];
+                var dateVideos = videosByDate.FirstOrDefault(g => g.Key == date)?.ToList() ?? [];
 
                 groups.Add(new MediaGroupDto(
                     date.ToString("yyyy-MM-dd"),
                     date.ToString("yyyy年M月d日"),
-                    datePhotos.Select(ToPhotoDto).ToList(),
-                    dateVideos.Select(ToVideoDto).ToList()
+                    [.. datePhotos.Select(ToPhotoDto)],
+                    [.. dateVideos.Select(ToVideoDto)]
                 ));
             }
         }
@@ -1056,14 +1032,14 @@ public class MediaService : IMediaService
 
             foreach (var folder in allFolders)
             {
-                var folderPhotos = photosByFolder.FirstOrDefault(g => g.Key == folder)?.ToList() ?? new List<MediaMetadata>();
-                var folderVideos = videosByFolder.FirstOrDefault(g => g.Key == folder)?.ToList() ?? new List<MediaMetadata>();
+                var folderPhotos = photosByFolder.FirstOrDefault(g => g.Key == folder)?.ToList() ?? [];
+                var folderVideos = videosByFolder.FirstOrDefault(g => g.Key == folder)?.ToList() ?? [];
 
                 groups.Add(new MediaGroupDto(
                     folder,
                     Path.GetFileName(folder) ?? folder,
-                    folderPhotos.Select(ToPhotoDto).ToList(),
-                    folderVideos.Select(ToVideoDto).ToList()
+                    [.. folderPhotos.Select(ToPhotoDto)],
+                    [.. folderVideos.Select(ToVideoDto)]
                 ));
             }
         }

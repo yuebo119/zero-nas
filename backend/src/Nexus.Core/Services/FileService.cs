@@ -146,7 +146,7 @@ public class FileService : IFileService
         var uniqueFileName = await GenerateUniqueFileNameAsync(sanitizedFileName, folderId, currentUser.Id);
         
         // 构建虚拟路径
-        var virtualPath = await BuildVirtualPathAsync(uniqueFileName, folderId, currentUser.Id);
+        var virtualPath = await BuildVirtualPathAsync(uniqueFileName, folderId);
         
         // 转换为物理路径（使用配置的根目录）
         var physicalPath = await ToPhysicalPathAsync(virtualPath);
@@ -173,7 +173,7 @@ public class FileService : IFileService
                 if (retry > 0)
                 {
                     uniqueFileName = GenerateTimestampedFileName(sanitizedFileName);
-                    virtualPath = await BuildVirtualPathAsync(uniqueFileName, folderId, currentUser.Id);
+                    virtualPath = await BuildVirtualPathAsync(uniqueFileName, folderId);
                     var newPhysicalPath = await ToPhysicalPathAsync(virtualPath);
                     
                     // 重命名物理文件
@@ -356,7 +356,7 @@ public class FileService : IFileService
         var uniqueFileName = await GenerateUniqueFileNameAsync(sanitizedFileName, folderId, currentUser.Id);
         
         // 构建路径
-        var virtualPath = await BuildVirtualPathAsync(uniqueFileName, folderId, currentUser.Id);
+        var virtualPath = await BuildVirtualPathAsync(uniqueFileName, folderId);
         var physicalPath = await ToPhysicalPathAsync(virtualPath);
 
         // 确保目录存在
@@ -440,11 +440,7 @@ public class FileService : IFileService
         
         _logger.LogDebug("下载文件: FileId={FileId}, UserId={UserId}", fileId, currentUser.Id);
 
-        var file = await _fileRepository.GetByIdAsync(fileId);
-        if (file == null)
-        {
-            throw new FileNotFoundException("文件不存在");
-        }
+        var file = await _fileRepository.GetByIdAsync(fileId) ?? throw new FileNotFoundException("文件不存在");
 
         // 验证权限
         if (file.OwnerId != currentUser.Id)
@@ -504,7 +500,7 @@ public class FileService : IFileService
         }
 
         // 构建路径
-        var virtualPath = await BuildVirtualPathAsync(sanitizedName, parentId, currentUser.Id);
+        var virtualPath = await BuildVirtualPathAsync(sanitizedName, parentId);
         var physicalPath = await ToPhysicalPathAsync(virtualPath);
 
         _logger.LogDebug("创建物理目录: VirtualPath={VirtualPath}, PhysicalPath={PhysicalPath}", 
@@ -557,11 +553,7 @@ public class FileService : IFileService
         }
 
         // 获取文件
-        var file = await _fileRepository.GetByIdAsync(fileId);
-        if (file == null)
-        {
-            throw new FileNotFoundException("文件不存在");
-        }
+        var file = await _fileRepository.GetByIdAsync(fileId) ?? throw new FileNotFoundException("文件不存在");
 
         // 验证权限
         if (file.OwnerId != currentUser.Id)
@@ -611,7 +603,7 @@ public class FileService : IFileService
         // 如果是文件夹，需要更新所有子项的路径
         if (file.IsDirectory)
         {
-            await UpdateChildrenPathsAsync(file.Id, oldPath, newVirtualPath, currentUser.Id);
+            await UpdateChildrenPathsAsync(file.Id, oldPath, newVirtualPath);
         }
 
         _logger.LogInformation("重命名成功: FileId={FileId}, OldName -> NewName", fileId);
@@ -706,7 +698,7 @@ public class FileService : IFileService
             // 如果是文件夹，更新子项路径
             if (item.IsDirectory)
             {
-                await UpdateChildrenPathsAsync(item.Id, oldPath, newVirtualPath, currentUser.Id);
+                await UpdateChildrenPathsAsync(item.Id, oldPath, newVirtualPath);
             }
         }
 
@@ -857,7 +849,7 @@ public class FileService : IFileService
     /// </summary>
     public async Task DeleteAsync(string fileId, bool permanent = false)
     {
-        await DeleteManyAsync(new[] { fileId }, permanent);
+        await DeleteManyAsync([fileId], permanent);
     }
 
     /// <summary>
@@ -1059,11 +1051,7 @@ public class FileService : IFileService
             throw new UnauthorizedAccessException("用户未登录");
         }
 
-        var user = await _userRepository.GetByIdAsync(userId);
-        if (user == null)
-        {
-            throw new UnauthorizedAccessException("用户不存在");
-        }
+        var user = await _userRepository.GetByIdAsync(userId) ?? throw new UnauthorizedAccessException("用户不存在");
         return user;
     }
 
@@ -1077,12 +1065,7 @@ public class FileService : IFileService
             return; // 根目录
         }
 
-        var parent = await _fileRepository.GetByIdAsync(parentId);
-        if (parent == null)
-        {
-            throw new FileNotFoundException("父文件夹不存在");
-        }
-
+        var parent = await _fileRepository.GetByIdAsync(parentId) ?? throw new FileNotFoundException("父文件夹不存在");
         if (parent.OwnerId != userId)
         {
             throw new UnauthorizedAccessException("无权访问此文件夹");
@@ -1178,7 +1161,7 @@ public class FileService : IFileService
     /// <summary>
     /// 构建虚拟路径
     /// </summary>
-    private async Task<string> BuildVirtualPathAsync(string fileName, string? parentId, string userId)
+    private async Task<string> BuildVirtualPathAsync(string fileName, string? parentId)
     {
         if (parentId == null)
         {
@@ -1237,7 +1220,7 @@ public class FileService : IFileService
     /// <summary>
     /// 更新子项路径
     /// </summary>
-    private async Task UpdateChildrenPathsAsync(string folderId, string oldPath, string newPath, string userId)
+    private async Task UpdateChildrenPathsAsync(string folderId, string oldPath, string newPath)
     {
         var children = await _fileRepository.GetAllChildrenAsync(folderId);
         var rootDir = await GetConfiguredRootDirectoryAsync();
@@ -1292,8 +1275,9 @@ public class FileService : IFileService
     /// <summary>
     /// 支持预览的 MIME 类型
     /// </summary>
-    private static readonly HashSet<string> PreviewableMimeTypes = new(StringComparer.OrdinalIgnoreCase)
-    {
+    private static readonly HashSet<string> PreviewableMimeTypes =
+    [
+        with(StringComparer.OrdinalIgnoreCase),
         // 图片
         "image/jpeg", "image/png", "image/gif", "image/webp", "image/svg+xml", "image/bmp",
         // 视频
@@ -1305,15 +1289,15 @@ public class FileService : IFileService
         // 文本
         "text/plain", "text/html", "text/css", "text/javascript", "text/markdown",
         "application/json", "application/xml", "text/xml"
-    };
+    ];
 
     /// <summary>
     /// 支持缩略图的 MIME 类型
     /// </summary>
-    private static readonly HashSet<string> ThumbnailableMimeTypes = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "image/jpeg", "image/png", "image/gif", "image/webp", "image/bmp"
-    };
+    private static readonly HashSet<string> ThumbnailableMimeTypes =
+    [
+with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/png", "image/gif", "image/webp", "image/bmp"
+    ];
 
     /// <summary>
     /// 获取文件预览流
@@ -1850,7 +1834,7 @@ public class FileService : IFileService
                 // 如果是文件夹，更新子项路径
                 if (item.IsDirectory)
                 {
-                    await UpdateChildrenPathsAsync(item.Id, oldPath, newVirtualPath, currentUser.Id);
+                    await UpdateChildrenPathsAsync(item.Id, oldPath, newVirtualPath);
                 }
 
                 successCount++;

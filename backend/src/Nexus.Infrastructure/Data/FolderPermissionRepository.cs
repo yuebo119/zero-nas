@@ -13,33 +13,26 @@ namespace Nexus.Infrastructure.Data;
 /// 提供文件夹权限数据的持久化操作，支持缓存。
 /// 导航属性（User/Grantor/Folder）与原实现一致，用批量查询手工装配。
 /// </summary>
-public class FolderPermissionRepository : IFolderPermissionRepository
+public class FolderPermissionRepository(
+    DataSessionPool<SqliteProvider> pool,
+    IMemoryCache cache,
+    ILogger<FolderPermissionRepository> logger) : IFolderPermissionRepository
 {
-    private readonly DataSessionPool<SqliteProvider> _pool;
-    private readonly IMemoryCache _cache;
-    private readonly ILogger<FolderPermissionRepository> _logger;
+    private readonly DataSessionPool<SqliteProvider> _pool = pool;
+    private readonly IMemoryCache _cache = cache;
+    private readonly ILogger<FolderPermissionRepository> _logger = logger;
 
     private const string PermissionByFolderCacheKeyPrefix = "repo:folderperm:folder:";
     private const string PermissionByUserCacheKeyPrefix = "repo:folderperm:user:";
     private const string PermissionByFolderUserCacheKeyPrefix = "repo:folderperm:folderuser:";
     private static readonly TimeSpan CacheExpiration = TimeSpan.FromMinutes(5);
 
-    public FolderPermissionRepository(
-        DataSessionPool<SqliteProvider> pool,
-        IMemoryCache cache,
-        ILogger<FolderPermissionRepository> logger)
-    {
-        _pool = pool;
-        _cache = cache;
-        _logger = logger;
-    }
-
     public async Task<FolderPermission?> GetByIdAsync(string id, CancellationToken ct = default)
     {
         await using var db = await _pool.RentAsync(ct);
         var rows = await db.From<FolderPermission>().Where($"Id = {id}").ToListAsync(ct);
         var perm = rows.FirstOrDefault();
-        if (perm != null) await LoadNavigationPropertiesBatch(db, new List<FolderPermission> { perm });
+        if (perm != null) await LoadNavigationPropertiesBatch(db, [perm]);
         return perm;
     }
 
@@ -241,7 +234,7 @@ public class FolderPermissionRepository : IFolderPermissionRepository
         }
         var count = await db.ExecuteAsync(
             FormattableStringFactory.Create(
-                $"DELETE FROM FolderPermissions WHERE Id IN ({string.Join(",", placeholders)})", args.ToArray()),
+                $"DELETE FROM FolderPermissions WHERE Id IN ({string.Join(",", placeholders)})", [.. args]),
             ct);
 
         foreach (var p in permissions) InvalidateCache(p.FolderId, p.UserId);

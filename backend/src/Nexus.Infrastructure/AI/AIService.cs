@@ -15,11 +15,14 @@ namespace Nexus.Infrastructure.AI;
 /// <summary>
 /// AI 服务实现 - 提供人脸检测、识别、聚类和语义搜索功能
 /// </summary>
-public class AIService : IAIService
+public class AIService(
+    ILogger<AIService> logger,
+    OnnxModelManager modelManager,
+    IAIRepository aiRepository) : IAIService
 {
-    private readonly ILogger<AIService> _logger;
-    private readonly OnnxModelManager _modelManager;
-    private readonly IAIRepository _aiRepository;
+    private readonly ILogger<AIService> _logger = logger;
+    private readonly OnnxModelManager _modelManager = modelManager;
+    private readonly IAIRepository _aiRepository = aiRepository;
     
     // 人脸检测参数
     private const int FaceDetectionInputSize = 640;
@@ -38,16 +41,6 @@ public class AIService : IAIService
     private const float ClusteringEpsilon = 0.6f;
     private const int ClusteringMinSamples = 2;
 
-    public AIService(
-        ILogger<AIService> logger,
-        OnnxModelManager modelManager,
-        IAIRepository aiRepository)
-    {
-        _logger = logger;
-        _modelManager = modelManager;
-        _aiRepository = aiRepository;
-    }
-
     /// <summary>
     /// 检测人脸
     /// </summary>
@@ -56,7 +49,7 @@ public class AIService : IAIService
         if (!_modelManager.IsFaceDetectionAvailable)
         {
             _logger.LogWarning("人脸检测模型不可用");
-            return Array.Empty<FaceDetectionResult>();
+            return [];
         }
 
         try
@@ -84,19 +77,19 @@ public class AIService : IAIService
             
             // 对每个检测到的人脸提取特征向量
             var faceResults = new List<FaceDetectionResult>();
-            foreach (var face in faces)
+            foreach (var (BoundingBox, Confidence) in faces)
             {
-                var embedding = await ExtractFaceEmbeddingFromImageAsync(imageData, face.BoundingBox);
-                faceResults.Add(new FaceDetectionResult(face.BoundingBox, face.Confidence, embedding));
+                var embedding = await ExtractFaceEmbeddingFromImageAsync(imageData, BoundingBox);
+                faceResults.Add(new FaceDetectionResult(BoundingBox, Confidence, embedding));
             }
             
             _logger.LogInformation("检测到 {Count} 个人脸", faceResults.Count);
-            return faceResults.ToArray();
+            return [.. faceResults];
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "人脸检测失败");
-            return Array.Empty<FaceDetectionResult>();
+            return [];
         }
     }
 
@@ -108,7 +101,7 @@ public class AIService : IAIService
         if (!_modelManager.IsFaceRecognitionAvailable)
         {
             _logger.LogWarning("人脸识别模型不可用");
-            return Array.Empty<float>();
+            return [];
         }
 
         try
@@ -133,14 +126,14 @@ public class AIService : IAIService
             var output = results.First().AsTensor<float>();
             
             // 归一化特征向量
-            var embedding = NormalizeEmbedding(output.ToArray());
+            var embedding = NormalizeEmbedding([.. output]);
             
             return embedding;
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "人脸特征提取失败");
-            return Array.Empty<float>();
+            return [];
         }
     }
 
@@ -151,7 +144,7 @@ public class AIService : IAIService
     {
         if (faces.Count == 0)
         {
-            return Array.Empty<string>();
+            return [];
         }
 
         try
@@ -258,7 +251,7 @@ public class AIService : IAIService
         if (!_modelManager.IsSemanticSearchAvailable)
         {
             _logger.LogWarning("语义搜索模型不可用");
-            return Array.Empty<float>();
+            return [];
         }
 
         try
@@ -283,14 +276,14 @@ public class AIService : IAIService
             var output = results.First().AsTensor<float>();
             
             // 归一化
-            var embedding = NormalizeEmbedding(output.ToArray());
+            var embedding = NormalizeEmbedding([.. output]);
             
             return embedding;
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "图像嵌入提取失败");
-            return Array.Empty<float>();
+            return [];
         }
     }
 
@@ -481,7 +474,7 @@ public class AIService : IAIService
     {
         if (newFaces.Count == 0)
         {
-            return Array.Empty<string>();
+            return [];
         }
 
         try
@@ -527,14 +520,14 @@ public class AIService : IAIService
                 }
 
                 // 查找最匹配的现有人物
-                var matchResult = FindBestMatchingPerson(newFace.Embedding, personEmbeddings);
+                var (HasMatch, PersonId, Distance) = FindBestMatchingPerson(newFace.Embedding, personEmbeddings);
 
-                if (matchResult.HasMatch)
+                if (HasMatch)
                 {
                     // 关联到现有人物
-                    personIds[i] = matchResult.PersonId!;
+                    personIds[i] = PersonId!;
                     _logger.LogDebug("人脸 {Index} 匹配到现有人物 {PersonId}，距离: {Distance:F4}", 
-                        i, matchResult.PersonId, matchResult.Distance);
+                        i, PersonId, Distance);
                 }
                 else
                 {
@@ -636,7 +629,7 @@ public class AIService : IAIService
         // 调整大小
         image.Mutate(x => x.Resize(FaceDetectionInputSize, FaceDetectionInputSize));
         
-        var tensor = new DenseTensor<float>(new[] { 1, 3, FaceDetectionInputSize, FaceDetectionInputSize });
+        var tensor = new DenseTensor<float>([1, 3, FaceDetectionInputSize, FaceDetectionInputSize]);
         
         for (int y = 0; y < FaceDetectionInputSize; y++)
         {
@@ -654,7 +647,7 @@ public class AIService : IAIService
 
     private DenseTensor<float> PreprocessImageForRecognition(Image<Rgb24> image)
     {
-        var tensor = new DenseTensor<float>(new[] { 1, 3, FaceRecognitionInputSize, FaceRecognitionInputSize });
+        var tensor = new DenseTensor<float>([1, 3, FaceRecognitionInputSize, FaceRecognitionInputSize]);
         
         for (int y = 0; y < FaceRecognitionInputSize; y++)
         {
@@ -673,7 +666,7 @@ public class AIService : IAIService
 
     private DenseTensor<float> PreprocessImageForClip(Image<Rgb24> image)
     {
-        var tensor = new DenseTensor<float>(new[] { 1, 3, ClipImageSize, ClipImageSize });
+        var tensor = new DenseTensor<float>([1, 3, ClipImageSize, ClipImageSize]);
         
         // CLIP 标准化参数
         var mean = new[] { 0.48145466f, 0.4578275f, 0.40821073f };
@@ -888,7 +881,7 @@ public class AIService : IAIService
         catch (Exception ex)
         {
             _logger.LogError(ex, "从图像提取人脸特征失败");
-            return Array.Empty<float>();
+            return [];
         }
     }
 

@@ -49,7 +49,7 @@ public partial class Person
     [NotMapped]
     public User Owner { get; set; } = null!;
     [NotMapped]
-    public ICollection<Face> Faces { get; set; } = new List<Face>();
+    public ICollection<Face> Faces { get; set; } = [];
 }
 
 /// <summary>

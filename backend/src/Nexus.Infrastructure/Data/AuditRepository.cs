@@ -13,14 +13,9 @@ namespace Nexus.Infrastructure.Data;
 /// 动态筛选条件一律 {N} 占位符 + args（FormattableStringFactory 包装），
 /// GroupBy 统计走 [Projection] DTO + 原生 SQL（QueryBuilder 无法做聚合投影）。
 /// </summary>
-public class AuditRepository : IAuditRepository
+public class AuditRepository(DataSessionPool<SqliteProvider> pool) : IAuditRepository
 {
-    private readonly DataSessionPool<SqliteProvider> _pool;
-
-    public AuditRepository(DataSessionPool<SqliteProvider> pool)
-    {
-        _pool = pool;
-    }
+    private readonly DataSessionPool<SqliteProvider> _pool = pool;
 
     /// <summary>
     /// 添加审计日志
@@ -42,7 +37,7 @@ public class AuditRepository : IAuditRepository
             .Where($"Id = {id}")
             .ToListAsync(ct);
         var log = rows.FirstOrDefault();
-        if (log != null) await LoadUsersForLogs(db, new List<AuditLog> { log });
+        if (log != null) await LoadUsersForLogs(db, [log]);
         return log;
     }
 
@@ -298,41 +293,41 @@ public class AuditRepository : IAuditRepository
     {
         return category.ToLower() switch
         {
-            "权限管理" or "permission" => new[]
-            {
+            "权限管理" or "permission" =>
+            [
                 "ROLE_CHANGE", "PERMISSION_DENIED", "FOLDER_PERMISSION_GRANT",
                 "FOLDER_PERMISSION_REVOKE", "FOLDER_PERMISSION_UPDATE", "FOLDER_PERMISSION_BATCH"
-            },
-            "配额管理" or "quota" => new[]
-            {
+            ],
+            "配额管理" or "quota" =>
+            [
                 "QUOTA_UPDATE", "QUOTA_EXCEEDED", "QUOTA_WARNING",
                 "QUOTA_RECALCULATE", "USER_QUOTA_UPDATE"
-            },
-            "认证" or "auth" => new[]
-            {
+            ],
+            "认证" or "auth" =>
+            [
                 "USER_LOGIN", "USER_LOGIN_FAILED", "USER_LOGOUT",
                 "USER_REGISTER", "TOKEN_REFRESH"
-            },
-            "文件" or "file" => new[]
-            {
+            ],
+            "文件" or "file" =>
+            [
                 "FILE_UPLOAD", "FILE_DOWNLOAD", "FILE_DELETE", "FILE_RENAME",
                 "FILE_MOVE", "FILE_COPY", "FILE_RESTORE", "FILE_PERMANENT_DELETE", "FOLDER_CREATE"
-            },
-            "分享" or "share" => new[] { "SHARE_CREATE", "SHARE_ACCESS", "SHARE_DELETE" },
-            "用户管理" or "user" => new[]
-            {
+            ],
+            "分享" or "share" => ["SHARE_CREATE", "SHARE_ACCESS", "SHARE_DELETE"],
+            "用户管理" or "user" =>
+            [
                 "USER_CREATE", "USER_UPDATE", "USER_DELETE",
                 "USER_DISABLE", "USER_ENABLE", "USER_QUOTA_UPDATE"
-            },
-            "设置" or "setting" => new[]
-            {
+            ],
+            "设置" or "setting" =>
+            [
                 "SETTING_UPDATE", "SYSTEM_SETTING_UPDATE", "USER_PREFERENCE_UPDATE"
-            },
-            "系统" or "system" => new[]
-            {
+            ],
+            "系统" or "system" =>
+            [
                 "AUDIT_CLEANUP", "AUDIT_EXPORT", "MAINTENANCE_MODE_ON", "MAINTENANCE_MODE_OFF"
-            },
-            _ => Array.Empty<string>()
+            ],
+            _ => []
         };
     }
 }

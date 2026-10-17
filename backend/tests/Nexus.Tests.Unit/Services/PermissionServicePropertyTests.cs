@@ -29,11 +29,11 @@ public class PermissionServicePropertyTests : IDisposable
 
     // 所有有效角色
     private static readonly UserRole[] AllRoles = 
-        { UserRole.Admin, UserRole.Power, UserRole.User, UserRole.Guest };
+        [UserRole.Admin, UserRole.Power, UserRole.User, UserRole.Guest];
 
     // 所有功能权限（单独的权限，不包括组合权限）
-    private static readonly FeaturePermission[] AllFeaturePermissions = new[]
-    {
+    private static readonly FeaturePermission[] AllFeaturePermissions =
+    [
         FeaturePermission.FileRead,
         FeaturePermission.FileWrite,
         FeaturePermission.FileDelete,
@@ -58,17 +58,17 @@ public class PermissionServicePropertyTests : IDisposable
         FeaturePermission.BackupRestore,
         FeaturePermission.AuditView,
         FeaturePermission.AuditExport
-    };
+    ];
 
     // 所有资源权限
-    private static readonly ResourcePermission[] AllResourcePermissions = new[]
-    {
+    private static readonly ResourcePermission[] AllResourcePermissions =
+    [
         ResourcePermission.Read,
         ResourcePermission.Write,
         ResourcePermission.Delete,
         ResourcePermission.Share,
         ResourcePermission.Admin
-    };
+    ];
 
     // 角色权限矩阵 - 定义每个角色应该拥有的权限
     private static readonly Dictionary<UserRole, FeaturePermission> RolePermissionMatrix = new()
@@ -513,7 +513,6 @@ public class PermissionServicePropertyTests : IDisposable
     [Fact]
     public async Task Property7_IsResourceOwner_ShouldBeCorrect_100Iterations()
     {
-        var random = new Random(42);
 
         for (int i = 0; i < 100; i++)
         {
@@ -859,7 +858,6 @@ public class PermissionServicePropertyTests : IDisposable
     [Fact]
     public async Task Property10_IndependentPermission_ShouldOverrideInheritance_100Iterations()
     {
-        var random = new Random(42);
 
         // 创建一个所有者用户
         var ownerId = "override-owner";
@@ -964,6 +962,7 @@ public class PermissionServicePropertyTests : IDisposable
     [Fact]
     public async Task Property10_MultiLevelInheritance_ShouldWork_100Iterations()
     {
+
         var random = new Random(42);
 
         // 创建一个所有者用户
@@ -1068,7 +1067,6 @@ public class PermissionServicePropertyTests : IDisposable
     [Fact]
     public async Task Property10_OwnerPermission_ShouldNotNeedInheritance_100Iterations()
     {
-        var random = new Random(42);
 
         for (int i = 0; i < 100; i++)
         {

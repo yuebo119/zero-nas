@@ -269,7 +269,7 @@ public class PathHelperPropertyTests
             var sanitized = PathHelper.SanitizeFileName(fileName);
 
             // Assert
-            sanitized.Should().NotContainAny(invalidChars.Select(c => c.ToString()).ToArray(),
+            sanitized.Should().NotContainAny([.. invalidChars.Select(c => c.ToString())],
                 $"迭代 {i + 1}: 清理后的文件名不应包含非法字符");
         }
     }
