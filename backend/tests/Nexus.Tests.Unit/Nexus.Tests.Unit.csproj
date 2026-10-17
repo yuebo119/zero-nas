@@ -27,9 +27,6 @@
     <!-- Mock 框架 -->
     <PackageReference Include="NSubstitute" Version="6.2.0" />
     
-    <!-- 假数据生成 -->
-    <PackageReference Include="Bogus" Version="35.6.5" />
-    
     <!-- 属性测试 -->
     <PackageReference Include="FsCheck" Version="3.4.0" />
     <PackageReference Include="FsCheck.Xunit" Version="3.4.0" />
