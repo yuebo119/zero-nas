@@ -154,7 +154,10 @@ function createWrapper() {
 /** 设置 mock 返回成功数据 */
 function mockSuccess(templates: ComposeTemplate[] = MOCK_TEMPLATES) {
   mockUseComposeTemplates.mockReturnValue({
-    data: templates,
+    data: {
+      items: templates,
+      pagination: { page: 1, pageSize: 20, total: templates.length, totalPages: 1 },
+    },
     isLoading: false,
     isError: false,
     error: null,
@@ -184,7 +187,10 @@ function mockError(message = '网络错误') {
 /** 设置 mock 返回空数据 */
 function mockEmpty() {
   mockUseComposeTemplates.mockReturnValue({
-    data: [],
+    data: {
+      items: [],
+      pagination: { page: 1, pageSize: 20, total: 0, totalPages: 0 },
+    },
     isLoading: false,
     isError: false,
     error: null,
@@ -276,14 +282,14 @@ describe('ComposeTemplateGallery', () => {
       mockSuccess();
       render(<ComposeTemplateGallery />, { wrapper: createWrapper() });
 
-      // 初始调用应该传入 undefined（全部）
-      expect(mockUseComposeTemplates).toHaveBeenCalledWith(undefined);
+      // 初始调用应该传入 undefined（全部）与默认页码
+      expect(mockUseComposeTemplates).toHaveBeenCalledWith(undefined, 1);
 
       // 点击"数据库"分类
       fireEvent.click(screen.getByRole('button', { name: /^数据库$/ }));
 
-      // 应该用 '数据库' 参数重新调用
-      expect(mockUseComposeTemplates).toHaveBeenCalledWith('数据库');
+      // 应该用 '数据库' 参数重新调用（分类切换重置回第一页）
+      expect(mockUseComposeTemplates).toHaveBeenCalledWith('数据库', 1);
     });
 
     it('点击"全部"按钮应该清除分类筛选', () => {
@@ -292,11 +298,11 @@ describe('ComposeTemplateGallery', () => {
 
       // 先点击一个分类
       fireEvent.click(screen.getByRole('button', { name: /^Web 服务器$/ }));
-      expect(mockUseComposeTemplates).toHaveBeenCalledWith('Web 服务器');
+      expect(mockUseComposeTemplates).toHaveBeenCalledWith('Web 服务器', 1);
 
       // 再点击"全部"
       fireEvent.click(screen.getByRole('button', { name: /全部/ }));
-      expect(mockUseComposeTemplates).toHaveBeenCalledWith(undefined);
+      expect(mockUseComposeTemplates).toHaveBeenCalledWith(undefined, 1);
     });
 
     it('切换不同分类应该正确传递参数', () => {
@@ -305,11 +311,11 @@ describe('ComposeTemplateGallery', () => {
 
       // 点击"开发工具"
       fireEvent.click(screen.getByRole('button', { name: /^开发工具$/ }));
-      expect(mockUseComposeTemplates).toHaveBeenCalledWith('开发工具');
+      expect(mockUseComposeTemplates).toHaveBeenCalledWith('开发工具', 1);
 
       // 切换到"应用平台"
       fireEvent.click(screen.getByRole('button', { name: /^应用平台$/ }));
-      expect(mockUseComposeTemplates).toHaveBeenCalledWith('应用平台');
+      expect(mockUseComposeTemplates).toHaveBeenCalledWith('应用平台', 1);
     });
   });
 

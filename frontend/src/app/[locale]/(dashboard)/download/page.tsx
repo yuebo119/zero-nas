@@ -5,7 +5,7 @@
  * 提供 HTTP/HTTPS 下载任务管理功能
  */
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import { Plus, Pause, Play, Trash2, CheckSquare, Square } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -26,6 +26,7 @@ import {
   DownloadTaskList,
   NewDownloadDialog,
 } from '@/components/download';
+import { Pagination } from '@/components/common';
 import {
   useDownloadStats,
   useDownloadTasks,
@@ -43,15 +44,26 @@ export default function DownloadPage() {
   const tc = useTranslations('common.actions');
 
   const [activeTab, setActiveTab] = useState<string>('all');
+  const [page, setPage] = useState(1);
   const [newDownloadOpen, setNewDownloadOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
+  const statusFilter = activeTab === 'all' ? undefined : (activeTab as DownloadStatus);
+
   // 查询
   const { data: stats, isLoading: statsLoading } = useDownloadStats();
-  const { data: tasks = [], isLoading: tasksLoading } = useDownloadTasks(
-    activeTab === 'all' ? undefined : (activeTab as DownloadStatus)
-  );
+  const { data: tasksData, isLoading: tasksLoading, isFetching: isTasksFetching } = useDownloadTasks(statusFilter, page);
+  const tasks = tasksData?.items ?? [];
+
+  // 切换状态筛选时回到第一页；翻页后清空选择
+  useEffect(() => {
+    setPage(1);
+  }, [activeTab]);
+
+  useEffect(() => {
+    setSelectedIds(new Set());
+  }, [page]);
 
   // 操作
   const createDownload = useCreateDownload();
@@ -217,6 +229,17 @@ export default function DownloadPage() {
             onRetry={(id) => retryDownload.mutate(id)}
             onDelete={(id, deleteFile) => deleteDownload.mutate({ id, deleteFile })}
           />
+
+          {/* 分页 */}
+          {tasksData && tasksData.pagination.totalPages > 1 && (
+            <Pagination
+              page={tasksData.pagination.page}
+              totalPages={tasksData.pagination.totalPages}
+              total={tasksData.pagination.total}
+              isFetching={isTasksFetching}
+              onPageChange={setPage}
+            />
+          )}
         </CardContent>
       </Card>
 

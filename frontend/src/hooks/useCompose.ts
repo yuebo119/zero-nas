@@ -6,6 +6,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import type {
   ComposeProject,
+  ComposeProjectsResponse,
   ComposeProjectDetail,
   ComposeService,
   ComposeServiceLogs,
@@ -59,19 +60,22 @@ const COMPOSE_API = '/docker/compose';
  *
  * Requirements: 1.1, 10.1, 10.2, 10.3
  */
-export function useComposeProjects(search?: string) {
+export function useComposeProjects(search?: string, page = 1, pageSize = 20) {
   return useQuery({
-    queryKey: COMPOSE_KEYS.projectList(search),
+    queryKey: [...COMPOSE_KEYS.projectList(search), page, pageSize],
     queryFn: async () => {
-      const params: Record<string, string> = {};
+      const params: Record<string, string | number> = {};
       if (search) {
         params.search = search;
       }
-      const { data } = await api.get<ComposeProject[]>(
+      params.page = page;
+      params.pageSize = pageSize;
+      // 后端返回 ApiResponse 包装，需解包到 data.data
+      const { data } = await api.get<{ data: ComposeProjectsResponse }>(
         `${COMPOSE_API}/projects`,
         { params },
       );
-      return data;
+      return data.data;
     },
     staleTime: 30 * 1000, // 30 秒内数据视为新鲜
   });

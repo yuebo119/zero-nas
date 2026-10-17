@@ -1,6 +1,8 @@
 // Docker Compose 管理相关类型定义
 // 与后端 Nexus.Core/DTOs/ComposeDTOs.cs 对应
 
+import type { Pagination } from './file';
+
 // ============================================
 // 项目状态枚举
 // ============================================
@@ -49,6 +51,22 @@ export interface ComposeProject {
   updatedAt: string;
   /** 最后部署时间（ISO 8601 格式），未部署过则为 null */
   lastDeployedAt: string | null;
+}
+
+/**
+ * Compose 项目分页响应（后端 GET /docker/compose/projects 返回 PagedResult）
+ */
+export interface ComposeProjectsResponse {
+  items: ComposeProject[];
+  pagination: Pagination;
+}
+
+/**
+ * Compose 模板分页响应（后端 GET /docker/compose/templates 返回 PagedResult）
+ */
+export interface ComposeTemplatesResponse {
+  items: ComposeTemplate[];
+  pagination: Pagination;
 }
 
 /**

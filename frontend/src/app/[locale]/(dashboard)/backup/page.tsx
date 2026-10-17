@@ -32,12 +32,14 @@ export default function BackupPage() {
   const [restoreBackupId, setRestoreBackupId] = useState<string | null>(null);
 
   // 查询
+  const [plansPage, setPlansPage] = useState(1);
   const [historyPage, setHistoryPage] = useState(1);
   const { data: stats, isLoading: statsLoading, refetch: refetchStats } = useBackupStats();
-  const { data: plans = [], isLoading: plansLoading, refetch: refetchPlans } = useBackupPlans();
+  const { data: plansData, isLoading: plansLoading, refetch: refetchPlans } = useBackupPlans(plansPage);
   const { data: historyData, isLoading: historyLoading, refetch: refetchHistory } = useBackupHistory(undefined, historyPage);
   const { data: healthStatus, isLoading: healthLoading, refetch: refetchHealth } = useHealthStatus();
   const { data: runningTasks = [], refetch: refetchRunningTasks } = useRunningTasks();
+  const plans = plansData?.items ?? [];
   const history = historyData?.items ?? [];
 
   // 操作
@@ -118,7 +120,17 @@ export default function BackupPage() {
         </CardHeader>
         <CardContent className="pt-6">
           {activeTab === 'plans' && (
-            <BackupPlanList plans={plans} isLoading={plansLoading} onToggle={(id, enabled) => togglePlan.mutate({ id, enabled })} onRun={(id) => runBackup.mutate(id)} onEdit={handleEditPlan} onDelete={(id) => deletePlan.mutate(id)} />
+            <>
+              <BackupPlanList plans={plans} isLoading={plansLoading} onToggle={(id, enabled) => togglePlan.mutate({ id, enabled })} onRun={(id) => runBackup.mutate(id)} onEdit={handleEditPlan} onDelete={(id) => deletePlan.mutate(id)} />
+              {plansData && plansData.pagination.totalPages > 1 && (
+                <Pagination
+                  page={plansData.pagination.page}
+                  totalPages={plansData.pagination.totalPages}
+                  total={plansData.pagination.total}
+                  onPageChange={setPlansPage}
+                />
+              )}
+            </>
           )}
           {activeTab === 'history' && (
             <>

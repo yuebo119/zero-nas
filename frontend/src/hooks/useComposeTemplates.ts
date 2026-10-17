@@ -6,6 +6,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import type {
   ComposeTemplate,
+  ComposeTemplatesResponse,
   ComposeProject,
   DeployFromTemplateRequest,
 } from '@/types/compose';
@@ -41,19 +42,22 @@ const TEMPLATE_API = '/docker/compose/templates';
  *
  * Requirements: 6.1, 6.2, 6.5
  */
-export function useComposeTemplates(category?: string) {
+export function useComposeTemplates(category?: string, page = 1, pageSize = 20) {
   return useQuery({
-    queryKey: TEMPLATE_KEYS.list(category),
+    queryKey: [...TEMPLATE_KEYS.list(category), page, pageSize],
     queryFn: async () => {
-      const params: Record<string, string> = {};
+      const params: Record<string, string | number> = {};
       if (category) {
         params.category = category;
       }
-      const { data } = await api.get<ComposeTemplate[]>(
+      params.page = page;
+      params.pageSize = pageSize;
+      // 后端返回 ApiResponse 包装，需解包到 data.data
+      const { data } = await api.get<{ data: ComposeTemplatesResponse }>(
         TEMPLATE_API,
         { params },
       );
-      return data;
+      return data.data;
     },
     staleTime: 5 * 60 * 1000, // 模板数据变化不频繁，5 分钟内视为新鲜
   });

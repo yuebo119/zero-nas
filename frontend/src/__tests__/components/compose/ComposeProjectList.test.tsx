@@ -75,7 +75,18 @@ let mockServicesError = false;
 
 jest.mock('@/hooks/useCompose', () => ({
   useComposeProjects: () => ({
-    data: mockProjectsData,
+    // mock 数据是数组形态，包装成后端 PagedResult 响应形状
+    data: mockProjectsData
+      ? {
+          items: mockProjectsData,
+          pagination: {
+            page: 1,
+            pageSize: 20,
+            total: mockProjectsData.length,
+            totalPages: Math.ceil(mockProjectsData.length / 20),
+          },
+        }
+      : undefined,
     isLoading: mockProjectsLoading,
     isError: mockProjectsError,
     error: mockProjectsErrorObj,

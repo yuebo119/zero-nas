@@ -30,6 +30,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Pagination } from '@/components/common';
 import { cn } from '@/lib/utils';
 import { useComposeTemplates } from '@/hooks/useComposeTemplates';
 import type { ComposeTemplate, TemplateCategory } from '@/types/compose';
@@ -346,19 +347,23 @@ function ErrorState({ message }: { message: string }) {
 export function ComposeTemplateGallery({ onDeploy }: ComposeTemplateGalleryProps) {
   // ---- 状态管理 ----
   const [selectedCategory, setSelectedCategory] = useState<TemplateCategory | null>(null);
+  const [page, setPage] = useState(1);
 
   // ---- 数据获取 ----
   // 使用 useComposeTemplates hook 获取模板列表，传入分类参数进行服务端筛选
   const {
-    data: templates,
+    data: templatesData,
     isLoading,
     isError,
     error,
-  } = useComposeTemplates(selectedCategory ?? undefined);
+  } = useComposeTemplates(selectedCategory ?? undefined, page);
+
+  const templates = templatesData?.items ?? [];
 
   // ---- 分类切换回调 ----
   const handleCategoryChange = useCallback((category: TemplateCategory | null) => {
     setSelectedCategory(category);
+    setPage(1);
   }, []);
 
   // ---- 部署回调 ----
@@ -417,6 +422,16 @@ export function ComposeTemplateGallery({ onDeploy }: ComposeTemplateGalleryProps
             ))}
           </AnimatePresence>
         </div>
+      )}
+
+      {/* 分页 */}
+      {templatesData && templatesData.pagination.totalPages > 1 && (
+        <Pagination
+          page={templatesData.pagination.page}
+          totalPages={templatesData.pagination.totalPages}
+          total={templatesData.pagination.total}
+          onPageChange={setPage}
+        />
       )}
     </div>
   );

@@ -12,7 +12,11 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { Pagination } from '@/components/common';
 import type { DockerImage } from '@/types/docker';
+
+// Docker 数据源（守护进程）本身不支持分页，列表为全量拉取后的客户端分页
+const PAGE_SIZE = 20;
 
 interface ImageListProps {
   images: DockerImage[];
@@ -38,6 +42,7 @@ function formatDate(dateStr: string): string {
 export function ImageList({ images, isLoading, onRemove }: ImageListProps) {
   const t = useTranslations('docker');
   const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; id: string; name: string }>({ open: false, id: '', name: '' });
+  const [page, setPage] = useState(1);
 
   if (isLoading) {
     return (<div className="space-y-4">{[1, 2, 3].map((i) => (<div key={i} className="h-16 bg-muted animate-pulse rounded-lg" />))}</div>);
@@ -46,6 +51,9 @@ export function ImageList({ images, isLoading, onRemove }: ImageListProps) {
   if (images.length === 0) {
     return <div className="text-center py-12 text-muted-foreground">{t('image.noImages')}</div>;
   }
+
+  const totalPages = Math.ceil(images.length / PAGE_SIZE);
+  const pagedImages = images.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (
     <>
@@ -56,7 +64,7 @@ export function ImageList({ images, isLoading, onRemove }: ImageListProps) {
           <TableHead>{t('image.containerCount')}</TableHead><TableHead className="text-right">{t('image.operations')}</TableHead>
         </TableRow></TableHeader>
         <TableBody>
-          {images.map((image) => (
+          {pagedImages.map((image) => (
             <TableRow key={image.id}>
               <TableCell>
                 <div className="space-y-1">
@@ -74,6 +82,14 @@ export function ImageList({ images, isLoading, onRemove }: ImageListProps) {
           ))}
         </TableBody>
       </Table>
+      {totalPages > 1 && (
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          total={images.length}
+          onPageChange={setPage}
+        />
+      )}
       <AlertDialog open={deleteDialog.open} onOpenChange={(open) => setDeleteDialog({ ...deleteDialog, open })}>
         <AlertDialogContent>
           <AlertDialogHeader>

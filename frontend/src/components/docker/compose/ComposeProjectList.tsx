@@ -4,7 +4,7 @@
 // 显示所有 Compose 项目的状态概览，支持搜索过滤、展开服务详情和生命周期操作
 // Requirements: 10.1, 10.2, 10.3, 10.4
 
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Search,
@@ -56,6 +56,7 @@ import {
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Pagination } from '@/components/common';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { formatRelativeTime } from '@/lib/utils';
@@ -631,13 +632,23 @@ export function ComposeProjectList() {
   // 正在操作中的项目 ID 集合（用于显示 loading 状态）
   const [operatingIds, setOperatingIds] = useState<Set<string>>(new Set());
 
+  // 当前页码
+  const [page, setPage] = useState(1);
+
   // ---- 数据获取 ----
   const {
-    data: projects,
+    data: projectsData,
     isLoading,
     isError,
     error,
-  } = useComposeProjects(searchKeyword || undefined);
+  } = useComposeProjects(searchKeyword || undefined, page);
+
+  const projects = useMemo(() => projectsData?.items ?? [], [projectsData]);
+
+  // 搜索词变化时回到第一页
+  useEffect(() => {
+    setPage(1);
+  }, [searchKeyword]);
 
   // ---- Mutations ----
   const deployMutation = useDeployComposeProject();
@@ -899,6 +910,16 @@ export function ComposeProjectList() {
             </TableBody>
           </Table>
         </div>
+      )}
+
+      {/* 分页 */}
+      {projectsData && projectsData.pagination.totalPages > 1 && (
+        <Pagination
+          page={projectsData.pagination.page}
+          totalPages={projectsData.pagination.totalPages}
+          total={projectsData.pagination.total}
+          onPageChange={setPage}
+        />
       )}
 
       {/* 删除确认对话框 */}

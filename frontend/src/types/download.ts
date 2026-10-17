@@ -1,5 +1,7 @@
 // 下载中心相关类型定义
 
+import type { Pagination } from './file';
+
 // 下载类型
 export type DownloadType = 'Http' | 'Https' | 'Torrent' | 'Magnet';
 
@@ -50,4 +52,10 @@ export interface DownloadOperationResult {
   success: boolean;
   message?: string;
   taskId?: string;
+}
+
+// 下载任务分页响应（后端 GET /downloads 返回 PagedResult）
+export interface DownloadTasksResponse {
+  items: DownloadTask[];
+  pagination: Pagination;
 }

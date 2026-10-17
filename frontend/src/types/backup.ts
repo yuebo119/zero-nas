@@ -295,3 +295,19 @@ export interface BackupHistoryResponse {
   items: BackupHistory[];
   pagination: Pagination;
 }
+
+/**
+ * 备份计划分页响应（后端 GET /backup/plans 返回 PagedResult）
+ */
+export interface BackupPlansResponse {
+  items: BackupPlan[];
+  pagination: Pagination;
+}
+
+/**
+ * 执行日志分页响应（后端 GET /backup/tasks/{taskId}/logs 返回 PagedResult）
+ */
+export interface ExecutionLogsResponse {
+  items: ExecutionLogEntry[];
+  pagination: Pagination;
+}

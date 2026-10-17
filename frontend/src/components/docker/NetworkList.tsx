@@ -15,7 +15,11 @@ import {
 import { useNetworks, useRemoveNetwork } from '@/hooks/useDocker';
 import { toast } from 'sonner';
 import { CreateNetworkDialog } from './CreateNetworkDialog';
+import { Pagination } from '@/components/common';
 import type { DockerNetwork } from '@/types/docker';
+
+// Docker 数据源（守护进程）本身不支持分页，列表为全量拉取后的客户端分页
+const PAGE_SIZE = 20;
 
 // 获取驱动类型徽章
 function getDriverBadge(driver: string) {
@@ -41,6 +45,7 @@ export function NetworkList() {
   const removeNetwork = useRemoveNetwork();
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; id: string; name: string }>({ open: false, id: '', name: '' });
+  const [page, setPage] = useState(1);
 
   const handleDelete = async () => {
     try {
@@ -54,6 +59,10 @@ export function NetworkList() {
   if (isLoading) {
     return (<div className="space-y-4">{[1, 2, 3].map((i) => (<div key={i} className="h-16 bg-muted animate-pulse rounded-lg" />))}</div>);
   }
+
+  const networkList = networks ?? [];
+  const totalPages = Math.ceil(networkList.length / PAGE_SIZE);
+  const pagedNetworks = networkList.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (
     <>
@@ -71,7 +80,7 @@ export function NetworkList() {
             <TableHead>{t('network.createdAt')}</TableHead><TableHead className="text-right">{t('network.operations')}</TableHead>
           </TableRow></TableHeader>
           <TableBody>
-            {networks.map((network) => (
+            {pagedNetworks.map((network) => (
               <TableRow key={network.id}>
                 <TableCell><div><div className="font-medium">{network.name}</div><div className="text-xs text-muted-foreground">{network.id.slice(0, 12)}</div></div></TableCell>
                 <TableCell>{getDriverBadge(network.driver)}</TableCell>
@@ -87,6 +96,14 @@ export function NetworkList() {
             ))}
           </TableBody>
         </Table>
+      )}
+      {totalPages > 1 && (
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          total={networkList.length}
+          onPageChange={setPage}
+        />
       )}
       <CreateNetworkDialog open={createDialogOpen} onOpenChange={setCreateDialogOpen} onSuccess={() => refetch()} />
       <AlertDialog open={deleteDialog.open} onOpenChange={(open) => setDeleteDialog({ ...deleteDialog, open })}>

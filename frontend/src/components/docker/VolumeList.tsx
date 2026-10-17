@@ -15,7 +15,11 @@ import {
 import { useVolumes, useRemoveVolume } from '@/hooks/useDocker';
 import { toast } from 'sonner';
 import { CreateVolumeDialog } from './CreateVolumeDialog';
+import { Pagination } from '@/components/common';
 import type { DockerVolume } from '@/types/docker';
+
+// Docker 数据源（守护进程）本身不支持分页，列表为全量拉取后的客户端分页
+const PAGE_SIZE = 20;
 
 // 格式化字节大小
 function formatBytes(bytes: number): string {
@@ -39,6 +43,7 @@ export function VolumeList() {
   const removeVolume = useRemoveVolume();
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; name: string }>({ open: false, name: '' });
+  const [page, setPage] = useState(1);
 
   const handleDelete = async () => {
     try {
@@ -52,6 +57,10 @@ export function VolumeList() {
   if (isLoading) {
     return (<div className="space-y-4">{[1, 2, 3].map((i) => (<div key={i} className="h-16 bg-muted animate-pulse rounded-lg" />))}</div>);
   }
+
+  const volumeList = volumes ?? [];
+  const totalPages = Math.ceil(volumeList.length / PAGE_SIZE);
+  const pagedVolumes = volumeList.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (
     <>
@@ -70,7 +79,7 @@ export function VolumeList() {
             <TableHead className="text-right">{t('volume.operations')}</TableHead>
           </TableRow></TableHeader>
           <TableBody>
-            {volumes.map((volume) => (
+            {pagedVolumes.map((volume) => (
               <TableRow key={volume.name}>
                 <TableCell><div className="font-medium">{volume.name}</div></TableCell>
                 <TableCell><Badge variant="outline">{volume.driver}</Badge></TableCell>
@@ -85,6 +94,14 @@ export function VolumeList() {
             ))}
           </TableBody>
         </Table>
+      )}
+      {totalPages > 1 && (
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          total={volumeList.length}
+          onPageChange={setPage}
+        />
       )}
       <CreateVolumeDialog open={createDialogOpen} onOpenChange={setCreateDialogOpen} onSuccess={() => refetch()} />
       <AlertDialog open={deleteDialog.open} onOpenChange={(open) => setDeleteDialog({ ...deleteDialog, open })}>

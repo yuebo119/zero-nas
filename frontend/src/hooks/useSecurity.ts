@@ -7,6 +7,7 @@ import { get, post, put, del } from '@/lib/api';
 import type {
   SecurityStatus,
   FirewallRule,
+  FirewallRulesResponse,
   LoginProtection,
   TwoFactorSettings,
   TwoFactorSetupResponse,
@@ -38,10 +39,10 @@ export function useSecurityStatus() {
 }
 
 // 获取防火墙规则
-export function useFirewallRules() {
+export function useFirewallRules(page = 1, pageSize = 20) {
   return useQuery({
-    queryKey: SECURITY_KEYS.firewall,
-    queryFn: () => get<FirewallRule[]>('/security/firewall'),
+    queryKey: [...SECURITY_KEYS.firewall, page, pageSize],
+    queryFn: () => get<FirewallRulesResponse>('/security/firewall', { page, pageSize }),
   });
 }
 

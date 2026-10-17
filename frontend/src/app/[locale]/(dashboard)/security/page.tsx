@@ -77,10 +77,12 @@ export default function SecurityPage() {
 
   // 数据查询
   const [eventsPage, setEventsPage] = useState(1);
+  const [firewallPage, setFirewallPage] = useState(1);
   const { data: status, isLoading: statusLoading, error: statusError } = useSecurityStatus();
-  const { data: firewallRules = [], isLoading: rulesLoading } = useFirewallRules();
+  const { data: firewallData, isLoading: rulesLoading } = useFirewallRules(firewallPage);
   const { data: twoFactorSettings, isLoading: twoFactorLoading } = useTwoFactorSettings();
   const { data: eventsData, isLoading: eventsLoading } = useSecurityEvents(eventsPage);
+  const firewallRules = firewallData?.items ?? [];
   const events = eventsData?.items ?? [];
 
   // 数据操作
@@ -258,6 +260,14 @@ export default function SecurityPage() {
                 onDelete={handleDeleteRule}
                 onAdd={handleAddRule}
               />
+              {firewallData && firewallData.pagination.totalPages > 1 && (
+                <Pagination
+                  page={firewallData.pagination.page}
+                  totalPages={firewallData.pagination.totalPages}
+                  total={firewallData.pagination.total}
+                  onPageChange={setFirewallPage}
+                />
+              )}
             </CardContent>
           </Card>
         </TabsContent>

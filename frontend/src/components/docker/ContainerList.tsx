@@ -2,7 +2,7 @@
 
 // 容器列表组件
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Play, Square, RotateCcw, Trash2, Terminal, ChevronDown, ChevronRight, Search, Filter, Loader2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
@@ -20,10 +20,14 @@ import {
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
+import { Pagination } from '@/components/common';
 import { ContainerDetailPanel } from './ContainerDetailPanel';
 import { useBatchContainerOperation } from '@/hooks/useDocker';
 import { toast } from 'sonner';
 import type { Container } from '@/types/docker';
+
+// Docker 数据源（守护进程）本身不支持分页，列表为全量拉取后的客户端分页
+const PAGE_SIZE = 20;
 
 interface ContainerListProps {
   containers: Container[];
@@ -75,7 +79,7 @@ export function ContainerList({
   // 筛选容器
   const filteredContainers = useMemo(() => {
     return containers.filter(container => {
-      const matchesSearch = searchTerm === '' || 
+      const matchesSearch = searchTerm === '' ||
         container.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
         container.image.toLowerCase().includes(searchTerm.toLowerCase()) ||
         container.id.toLowerCase().includes(searchTerm.toLowerCase());
@@ -83,6 +87,18 @@ export function ContainerList({
       return matchesSearch && matchesStatus;
     });
   }, [containers, searchTerm, statusFilter]);
+
+  // 客户端分页：先筛选后分页，筛选条件变化时回到第一页
+  const [page, setPage] = useState(1);
+  useEffect(() => {
+    setPage(1);
+  }, [searchTerm, statusFilter]);
+
+  const totalPages = Math.ceil(filteredContainers.length / PAGE_SIZE);
+  const pagedContainers = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE;
+    return filteredContainers.slice(start, start + PAGE_SIZE);
+  }, [filteredContainers, page]);
 
   const toggleExpanded = (containerId: string) => {
     setExpandedContainers(prev => {
@@ -206,7 +222,7 @@ export function ContainerList({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {filteredContainers.map((container) => {
+          {pagedContainers.map((container) => {
             const isExpanded = expandedContainers.has(container.id);
             const isSelected = selectedContainers.has(container.id);
             return (
@@ -284,6 +300,16 @@ export function ContainerList({
           })}
         </TableBody>
         </Table>
+      )}
+
+      {/* 分页 */}
+      {totalPages > 1 && (
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          total={filteredContainers.length}
+          onPageChange={setPage}
+        />
       )}
 
       <AlertDialog open={deleteDialog.open} onOpenChange={(open) => setDeleteDialog({ ...deleteDialog, open })}>

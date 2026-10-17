@@ -46,6 +46,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Pagination } from '@/components/common';
 import { cn } from '@/lib/utils';
 import { useExecutionLogs, useExportExecutionLogs } from '@/hooks/useBackup';
 import type { ExecutionLogEntry, ExecutionLogLevel } from '@/types/backup';
@@ -438,13 +439,16 @@ export function ExecutionTimeline({
   const [selectedLevels, setSelectedLevels] = useState<Set<ExecutionLogLevel>>(
     new Set(['info', 'warning', 'error'])
   );
-  
+
+  // 当前页码
+  const [page, setPage] = useState(1);
+
   // 翻译函数
   const t = useTranslations('backup');
   
   // 获取日志数据
   const {
-    data: logs = [],
+    data: logsData,
     isLoading,
     isError,
     refetch,
@@ -452,7 +456,10 @@ export function ExecutionTimeline({
   } = useExecutionLogs(taskId, undefined, {
     enabled: !!taskId,
     refetchInterval: autoRefresh ? refreshInterval : false,
+    page,
   });
+
+  const logs = useMemo(() => logsData?.items ?? [], [logsData]);
   
   // 导出日志
   const { mutate: exportLogs, isPending: isExporting } = useExportExecutionLogs();
@@ -678,6 +685,17 @@ export function ExecutionTimeline({
               </motion.div>
             </AnimatePresence>
           </ScrollArea>
+        )}
+
+        {/* 分页 */}
+        {logsData && logsData.pagination.totalPages > 1 && (
+          <Pagination
+            page={logsData.pagination.page}
+            totalPages={logsData.pagination.totalPages}
+            total={logsData.pagination.total}
+            isFetching={isFetching}
+            onPageChange={setPage}
+          />
         )}
       </CardContent>
     </Card>

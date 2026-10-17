@@ -125,6 +125,14 @@ export interface SecurityEventsResponse {
   pagination: Pagination;
 }
 
+/**
+ * 防火墙规则分页响应（后端 GET /security/firewall 返回 PagedResult）
+ */
+export interface FirewallRulesResponse {
+  items: FirewallRule[];
+  pagination: Pagination;
+}
+
 export interface ActiveSession {
   id: string;
   userId: string;
