@@ -128,32 +128,32 @@ OpenTelemetry 原生集成，生产环境开箱即用：
 | **SignalR** | 11.0 | 实时双向通信 |
 | **Hangfire** | 1.8 | 定时/后台任务调度 |
 | **SQLite** | 3.x | 嵌入式数据库（开发）/ PostgreSQL（生产可选） |
-| **Serilog** | 4.3 | 结构化日志 |
-| **OpenTelemetry** | 1.19 | 分布式追踪 + Metrics |
-| **Scalar** | 2.12 | 交互式 API 文档 |
-| **FluentValidation** | - | 输入验证 |
+| **Serilog** | 4.4 | 结构化日志 |
+| **OpenTelemetry** | 1.20 | 分布式追踪 + Metrics |
+| **Scalar** | 2.18 | 交互式 API 文档 |
+| **FluentValidation** | 12 | 输入验证 |
 | **Docker.DotNet** | 3.x | Docker 引擎 API |
-| **ONNX Runtime** | 1.20 | AI 模型推理 |
+| **ONNX Runtime** | 1.31 | AI 模型推理 |
 | **ImageSharp** | 4.1 | 图像处理/缩略图（Split License：本项目 MIT 开源按 Apache 2.0 授权；Release 构建需 sixlabors.lic，见部署文档） |
 
 ### 前端
 
 | 技术 | 版本 | 用途 |
 |------|------|------|
-| **Next.js** | 16.1 | React 全栈框架（App Router + Turbopack） |
-| **React** | 19.2 | UI 库 |
-| **TypeScript** | 5.9 | 类型安全 |
-| **Tailwind CSS** | 4.1 | 原子化样式 |
+| **Next.js** | 16.4 | React 全栈框架（App Router + Turbopack） |
+| **React** | 19.3 | UI 库 |
+| **TypeScript** | 6.0 | 类型安全（7.0 被 ts-jest peer 阻塞，暂留 6.x） |
+| **Tailwind CSS** | 4.3 | 原子化样式 |
 | **shadcn/ui + Radix** | latest | 无障碍组件库 |
 | **Zustand** | 5.0 | 轻量状态管理 |
-| **TanStack Query** | 5.90 | 服务端状态管理/缓存 |
-| **Framer Motion** | 12.x | 动画引擎 |
-| **Recharts** | 3.7 | 图表可视化 |
-| **next-intl** | 4.8 | 国际化 (i18n) |
+| **TanStack Query** | 5.104 | 服务端状态管理/缓存 |
+| **Framer Motion** | 14.x | 动画引擎 |
+| **Recharts** | 3.10 | 图表可视化 |
+| **next-intl** | 4.14 | 国际化 (i18n) |
 | **SignalR Client** | 10.0 | 实时通信客户端 |
 | **xterm.js** | 6.0 | Web 终端（Docker 日志） |
-| **Playwright** | 1.58 | E2E 测试 |
-| **Jest** | 30.2 | 单元测试 |
+| **Playwright** | 1.64 | E2E 测试 |
+| **Jest** | 30.5 | 单元测试 |
 
 ### AI / ML
 
