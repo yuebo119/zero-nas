@@ -311,6 +311,15 @@ try
     // ========================================
     // SQLite + PalORM 配置（schema 与数据访问均走 PalORM）
     // ========================================
+    // 数据库统一配置：数据目录 database.json（系统设置可改）。
+    // 生效值写回 IConfiguration，后续 PalORM 注册、Hangfire、备份、健康检查无感读取。
+    var dataDirectory = Environment.GetEnvironmentVariable("NEXUS_DATA_PATH")
+        ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "NexusData");
+    var databaseOptionsStore = new Nexus.Infrastructure.Configuration.DatabaseOptionsStore(
+        builder.Configuration, dataDirectory);
+    databaseOptionsStore.ApplyToConfiguration(builder.Configuration);
+    builder.Services.AddSingleton(databaseOptionsStore);
+
     var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
         ?? "Data Source=nexus_dev.db";
 
@@ -415,7 +424,9 @@ try
         .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
         .UseSimpleAssemblyNameTypeSerializer()
         .UseRecommendedSerializerSettings()
-        .UseSQLiteStorage(HangfireStorageFactory.CreateConnectionFactory(hangfireConnectionString)));
+        .UseSQLiteStorage(HangfireStorageFactory.CreateConnectionFactory(
+            hangfireConnectionString,
+            databaseOptionsStore.GetEffectivePragmas())));
 
     builder.Services.AddHangfireServer(options =>
     {

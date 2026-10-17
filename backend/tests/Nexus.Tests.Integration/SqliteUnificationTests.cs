@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Nexus.API.Extensions;
+using Nexus.Core.Configuration;
 using Nexus.Core.Data;
 using Nexus.Infrastructure.Jobs;
 using PalORM;
@@ -33,10 +34,35 @@ public class SqliteUnificationTests
 
         connection.ExecuteScalar<string>("PRAGMA journal_mode").Should().Be("wal");
         connection.ExecuteScalar<int>("PRAGMA foreign_keys").Should().Be(1);
-        connection.ExecuteScalar<int>("PRAGMA cache_size")
-            .Should().Be(SqlitePragmaInitializer.CacheSizeKb);
+        var defaults = new PragmaSettings();
+        connection.ExecuteScalar<int>("PRAGMA cache_size").Should().Be(defaults.CacheSizeKb);
         connection.BusyTimeout
-            .Should().Be(TimeSpan.FromMilliseconds(SqlitePragmaInitializer.BusyTimeoutMs));
+            .Should().Be(TimeSpan.FromMilliseconds(defaults.BusyTimeoutMs));
+    }
+
+    [Fact]
+    public void HangfireConnectionFactory_CustomPragmasTakeEffect()
+    {
+        using var temp = new TempDir();
+        var dbPath = Path.Combine(temp.Path, "custom.db");
+        var pragmas = new PragmaSettings
+        {
+            BusyTimeoutMs = 1234,
+            CacheSizeKb = -2048,
+            Synchronous = "FULL",
+            TempStore = "FILE",
+            ForeignKeys = false
+        };
+
+        var factory = HangfireStorageFactory.CreateConnectionFactory($"Data Source={dbPath}", pragmas);
+
+        using var connection = factory.Create();
+
+        connection.BusyTimeout.Should().Be(TimeSpan.FromMilliseconds(1234));
+        connection.ExecuteScalar<int>("PRAGMA cache_size").Should().Be(-2048);
+        connection.ExecuteScalar<int>("PRAGMA foreign_keys").Should().Be(0);
+        connection.ExecuteScalar<int>("PRAGMA synchronous").Should().Be(2); // FULL
+        connection.ExecuteScalar<int>("PRAGMA temp_store").Should().Be(1); // FILE
     }
 
     [Fact]

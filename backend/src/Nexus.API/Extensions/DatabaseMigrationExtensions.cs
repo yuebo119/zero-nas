@@ -24,8 +24,10 @@ public static class DatabaseMigrationExtensions
     {
         // PalORM：PRAGMA + 建表 + 缺列补齐 + 角色/模板种子
         var palorm = app.Services.GetRequiredService<DataSessionPool<PalSqliteProvider>>();
+        var pragmas = app.Services.GetRequiredService<Nexus.Infrastructure.Configuration.DatabaseOptionsStore>()
+            .GetEffectivePragmas();
         await using var session = await palorm.RentAsync();
-        ApplySqlitePragmasPalorm(session);
+        ApplySqlitePragmasPalorm(session, pragmas);
         await DbInitializerPalorm.InitializeAsync(session);
 
         Log.Information("数据库初始化完成（PalORM MigrateAsync + 缺列补齐）");
@@ -47,14 +49,16 @@ public static class DatabaseMigrationExtensions
 
     /// <summary>
     /// 应用 SQLite PRAGMA 优化设置（PalORM 会话连接）。
-    /// 统一入口：与 hangfire.db 连接工厂共用同一组 PRAGMA。
+    /// 统一入口：与 hangfire.db 连接工厂共用同一组 PRAGMA，
+    /// 配置值来自 DatabaseOptionsStore（系统设置可调）。
     /// </summary>
-    private static void ApplySqlitePragmasPalorm(DataSession<PalSqliteProvider> db)
+    private static void ApplySqlitePragmasPalorm(
+        DataSession<PalSqliteProvider> db, Core.Configuration.PragmaSettings pragmas)
     {
         try
         {
             SqlitePragmaInitializer.Apply(sql =>
-                db.ExecuteAsync(FormattableStringFactory.Create(sql)).GetAwaiter().GetResult());
+                db.ExecuteAsync(FormattableStringFactory.Create(sql)).GetAwaiter().GetResult(), pragmas);
         }
         catch (Exception ex)
         {

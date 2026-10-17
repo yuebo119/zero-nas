@@ -18,6 +18,11 @@ import type {
   ValidatePathResponse,
   BrowseDirectoryRequest,
   BrowseDirectoryResponse,
+  DatabaseConfigResponse,
+  UpdateDatabaseConfigRequest,
+  UpdateDatabaseConfigResponse,
+  ValidateConnectionStringRequest,
+  ValidateConnectionStringResponse,
 } from "@/types/settings";
 
 // 查询键
@@ -27,6 +32,7 @@ const QUERY_KEYS = {
   publicSiteSettings: ["public-site-settings"] as const,
   maintenanceStatus: ["maintenance-status"] as const,
   rootDirectory: ["root-directory"] as const,
+  databaseConfig: ["database-config"] as const,
 };
 
 /**
@@ -153,6 +159,43 @@ export function useBrowseDirectory() {
   return useMutation({
     mutationFn: (request: BrowseDirectoryRequest) =>
       post<BrowseDirectoryResponse>("/settings/browse-directory", request),
+  });
+}
+
+/**
+ * 获取数据库配置（管理员）
+ */
+export function useDatabaseConfig() {
+  return useQuery({
+    queryKey: QUERY_KEYS.databaseConfig,
+    queryFn: () => get<DatabaseConfigResponse>("/system/database"),
+    staleTime: 30 * 1000,
+    retry: 1,
+  });
+}
+
+/**
+ * 更新数据库配置（管理员）
+ */
+export function useUpdateDatabaseConfig() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (request: UpdateDatabaseConfigRequest) =>
+      put<UpdateDatabaseConfigResponse>("/system/database", request),
+    onSuccess: (data) => {
+      queryClient.setQueryData(QUERY_KEYS.databaseConfig, data.config);
+    },
+  });
+}
+
+/**
+ * 验证数据库连接串（管理员）
+ */
+export function useValidateDatabaseConnection() {
+  return useMutation({
+    mutationFn: (request: ValidateConnectionStringRequest) =>
+      post<ValidateConnectionStringResponse>("/system/database/validate-connection", request),
   });
 }
 

@@ -336,3 +336,105 @@ export interface BrowseDirectoryResponse {
   /** 是否为根级别 */
   isRoot: boolean;
 }
+
+/**
+ * SQLite PRAGMA 优化配置
+ */
+export interface PragmaSettings {
+  /** busy_timeout（毫秒） */
+  busyTimeoutMs: number;
+  /** cache_size（KB，负值） */
+  cacheSizeKb: number;
+  /** mmap_size（字节） */
+  mmapSizeBytes: number;
+  /** synchronous：OFF / NORMAL / FULL / EXTRA */
+  synchronous: string;
+  /** temp_store：DEFAULT / FILE / MEMORY */
+  tempStore: string;
+  /** foreign_keys */
+  foreignKeys: boolean;
+}
+
+/**
+ * 单个数据库实例的生效状态
+ */
+export interface DatabaseInstanceInfo {
+  /** 生效连接串 */
+  connectionString: string;
+  /** 配置来源：environment / file / appsettings */
+  source: "environment" | "file" | "appsettings";
+  /** 解析出的数据库文件路径 */
+  databasePath: string;
+  /** 数据库文件是否存在 */
+  fileExists: boolean;
+  /** 文件大小（字节） */
+  fileSizeBytes: number;
+  /** 实测日志模式（wal / delete 等） */
+  journalMode: string | null;
+  /** 是否正被环境变量覆盖 */
+  overriddenByEnvironment: boolean;
+}
+
+/**
+ * 数据库配置响应
+ */
+export interface DatabaseConfigResponse {
+  /** nexus.db（应用主库）状态 */
+  nexus: DatabaseInstanceInfo;
+  /** hangfire.db（后台作业队列）状态 */
+  hangfire: DatabaseInstanceInfo;
+  /** 当前生效的 PRAGMA 优化配置 */
+  pragmas: PragmaSettings;
+  /** 配置文件路径（database.json），不存在为 null */
+  configFilePath: string | null;
+  /** 提示信息（如环境变量覆盖中） */
+  message: string | null;
+}
+
+/**
+ * 更新数据库配置请求（null 字段不修改）
+ */
+export interface UpdateDatabaseConfigRequest {
+  /** nexus.db 连接串 */
+  nexusConnectionString?: string | null;
+  /** hangfire.db 连接串 */
+  hangfireConnectionString?: string | null;
+  /** PRAGMA 优化配置 */
+  pragmas?: PragmaSettings | null;
+}
+
+/**
+ * 更新数据库配置响应
+ */
+export interface UpdateDatabaseConfigResponse {
+  /** 更新后的完整配置状态 */
+  config: DatabaseConfigResponse;
+  /** 是否需要重启服务端后生效 */
+  requiresRestart: boolean;
+  /** 补充说明 */
+  message: string | null;
+}
+
+/**
+ * 验证连接串请求
+ */
+export interface ValidateConnectionStringRequest {
+  /** 待验证的连接串 */
+  connectionString: string;
+}
+
+/**
+ * 验证连接串响应
+ */
+export interface ValidateConnectionStringResponse {
+  /** 连接串是否合法 */
+  isValid: boolean;
+  /** 解析出的数据库文件路径 */
+  resolvedPath: string | null;
+  /** 数据库文件是否已存在 */
+  fileExists: boolean;
+  /** 错误信息 */
+  errorMessage: string | null;
+  /** 警告信息 */
+  warningMessage: string | null;
+}

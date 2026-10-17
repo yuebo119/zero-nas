@@ -11,6 +11,10 @@
       "label": "目录配置",
       "shortLabel": "目录"
     },
+    "database": {
+      "label": "数据库配置",
+      "shortLabel": "数据库"
+    },
     "timezone": {
       "label": "时间设置",
       "shortLabel": "时间"
@@ -227,5 +231,59 @@
     "saveSuccess": "时区设置已保存",
     "saveFailed": "保存时区设置失败，请重试",
     "timeRefreshed": "服务器时间已刷新"
+  },
+  "database": {
+    "loadFailed": "加载数据库配置失败",
+    "nexus": {
+      "title": "应用主库（nexus.db）",
+      "description": "存储用户、文件、相册等全部业务数据，由 PalORM 访问"
+    },
+    "hangfire": {
+      "title": "作业队列（hangfire.db）",
+      "description": "存储后台定时任务与队列状态，与主库分开、可独立处置"
+    },
+    "status": {
+      "path": "文件路径",
+      "size": "文件大小",
+      "notCreated": "尚未创建",
+      "journalMode": "日志模式",
+      "unknown": "未知",
+      "source": "配置来源"
+    },
+    "source": {
+      "environment": "环境变量",
+      "file": "配置文件",
+      "appsettings": "默认配置"
+    },
+    "connectionString": "连接字符串",
+    "envOverride": "当前被环境变量覆盖，保存后需移除对应环境变量并重启才生效",
+    "validate": {
+      "button": "验证连接串",
+      "ok": "连接串有效",
+      "okWithWarning": "连接串有效（有警告，请注意查看）",
+      "failed": "验证失败"
+    },
+    "pragmas": {
+      "title": "性能优化（PRAGMA）",
+      "description": "SQLite 连接级参数，对新连接生效，重启后全量生效；日志模式固定为 WAL",
+      "busyTimeout": "busy_timeout（毫秒）",
+      "busyTimeoutHint": "写入锁等待上限，0 表示立即返回 BUSY，默认 5000",
+      "cacheSize": "cache_size（KB）",
+      "cacheSizeHint": "每连接页缓存大小，负值单位 KB，默认 -65536（64MB）",
+      "mmapSize": "mmap_size（字节）",
+      "mmapSizeHint": "内存映射读上限，减少 read 系统调用，默认 256MB，0 关闭",
+      "synchronous": "synchronous",
+      "synchronousHint": "WAL 模式下 NORMAL 是推荐值，OFF 有掉电丢数据风险",
+      "tempStore": "temp_store",
+      "foreignKeys": "foreign_keys",
+      "foreignKeysHint": "启用外键约束校验"
+    },
+    "applyHint": "连接串变更重启服务端后生效；PRAGMA 调整对新连接生效",
+    "saved": "数据库配置已保存",
+    "saveFailed": "保存失败，请重试",
+    "restartRequired": "连接串已修改，重启服务端后生效",
+    "reset": "重置",
+    "save": "保存",
+    "configFile": "配置文件位置"
   }
 }

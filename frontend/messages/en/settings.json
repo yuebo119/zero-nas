@@ -11,6 +11,10 @@
       "label": "Directory Configuration",
       "shortLabel": "Directories"
     },
+    "database": {
+      "label": "Database Configuration",
+      "shortLabel": "Database"
+    },
     "timezone": {
       "label": "Time Settings",
       "shortLabel": "Time"
@@ -227,5 +231,59 @@
     "saveSuccess": "Timezone settings saved",
     "saveFailed": "Failed to save timezone settings, please try again",
     "timeRefreshed": "Server time refreshed"
+  },
+  "database": {
+    "loadFailed": "Failed to load database configuration",
+    "nexus": {
+      "title": "Application Database (nexus.db)",
+      "description": "Stores all business data (users, files, albums); accessed via PalORM"
+    },
+    "hangfire": {
+      "title": "Job Queue (hangfire.db)",
+      "description": "Stores background jobs and queue state; kept separate from the main database"
+    },
+    "status": {
+      "path": "File Path",
+      "size": "File Size",
+      "notCreated": "Not created yet",
+      "journalMode": "Journal Mode",
+      "unknown": "Unknown",
+      "source": "Config Source"
+    },
+    "source": {
+      "environment": "Environment Variable",
+      "file": "Config File",
+      "appsettings": "Default"
+    },
+    "connectionString": "Connection String",
+    "envOverride": "Currently overridden by an environment variable; the saved value takes effect only after that variable is removed and the service restarts",
+    "validate": {
+      "button": "Validate connection string",
+      "ok": "Connection string is valid",
+      "okWithWarning": "Connection string is valid (with warnings, please review)",
+      "failed": "Validation failed"
+    },
+    "pragmas": {
+      "title": "Performance Tuning (PRAGMA)",
+      "description": "Per-connection SQLite parameters; applied to new connections and fully on restart. Journal mode is fixed to WAL",
+      "busyTimeout": "busy_timeout (ms)",
+      "busyTimeoutHint": "Write-lock wait limit; 0 returns BUSY immediately. Default 5000",
+      "cacheSize": "cache_size (KB)",
+      "cacheSizeHint": "Per-connection page cache; negative values in KB. Default -65536 (64MB)",
+      "mmapSize": "mmap_size (bytes)",
+      "mmapSizeHint": "Memory-mapped read limit, reduces read syscalls. Default 256MB, 0 disables",
+      "synchronous": "synchronous",
+      "synchronousHint": "NORMAL is recommended under WAL; OFF risks data loss on power failure",
+      "tempStore": "temp_store",
+      "foreignKeys": "foreign_keys",
+      "foreignKeysHint": "Enable foreign key constraint checks"
+    },
+    "applyHint": "Connection string changes take effect after restart; PRAGMA changes apply to new connections",
+    "saved": "Database configuration saved",
+    "saveFailed": "Save failed, please try again",
+    "restartRequired": "Connection string changed; restart the service to apply",
+    "reset": "Reset",
+    "save": "Save",
+    "configFile": "Config file location"
   }
 }
