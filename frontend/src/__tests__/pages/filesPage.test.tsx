@@ -44,6 +44,7 @@ jest.mock('@/lib/api', () => {
 
 import FilesPage from '@/app/[locale]/(dashboard)/files/page';
 import { useFileStore } from '@/stores/fileStore';
+import { getPageItems } from '@/components/files/FilePagination';
 import type { FileItem, FileListResponse } from '@/types/file';
 
 function getMockApi() {
@@ -141,7 +142,10 @@ describe('FilesPage 文件管理页面分页', () => {
     renderPage();
 
     await waitFor(() => {
-      expect(screen.getByText('第 1 / 3 页')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '第 1 页' })).toHaveAttribute(
+        'aria-current',
+        'page'
+      );
     });
 
     expect(lastFilesParams()).toMatchObject({ page: 1, pageSize: 20 });
@@ -150,21 +154,43 @@ describe('FilesPage 文件管理页面分页', () => {
     expect(screen.getByRole('button', { name: '下一页' })).toBeEnabled();
   });
 
-  it('点击下一页应请求第二页并更新页码显示', async () => {
+  it('点击下一页应请求第二页并高亮当前页', async () => {
     setupApiMock(45);
     renderPage();
 
     await waitFor(() => {
-      expect(screen.getByText('第 1 / 3 页')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '第 1 页' })).toBeInTheDocument();
     });
 
     await userEvent.click(screen.getByRole('button', { name: '下一页' }));
 
     await waitFor(() => {
-      expect(screen.getByText('第 2 / 3 页')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '第 2 页' })).toHaveAttribute(
+        'aria-current',
+        'page'
+      );
     });
     expect(lastFilesParams()).toMatchObject({ page: 2, pageSize: 20 });
     expect(screen.getByRole('button', { name: '上一页' })).toBeEnabled();
+  });
+
+  it('点击指定页码应直接请求对应页', async () => {
+    setupApiMock(45);
+    renderPage();
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: '第 1 页' })).toBeInTheDocument();
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: '第 3 页' }));
+
+    await waitFor(() => {
+      expect(lastFilesParams()).toMatchObject({ page: 3 });
+    });
+    expect(screen.getByRole('button', { name: '第 3 页' })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
   });
 
   it('位于最后一页时下一页按钮应禁用', async () => {
@@ -172,17 +198,20 @@ describe('FilesPage 文件管理页面分页', () => {
     renderPage();
 
     await waitFor(() => {
-      expect(screen.getByText('第 1 / 3 页')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '第 1 页' })).toBeInTheDocument();
     });
 
     await userEvent.click(screen.getByRole('button', { name: '下一页' }));
     await waitFor(() => {
-      expect(screen.getByText('第 2 / 3 页')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '第 2 页' })).toBeInTheDocument();
     });
     await userEvent.click(screen.getByRole('button', { name: '下一页' }));
 
     await waitFor(() => {
-      expect(screen.getByText('第 3 / 3 页')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '第 3 页' })).toHaveAttribute(
+        'aria-current',
+        'page'
+      );
     });
     expect(screen.getByRole('button', { name: '下一页' })).toBeDisabled();
   });
@@ -204,11 +233,11 @@ describe('FilesPage 文件管理页面分页', () => {
     renderPage();
 
     await waitFor(() => {
-      expect(screen.getByText('第 1 / 3 页')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '第 1 页' })).toBeInTheDocument();
     });
     await userEvent.click(screen.getByRole('button', { name: '下一页' }));
     await waitFor(() => {
-      expect(screen.getByText('第 2 / 3 页')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '第 2 页' })).toBeInTheDocument();
     });
 
     // 模拟用户在工具栏输入搜索词
@@ -216,7 +245,57 @@ describe('FilesPage 文件管理页面分页', () => {
 
     await waitFor(() => {
       expect(lastFilesParams()).toMatchObject({ page: 1, search: '报表' });
-      expect(screen.getByText('第 1 / 3 页')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: '第 1 页' })).toHaveAttribute(
+        'aria-current',
+        'page'
+      );
     });
+  });
+
+  it('页数超过 7 页时应折叠省略号且末页可直接跳转', async () => {
+    setupApiMock(200); // 10 页
+    renderPage();
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: '第 1 页' })).toBeInTheDocument();
+    });
+
+    // 第一页时展示 1-5 与末页，中间以省略号折叠
+    expect(screen.getByRole('button', { name: '第 5 页' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '第 6 页' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '第 10 页' })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: '第 10 页' }));
+
+    await waitFor(() => {
+      expect(lastFilesParams()).toMatchObject({ page: 10 });
+    });
+    expect(screen.getByRole('button', { name: '第 10 页' })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
+    expect(screen.getByRole('button', { name: '下一页' })).toBeDisabled();
+  });
+});
+
+describe('getPageItems 页码序列计算', () => {
+  it('总页数不超过 7 时应全部展示', () => {
+    expect(getPageItems(1, 7)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(getPageItems(3, 3)).toEqual([1, 2, 3]);
+  });
+
+  it('当前页靠前时应展示前 5 页与末页', () => {
+    expect(getPageItems(2, 10)).toEqual([1, 2, 3, 4, 5, 'ellipsis', 10]);
+    expect(getPageItems(4, 10)).toEqual([1, 2, 3, 4, 5, 'ellipsis', 10]);
+  });
+
+  it('当前页靠后时应展示首页与后 5 页', () => {
+    expect(getPageItems(8, 10)).toEqual([1, 'ellipsis', 6, 7, 8, 9, 10]);
+    expect(getPageItems(10, 10)).toEqual([1, 'ellipsis', 6, 7, 8, 9, 10]);
+  });
+
+  it('当前页居中时应保留当前页邻域', () => {
+    expect(getPageItems(5, 10)).toEqual([1, 'ellipsis', 4, 5, 6, 'ellipsis', 10]);
+    expect(getPageItems(6, 12)).toEqual([1, 'ellipsis', 5, 6, 7, 'ellipsis', 12]);
   });
 });

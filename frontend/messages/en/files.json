@@ -49,7 +49,7 @@
   "pagination": {
     "prev": "Previous",
     "next": "Next",
-    "page": "Page {page} of {totalPages}",
+    "goToPage": "Go to page {page}",
     "total": "{total} items total"
   },
   "empty": {

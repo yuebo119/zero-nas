@@ -9,10 +9,10 @@ import { useFiles, GetFilesParams } from '@/hooks/useFiles';
 import { useUploadManager } from '@/hooks/useUploadManager';
 import { useFileStore } from '@/stores/fileStore';
 import { useRootDirectory } from '@/hooks/useSettings';
-import { Button } from '@/components/ui/button';
 import {
   Breadcrumbs,
   FileList,
+  FilePagination,
   FileToolbar,
   isPreviewable,
 } from '@/components/files';
@@ -561,32 +561,13 @@ export default function FilesPage() {
 
         {/* 分页控件 */}
         {pagination && pagination.totalPages > 1 && (
-          <div className="flex items-center justify-between gap-4 border-t pt-3 mt-3">
-            <span className="text-sm text-muted-foreground">
-              {t('pagination.total', { total: pagination.total })}
-            </span>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page === 1 || isFetching}
-                onClick={() => setPage((p) => p - 1)}
-              >
-                {t('pagination.prev')}
-              </Button>
-              <span className="text-sm text-muted-foreground min-w-[80px] text-center">
-                {t('pagination.page', { page, totalPages: pagination.totalPages })}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page === pagination.totalPages || isFetching}
-                onClick={() => setPage((p) => p + 1)}
-              >
-                {t('pagination.next')}
-              </Button>
-            </div>
-          </div>
+          <FilePagination
+            page={page}
+            totalPages={pagination.totalPages}
+            total={pagination.total}
+            isFetching={isFetching}
+            onPageChange={setPage}
+          />
         )}
       </div>
 
