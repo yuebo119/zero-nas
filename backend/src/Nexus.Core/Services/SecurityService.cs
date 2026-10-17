@@ -351,15 +351,17 @@ public class SecurityService(ILogger<SecurityService> logger) : ISecurityService
         return Task.FromResult(isValid);
     }
 
-    public Task<List<SecurityEventDto>> GetSecurityEventsAsync(int page = 1, int pageSize = 50, CancellationToken cancellationToken = default)
+    public Task<PagedResult<SecurityEventDto>> GetSecurityEventsAsync(int page = 1, int pageSize = 50, CancellationToken cancellationToken = default)
     {
+        var total = _securityEvents.Count;
         var events = _securityEvents.Values
             .OrderByDescending(e => e.OccurredAt)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToList();
 
-        return Task.FromResult(events);
+        return Task.FromResult(new PagedResult<SecurityEventDto>(
+            events, PaginationDto.Create(page, pageSize, total)));
     }
 
     public Task RecordSecurityEventAsync(SecurityEventType type, string description, string? ipAddress = null, string? userId = null, SecurityLevel level = SecurityLevel.Low, CancellationToken cancellationToken = default)

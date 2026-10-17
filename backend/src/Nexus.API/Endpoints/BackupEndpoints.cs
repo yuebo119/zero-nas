@@ -90,7 +90,8 @@ public static class BackupEndpoints
         group.MapGet("/history", GetHistory)
             .WithName("GetBackupHistory")
             .WithSummary("获取备份历史")
-            .WithDescription("获取备份执行历史记录，支持分页和筛选");
+            .WithDescription("获取备份执行历史记录，支持分页和筛选")
+            .Produces<ApiResponse<PagedResult<BackupHistoryDto>>>(StatusCodes.Status200OK);
 
         group.MapGet("/history/{id}", GetHistoryById)
             .WithName("GetBackupHistoryById")
@@ -259,7 +260,7 @@ public static class BackupEndpoints
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
         var history = await backupService.GetHistoryAsync(planId, page, pageSize, cancellationToken);
-        return Results.Ok(ApiResponse<List<BackupHistoryDto>>.Ok(history));
+        return Results.Ok(ApiResponse<PagedResult<BackupHistoryDto>>.Ok(history));
     }
 
     private static async Task<IResult> GetHistoryById(

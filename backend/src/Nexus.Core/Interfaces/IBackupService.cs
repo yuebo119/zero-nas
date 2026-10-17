@@ -20,7 +20,7 @@ public interface IBackupService
     Task CancelBackupAsync(string historyId, CancellationToken cancellationToken = default);
     
     // 备份历史
-    Task<List<BackupHistoryDto>> GetHistoryAsync(string? planId = null, int page = 1, int pageSize = 20, CancellationToken cancellationToken = default);
+    Task<PagedResult<BackupHistoryDto>> GetHistoryAsync(string? planId = null, int page = 1, int pageSize = 20, CancellationToken cancellationToken = default);
     Task<BackupHistoryDto?> GetHistoryByIdAsync(string id, CancellationToken cancellationToken = default);
     Task DeleteHistoryAsync(string id, bool deleteFiles = false, CancellationToken cancellationToken = default);
     

@@ -274,13 +274,14 @@ public class BackupService(IBackupRepository repository, ILogger<BackupService> 
         }
     }
 
-    public async Task<List<BackupHistoryDto>> GetHistoryAsync(string? planId = null, int page = 1, int pageSize = 20, CancellationToken cancellationToken = default)
+    public async Task<PagedResult<BackupHistoryDto>> GetHistoryAsync(string? planId = null, int page = 1, int pageSize = 20, CancellationToken cancellationToken = default)
     {
-        var histories = await _repository.GetHistoryAsync(planId, page, pageSize, cancellationToken);
+        var (histories, total) = await _repository.GetHistoryAsync(planId, page, pageSize, cancellationToken);
         var plans = await _repository.GetPlansAsync(cancellationToken);
         var planDict = plans.ToDictionary(p => p.Id, p => p.Name);
-        
-        return [.. histories.Select(h => MapHistoryToDto(h, planDict.GetValueOrDefault(h.PlanId, "未知")))];
+
+        var items = histories.Select(h => MapHistoryToDto(h, planDict.GetValueOrDefault(h.PlanId, "未知")));
+        return new PagedResult<BackupHistoryDto>(items, PaginationDto.Create(page, pageSize, total));
     }
 
     public async Task<BackupHistoryDto?> GetHistoryByIdAsync(string id, CancellationToken cancellationToken = default)

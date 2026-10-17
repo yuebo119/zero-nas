@@ -263,7 +263,7 @@ public static class SecurityEndpoints
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
         var events = await securityService.GetSecurityEventsAsync(page, pageSize, cancellationToken);
-        return Results.Ok(ApiResponse<List<SecurityEventDto>>.Ok(events));
+        return Results.Ok(ApiResponse<PagedResult<SecurityEventDto>>.Ok(events));
     }
 
     private static async Task<IResult> GetActiveSessions(

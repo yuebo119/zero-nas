@@ -17,7 +17,7 @@ public interface IBackupRepository
     Task<List<BackupPlan>> GetDuePlansAsync(DateTime now, CancellationToken cancellationToken = default);
     
     // 备份历史
-    Task<List<BackupHistory>> GetHistoryAsync(string? planId = null, int page = 1, int pageSize = 20, CancellationToken cancellationToken = default);
+    Task<(List<BackupHistory> Items, int Total)> GetHistoryAsync(string? planId = null, int page = 1, int pageSize = 20, CancellationToken cancellationToken = default);
     Task<BackupHistory?> GetHistoryByIdAsync(string id, CancellationToken cancellationToken = default);
     Task<BackupHistory> CreateHistoryAsync(BackupHistory history, CancellationToken cancellationToken = default);
     Task<BackupHistory> UpdateHistoryAsync(BackupHistory history, CancellationToken cancellationToken = default);

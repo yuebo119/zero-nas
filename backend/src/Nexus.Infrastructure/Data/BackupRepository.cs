@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
 using PalORM;
@@ -60,19 +61,21 @@ public class BackupRepository(DataSessionPool<SqliteProvider> pool) : IBackupRep
             .ToListAsync(cancellationToken);
     }
 
-    public async Task<List<BackupHistory>> GetHistoryAsync(string? planId = null, int page = 1, int pageSize = 20, CancellationToken cancellationToken = default)
+    public async Task<(List<BackupHistory> Items, int Total)> GetHistoryAsync(string? planId = null, int page = 1, int pageSize = 20, CancellationToken cancellationToken = default)
     {
         await using var db = await _pool.RentAsync(cancellationToken);
-        var query = db.From<BackupHistory>();
-        if (!string.IsNullOrEmpty(planId))
-        {
-            query = query.Where($"PlanId = {planId}");
-        }
-        return await query
+        FormattableString where = string.IsNullOrEmpty(planId)
+            ? FormattableStringFactory.Create("1 = 1")
+            : FormattableStringFactory.Create("PlanId = {0}", planId);
+        var total = (int)await db.CountAsync<BackupHistory>(where, cancellationToken);
+        var items = await db.From<BackupHistory>()
+            .Where(where)
             .OrderByDescending(h => h.StartTime)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(cancellationToken);
+
+        return (items, total);
     }
 
     public async Task<BackupHistory?> GetHistoryByIdAsync(string id, CancellationToken cancellationToken = default)
