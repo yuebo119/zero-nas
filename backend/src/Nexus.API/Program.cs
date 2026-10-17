@@ -183,19 +183,27 @@ try
 
     // 添加请求频率限制
     var isTesting = builder.Environment.EnvironmentName == "Testing";
+    // 开发环境放宽：dotnet watch 热重载与前端 HMR 会制造瞬时突发，生产档
+    // 50 次/秒会把本地开发请求打崩（曾出现一分钟一万多次 429 的风暴）。
+    // Testing 环境本来就无限流，此处只放宽 Development，生产限额不动。
+    var isDevelopment = builder.Environment.EnvironmentName == "Development";
+    var globalPermitLimit = isTesting ? int.MaxValue : isDevelopment ? 1000 : 50;
+    var authPermitLimit = isTesting ? int.MaxValue : isDevelopment ? 100 : 10;
+    var anonymousPermitLimit = isTesting ? int.MaxValue : isDevelopment ? 300 : 30;
+    var globalQueueLimit = isTesting ? 0 : 10;
     builder.Services.AddRateLimiter(options =>
     {
         // 认证端点限流：每 IP 每分钟最多 10 次（测试环境无限制）
         options.AddFixedWindowLimiter("auth", limiterOptions =>
         {
-            limiterOptions.PermitLimit = isTesting ? int.MaxValue : 10;
+            limiterOptions.PermitLimit = authPermitLimit;
             limiterOptions.Window = TimeSpan.FromMinutes(1);
             limiterOptions.QueueLimit = 0;
         });
         // 匿名端点限流：每 IP 每分钟最多 30 次（测试环境无限制）
         options.AddFixedWindowLimiter("anonymous", limiterOptions =>
         {
-            limiterOptions.PermitLimit = isTesting ? int.MaxValue : 30;
+            limiterOptions.PermitLimit = anonymousPermitLimit;
             limiterOptions.Window = TimeSpan.FromMinutes(1);
             limiterOptions.QueueLimit = 0;
         });
@@ -207,11 +215,33 @@ try
                     context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                     _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
                     {
-                        PermitLimit = 50,
+                        PermitLimit = globalPermitLimit,
                         Window = TimeSpan.FromSeconds(1),
-                        QueueLimit = 0
+                        // 小队列吸收突发：超限请求排队等下一个窗口而非直接拒绝
+                        QueueLimit = globalQueueLimit
                     }));
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+        // 拒绝时补 Retry-After 头：FixedWindowRateLimiter 的 RetryAfter 元数据
+        // 指向下一个窗口边界（.NET 11 起为准确值），让客户端按服务端指定的
+        // 间隔退避，而不是靠固定延迟盲猜。RejectionStatusCode 已在本回调
+        // 之前设置为 429，此处再设一次作为兜底。
+        options.OnRejected = (context, cancellationToken) =>
+        {
+            if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+            {
+                // 向上取整为整秒，避免把客户端导向比窗口边界更早的重试
+                var retryAfterSeconds = (int)Math.Ceiling(retryAfter.TotalSeconds);
+                if (retryAfterSeconds > 0)
+                {
+                    context.HttpContext.Response.Headers.RetryAfter =
+                        retryAfterSeconds.ToString(System.Globalization.NumberFormatInfo.InvariantInfo);
+                }
+            }
+
+            context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+
+            return new ValueTask();
+        };
     });
 
     // 添加 CORS 支持（从配置读取允许的域名）

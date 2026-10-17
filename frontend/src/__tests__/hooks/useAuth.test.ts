@@ -434,6 +434,97 @@ describe('useAuth Hook', () => {
     });
   });
 
+  describe('checkAuth 方法', () => {
+    /**
+     * 测试：并发调用应复用同一次在途请求
+     * 回归锁定：AuthGuard effect 与手动触发叠加时，未登录曾一分钟
+     * 打出两万多次 /users/me（后端日志实测 26286 次/分钟）
+     */
+    it('并发调用应复用同一次在途请求', async () => {
+      const mockApi = getMockApi();
+      mockApi.get.mockResolvedValue({
+        data: {
+          success: true,
+          data: mockUser,
+        },
+      });
+
+      const { result, unmount } = renderHook(() => useAuth());
+
+      let results: boolean[] = [];
+
+      await act(async () => {
+        results = await Promise.all([
+          result.current.checkAuth(),
+          result.current.checkAuth(),
+          result.current.checkAuth(),
+        ]);
+      });
+
+      expect(results).toEqual([true, true, true]);
+      // 三次并发调用只打一次 /users/me
+      expect(mockApi.get).toHaveBeenCalledTimes(1);
+      expect(mockApi.get).toHaveBeenCalledWith('/users/me');
+
+      unmount();
+    });
+
+    /**
+     * 测试：检查完成后在途状态应释放，后续调用可再次发起
+     */
+    it('检查完成后在途状态应释放', async () => {
+      const mockApi = getMockApi();
+      mockApi.get.mockResolvedValue({
+        data: {
+          success: true,
+          data: mockUser,
+        },
+      });
+
+      const { result, unmount } = renderHook(() => useAuth());
+
+      await act(async () => {
+        await result.current.checkAuth();
+      });
+
+      await act(async () => {
+        await result.current.checkAuth();
+      });
+
+      expect(mockApi.get).toHaveBeenCalledTimes(2);
+
+      unmount();
+    });
+
+    /**
+     * 测试：认证失败时在途状态同样要释放，不能卡死后续检查
+     */
+    it('认证失败后再次调用仍能发起检查', async () => {
+      const mockApi = getMockApi();
+      mockApi.get.mockRejectedValue(new Error('Unauthorized'));
+      mockApi.post.mockRejectedValue(new Error('Refresh failed'));
+
+      const { result, unmount } = renderHook(() => useAuth());
+
+      let firstResult: boolean | undefined;
+
+      await act(async () => {
+        firstResult = await result.current.checkAuth();
+      });
+
+      expect(firstResult).toBe(false);
+
+      await act(async () => {
+        await result.current.checkAuth();
+      });
+
+      // 两次检查各打一次 /users/me（在途状态已释放）
+      expect(mockApi.get).toHaveBeenCalledTimes(2);
+
+      unmount();
+    });
+  });
+
   describe('状态属性', () => {
     /**
      * 测试：应正确返回认证状态

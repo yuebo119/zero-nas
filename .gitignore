@@ -36,6 +36,7 @@ test-results/
 [Bb]uild[Ll]og*
 playwright-report/
 blob-report/
+.playwright-mcp/
 .auth/
 
 # --- Next.js ---

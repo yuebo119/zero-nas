@@ -21,6 +21,16 @@ import type { User, LoginRequest, RegisterRequest, AuthResult, TokenInfo } from 
 // Token 刷新间隔（提前 5 分钟刷新，JWT 有效期 480 分钟）
 const TOKEN_REFRESH_INTERVAL = 55 * 60 * 1000; // 55 分钟
 
+/**
+ * 认证检查在途 Promise。
+ * checkAuth 会被 AuthGuard 挂载、路由变化等多处触发，并发调用复用同一次
+ * 请求，避免重复打 /users/me 与 /auth/refresh。修复前未登录时这两个端点
+ * 一分钟会被打两万多次（AuthGuard effect 依赖 isLoading，而 checkAuth
+ * 每次切换 isLoading 都会重跑 effect，形成自持循环，后端日志实测
+ * 26286 次 /users/me / 分钟）。
+ */
+let authCheckInFlight: Promise<boolean> | null = null;
+
 export function useAuth() {
   const router = useRouter();
   const { 
@@ -187,44 +197,58 @@ export function useAuth() {
    * 检查认证状态
    * 用于页面加载时验证 Token 是否有效
    * 优化：减少不必要的请求，快速返回
+   *
+   * 并发去重：已有在途检查时直接复用其结果，不重复发请求。
+   * 在途状态在检查结束（含异常）后释放，后续调用可再次发起。
    */
   const checkAuth = useCallback(async (): Promise<boolean> => {
-    setLoading(true);
-    
-    try {
-      // 尝试获取用户信息来验证 Token（Cookie 模式下 Token 由 httpOnly Cookie 自动发送）
-      const currentUser = await fetchCurrentUser();
-      
-      if (currentUser) {
-        // Token 有效，启动自动刷新
-        startTokenRefresh();
-        setLoading(false);
-        return true;
-      }
-      
-      // Token 无效，尝试刷新
-      const refreshResult = await refreshToken();
-      
-      if (refreshResult) {
-        // 刷新成功，重新获取用户信息
-        const refreshedUser = await fetchCurrentUser();
-        if (refreshedUser) {
+    if (authCheckInFlight) {
+      return authCheckInFlight;
+    }
+
+    const runCheck = async (): Promise<boolean> => {
+      setLoading(true);
+
+      try {
+        // 尝试获取用户信息来验证 Token（Cookie 模式下 Token 由 httpOnly Cookie 自动发送）
+        const currentUser = await fetchCurrentUser();
+
+        if (currentUser) {
+          // Token 有效，启动自动刷新
           startTokenRefresh();
           setLoading(false);
           return true;
         }
+
+        // Token 无效，尝试刷新
+        const refreshResult = await refreshToken();
+
+        if (refreshResult) {
+          // 刷新成功，重新获取用户信息
+          const refreshedUser = await fetchCurrentUser();
+          if (refreshedUser) {
+            startTokenRefresh();
+            setLoading(false);
+            return true;
+          }
+        }
+
+        // 认证失败
+        clearAuth();
+        setLoading(false);
+        return false;
+      } catch (error) {
+        console.error('认证检查失败:', error);
+        clearAuth();
+        setLoading(false);
+        return false;
+      } finally {
+        authCheckInFlight = null;
       }
-      
-      // 认证失败
-      clearAuth();
-      setLoading(false);
-      return false;
-    } catch (error) {
-      console.error('认证检查失败:', error);
-      clearAuth();
-      setLoading(false);
-      return false;
-    }
+    };
+
+    authCheckInFlight = runCheck();
+    return authCheckInFlight;
   }, [setLoading, fetchCurrentUser, refreshToken, startTokenRefresh, clearAuth]);
 
   // 组件卸载时清理定时器
