@@ -87,9 +87,14 @@ public class SecurityService(ILogger<SecurityService> logger) : ISecurityService
         });
     }
 
-    public Task<List<FirewallRuleDto>> GetFirewallRulesAsync(CancellationToken cancellationToken = default)
+    public Task<PagedResult<FirewallRuleDto>> GetFirewallRulesAsync(int page = 1, int pageSize = 20, CancellationToken cancellationToken = default)
     {
-        return Task.FromResult(_firewallRules.Values.OrderByDescending(r => r.CreatedAt).ToList());
+        var all = _firewallRules.Values.OrderByDescending(r => r.CreatedAt).ToList();
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        var items = all.Skip((page - 1) * pageSize).Take(pageSize);
+        return Task.FromResult(new PagedResult<FirewallRuleDto>(
+            items, PaginationDto.Create(page, pageSize, all.Count)));
     }
 
     public Task<FirewallRuleDto?> GetFirewallRuleByIdAsync(string id, CancellationToken cancellationToken = default)

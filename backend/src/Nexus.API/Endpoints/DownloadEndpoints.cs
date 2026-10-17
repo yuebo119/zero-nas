@@ -30,8 +30,8 @@ public static class DownloadEndpoints
         group.MapGet("", GetTasks)
             .WithName("GetDownloadTasks")
             .WithSummary("获取下载任务列表")
-            .WithDescription("获取当前用户的下载任务列表，可按状态筛选")
-            .Produces<ApiResponse<IReadOnlyList<DownloadTaskDto>>>(StatusCodes.Status200OK);
+            .WithDescription("获取当前用户的下载任务列表，可按状态筛选，支持分页")
+            .Produces<ApiResponse<PagedResult<DownloadTaskDto>>>(StatusCodes.Status200OK);
 
         // 获取下载任务详情
         group.MapGet("/{id}", GetTask)
@@ -109,11 +109,15 @@ public static class DownloadEndpoints
         ClaimsPrincipal user,
         IDownloadService downloadService,
         CancellationToken ct,
-        [FromQuery] DownloadStatus? status = null)
+        [FromQuery] DownloadStatus? status = null,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20)
     {
         var userId = GetUserId(user);
-        var tasks = await downloadService.GetTasksAsync(userId, status);
-        return Results.Ok(ApiResponse<IReadOnlyList<DownloadTaskDto>>.Ok(tasks));
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        var tasks = await downloadService.GetTasksAsync(userId, status, page, pageSize);
+        return Results.Ok(ApiResponse<PagedResult<DownloadTaskDto>>.Ok(tasks));
     }
 
     private static async Task<IResult> GetTask(

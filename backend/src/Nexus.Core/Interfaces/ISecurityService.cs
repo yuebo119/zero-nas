@@ -11,7 +11,7 @@ public interface ISecurityService
     Task<SecurityStatusDto> GetSecurityStatusAsync(string userId, CancellationToken cancellationToken = default);
     
     // 防火墙规则
-    Task<List<FirewallRuleDto>> GetFirewallRulesAsync(CancellationToken cancellationToken = default);
+    Task<PagedResult<FirewallRuleDto>> GetFirewallRulesAsync(int page = 1, int pageSize = 20, CancellationToken cancellationToken = default);
     Task<FirewallRuleDto?> GetFirewallRuleByIdAsync(string id, CancellationToken cancellationToken = default);
     Task<FirewallRuleDto> CreateFirewallRuleAsync(CreateFirewallRuleRequest request, CancellationToken cancellationToken = default);
     Task<FirewallRuleDto> UpdateFirewallRuleAsync(string id, UpdateFirewallRuleRequest request, CancellationToken cancellationToken = default);

@@ -168,10 +168,11 @@ public class ComposeEndpointsTests
 
         // Assert
         GetStatusCode(result).Should().Be(StatusCodes.Status200OK);
-        var data = GetResponseData<List<ComposeProjectDto>>(result);
-        data.Should().HaveCount(2);
-        data![0].Name.Should().Be("Web应用");
-        data[1].Name.Should().Be("数据库集群");
+        var data = GetResponseData<PagedResult<ComposeProjectDto>>(result);
+        data!.Items.Should().HaveCount(2);
+        data.Items.First().Name.Should().Be("Web应用");
+        data.Items.Last().Name.Should().Be("数据库集群");
+        data.Pagination.Total.Should().Be(2);
     }
 
     /// <summary>
@@ -1491,10 +1492,11 @@ public class ComposeEndpointsTests
 
         // Assert
         GetStatusCode(result).Should().Be(StatusCodes.Status200OK);
-        var data = GetResponseData<List<ComposeTemplateDto>>(result);
-        data.Should().HaveCount(2);
-        data![0].Name.Should().Be("Nginx");
-        data[1].Category.Should().Be("数据库");
+        var data = GetResponseData<PagedResult<ComposeTemplateDto>>(result);
+        data!.Items.Should().HaveCount(2);
+        data.Items.First().Name.Should().Be("Nginx");
+        data.Items.Last().Category.Should().Be("数据库");
+        data.Pagination.Total.Should().Be(2);
     }
 
     /// <summary>
@@ -1519,9 +1521,9 @@ public class ComposeEndpointsTests
 
         // Assert
         GetStatusCode(result).Should().Be(StatusCodes.Status200OK);
-        var data = GetResponseData<List<ComposeTemplateDto>>(result);
-        data.Should().HaveCount(1);
-        data![0].Category.Should().Be("数据库");
+        var data = GetResponseData<PagedResult<ComposeTemplateDto>>(result);
+        data!.Items.Should().HaveCount(1);
+        data.Items.First().Category.Should().Be("数据库");
     }
 
     /// <summary>

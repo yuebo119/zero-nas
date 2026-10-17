@@ -27,8 +27,8 @@ public static class SecurityEndpoints
         group.MapGet("/firewall", GetFirewallRules)
             .WithName("GetFirewallRules")
             .WithSummary("获取防火墙规则列表")
-            .WithDescription("获取所有配置的防火墙规则")
-            .Produces<ApiResponse<List<FirewallRuleDto>>>(StatusCodes.Status200OK);
+            .WithDescription("获取所有配置的防火墙规则，支持分页")
+            .Produces<ApiResponse<PagedResult<FirewallRuleDto>>>(StatusCodes.Status200OK);
 
         group.MapGet("/firewall/{id}", GetFirewallRuleById)
             .WithName("GetFirewallRuleById")
@@ -138,10 +138,14 @@ public static class SecurityEndpoints
 
     private static async Task<IResult> GetFirewallRules(
         ISecurityService securityService,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20)
     {
-        var rules = await securityService.GetFirewallRulesAsync(cancellationToken);
-        return Results.Ok(ApiResponse<List<FirewallRuleDto>>.Ok(rules));
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        var rules = await securityService.GetFirewallRulesAsync(page, pageSize, cancellationToken);
+        return Results.Ok(ApiResponse<PagedResult<FirewallRuleDto>>.Ok(rules));
     }
 
     private static async Task<IResult> GetFirewallRuleById(

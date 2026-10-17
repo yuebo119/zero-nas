@@ -10,6 +10,7 @@ public interface IDownloadRepository
 {
     Task<List<DownloadTask>> GetByOwnerAsync(string userId, CancellationToken ct = default);
     Task<List<DownloadTask>> GetByOwnerAsync(string userId, DownloadStatus? status, CancellationToken ct = default);
+    Task<(List<DownloadTask> Items, int Total)> GetByOwnerPagedAsync(string userId, DownloadStatus? status, int page, int pageSize, CancellationToken ct = default);
     Task<DownloadTask?> GetByIdAndOwnerAsync(string taskId, string userId, CancellationToken ct = default);
     Task<DownloadTask?> GetByIdAsync(string taskId, CancellationToken ct = default);
     Task AddAsync(DownloadTask task, CancellationToken ct = default);

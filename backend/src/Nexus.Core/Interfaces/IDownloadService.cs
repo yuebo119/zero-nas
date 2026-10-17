@@ -18,7 +18,7 @@ public interface IDownloadService
     /// <summary>
     /// 获取所有下载任务
     /// </summary>
-    Task<IReadOnlyList<DownloadTaskDto>> GetTasksAsync(string userId, DownloadStatus? status = null);
+    Task<PagedResult<DownloadTaskDto>> GetTasksAsync(string userId, DownloadStatus? status = null, int page = 1, int pageSize = 20);
     
     /// <summary>
     /// 获取下载任务详情

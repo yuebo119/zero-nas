@@ -21,6 +21,18 @@ public class BackupRepository(DataSessionPool<SqliteProvider> pool) : IBackupRep
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<(List<BackupPlan> Items, int Total)> GetPlansPagedAsync(int page, int pageSize, CancellationToken cancellationToken = default)
+    {
+        await using var db = await _pool.RentAsync(cancellationToken);
+        var total = (int)await db.CountAsync<BackupPlan>(FormattableStringFactory.Create("1 = 1"), cancellationToken);
+        var items = await db.From<BackupPlan>()
+            .OrderByDescending(p => p.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+        return (items, total);
+    }
+
     public async Task<BackupPlan?> GetPlanByIdAsync(string id, CancellationToken cancellationToken = default)
     {
         await using var db = await _pool.RentAsync(cancellationToken);

@@ -172,7 +172,9 @@ public static class ComposeEndpoints
     private static async Task<IResult> GetProjects(
         IComposeService composeService,
         CancellationToken cancellationToken,
-        [FromQuery] string? search = null)
+        [FromQuery] string? search = null,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20)
     {
         var projects = await composeService.GetProjectsAsync();
 
@@ -185,7 +187,13 @@ public static class ComposeEndpoints
                 .AsReadOnly();
         }
 
-        return Results.Ok(new ApiResponse<object> { Data = projects });
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        var items = projects.Skip((page - 1) * pageSize).Take(pageSize);
+        return Results.Ok(new ApiResponse<object>
+        {
+            Data = new PagedResult<ComposeProjectDto>(items, PaginationDto.Create(page, pageSize, projects.Count)),
+        });
     }
 
     /// <summary>
@@ -492,7 +500,9 @@ public static class ComposeEndpoints
     private static async Task<IResult> GetTemplates(
         ITemplateService templateService,
         CancellationToken cancellationToken,
-        [FromQuery] string? category = null)
+        [FromQuery] string? category = null,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20)
     {
         IReadOnlyList<ComposeTemplateDto> templates;
 
@@ -505,7 +515,13 @@ public static class ComposeEndpoints
             templates = await templateService.GetTemplatesAsync();
         }
 
-        return Results.Ok(new ApiResponse<object> { Data = templates });
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        var items = templates.Skip((page - 1) * pageSize).Take(pageSize);
+        return Results.Ok(new ApiResponse<object>
+        {
+            Data = new PagedResult<ComposeTemplateDto>(items, PaginationDto.Create(page, pageSize, templates.Count)),
+        });
     }
 
     /// <summary>

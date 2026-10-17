@@ -83,12 +83,57 @@ with(StringComparer.OrdinalIgnoreCase),         "backup", "restore"
     }
 
     /// <inheritdoc />
+    public async Task<PagedResult<ExecutionLogEntryDto>> GetLogsPagedAsync(
+        string taskId,
+        string? level = null,
+        int page = 1,
+        int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrEmpty(taskId))
+        {
+            _logger.LogWarning("获取日志时任务 ID 为空");
+            return new PagedResult<ExecutionLogEntryDto>([], PaginationDto.Create(page, pageSize, 0));
+        }
+
+        // 验证日志级别
+        if (!string.IsNullOrEmpty(level) && !ValidLevels.Contains(level))
+        {
+            _logger.LogWarning("无效的日志级别: {Level}", level);
+            return new PagedResult<ExecutionLogEntryDto>([], PaginationDto.Create(page, pageSize, 0));
+        }
+
+        await using var db = await _pool.RentAsync(cancellationToken);
+        var skip = (page - 1) * pageSize;
+
+        List<ExecutionLogEntryDto> logs;
+        int total;
+        if (string.IsNullOrEmpty(level))
+        {
+            total = (int)await db.ScalarAsync<long>(
+                $"SELECT COUNT(*) FROM ExecutionLogs WHERE TaskId = {taskId}", false, cancellationToken);
+            logs = await db.QueryAsync<ExecutionLogEntryDto>(
+                $"SELECT Id, TaskId, Timestamp, Level, Message, Details FROM ExecutionLogs WHERE TaskId = {taskId} ORDER BY Timestamp ASC LIMIT {skip}, {pageSize}");
+        }
+        else
+        {
+            var normalizedLevel = level.ToLowerInvariant();
+            total = (int)await db.ScalarAsync<long>(
+                $"SELECT COUNT(*) FROM ExecutionLogs WHERE TaskId = {taskId} AND Level = {normalizedLevel}", false, cancellationToken);
+            logs = await db.QueryAsync<ExecutionLogEntryDto>(
+                $"SELECT Id, TaskId, Timestamp, Level, Message, Details FROM ExecutionLogs WHERE TaskId = {taskId} AND Level = {normalizedLevel} ORDER BY Timestamp ASC LIMIT {skip}, {pageSize}");
+        }
+
+        return new PagedResult<ExecutionLogEntryDto>(logs, PaginationDto.Create(page, pageSize, total));
+    }
+
+    /// <inheritdoc />
     public async Task AddLogAsync(
-        string taskId, 
+        string taskId,
         string taskType,
-        string level, 
-        string message, 
-        string? details = null, 
+        string level,
+        string message,
+        string? details = null,
         CancellationToken cancellationToken = default)
     {
         // 参数验证

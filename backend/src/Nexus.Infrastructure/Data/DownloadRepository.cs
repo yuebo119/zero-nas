@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Nexus.Core.DTOs;
 using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
@@ -32,6 +33,27 @@ public class DownloadRepository(DataSessionPool<SqliteProvider> pool) : IDownloa
             query = query.Where($"Status = {(int)status.Value}");
         }
         return await query.OrderByDescending(t => t.CreatedAt).ToListAsync(ct);
+    }
+
+    public async Task<(List<DownloadTask> Items, int Total)> GetByOwnerPagedAsync(
+        string userId,
+        DownloadStatus? status,
+        int page,
+        int pageSize,
+        CancellationToken ct = default)
+    {
+        await using var db = await _pool.RentAsync(ct);
+        FormattableString where = status.HasValue
+            ? FormattableStringFactory.Create("OwnerId = {0} AND Status = {1}", userId, (int)status.Value)
+            : FormattableStringFactory.Create("OwnerId = {0}", userId);
+        var total = (int)await db.CountAsync<DownloadTask>(where, ct);
+        var items = await db.From<DownloadTask>()
+            .Where(where)
+            .OrderByDescending(t => t.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
+        return (items, total);
     }
 
     public async Task<DownloadTask?> GetByIdAndOwnerAsync(string taskId, string userId, CancellationToken ct = default)

@@ -9,6 +9,7 @@ public interface IBackupRepository
 {
     // 备份计划
     Task<List<BackupPlan>> GetPlansAsync(CancellationToken cancellationToken = default);
+    Task<(List<BackupPlan> Items, int Total)> GetPlansPagedAsync(int page, int pageSize, CancellationToken cancellationToken = default);
     Task<BackupPlan?> GetPlanByIdAsync(string id, CancellationToken cancellationToken = default);
     Task<BackupPlan> CreatePlanAsync(BackupPlan plan, CancellationToken cancellationToken = default);
     Task<BackupPlan> UpdatePlanAsync(BackupPlan plan, CancellationToken cancellationToken = default);

@@ -18,10 +18,11 @@ public class BackupService(IBackupRepository repository, ILogger<BackupService> 
     private readonly ConcurrentDictionary<string, RestoreProgressDto> _restoreProgress = new();
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _runningTasks = new();
 
-    public async Task<List<BackupPlanDto>> GetPlansAsync(CancellationToken cancellationToken = default)
+    public async Task<PagedResult<BackupPlanDto>> GetPlansAsync(int page = 1, int pageSize = 20, CancellationToken cancellationToken = default)
     {
-        var plans = await _repository.GetPlansAsync(cancellationToken);
-        return [.. plans.Select(MapToDto)];
+        var (plans, total) = await _repository.GetPlansPagedAsync(page, pageSize, cancellationToken);
+        var items = plans.Select(MapToDto);
+        return new PagedResult<BackupPlanDto>(items, PaginationDto.Create(page, pageSize, total));
     }
 
     public async Task<BackupPlanDto?> GetPlanByIdAsync(string id, CancellationToken cancellationToken = default)

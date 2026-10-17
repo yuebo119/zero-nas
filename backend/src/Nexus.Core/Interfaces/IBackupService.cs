@@ -8,7 +8,7 @@ namespace Nexus.Core.Interfaces;
 public interface IBackupService
 {
     // 备份计划管理
-    Task<List<BackupPlanDto>> GetPlansAsync(CancellationToken cancellationToken = default);
+    Task<PagedResult<BackupPlanDto>> GetPlansAsync(int page = 1, int pageSize = 20, CancellationToken cancellationToken = default);
     Task<BackupPlanDto?> GetPlanByIdAsync(string id, CancellationToken cancellationToken = default);
     Task<BackupPlanDto> CreatePlanAsync(CreateBackupPlanRequest request, string userId, CancellationToken cancellationToken = default);
     Task<BackupPlanDto> UpdatePlanAsync(string id, UpdateBackupPlanRequest request, CancellationToken cancellationToken = default);

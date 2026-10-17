@@ -22,7 +22,8 @@ public static class BackupEndpoints
         group.MapGet("/plans", GetPlans)
             .WithName("GetBackupPlans")
             .WithSummary("获取备份计划列表")
-            .WithDescription("获取当前用户的所有备份计划配置");
+            .WithDescription("获取当前用户的所有备份计划配置，支持分页")
+            .Produces<ApiResponse<PagedResult<BackupPlanDto>>>(StatusCodes.Status200OK);
         
         // 备份任务进度相关端点（需求: 3.1, 8.1, 8.3）
         group.MapGet("/tasks/{taskId}/progress", GetTaskProgress)
@@ -162,10 +163,14 @@ public static class BackupEndpoints
 
     private static async Task<IResult> GetPlans(
         IBackupService backupService,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20)
     {
-        var plans = await backupService.GetPlansAsync(cancellationToken);
-        return Results.Ok(ApiResponse<List<BackupPlanDto>>.Ok(plans));
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        var plans = await backupService.GetPlansAsync(page, pageSize, cancellationToken);
+        return Results.Ok(ApiResponse<PagedResult<BackupPlanDto>>.Ok(plans));
     }
 
     private static async Task<IResult> GetPlanById(
@@ -480,7 +485,9 @@ public static class BackupEndpoints
         string taskId,
         [FromQuery] string? level,
         IExecutionLogService executionLogService,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20)
     {
         // 验证任务 ID
         if (string.IsNullOrEmpty(taskId))
@@ -496,9 +503,11 @@ public static class BackupEndpoints
             return Results.BadRequest(
                 ApiResponse<object>.Fail("INVALID_LOG_LEVEL", "无效的日志级别，有效值为：info, warning, error"));
         }
-        
-        var logs = await executionLogService.GetLogsAsync(taskId, level, cancellationToken);
-        return Results.Ok(ApiResponse<List<ExecutionLogEntryDto>>.Ok(logs));
+
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        var logs = await executionLogService.GetLogsPagedAsync(taskId, level, page, pageSize, cancellationToken);
+        return Results.Ok(ApiResponse<PagedResult<ExecutionLogEntryDto>>.Ok(logs));
     }
 
     /// <summary>

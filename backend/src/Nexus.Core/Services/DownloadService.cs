@@ -59,14 +59,14 @@ public class DownloadService(
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<DownloadTaskDto>> GetTasksAsync(string userId, DownloadStatus? status = null)
+    public async Task<PagedResult<DownloadTaskDto>> GetTasksAsync(string userId, DownloadStatus? status = null, int page = 1, int pageSize = 20)
     {
         using var scope = _scopeFactory.CreateScope();
         var repo = scope.ServiceProvider.GetRequiredService<IDownloadRepository>();
-        
-        var tasks = await repo.GetByOwnerAsync(userId, status);
-        
-        return [.. tasks.Select(MapToDto)];
+
+        var (tasks, total) = await repo.GetByOwnerPagedAsync(userId, status, page, pageSize);
+        var items = tasks.Select(MapToDto);
+        return new PagedResult<DownloadTaskDto>(items, PaginationDto.Create(page, pageSize, total));
     }
 
     /// <inheritdoc />
