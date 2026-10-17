@@ -6,9 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
-  <ItemGroup>
-    <!-- 本地化支持：用于 .resx 资源文件和 IStringLocalizer -->
-    <PackageReference Include="Microsoft.Extensions.Localization" Version="11.0.0-rc.2.26504.105" />
-  </ItemGroup>
+  <!-- 无外部包依赖：Constants/Extensions/Helpers/Resources 均为纯代码与 .resx，
+       本地化在消费方（Nexus.API）经 IStringLocalizer 使用，本程序集不需要该包 -->
 
 </Project>

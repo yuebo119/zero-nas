@@ -31,9 +31,6 @@
          4.x 构建期需 sixlabors.lic，配置见部署运维文档） -->
     <PackageReference Include="SixLabors.ImageSharp" Version="4.1.3" />
     
-    <!-- 媒体元数据提取 -->
-    <PackageReference Include="MetadataExtractor" Version="2.9.3" />
-    
     <!-- ONNX Runtime AI 推理 -->
     <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.31.0" />
     

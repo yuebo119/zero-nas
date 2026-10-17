@@ -248,6 +248,7 @@ nexus-nas/
 │   │   └── Nexus.Shared/          # 共享工具库
 │   └── tests/
 │       ├── Nexus.Tests.Unit/       # 单元测试 (1915 cases)
+│       ├── Nexus.Tests/            # 补充测试 (84 cases，中间件/Job/服务)
 │       └── Nexus.Tests.Integration/ # 集成测试 (202 cases)
 │
 ├── frontend/                       # Next.js 16 前端

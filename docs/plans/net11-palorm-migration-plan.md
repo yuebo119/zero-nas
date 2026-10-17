@@ -158,6 +158,8 @@ flowchart LR
 | 后续定位 | mixed c32 悬崖（SQLite 并发天花板，闸门修复）；写路径劣化（冷池假象，harness 预热修复后 4 项快 4.7-11 倍） | 已完成，见对比报告第五、六节 |
 | 迁移收尾 | 实体层 Sugar 特性清理（216 处特性 + 26 处 using 清零）、旧 DbInitializer 删除、测试基底与基准种子统一 DbInitializerPalorm、SqlSugarCore 包引用移除、ErrorMiddleware 异常匹配改 PalORM | 已完成（2026-10-17），Unit 1,915 + Integration 202 全绿 |
 | 索引补齐 | 迁移收尾中发现 PalORM 新库仅 3 个索引（vs 模板库 53），补齐 53 个 [Index] 特性 | 已完成（commit b58dd7c），新库索引 3→53 与模板库逐一一致 |
+| 全量依赖升级 | 后端 NuGet 全项目 + 前端 57 个 npm 包升最新（2026-10-17） | 已完成（44209f4/90cce2f/f3736a2）；例外：TS 锁 6.0.3（typescript-eslint 拒 TS7）、@swc/core 锁 1.15.11（本机 ACL） |
+| 引用与死代码审计 | 清理多余包引用/死文件/未声明依赖（2026-10-17） | 已完成：删 Infrastructure 的 MetadataExtractor 与 Shared 的 Localization（零使用）、Nexus.Tests 纳入 slnx、前端删 15 个死文件、依赖删 6 补 8、tailwindcss-animate 补 @plugin 注册 |
 | GA 收尾 | .NET 11 GA 后切 SDK/包/Docker 稳定版，全量测试 + 三态基准复跑 | 待办（截至 2026-10-16 GA 未发布；清单见 ga-switch-checklist.md） |
 
 ### 迁移结果摘要（2026-10-15 首版，2026-10-17 收尾更新）
