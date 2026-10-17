@@ -109,7 +109,7 @@ public static class MiddlewarePipelineExtensions
         }
 
         // 注册 Hangfire 定时任务
-        app.RegisterHangfireJobs();
+        HangfireJobExtensions.RegisterHangfireJobs();
 
         return app;
     }

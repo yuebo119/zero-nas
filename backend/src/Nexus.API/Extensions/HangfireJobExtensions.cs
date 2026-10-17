@@ -12,7 +12,7 @@ public static class HangfireJobExtensions
     /// <summary>
     /// 注册所有 Hangfire 定时任务
     /// </summary>
-    public static void RegisterHangfireJobs(this WebApplication app)
+    public static void RegisterHangfireJobs()
     {
         // 审计日志清理 - 每天凌晨 3 点执行
         RecurringJob.AddOrUpdate<AuditCleanupJob>(
