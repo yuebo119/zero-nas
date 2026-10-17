@@ -219,7 +219,6 @@ export function AuditLogFilters({
                 mode="single"
                 selected={startDate}
                 onSelect={(date) => handleDateChange('start', date)}
-                initialFocus
               />
             </PopoverContent>
           </Popover>
@@ -246,7 +245,6 @@ export function AuditLogFilters({
                 mode="single"
                 selected={endDate}
                 onSelect={(date) => handleDateChange('end', date)}
-                initialFocus
               />
             </PopoverContent>
           </Popover>
