@@ -27,7 +27,7 @@ echo   开发服务器启动中...
 echo ══════════════════════════════════════════════════════════════
 echo.
 echo   后端 API:  http://localhost:5000  (支持热重载)
-echo   前端应用:  http://localhost:3000  (支持热重载)
+echo   前端应用:  http://localhost:3200  (支持热重载)
 echo   API 文档:  http://localhost:5000/scalar
 echo.
 echo   修改代码后会自动重新编译和刷新
@@ -48,7 +48,7 @@ start "Nexus Frontend (Dev)" cmd /c "cd frontend && npm run dev"
 timeout /t 5 /nobreak >nul
 
 :: 打开浏览器
-start http://localhost:3000
+start http://localhost:3200
 
 echo 开发服务器已启动！
 echo.
