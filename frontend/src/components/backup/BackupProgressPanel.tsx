@@ -642,4 +642,3 @@ export function BackupProgressPanel({
   );
 }
 
-export default BackupProgressPanel;

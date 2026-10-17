@@ -515,7 +515,7 @@ describe('EnhancedRestoreDialog 按钮状态', () => {
 
 describe('EnhancedRestoreDialog 文件选择验证', () => {
   test('没有选中文件时下一步按钮应禁用', async () => {
-    const user = userEvent.setup();
+    const _user = userEvent.setup();
     
     mockUseVersionFiles.mockReturnValue({
       data: {

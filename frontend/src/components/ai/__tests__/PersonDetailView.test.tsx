@@ -71,8 +71,8 @@ jest.mock('framer-motion', () => ({
     div: ({ children, ...props }: React.PropsWithChildren<Record<string, unknown>>) => {
       // 过滤掉 framer-motion 特有的属性
       const { 
-        initial, animate, exit, variants, whileHover, whileTap, 
-        transition, layout, onHoverStart, onHoverEnd,
+        initial: _initial, animate: _animate, exit: _exit, variants: _variants, whileHover: _whileHover, whileTap: _whileTap, 
+        transition: _transition, layout: _layout, onHoverStart: _onHoverStart, onHoverEnd: _onHoverEnd,
         ...validProps 
       } = props as Record<string, unknown>;
       return <div {...validProps}>{children}</div>;

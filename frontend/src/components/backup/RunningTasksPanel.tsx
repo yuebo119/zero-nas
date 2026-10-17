@@ -465,4 +465,3 @@ export function RunningTasksPanel({
   );
 }
 
-export default RunningTasksPanel;

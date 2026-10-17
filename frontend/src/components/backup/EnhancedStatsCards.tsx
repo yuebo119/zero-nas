@@ -390,4 +390,3 @@ export function EnhancedStatsCards({
   );
 }
 
-export default EnhancedStatsCards;

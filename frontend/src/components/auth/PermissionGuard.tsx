@@ -311,4 +311,3 @@ export function UserGuard({
   );
 }
 
-export default PermissionGuard;

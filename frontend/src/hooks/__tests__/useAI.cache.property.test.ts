@@ -298,7 +298,7 @@ const timestampArbitrary = fc.integer({ min: 1700000000000, max: 1800000000000 }
 /**
  * 时间偏移生成器（毫秒）
  */
-const timeOffsetArbitrary = fc.integer({ min: 0, max: 3600000 }); // 0 - 1小时
+const _timeOffsetArbitrary = fc.integer({ min: 0, max: 3600000 }); // 0 - 1小时
 
 /**
  * 人物 ID 生成器
@@ -383,7 +383,7 @@ describe('Feature: ai-album-redesign, Property 14: 数据缓存', () => {
       { name: 'downloadProgress', config: AI_CACHE_CONFIG.downloadProgress },
     ];
     
-    for (const { name, config } of configs) {
+    for (const { name: _name, config } of configs) {
       expect(config.gcTime).toBeGreaterThan(config.staleTime);
       expect(config.staleTime).toBeGreaterThanOrEqual(0);
       expect(config.gcTime).toBeGreaterThan(0);

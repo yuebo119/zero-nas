@@ -136,7 +136,7 @@ describe('SessionManager 组件', () => {
 
   describe('交互测试', () => {
     it('点击终止按钮应该触发终止操作', async () => {
-      const user = userEvent.setup();
+      const _user = userEvent.setup();
       renderWithProviders(<SessionManager />);
       
       // 找到非当前会话的终止按钮

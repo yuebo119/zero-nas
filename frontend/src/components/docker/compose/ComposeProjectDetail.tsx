@@ -616,7 +616,7 @@ interface EnvironmentTabContentProps {
 }
 
 /** 环境变量 Tab 内容（只读展示，敏感变量掩码） */
-const EnvironmentTabContent = memo(function EnvironmentTabContent({
+const _EnvironmentTabContent = memo(function EnvironmentTabContent({
   projectId,
 }: EnvironmentTabContentProps) {
   const { data: envVars, isLoading, isError } = useComposeEnvironment(projectId);

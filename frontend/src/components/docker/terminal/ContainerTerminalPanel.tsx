@@ -58,7 +58,7 @@ const DEFAULT_PANEL_HEIGHT = 400;
 
 export function ContainerTerminalPanel({
   containerId,
-  containerName,
+  containerName: _containerName,
   isOpen,
   onClose,
 }: ContainerTerminalPanelProps) {

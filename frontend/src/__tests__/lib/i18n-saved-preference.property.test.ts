@@ -119,7 +119,7 @@ const unsupportedLocaleArb: fc.Arbitrary<string> = fc.constantFrom(
  *
  * @param primaryLocale - 主要语言标识符（质量因子最高）
  */
-function acceptLanguageFromLocale(primaryLocale: string): fc.Arbitrary<string> {
+function _acceptLanguageFromLocale(primaryLocale: string): fc.Arbitrary<string> {
   return fc.constant(primaryLocale);
 }
 

@@ -145,7 +145,7 @@ describe('任务控制属性测试', () => {
         fc.property(
           fc.uuid(),
           fc.string({ minLength: 1, maxLength: 50 }),
-          (taskId, planName) => {
+          (taskId, _planName) => {
             const tasks = new Map<string, { status: BackupStatus }>();
             tasks.set(taskId, { status: 'Running' });
             

@@ -420,6 +420,9 @@ export function FileTreePreview({
     return map;
   }, [fileTree]);
   
+  // 翻译函数（必须在任何 early return 之前调用，遵守 Hook 顺序规则）
+  const t = useTranslations('backup');
+
   // 收集所有文件路径
   const allFilePaths = useMemo(
     () => collectAllFilePaths(fileTree),
@@ -533,13 +536,10 @@ export function FileTreePreview({
   }
   
   // 判断是否全选
-  const isAllSelected = allFilePaths.length > 0 && 
+  const isAllSelected = allFilePaths.length > 0 &&
     allFilePaths.every(p => selectedPathsSet.has(p));
   const _isNoneSelected = selectedPathsSet.size === 0;
-  
-  // 翻译函数
-  const t = useTranslations('backup');
-  
+
   return (
     <TooltipProvider>
       <div className={cn('space-y-3', className)}>
@@ -634,4 +634,3 @@ export function FileTreePreview({
   );
 }
 
-export default FileTreePreview;

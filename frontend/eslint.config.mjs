@@ -2,13 +2,18 @@
  * ESLint 配置（flat config，eslint 10 + Next 16）
  * 2026-10-17 重写：原 FlatCompat 桥接 eslintrc 格式的写法在 eslint 10 下触发
  * @eslint/eslintrc 的循环引用校验失败（"property 'react' closes the circle"），
- * 且 `next lint` 已在 Next 16 移除。改为原生 flat config：
- * - @next/eslint-plugin-next 的 core-web-vitals（Next 专属规则）
- * - eslint-plugin-react-hooks（react-hooks 规则，与原 next/core-web-vitals 覆盖对齐）
- * - typescript-eslint recommended（原 next/typescript 的对等物）
+ * 且 `next lint` 已在 Next 16 移除。改为原生 flat config。
+ *
+ * react-hooks 规则集说明：eslint-plugin-react-hooks 7.x 的 recommended 预设
+ * 打包了 React Compiler 规则（set-state-in-effect/immutability/refs 等）。
+ * 本项目未启用 React Compiler，历史基线（next/core-web-vitals）为经典两条
+ * （rules-of-hooks + exhaustive-deps），故此处只启用经典两条；
+ * Compiler 规则的存量发现（102 处）登记在 docs/lint-backlog.md，
+ * 待项目采纳 React Compiler 时再开启并整改。
  */
 import nextPlugin from "@next/eslint-plugin-next";
 import reactHooks from "eslint-plugin-react-hooks";
+import unusedImports from "eslint-plugin-unused-imports";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
@@ -26,16 +31,26 @@ export default tseslint.config(
   },
   // Next 专属规则（core-web-vitals 档）
   nextPlugin.configs["core-web-vitals"],
-  // React Hooks 规则（recommended-latest 档，与原 next/core-web-vitals 覆盖对齐）
-  reactHooks.configs.flat["recommended-latest"],
+  // React Hooks 经典规则（与升级前 next/core-web-vitals 覆盖一致）
+  {
+    plugins: { "react-hooks": reactHooks },
+    rules: {
+      "react-hooks/rules-of-hooks": "error",
+      "react-hooks/exhaustive-deps": "warn",
+    },
+  },
   // TypeScript 规则（recommended 档，替代原 next/typescript）
   ...tseslint.configs.recommended,
   {
+    plugins: {
+      "unused-imports": unusedImports,
+    },
     rules: {
       // 允许使用 any 类型（开发阶段）
       "@typescript-eslint/no-explicit-any": "warn",
-      // 允许未使用的变量（以下划线开头）
-      "@typescript-eslint/no-unused-vars": [
+      // 关闭 tseslint recommended 自带版，改用 unused-imports 版（autofix 可靠）
+      "@typescript-eslint/no-unused-vars": "off",
+      "unused-imports/no-unused-vars": [
         "warn",
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
       ],

@@ -605,4 +605,3 @@ export function BackupPlanDetailPanel({
   );
 }
 
-export default BackupPlanDetailPanel;

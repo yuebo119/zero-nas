@@ -301,7 +301,7 @@ describe('Feature: ai-album-redesign, Property 5: 人物卡片信息完整性', 
           coverPhotoUrl: fc.option(fc.string(), { nil: undefined }),
           photoCount: fc.nat(),
         }),
-        (selected, person) => {
+        (selected, _person) => {
           // 选中状态应为布尔值
           expect(typeof selected).toBe('boolean');
           

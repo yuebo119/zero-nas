@@ -635,4 +635,3 @@ export function EnhancedRestoreDialog({
   );
 }
 
-export default EnhancedRestoreDialog;

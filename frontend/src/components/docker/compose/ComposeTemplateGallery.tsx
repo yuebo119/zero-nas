@@ -96,7 +96,7 @@ const CARD_ANIMATION = {
 } as const;
 
 /** 筛选栏按钮动画配置 */
-const FILTER_ANIMATION = {
+const _FILTER_ANIMATION = {
   initial: { opacity: 0, scale: 0.9 },
   animate: { opacity: 1, scale: 1 },
   transition: { duration: 0.15 },

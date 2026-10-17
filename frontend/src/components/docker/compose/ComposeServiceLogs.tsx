@@ -440,7 +440,7 @@ interface LogLineProps {
 /** 单条日志行：时间戳 + 服务名称标签 + ANSI 渲染后的日志内容 */
 const LogLine = memo(function LogLine({
   entry,
-  serviceColorClass,
+  serviceColorClass: _serviceColorClass,
   serviceBadgeColorClass,
 }: LogLineProps) {
   /** 将 ANSI 转义序列转换为 HTML */

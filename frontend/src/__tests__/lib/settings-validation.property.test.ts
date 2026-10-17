@@ -79,7 +79,7 @@ const validIntegerArb = fc.integer({ min: 1, max: 100000 });
 /**
  * 生成有效的整数字符串
  */
-const validIntegerStringArb = validIntegerArb.map(n => n.toString());
+const _validIntegerStringArb = validIntegerArb.map(n => n.toString());
 
 /**
  * 生成无效的整数输入（非整数）

@@ -208,4 +208,3 @@ export function withAuth<P extends object>(
   };
 }
 
-export default AuthGuard;

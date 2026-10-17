@@ -30,8 +30,8 @@ jest.mock('framer-motion', () => ({
     div: React.forwardRef(
       ({ children, ...props }: React.PropsWithChildren<Record<string, unknown>>, ref: React.Ref<HTMLDivElement>) => {
         const {
-          initial, animate, exit, transition, layout,
-          whileHover, whileTap, variants, ...domProps
+          initial: _initial, animate: _animate, exit: _exit, transition: _transition, layout: _layout,
+          whileHover: _whileHover, whileTap: _whileTap, variants: _variants, ...domProps
         } = props;
         return <div ref={ref} {...domProps}>{children}</div>;
       },
@@ -39,7 +39,7 @@ jest.mock('framer-motion', () => ({
     span: React.forwardRef(
       ({ children, ...props }: React.PropsWithChildren<Record<string, unknown>>, ref: React.Ref<HTMLSpanElement>) => {
         const {
-          initial, animate, exit, transition, layout, ...domProps
+          initial: _initial, animate: _animate, exit: _exit, transition: _transition, layout: _layout, ...domProps
         } = props;
         return <span ref={ref} {...domProps}>{children}</span>;
       },
@@ -455,7 +455,7 @@ describe('ComposeProjectList', () => {
       // 对于 stopped 状态的项目，操作区域有部署按钮（Play 图标）
       // 通过 DropdownMenu 中的"部署"菜单项来触发
       // 先找到 MoreHorizontal 按钮打开下拉菜单
-      const allButtons = screen.getAllByRole('button');
+      const _allButtons = screen.getAllByRole('button');
       // 第一个操作区域按钮是部署按钮（Play 图标，对于 stopped 项目）
       // 操作区域在最后一个 td 中
       const actionCell = document.querySelector('td:last-child');

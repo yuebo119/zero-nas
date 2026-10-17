@@ -36,7 +36,7 @@ export interface WelcomeGuideProps {
 /**
  * 功能介绍卡片配置
  */
-interface FeatureCard {
+interface _FeatureCard {
   icon: typeof Sparkles;
   title: string;
   description: string;

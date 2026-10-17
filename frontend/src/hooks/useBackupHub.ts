@@ -491,4 +491,3 @@ export function useBackupHub(options: UseBackupHubOptions = {}): UseBackupHubRet
   };
 }
 
-export default useBackupHub;

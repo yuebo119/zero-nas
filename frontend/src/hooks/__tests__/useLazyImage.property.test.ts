@@ -253,7 +253,7 @@ const loadStateArbitrary = fc.constantFrom<ImageLoadState>('idle', 'loading', 'l
 /**
  * 懒加载图片状态生成器
  */
-const lazyImageStateArbitrary = fc.record({
+const _lazyImageStateArbitrary = fc.record({
   src: imageUrlArbitrary,
   isInView: fc.boolean(),
   loadState: loadStateArbitrary,

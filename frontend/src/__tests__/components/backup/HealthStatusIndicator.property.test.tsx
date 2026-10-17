@@ -147,7 +147,7 @@ const storageSpaceArb = fc.record({
 /**
  * 备份计划超时数据生成器
  */
-const backupTimeoutArb = fc.record({
+const _backupTimeoutArb = fc.record({
   lastRunTime: fc.option(
     fc.date({ min: new Date('2020-01-01'), max: new Date() }),
     { nil: null }

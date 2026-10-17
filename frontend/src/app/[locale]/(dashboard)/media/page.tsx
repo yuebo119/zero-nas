@@ -59,7 +59,7 @@ interface Video {
 
 export default function MediaPage() {
   const t = useTranslations('media');
-  const tc = useTranslations('common');
+  const _tc = useTranslations('common');
 
   const [activeTab, setActiveTab] = useState<MediaTab>('photos');
   const [searchQuery, setSearchQuery] = useState('');

@@ -18,6 +18,8 @@ jest.mock('sonner', () => ({
 }));
 
 jest.mock('recharts', () => {
+  // jest.mock 工厂被提升到 import 之前，无法引用模块作用域的绑定，require 是此处唯一正确写法
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const R = require('react');
   return {
     ResponsiveContainer: ({ children }: { children: React.ReactNode }) =>
@@ -35,6 +37,9 @@ jest.mock('recharts', () => {
 import HealthPage from '@/app/[locale]/(dashboard)/health/page';
 
 function getMockApi() {
+  // 经 require 取 jest.mock 的 mock 实例（any 类型，测试需要 mockReturnValue 等方法）；
+  // 顶层 import 会带入真实 axios 方法类型导致 TS2339
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { api } = require('@/lib/api');
   return api;
 }

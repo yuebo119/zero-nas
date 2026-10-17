@@ -314,4 +314,3 @@ export function StorageTrendBadge({
   );
 }
 
-export default StorageTrendChart;

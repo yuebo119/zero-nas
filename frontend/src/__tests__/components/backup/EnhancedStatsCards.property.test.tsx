@@ -363,7 +363,7 @@ describe('Feature: backup-restore-enhancement, Property 2: 统计卡片渲染完
 
         // 统计卡片数量（通过查找 Card 组件的数量）
         // 每个卡片都有 CardHeader 和 CardContent
-        const cardHeaders = container.querySelectorAll('[class*="CardHeader"], [class*="card-header"]');
+        const _cardHeaders = container.querySelectorAll('[class*="CardHeader"], [class*="card-header"]');
         
         // 由于 shadcn/ui 的 Card 组件可能没有特定的类名，
         // 我们通过检查必要的标题数量来验证

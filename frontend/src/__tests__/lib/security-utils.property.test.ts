@@ -857,7 +857,7 @@ describe('Feature: page-optimization, Property 6: 安全事件类型翻译完整
    * **Validates: Requirements 8.3**
    */
   test('翻译映射的所有值都应该是非空字符串', () => {
-    for (const [key, value] of Object.entries(SECURITY_EVENT_TYPE_TRANSLATIONS)) {
+    for (const [, value] of Object.entries(SECURITY_EVENT_TYPE_TRANSLATIONS)) {
       expect(typeof value).toBe('string');
       expect(value.length).toBeGreaterThan(0);
       expect(value.trim()).toBe(value); // 不应有前后空白

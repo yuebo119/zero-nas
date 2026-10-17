@@ -624,4 +624,3 @@ export function VersionManager({
   );
 }
 
-export default VersionManager;

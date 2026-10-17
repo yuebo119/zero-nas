@@ -1,0 +1,15 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": [
+    "src/app/**/*.{ts,tsx}!",
+    "src/middleware.{ts,tsx}!",
+    "src/**/*.{test,spec}.{ts,tsx}!",
+    "src/__tests__/**/*.{ts,tsx}!",
+    "e2e/**/*.{ts,tsx}!",
+    "*.config.{js,mjs,ts}!",
+    "eslint.config.mjs!"
+  ],
+  "project": ["src/**/*.{ts,tsx}!", "e2e/**/*.{ts,tsx}!"],
+  "ignore": ["src/components/ui/**"],
+  "ignoreDependencies": ["tailwindcss-animate"]
+}

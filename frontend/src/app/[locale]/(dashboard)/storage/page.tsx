@@ -25,7 +25,7 @@ import { Loading } from '@/components/common/Loading';
  */
 export default function StoragePage() {
   const t = useTranslations('storage');
-  const tc = useTranslations('common.actions');
+  const _tc = useTranslations('common.actions');
 
   const [cleanupDialogOpen, setCleanupDialogOpen] = useState(false);
   const [selectedDuplicateIds, setSelectedDuplicateIds] = useState<string[]>([]);
@@ -68,7 +68,7 @@ export default function StoragePage() {
   };
 
   // 处理删除大文件（移动到回收站）
-  const [isDeletingLargeFiles, setIsDeletingLargeFiles] = useState(false);
+  const [, setIsDeletingLargeFiles] = useState(false);
   const handleDeleteLargeFiles = useCallback(async (fileIds: string[]) => {
     if (fileIds.length === 0) return;
     setIsDeletingLargeFiles(true);

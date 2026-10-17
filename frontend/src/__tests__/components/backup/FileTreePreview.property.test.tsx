@@ -503,7 +503,7 @@ describe('Feature: backup-restore-enhancement, Property 14: 选择性恢复文�
     fc.assert(
       fc.property(
         fileTreeWithFilesArbitrary,
-        (fileTree) => {
+        (_fileTree) => {
           // 模拟取消全选
           const selectedPaths: string[] = [];
           
@@ -744,7 +744,7 @@ describe('Feature: backup-restore-enhancement, Property 15: 恢复文件总大�
           
           // 随机选择一些文件
           const selectedPaths = selectionSeeds
-            .filter(seed => allFilePaths.length > 0)
+            .filter(_seed => allFilePaths.length > 0)
             .map(seed => allFilePaths[seed % allFilePaths.length]);
           const selectedPathsSet = new Set(selectedPaths);
           

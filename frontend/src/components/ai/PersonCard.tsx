@@ -142,7 +142,7 @@ export function PersonCard({
   // @see 需求 10.2 - 图片懒加载
   const {
     containerRef,
-    isInView,
+    isInView: _isInView,
     isLoaded: coverLoaded,
     isError: coverError,
     shouldLoad: shouldLoadCover,

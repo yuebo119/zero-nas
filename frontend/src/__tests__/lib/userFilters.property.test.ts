@@ -210,7 +210,7 @@ describe('Property 19: 搜索过滤正确性', () => {
           }
           
           // 所有变体应返回相同的用户
-          const lowerIds = new Set(lowerResults.map(u => u.id));
+          const _lowerIds = new Set(lowerResults.map(u => u.id));
           const upperIds = new Set(upperResults.map(u => u.id));
           const mixedIds = new Set(mixedResults.map(u => u.id));
           

@@ -27,6 +27,8 @@ import type { BackupVersion, VersionComparison } from '@/types/backup';
 
 // Mock framer-motion 以避免动画相关问题
 jest.mock('framer-motion', () => {
+  // jest.mock 工厂被提升到 import 之前，无法引用模块作用域的绑定，require 是此处唯一正确写法
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const React = require('react');
   return {
     motion: new Proxy({}, {

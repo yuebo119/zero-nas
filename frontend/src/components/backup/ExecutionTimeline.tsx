@@ -684,4 +684,3 @@ export function ExecutionTimeline({
   );
 }
 
-export default ExecutionTimeline;

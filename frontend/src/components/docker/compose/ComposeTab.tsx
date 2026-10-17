@@ -86,7 +86,7 @@ export function ComposeTab({ className }: ComposeTabProps) {
   }, [selectProject]);
 
   /** 打开部署对话框 */
-  const handleOpenDeployDialog = useCallback(() => {
+  const _handleOpenDeployDialog = useCallback(() => {
     if (selectedProject) {
       setDeployDialog({
         open: true,

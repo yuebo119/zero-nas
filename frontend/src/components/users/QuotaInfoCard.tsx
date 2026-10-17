@@ -313,4 +313,3 @@ export function QuotaInfoMini({
   );
 }
 
-export default QuotaInfoCard;
