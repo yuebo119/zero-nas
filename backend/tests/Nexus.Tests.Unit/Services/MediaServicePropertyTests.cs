@@ -274,8 +274,8 @@ public class MediaServicePropertyTests : IDisposable
         var newHeight = (int)(originalHeight * ratio);
 
         // Assert
-        newWidth.Should().BeLessOrEqualTo(targetSize, "缩略图宽度不应超过目标尺寸");
-        newHeight.Should().BeLessOrEqualTo(targetSize, "缩略图高度不应超过目标尺寸");
+        newWidth.Should().BeLessThanOrEqualTo(targetSize, "缩略图宽度不应超过目标尺寸");
+        newHeight.Should().BeLessThanOrEqualTo(targetSize, "缩略图高度不应超过目标尺寸");
         
         // 至少有一边应该等于目标尺寸（或接近）
         var maxDimension = Math.Max(newWidth, newHeight);
@@ -599,7 +599,7 @@ public class MediaServicePropertyTests : IDisposable
                 var lastPageItems = total % pageSize;
                 if (lastPageItems == 0) lastPageItems = pageSize;
                 lastPageItems.Should().BeGreaterThan(0, "最后一页应有项目");
-                lastPageItems.Should().BeLessOrEqualTo(pageSize, "最后一页项目数不应超过每页大小");
+                lastPageItems.Should().BeLessThanOrEqualTo(pageSize, "最后一页项目数不应超过每页大小");
             }
         }
     }

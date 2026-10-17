@@ -112,7 +112,7 @@ public class ShareServicePropertyTests
             var result = await _shareService.CreateShareLinkAsync(request);
 
             // Assert - Token 应该至少 32 字符长
-            result.Token.Length.Should().BeGreaterOrEqualTo(32,
+            result.Token.Length.Should().BeGreaterThanOrEqualTo(32,
                 $"迭代 {i + 1}: Token 长度应至少 32 字符");
         }
     }

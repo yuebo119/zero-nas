@@ -302,7 +302,7 @@ public class SearchServicePropertyTests
         var result = await _searchService.SearchAsync(request);
 
         // Assert - 响应应包含耗时信息
-        result.ElapsedMs.Should().BeGreaterOrEqualTo(0,
+        result.ElapsedMs.Should().BeGreaterThanOrEqualTo(0,
             "搜索响应应包含非负的耗时信息");
     }
 

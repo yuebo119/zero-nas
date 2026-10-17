@@ -249,7 +249,8 @@ public class MediaMetadataExtractor
             return (null, null, null);
         }
 
-        return (geoLocation.Latitude, geoLocation.Longitude, null);
+        // MetadataExtractor 2.9 起 GeoLocation 为值类型，GetGeoLocation 返回 GeoLocation?
+        return (geoLocation?.Latitude, geoLocation?.Longitude, null);
     }
 
     /// <summary>

@@ -520,12 +520,12 @@ public class FileServicePropertyTests : IDisposable
 
             if (sortOrder == "asc")
             {
-                comparison.Should().BeLessOrEqualTo(0, 
+                comparison.Should().BeLessThanOrEqualTo(0, 
                     $"升序排序时，前一项应小于等于后一项 (索引 {i - 1} vs {i})");
             }
             else
             {
-                comparison.Should().BeGreaterOrEqualTo(0, 
+                comparison.Should().BeGreaterThanOrEqualTo(0, 
                     $"降序排序时，前一项应大于等于后一项 (索引 {i - 1} vs {i})");
             }
         }
@@ -598,12 +598,12 @@ public class FileServicePropertyTests : IDisposable
 
                 if (sortOrder == "asc")
                 {
-                    comparison.Should().BeLessOrEqualTo(0,
+                    comparison.Should().BeLessThanOrEqualTo(0,
                         $"迭代 {iter + 1}: 升序排序 ({sortBy}) 时，索引 {i - 1} 应 <= 索引 {i}");
                 }
                 else
                 {
-                    comparison.Should().BeGreaterOrEqualTo(0,
+                    comparison.Should().BeGreaterThanOrEqualTo(0,
                         $"迭代 {iter + 1}: 降序排序 ({sortBy}) 时，索引 {i - 1} 应 >= 索引 {i}");
                 }
             }
@@ -659,7 +659,7 @@ public class FileServicePropertyTests : IDisposable
         for (int i = 1; i < folders.Count; i++)
         {
             string.Compare(folders[i - 1].Name, folders[i].Name, StringComparison.OrdinalIgnoreCase)
-                .Should().BeLessOrEqualTo(0, "文件夹应按名称升序排列");
+                .Should().BeLessThanOrEqualTo(0, "文件夹应按名称升序排列");
         }
 
         // 验证文件内部按名称排序
@@ -667,7 +667,7 @@ public class FileServicePropertyTests : IDisposable
         for (int i = 1; i < regularFiles.Count; i++)
         {
             string.Compare(regularFiles[i - 1].Name, regularFiles[i].Name, StringComparison.OrdinalIgnoreCase)
-                .Should().BeLessOrEqualTo(0, "文件应按名称升序排列");
+                .Should().BeLessThanOrEqualTo(0, "文件应按名称升序排列");
         }
     }
 

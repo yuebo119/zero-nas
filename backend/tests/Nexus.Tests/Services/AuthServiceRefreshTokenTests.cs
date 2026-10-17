@@ -216,7 +216,7 @@ public class AuthServiceRefreshTokenTests
         _refreshTokenRepo.Setup(r => r.UpdateAsync(It.IsAny<RefreshToken>()))
             .Returns(Task.CompletedTask);
         _refreshTokenRepo.Setup(r => r.CreateAsync(It.IsAny<RefreshToken>()))
-            .Callback<RefreshToken>(t => createdToken = t)
+            .Callback<RefreshToken, CancellationToken>((t, _) => createdToken = t)
             .Returns(Task.CompletedTask);
         _userRepo.Setup(r => r.UpdateAsync(It.IsAny<User>()))
             .Returns(Task.CompletedTask);
@@ -258,7 +258,7 @@ public class AuthServiceRefreshTokenTests
         _refreshTokenRepo.Setup(r => r.GetByTokenHashAsync(It.IsAny<string>()))
             .ReturnsAsync(validToken);
         _refreshTokenRepo.Setup(r => r.UpdateAsync(It.IsAny<RefreshToken>()))
-            .Callback<RefreshToken>(t => updatedOldToken = t)
+            .Callback<RefreshToken, CancellationToken>((t, _) => updatedOldToken = t)
             .Returns(Task.CompletedTask);
         _refreshTokenRepo.Setup(r => r.CreateAsync(It.IsAny<RefreshToken>()))
             .Returns(Task.CompletedTask);

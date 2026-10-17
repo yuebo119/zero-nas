@@ -359,7 +359,7 @@ public class StorageProviderPropertyTests : IDisposable
         // Assert
         freeSpace.Should().BeGreaterThan(0, "可用空间应该大于 0");
         totalSpace.Should().BeGreaterThan(0, "总空间应该大于 0");
-        freeSpace.Should().BeLessOrEqualTo(totalSpace, "可用空间应该小于等于总空间");
+        freeSpace.Should().BeLessThanOrEqualTo(totalSpace, "可用空间应该小于等于总空间");
     }
 
     #endregion

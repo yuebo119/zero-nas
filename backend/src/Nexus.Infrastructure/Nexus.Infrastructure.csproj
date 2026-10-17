@@ -32,10 +32,10 @@
     <PackageReference Include="SixLabors.ImageSharp" Version="4.1.3" />
     
     <!-- 媒体元数据提取 -->
-    <PackageReference Include="MetadataExtractor" Version="2.8.1" />
+    <PackageReference Include="MetadataExtractor" Version="2.9.3" />
     
     <!-- ONNX Runtime AI 推理 -->
-    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.20.1" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.31.0" />
     
     <!-- 数学计算库 -->
     <PackageReference Include="MathNet.Numerics" Version="5.0.0" />
@@ -44,14 +44,14 @@
     <PackageReference Include="Docker.DotNet" Version="3.125.15" />
     
     <!-- YAML 解析（用于 Docker Compose 文件验证） -->
-    <PackageReference Include="YamlDotNet" Version="16.3.0" />
+    <PackageReference Include="YamlDotNet" Version="18.1.0" />
     
     <!-- Hangfire 核心（用于健康检查访问 JobStorage） -->
-    <PackageReference Include="Hangfire.Core" Version="1.8.22" />
+    <PackageReference Include="Hangfire.Core" Version="1.8.25" />
     
     
     <!-- OpenTelemetry 核心（BaseProcessor<Activity> 用于慢请求标记处理器） -->
-    <PackageReference Include="OpenTelemetry" Version="1.19.1" />
+    <PackageReference Include="OpenTelemetry" Version="1.20.0" />
   </ItemGroup>
 
 </Project>

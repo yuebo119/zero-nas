@@ -1,15 +1,22 @@
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Moq;
 using Nexus.API.Middleware;
 
 namespace Nexus.Tests.Middleware;
 
 public class SecurityHeadersMiddlewareTests
 {
+    // 中间件构造函数需要 IWebHostEnvironment（HSTS 等按环境区分）；这些用例只验证
+    // 通用安全头，用非开发环境的 mock 即可
+    private static SecurityHeadersMiddleware CreateMiddleware(RequestDelegate next) =>
+        new(next, Mock.Of<IWebHostEnvironment>(e => e.EnvironmentName == "Production"));
+
     [Fact]
     public async Task 应添加XContentTypeOptions头()
     {
         var context = new DefaultHttpContext();
-        var middleware = new SecurityHeadersMiddleware(_ => Task.CompletedTask);
+        var middleware = CreateMiddleware(_ => Task.CompletedTask);
 
         await middleware.InvokeAsync(context);
 
@@ -20,7 +27,7 @@ public class SecurityHeadersMiddlewareTests
     public async Task 应添加XFrameOptions头()
     {
         var context = new DefaultHttpContext();
-        var middleware = new SecurityHeadersMiddleware(_ => Task.CompletedTask);
+        var middleware = CreateMiddleware(_ => Task.CompletedTask);
 
         await middleware.InvokeAsync(context);
 
@@ -31,7 +38,7 @@ public class SecurityHeadersMiddlewareTests
     public async Task 应添加ReferrerPolicy头()
     {
         var context = new DefaultHttpContext();
-        var middleware = new SecurityHeadersMiddleware(_ => Task.CompletedTask);
+        var middleware = CreateMiddleware(_ => Task.CompletedTask);
 
         await middleware.InvokeAsync(context);
 
@@ -42,7 +49,7 @@ public class SecurityHeadersMiddlewareTests
     public async Task 应添加PermissionsPolicy头()
     {
         var context = new DefaultHttpContext();
-        var middleware = new SecurityHeadersMiddleware(_ => Task.CompletedTask);
+        var middleware = CreateMiddleware(_ => Task.CompletedTask);
 
         await middleware.InvokeAsync(context);
 
@@ -53,11 +60,11 @@ public class SecurityHeadersMiddlewareTests
     public async Task 应添加ContentSecurityPolicy头()
     {
         var context = new DefaultHttpContext();
-        var middleware = new SecurityHeadersMiddleware(_ => Task.CompletedTask);
+        var middleware = CreateMiddleware(_ => Task.CompletedTask);
 
         await middleware.InvokeAsync(context);
 
-        Assert.Contains("default-src 'self'", context.Response.Headers["Content-Security-Policy"].ToString());
+        Assert.Contains("frame-ancestors 'none'", context.Response.Headers["Content-Security-Policy"].ToString());
     }
 
     [Fact]
@@ -65,7 +72,7 @@ public class SecurityHeadersMiddlewareTests
     {
         var context = new DefaultHttpContext();
         var nextCalled = false;
-        var middleware = new SecurityHeadersMiddleware(_ =>
+        var middleware = CreateMiddleware(_ =>
         {
             nextCalled = true;
             return Task.CompletedTask;

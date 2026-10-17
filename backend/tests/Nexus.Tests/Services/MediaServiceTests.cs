@@ -83,7 +83,7 @@ public class MediaServiceTests
     {
         // Arrange
         _mediaRepoMock.Setup(r => r.CreateAlbumAsync(It.IsAny<Album>()))
-            .ReturnsAsync((Album a) => a);
+            .ReturnsAsync((Album a, CancellationToken _) => a);
         _mediaRepoMock.Setup(r => r.AddPhotosToAlbumAsync(It.IsAny<string>(), It.IsAny<IEnumerable<AlbumPhoto>>()))
             .Returns(Task.CompletedTask);
         _mediaRepoMock.Setup(r => r.GetAlbumPhotoCountAsync(It.IsAny<string>())).ReturnsAsync(3);
@@ -114,7 +114,7 @@ public class MediaServiceTests
     {
         // Arrange
         _mediaRepoMock.Setup(r => r.CreateAlbumAsync(It.IsAny<Album>()))
-            .ReturnsAsync((Album a) => a);
+            .ReturnsAsync((Album a, CancellationToken _) => a);
         _mediaRepoMock.Setup(r => r.GetAlbumPhotoCountAsync(It.IsAny<string>())).ReturnsAsync(0);
         var svc = CreateService();
 

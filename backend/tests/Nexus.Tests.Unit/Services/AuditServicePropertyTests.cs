@@ -399,7 +399,7 @@ public class AuditServicePropertyTests : IDisposable
 
         // 验证数据库中的记录数
         var stats = await _auditService.GetStatsAsync();
-        stats.TotalCount.Should().BeGreaterOrEqualTo(expectedCount, "数据库中应有足够的日志记录");
+        stats.TotalCount.Should().BeGreaterThanOrEqualTo(expectedCount, "数据库中应有足够的日志记录");
     }
 
     #endregion

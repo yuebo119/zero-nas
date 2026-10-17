@@ -13,7 +13,7 @@
   <ItemGroup>
     <!-- ASP.NET Core 框架引用（用于 IHttpContextAccessor） -->
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.14" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
     
     <!-- PalORM（实体特性与列映射需要 PalORM.Core。
          注意：源生成器必须加在实体所在的程序集，否则运行期报 "not registered" -->
@@ -21,7 +21,7 @@
     <PackageReference Include="palorm.sourcegen" Version="6.5.0" />
     
     <!-- 密码哈希 -->
-    <PackageReference Include="BCrypt.Net-Next" Version="4.0.3" />
+    <PackageReference Include="BCrypt.Net-Next" Version="4.2.0" />
     
     <!-- JWT Token -->
     <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.23.0" />
@@ -33,12 +33,11 @@
     <PackageReference Include="SixLabors.ImageSharp" Version="4.1.3" />
     
     <!-- EXIF 元数据提取 -->
-    <PackageReference Include="MetadataExtractor" Version="2.8.1" />
+    <PackageReference Include="MetadataExtractor" Version="2.9.3" />
     
     <!-- 输入验证 -->
-    <PackageReference Include="FluentValidation" Version="11.11.0" />
-    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="11.11.0" />
-    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="11.0.0-rc.2.26504.105" />
+    <PackageReference Include="FluentValidation" Version="12.2.0" />
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="12.2.0" />
   </ItemGroup>
 
 </Project>
