@@ -406,6 +406,7 @@ try
 
     // ========================================
     // Hangfire 后台任务配置
+    // hangfire.db 为独立文件（不与 nexus.db 合并），连接经统一 PRAGMA 入口初始化
     // ========================================
     var hangfireConnectionString = builder.Configuration["Hangfire:Storage:ConnectionString"] 
         ?? "Data Source=hangfire.db";
@@ -414,7 +415,7 @@ try
         .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
         .UseSimpleAssemblyNameTypeSerializer()
         .UseRecommendedSerializerSettings()
-        .UseSQLiteStorage(hangfireConnectionString));
+        .UseSQLiteStorage(HangfireStorageFactory.CreateConnectionFactory(hangfireConnectionString)));
 
     builder.Services.AddHangfireServer(options =>
     {

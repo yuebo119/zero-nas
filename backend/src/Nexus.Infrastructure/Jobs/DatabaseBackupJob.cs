@@ -1,5 +1,9 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using Nexus.Core.Data;
+using PalORM;
+using PalORM.Sqlite;
+using System.Runtime.CompilerServices;
 
 namespace Nexus.Infrastructure.Jobs;
 
@@ -8,9 +12,11 @@ namespace Nexus.Infrastructure.Jobs;
 /// 每天对 nexus.db 执行 VACUUM INTO 备份，保留最近 7 天的备份文件
 /// </summary>
 public class DatabaseBackupJob(
+    DataSessionPool<SqliteProvider> sessionPool,
     IConfiguration configuration,
     ILogger<DatabaseBackupJob> logger)
 {
+    private readonly DataSessionPool<SqliteProvider> _sessionPool = sessionPool;
     private readonly IConfiguration _configuration = configuration;
     private readonly ILogger<DatabaseBackupJob> _logger = logger;
 
@@ -32,7 +38,7 @@ public class DatabaseBackupJob(
                 ?? "Data Source=nexus.db";
 
             // 从连接字符串提取数据库文件路径
-            var dbPath = ExtractDbPath(connectionString);
+            var dbPath = SqliteConnectionPaths.ExtractDatabasePath(connectionString);
             if (!File.Exists(dbPath))
             {
                 _logger.LogWarning("数据库文件不存在: {Path}，跳过备份", dbPath);
@@ -54,13 +60,13 @@ public class DatabaseBackupJob(
                 return;
             }
 
-            // 使用 VACUUM INTO 进行热备份（不阻塞读写）
-            using var connection = new Microsoft.Data.Sqlite.SqliteConnection(connectionString);
-            await connection.OpenAsync();
-
-            using var cmd = connection.CreateCommand();
-            cmd.CommandText = $"VACUUM INTO '{backupPath.Replace("'", "''")}'";
-            await cmd.ExecuteNonQueryAsync();
+            // 经 PalORM 会话执行 VACUUM INTO 热备份（不阻塞读写）。
+            // 与 nexus.db 主链路同走 PalORM.Sqlite（SQLite3MC），不再单独开
+            // Microsoft.Data.Sqlite 连接；VACUUM 不能在事务内执行，
+            // DataSession.ExecuteAsync 不包事务，与 PRAGMA 同一用法。
+            await using var session = await _sessionPool.RentAsync();
+            await session.ExecuteAsync(FormattableStringFactory.Create(
+                $"VACUUM INTO '{backupPath.Replace("'", "''")}'"));
 
             var backupSize = new FileInfo(backupPath).Length;
             _logger.LogInformation(
@@ -107,23 +113,5 @@ public class DatabaseBackupJob(
         {
             _logger.LogWarning(ex, "清理过期数据库备份失败");
         }
-    }
-
-    /// <summary>
-    /// 从连接字符串提取数据库文件路径
-    /// </summary>
-    private static string ExtractDbPath(string connectionString)
-    {
-        // 格式: "Data Source=nexus.db" 或 "Data Source=/path/to/nexus.db"
-        var parts = connectionString.Split(';');
-        foreach (var part in parts)
-        {
-            var trimmed = part.Trim();
-            if (trimmed.StartsWith("Data Source=", StringComparison.OrdinalIgnoreCase))
-            {
-                return trimmed["Data Source=".Length..].Trim();
-            }
-        }
-        return "nexus.db";
     }
 }

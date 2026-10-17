@@ -1,3 +1,4 @@
+using Nexus.Core.Data;
 using Nexus.Core.Entities;
 using Nexus.Core.Helpers;
 using Nexus.Infrastructure.AI;
@@ -45,19 +46,15 @@ public static class DatabaseMigrationExtensions
     }
 
     /// <summary>
-    /// 应用 SQLite PRAGMA 优化设置（PalORM 会话连接）
+    /// 应用 SQLite PRAGMA 优化设置（PalORM 会话连接）。
+    /// 统一入口：与 hangfire.db 连接工厂共用同一组 PRAGMA。
     /// </summary>
     private static void ApplySqlitePragmasPalorm(DataSession<PalSqliteProvider> db)
     {
         try
         {
-            db.ExecuteAsync(FormattableStringFactory.Create("PRAGMA busy_timeout=5000;")).GetAwaiter().GetResult();
-            db.ExecuteAsync(FormattableStringFactory.Create("PRAGMA journal_mode=WAL;")).GetAwaiter().GetResult();
-            db.ExecuteAsync(FormattableStringFactory.Create("PRAGMA synchronous=NORMAL;")).GetAwaiter().GetResult();
-            db.ExecuteAsync(FormattableStringFactory.Create("PRAGMA cache_size=-65536;")).GetAwaiter().GetResult();
-            db.ExecuteAsync(FormattableStringFactory.Create("PRAGMA temp_store=MEMORY;")).GetAwaiter().GetResult();
-            db.ExecuteAsync(FormattableStringFactory.Create("PRAGMA mmap_size=268435456;")).GetAwaiter().GetResult();
-            db.ExecuteAsync(FormattableStringFactory.Create("PRAGMA foreign_keys=ON;")).GetAwaiter().GetResult();
+            SqlitePragmaInitializer.Apply(sql =>
+                db.ExecuteAsync(FormattableStringFactory.Create(sql)).GetAwaiter().GetResult());
         }
         catch (Exception ex)
         {

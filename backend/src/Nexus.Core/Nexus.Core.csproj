@@ -14,7 +14,10 @@
     <!-- ASP.NET Core 框架引用（用于 IHttpContextAccessor） -->
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Otp.NET" Version="1.4.1" />
-    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
+    <!-- 不直接引用 SQLitePCLRaw.bundle_e_sqlite3：原生 SQLite 统一由
+         Nexus.Infrastructure 的 PalORM.Sqlite 经 SQLite3MC.PCLRaw.bundle 提供
+         （本项目无加密配置，SQLite3MC 即标准 SQLite 3.54.0）。
+         曾经的直引是 SqlSugar 时代遗产，迁移后已无代码引用 -->
     
     <!-- PalORM（实体特性与列映射需要 PalORM.Core。
          注意：源生成器必须加在实体所在的程序集，否则运行期报 "not registered" -->
