@@ -88,7 +88,7 @@ public class AuthService(
         }
 
         // 登录成功，重置失败计数
-        await HandleSuccessfulLoginAsync(user, request.RememberMe);
+        await HandleSuccessfulLoginAsync(user);
 
         _logger.LogInformation("用户登录成功: {Username}", request.Username);
 
@@ -123,10 +123,13 @@ public class AuthService(
         }
 
         // 生成 Token（包含权限位标志）
-        var tokens = GenerateTokens(user, request.RememberMe, permissionBits);
+        var tokens = GenerateTokens(user, permissionBits);
 
+        // 记住我：refresh token 有效期用专用配置（默认 14 天，等价于原 7*2）
         var refreshTokenExpiry = DateTime.UtcNow.AddDays(
-            request.RememberMe ? _jwtSettings.RefreshTokenExpirationDays * 2 : _jwtSettings.RefreshTokenExpirationDays);
+            request.RememberMe
+                ? _jwtSettings.RememberMeRefreshTokenExpirationDays
+                : _jwtSettings.RefreshTokenExpirationDays);
 
         // 保存 Refresh Token 到独立表
         if (_refreshTokenRepository != null)
@@ -197,7 +200,7 @@ public class AuthService(
         };
 
         // 生成 Token
-        var tokens = GenerateTokens(user, false);
+        var tokens = GenerateTokens(user);
         var refreshTokenExpiry = DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenExpirationDays);
 
         await _userRepository.CreateAsync(user);
@@ -320,7 +323,7 @@ public class AuthService(
         }
 
         // 生成新 Token
-        var tokens = GenerateTokens(user, false, permissionBits);
+        var tokens = GenerateTokens(user, permissionBits);
         var newExpiry = DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenExpirationDays);
 
         // 撤销旧 Token，创建新 Token（同一家族）
@@ -454,11 +457,8 @@ public class AuthService(
     /// <summary>
     /// 生成 JWT Token 对
     /// </summary>
-    private TokenResult GenerateTokens(User user, bool rememberMe, long? featurePermissions = null)
+    private TokenResult GenerateTokens(User user, long? featurePermissions = null)
     {
-        // 已知缺口：rememberMe 当前未影响 token 时长（登录"记住我"静默失效）。
-        // 需在 JwtSettings 增加 extended 过期配置后接通，属功能变更另行处理。
-        _ = rememberMe;
         var accessToken = GenerateAccessToken(user, featurePermissions);
         var refreshToken = GenerateRefreshToken();
         var expiresIn = _jwtSettings.AccessTokenExpirationMinutes * 60; // 转换为秒
@@ -533,10 +533,8 @@ public class AuthService(
     /// <summary>
     /// 处理登录成功
     /// </summary>
-    private async Task HandleSuccessfulLoginAsync(User user, bool rememberMe)
+    private async Task HandleSuccessfulLoginAsync(User user)
     {
-        // 已知缺口：rememberMe 未向下传递（见 GenerateTokens 内注释）
-        _ = rememberMe;
         user.FailedLoginAttempts = 0;
         user.LockoutEnd = null;
         user.LastLoginAt = DateTime.UtcNow;

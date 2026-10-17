@@ -13,6 +13,7 @@
   <ItemGroup>
     <!-- ASP.NET Core 框架引用（用于 IHttpContextAccessor） -->
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Otp.NET" Version="1.4.1" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
     
     <!-- PalORM（实体特性与列映射需要 PalORM.Core。

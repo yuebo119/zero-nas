@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Nexus.Core.DTOs;
 using Nexus.Core.Helpers;
 using Nexus.Core.Interfaces;
+using OtpNet;
 
 namespace Nexus.Core.Services;
 
@@ -330,9 +331,8 @@ public class SecurityService(ILogger<SecurityService> logger) : ISecurityService
             return Task.FromResult(true);
         }
 
-        // 简化的 TOTP 验证（生产环境应使用专业库）
-        var expectedCode = GenerateTotpCode();
-        var isValid = code == expectedCode;
+        // 真 TOTP 验证（Otp.NET）：密钥参与计算，±1 步长时间窗容忍时钟偏移
+        var isValid = VerifyTotpCode(data.Secret, code);
 
         if (isValid && !data.IsEnabled)
         {
@@ -441,10 +441,9 @@ public class SecurityService(ILogger<SecurityService> logger) : ISecurityService
 
     private string GenerateSecret()
     {
-        var bytes = new byte[20];
-        using var rng = RandomNumberGenerator.Create();
-        rng.GetBytes(bytes);
-        return Convert.ToBase64String(bytes).Replace("+", "").Replace("/", "").Replace("=", "")[..16].ToUpper();
+        // RFC 4226 推荐 160 位共享密钥，Base32 编码（otpauth URL 标准格式，
+        // Google Authenticator / 1Password /微软 Authenticator 等可直接识别）
+        return Base32Encoding.ToString(KeyGeneration.GenerateRandomKey(20));
     }
 
     private string GenerateBackupCode()
@@ -455,12 +454,27 @@ public class SecurityService(ILogger<SecurityService> logger) : ISecurityService
         return BitConverter.ToUInt32(bytes, 0).ToString("D8")[..8];
     }
 
-    private string GenerateTotpCode()
+    /// <summary>
+    /// 校验用户输入的 TOTP 验证码。容忍 ±1 个时间步（RFC 6238 网络延迟容差，
+    /// 即前后各 30 秒），防止客户端与服务端时钟偏差导致误拒。
+    /// </summary>
+    private static bool VerifyTotpCode(string secret, string code)
     {
-        // 简化的 TOTP 实现（生产环境应使用 OtpNet 等库）
-        var counter = DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 30;
-        var hash = Convert.ToInt32(counter % 1000000);
-        return hash.ToString("D6");
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            return false;
+        }
+
+        try
+        {
+            return new Totp(Base32Encoding.ToBytes(secret))
+                .VerifyTotp(code.Trim(), out _, new VerificationWindow(previous: 1, future: 1));
+        }
+        catch (Exception)
+        {
+            // 非法 Base32 密钥或格式错误的输入一律按校验失败处理
+            return false;
+        }
     }
 
     private class TwoFactorData

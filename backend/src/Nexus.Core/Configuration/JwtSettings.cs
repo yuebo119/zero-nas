@@ -34,4 +34,10 @@ public class JwtSettings
     /// Refresh Token 过期时间（天）
     /// </summary>
     public int RefreshTokenExpirationDays { get; set; } = 7;
+
+    /// <summary>
+    /// 登录勾选"记住我"时 Refresh Token 的过期时间（天）。
+    /// 默认 14 天，为此前硬编码的 RefreshTokenExpirationDays * 2 的等价配置化
+    /// </summary>
+    public int RememberMeRefreshTokenExpirationDays { get; set; } = 14;
 }

@@ -353,11 +353,11 @@ public class StorageAnalyzerService(
                 };
 
                 // 尝试获取磁盘温度和运行时间（需要 S.M.A.R.T. 支持）
-                var (temperature, powerOnHours) = await GetSmartInfoAsync();
+                var (temperature, powerOnHours) = await GetSmartInfoAsync(drive.Name);
 
                 diskInfos.Add(new DiskStatusInfo(
                     drive.Name,
-                    GetDiskModel(),
+                    GetDiskModel(drive.Name),
                     drive.TotalSize,
                     usedSpace,
                     drive.AvailableFreeSpace,
@@ -380,8 +380,11 @@ public class StorageAnalyzerService(
     /// <summary>
     /// 获取磁盘型号
     /// </summary>
-    private string GetDiskModel()
+    private string GetDiskModel(string driveName)
     {
+        // 已知缺口：WMI 查询未实现（当前返回简化值）。driveName 是既定输入，
+        // 实现 WMI 查询时需要，暂显式弃元保留签名
+        _ = driveName;
         try
         {
             if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
@@ -404,8 +407,11 @@ public class StorageAnalyzerService(
     /// <summary>
     /// 获取 S.M.A.R.T. 信息（温度和运行时间）
     /// </summary>
-    private async Task<(int Temperature, long PowerOnHours)> GetSmartInfoAsync()
+    private async Task<(int Temperature, long PowerOnHours)> GetSmartInfoAsync(string driveName)
     {
+        // 已知缺口：SMART 查询未实现（当前返回零值）。driveName 是既定输入，
+        // 实现 SMART 查询时需要，暂显式弃元保留签名
+        _ = driveName;
         // S.M.A.R.T. 信息获取需要特殊权限和工具
         // 这里返回模拟值，实际实现需要使用 smartctl 或 WMI
         await Task.CompletedTask;
