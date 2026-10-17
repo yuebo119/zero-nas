@@ -73,10 +73,11 @@ public class AIRepository(DataSessionPool<SqliteProvider> pool) : IAIRepository
     public async Task<List<FileItem>> SearchPhotosByTagAsync(string userId, string query, int limit, CancellationToken ct = default)
     {
         await using var db = await _pool.RentAsync(ct);
-        // InnerJoin + Tags LIKE 走原生 SQL（与原实现的连接语义一致）
+        // InnerJoin + Tags LIKE 走原生 SQL（与原实现的连接语义一致）；
+        // 列清单显式按实体声明序（SqlFragments），兼容存量库 ALTER 补列后的列序漂移
         var files = await db.QueryAsync<FileItem>(
             FormattableStringFactory.Create(
-                "SELECT f.* FROM FileItems f INNER JOIN MediaMetadata m ON f.Id = m.FileId " +
+                "SELECT " + SqlFragments.FileItemColumns("f") + " FROM FileItems f INNER JOIN MediaMetadata m ON f.Id = m.FileId " +
                 "WHERE f.OwnerId = {0} AND f.IsDeleted = 0 AND m.Tags LIKE {1} LIMIT {2}",
                 userId, $"%{query}%", limit));
 
@@ -306,10 +307,11 @@ public class AIRepository(DataSessionPool<SqliteProvider> pool) : IAIRepository
     public async Task<List<FileItem>> GetPendingPhotosAsync(int batchSize, CancellationToken ct = default)
     {
         await using var db = await _pool.RentAsync(ct);
-        // 未处理照片 FileId + 文件详情一次原生 SQL 取回（LIMIT 在子查询内，与原实现一致）
+        // 未处理照片 FileId + 文件详情一次原生 SQL 取回（LIMIT 在子查询内，与原实现一致）；
+        // 列清单显式按实体声明序（SqlFragments），兼容存量库 ALTER 补列后的列序漂移
         var files = await db.QueryAsync<FileItem>(
             FormattableStringFactory.Create(
-                "SELECT f.* FROM FileItems f INNER JOIN (" +
+                "SELECT " + SqlFragments.FileItemColumns("f") + " FROM FileItems f INNER JOIN (" +
                 "  SELECT FileId FROM MediaMetadata WHERE Type = {0} AND IsProcessed = {1} LIMIT {2}" +
                 ") p ON f.Id = p.FileId WHERE f.IsDeleted = {3}",
                 (int)MediaType.Photo, false, batchSize, false));

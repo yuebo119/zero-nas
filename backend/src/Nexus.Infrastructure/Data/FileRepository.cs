@@ -99,9 +99,11 @@ public class FileRepository(DataSessionPool<SqliteProvider> pool) : IFileReposit
         };
         var direction = sortOrder.Equals("desc", StringComparison.OrdinalIgnoreCase) ? "desc" : "asc";
 
+        // 列清单显式按实体声明序（SqlFragments），兼容存量库 ALTER 补列后的列序漂移
         var items = await db.QueryAsync<FileItem>(
             FormattableStringFactory.Create(
-                $"SELECT * FROM FileItems WHERE {where} ORDER BY IsDirectory DESC, {sortColumn} {direction} " +
+                $"SELECT {SqlFragments.FileItemColumns("f")} FROM FileItems f WHERE {where} " +
+                $"ORDER BY f.IsDirectory DESC, {sortColumn} {direction} " +
                 $"LIMIT {{{args.Length}}}, {{{args.Length + 1}}}",
                 [.. args, (page - 1) * pageSize, pageSize]));
 
@@ -137,15 +139,18 @@ public class FileRepository(DataSessionPool<SqliteProvider> pool) : IFileReposit
     public async Task<IEnumerable<FileItem>> GetAllChildrenAsync(string folderId)
     {
         await using var db = await _pool.RentAsync();
-        // 递归 CTE 走原生 SQL（与 FileRepository 原 SQL 一致，插值参数化）
+        // 递归 CTE 走原生 SQL（与原 SQL 一致，folderId 参数化）。
+        // 列清单以拼接进格式串（非插值洞）的方式内联：插值洞会被 PalORM
+        // 参数化，列清单不能出现在参数位置；CTE 显式列名声明消解递归项列引用歧义
         return await db.QueryAsync<FileItem>(
-            $@"WITH RECURSIVE descendants AS (
-                SELECT * FROM FileItems WHERE ParentId = {folderId}
-                UNION ALL
-                SELECT fi.* FROM FileItems fi
-                INNER JOIN descendants d ON fi.ParentId = d.Id
-            )
-            SELECT * FROM descendants");
+            FormattableStringFactory.Create(
+                "WITH RECURSIVE descendants(" + SqlFragments.FileItemCteColumnNames() + ") AS (" +
+                "SELECT " + SqlFragments.FileItemColumns("f") + " FROM FileItems f WHERE f.ParentId = {0} " +
+                "UNION ALL " +
+                "SELECT " + SqlFragments.FileItemColumns("fi") + " FROM FileItems fi " +
+                "INNER JOIN descendants d ON fi.ParentId = d.Id) " +
+                "SELECT * FROM descendants",
+                folderId));
     }
 
     /// <summary>
@@ -156,14 +161,16 @@ public class FileRepository(DataSessionPool<SqliteProvider> pool) : IFileReposit
         if (fileId == null) return [];
 
         await using var db = await _pool.RentAsync();
+        // 递归 CTE 走原生 SQL，fileId 参数化；列清单内联方式同 GetAllChildrenAsync
         var breadcrumbs = await db.QueryAsync<FileItem>(
-            $@"WITH RECURSIVE ancestors AS (
-                SELECT * FROM FileItems WHERE Id = {fileId}
-                UNION ALL
-                SELECT fi.* FROM FileItems fi
-                INNER JOIN ancestors a ON fi.Id = a.ParentId
-            )
-            SELECT * FROM ancestors");
+            FormattableStringFactory.Create(
+                "WITH RECURSIVE ancestors(" + SqlFragments.FileItemCteColumnNames() + ") AS (" +
+                "SELECT " + SqlFragments.FileItemColumns("f") + " FROM FileItems f WHERE f.Id = {0} " +
+                "UNION ALL " +
+                "SELECT " + SqlFragments.FileItemColumns("fi") + " FROM FileItems fi " +
+                "INNER JOIN ancestors a ON fi.Id = a.ParentId) " +
+                "SELECT * FROM ancestors",
+                fileId));
         breadcrumbs.Reverse();
         return breadcrumbs;
     }
