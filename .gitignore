@@ -78,6 +78,33 @@ Desktop.ini
 *.vspscc
 *.vssscc
 
+# --- AI/IDE 工具本机状态（各机器独立生成，不入库）---
+.cortex/
+.serena/
+.zcode/
+.history/
+.cursor/
+*.code-workspace.tmp
+
+# --- .NET 发布与本地包 ---
+artifacts/
+publish/
+*.nupkg
+*.snupkg
+*.tgz
+
+# --- 合并/补丁/备份残留 ---
+*.orig
+*.rej
+*.bak
+*~
+
+# --- 缓存 ---
+.eslintcache
+.turbo/
+.parcel-cache/
+node_modules/.cache/
+
 # --- forge (central workflow system) ---
 forge
 .backup/
