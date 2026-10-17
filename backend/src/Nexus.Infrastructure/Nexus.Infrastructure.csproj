@@ -27,8 +27,9 @@
     <PackageReference Include="PalORM.Sqlite" Version="6.5.0" />
     <PackageReference Include="palorm.sourcegen" Version="6.5.0" />
     
-    <!-- 图像处理 -->
-    <PackageReference Include="SixLabors.ImageSharp" Version="3.1.6" />
+    <!-- 图像处理（Split License：本项目 MIT 开源，按 Apache 2.0 授权；
+         4.x 构建期需 sixlabors.lic，配置见部署运维文档） -->
+    <PackageReference Include="SixLabors.ImageSharp" Version="4.1.3" />
     
     <!-- 媒体元数据提取 -->
     <PackageReference Include="MetadataExtractor" Version="2.8.1" />

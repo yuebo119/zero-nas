@@ -134,7 +134,7 @@ OpenTelemetry 原生集成，生产环境开箱即用：
 | **FluentValidation** | - | 输入验证 |
 | **Docker.DotNet** | 3.x | Docker 引擎 API |
 | **ONNX Runtime** | 1.20 | AI 模型推理 |
-| **ImageSharp** | 3.1 | 图像处理/缩略图 |
+| **ImageSharp** | 4.1 | 图像处理/缩略图（Split License：本项目 MIT 开源按 Apache 2.0 授权；Release 构建需 sixlabors.lic，见部署文档） |
 
 ### 前端
 

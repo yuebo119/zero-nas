@@ -37,8 +37,12 @@ jobs:
       - name: 恢复依赖
         run: dotnet restore src/Nexus.slnx
 
+      # ImageSharp 4.x 构建期许可强制：直接引用方 Nexus.Core/Nexus.Infrastructure 引用该包，
+      # Release 构建无许可会硬失败。需在 repository secrets 配置 SIXLABORS_LICENSE_KEY
+      # （值为 sixlabors.lic 完整文件内容，申请与说明见 docs/07-部署运维文档.md）。
+      # 许可文件方式在 CI 不适用（glob 不向上遍历，放工作区根无效）。
       - name: 编译
-        run: dotnet build src/Nexus.slnx --no-restore --configuration Release
+        run: dotnet build src/Nexus.slnx --no-restore --configuration Release -p:SixLaborsLicenseKey="${{ secrets.SIXLABORS_LICENSE_KEY }}"
 
       - name: 运行单元测试
         run: dotnet test src/Nexus.slnx --no-build --configuration Release --verbosity normal --logger "trx;LogFileName=test-results.trx"

@@ -115,7 +115,7 @@ PalORM 迁移在数据访问层是一次数量级提升：19 个微基准里 14 
 | File_CreateMany100 比 SqlSugar 慢 72% | 已知差异，探针九证实无更优 PalORM 路径；NAS 批量场景量级可接受 |
 | .NET 11 GA 后切 SDK/包/Docker 稳定版并复跑三态 | GA 收尾项（截至 2026-10-16 GA 未发布，NuGet/MCR 均无稳定 11.0.x） |
 | BenchmarkDotNet 0.16.0-preview.2 → GA 稳定版 | GA 收尾项 |
-| SixLabors.ImageSharp 3.1.6 漏洞（4.x 商业许可阻塞） | 用户已决策：保持 3.x 开源版本，不升级商业版本；漏洞风险接受 |
+| SixLabors.ImageSharp 漏洞 | 已升级 4.1.3（2026-10-17）：Split License 对 MIT 开源的 zero-nas 按 Apache 2.0 授权、无需购买；三个已知漏洞全部修复（高危 TIFF 仅 4.1.2+ 修）。代价：Release 构建需 sixlabors.lic 许可文件（开源免费申请，配置见部署运维文档） |
 | PalORM AGPL-3.0-only 许可证 | 用户已决策：不阻塞，正常提交 |
 | 实体层 Sugar 特性清理、旧 DbInitializer 与测试基底统一 | 已完成（2026-10-17）：216 处 Sugar 特性、26 处 using、2 个 csproj 包引用清零，SqlSugar 版 DbInitializer 删除，测试基底与基准种子统一到 DbInitializerPalorm |
 | PalORM 生产新库索引补齐 | 已完成（commit b58dd7c）：迁移中发现新库仅 3 个索引（模板库 53 个的差距来自实体缺 [Index] 特性，R3 数据跑在带索引的种子库上不受影响）；53 个 [Index] 特性补齐后新库索引 3→53，与 SqlSugar 模板库逐一比对一致，10 个 UK_ 唯一索引实测生效 |

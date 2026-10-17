@@ -75,5 +75,5 @@ RC1 时期的对照实验（R2nc：net10 客户端打 RC1 宿主）已证明回�
 | .NET 11 RC 各版本的 HTTP 管线回归（RC1 -17%、RC2 -46%） | GA 后必须复测；若 GA 仍显著低于 net10，需单独立案 |
 | 微基准三层数据（R1'/R1''/R2）已分离 SQLite 与运行时效应 | R3 对比时以 R2（rc.2 + 2.1.14）为基线，ORM 与引擎作整体评估 |
 | BenchmarkDotNet 停留在 0.16.0-preview.2 | GA 后切稳定版并复跑三态 |
-| SixLabors.ImageSharp 3.1.6 带已知漏洞且无法升级（4.x/3.1.7+ 商业许可） | 需用户决策：购买许可 / 更换图像库 / 接受风险 |
+| SixLabors.ImageSharp 3.1.6 带已知漏洞且无法升级（4.x/3.1.7+ 商业许可） | 已解决（2026-10-17）：升级 4.1.3，Split License 对本 MIT 开源项目按 Apache 2.0 授权无需购买，三个漏洞全部修复；Release 构建需 sixlabors.lic（免费申请，见部署运维文档） |
 | .NET 11 GA 后切换 SDK/包/Docker tag | Phase 5 收尾项 |

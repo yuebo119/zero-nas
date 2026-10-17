@@ -167,8 +167,9 @@ flowchart LR
 负载 mixed c8 +209% vs R1；mixed c32 悬崖以请求并发闸门修复。
 2026-10-17 收尾：SqlSugar 完全移除（特性/using/包引用/旧 DbInitializer 清零），
 测试基底与基准种子统一到 DbInitializerPalorm，生产新库索引补齐到 53 个。
-剩余事项：GA 切换复跑（清单就绪）、net11 RC 管线回归 GA 后复测、ImageSharp 漏洞
-（用户决策保持 3.1.6）。合入策略：PalORM AGPL 用户已决策不阻塞，可正常提交合入。
+剩余事项：GA 切换复跑（清单就绪）、net11 RC 管线回归 GA 后复测、ImageSharp 已升级
+4.1.3（2026-10-17 用户改决策：Split License 对本项目按 Apache 2.0 授权，Release
+构建待用户申请 sixlabors.lic 社区许可）。合入策略：PalORM AGPL 用户已决策不阻塞，可正常提交合入。
 
 ### 停止条件（继承第八节）
 
