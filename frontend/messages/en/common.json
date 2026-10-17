@@ -104,6 +104,7 @@
     "total": "{count} items total",
     "previousPage": "Previous",
     "nextPage": "Next",
+    "goToPage": "Go to page {page}",
     "selected": "{count} selected"
   },
   "user": {

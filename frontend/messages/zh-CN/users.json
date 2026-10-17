@@ -268,9 +268,7 @@
   },
   "page": {
     "loadFailed": "加载用户列表失败",
-    "retryLater": "请稍后重试",
-    "totalUsers": "共 {total} 个用户",
-    "pageInfo": "第 {current} / {total} 页"
+    "retryLater": "请稍后重试"
   },
   "batch": {
     "selected": "已选择 {count} 个用户",

@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import type {
   BackupPlan,
   BackupHistory,
+  BackupHistoryResponse,
   BackupVersion,
   BackupStats,
   RestoreProgress,
@@ -143,8 +144,8 @@ export function useBackupHistory(planId?: string, page = 1, pageSize = 20) {
       if (planId) params.append('planId', planId);
       params.append('page', page.toString());
       params.append('pageSize', pageSize.toString());
-      
-      const response = await api.get<{ data: BackupHistory[] }>(`/backup/history?${params}`);
+
+      const response = await api.get<{ data: BackupHistoryResponse }>(`/backup/history?${params}`);
       return response.data.data;
     },
   });

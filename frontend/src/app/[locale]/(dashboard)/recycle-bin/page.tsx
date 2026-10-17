@@ -21,6 +21,7 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { FileIcon } from '@/components/files';
+import { Pagination } from '@/components/common';
 import { cn } from '@/lib/utils';
 import type { FileItem } from '@/types/file';
 
@@ -31,7 +32,10 @@ import type { FileItem } from '@/types/file';
 export default function RecycleBinPage() {
   // 选中的文件 ID
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  
+
+  // 当前页码
+  const [page, setPage] = useState(1);
+
   // 确认对话框状态
   const [confirmDialog, setConfirmDialog] = useState<{
     type: 'delete' | 'empty' | null;
@@ -41,7 +45,7 @@ export default function RecycleBinPage() {
   // 使用回收站 Hook
   const {
     files,
-    // pagination 已移除，未使用
+    pagination,
     isLoading,
     isFetching,
     restore,
@@ -53,7 +57,18 @@ export default function RecycleBinPage() {
     isDeleting,
     isEmptying,
     refetch,
-  } = useRecycleBin({ pageSize: 50 });
+  } = useRecycleBin({ page, pageSize: 50 });
+
+  // 恢复/删除导致总页数变小时钳位回最后一页；翻页后清空选择
+  useEffect(() => {
+    if (pagination && pagination.totalPages > 0 && page > pagination.totalPages) {
+      setPage(pagination.totalPages);
+    }
+  }, [pagination, page]);
+
+  useEffect(() => {
+    setSelectedIds(new Set());
+  }, [page]);
 
   // 选择/取消选择文件
   const toggleSelect = useCallback((id: string, isMultiSelect = false) => {
@@ -282,6 +297,17 @@ export default function RecycleBinPage() {
           </div>
         )}
       </div>
+
+      {/* 分页 */}
+      {pagination && pagination.totalPages > 1 && (
+        <Pagination
+          page={page}
+          totalPages={pagination.totalPages}
+          total={pagination.total}
+          isFetching={isFetching}
+          onPageChange={setPage}
+        />
+      )}
 
       {/* 永久删除确认对话框 */}
       <Dialog

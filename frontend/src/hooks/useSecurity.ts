@@ -11,6 +11,7 @@ import type {
   TwoFactorSettings,
   TwoFactorSetupResponse,
   SecurityEvent,
+  SecurityEventsResponse,
   ActiveSession,
   CreateFirewallRuleRequest,
   UpdateFirewallRuleRequest,
@@ -148,7 +149,7 @@ export function useDisableTwoFactor() {
 export function useSecurityEvents(page = 1, pageSize = 50) {
   return useQuery({
     queryKey: [...SECURITY_KEYS.events, page, pageSize],
-    queryFn: () => get<SecurityEvent[]>('/security/events', { page, pageSize }),
+    queryFn: () => get<SecurityEventsResponse>('/security/events', { page, pageSize }),
   });
 }
 

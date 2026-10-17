@@ -49,7 +49,7 @@ function formatDate(dateStr: string | null): string {
 function PlanRow({ plan, isExpanded, onToggleExpand, onToggle, onRun, onEdit, onDelete }: PlanRowProps) {
   const t = useTranslations('backup');
   const { data: historyData, isLoading: isHistoryLoading } = useBackupHistory(isExpanded ? plan.id : undefined, 1, 5);
-  const planHistory: BackupHistory[] = historyData?.filter((h: BackupHistory) => h.planId === plan.id).slice(0, 5) ?? [];
+  const planHistory: BackupHistory[] = historyData?.items.filter((h: BackupHistory) => h.planId === plan.id).slice(0, 5) ?? [];
 
   // 获取状态徽章
   function getStatusBadge(status: BackupStatus) {

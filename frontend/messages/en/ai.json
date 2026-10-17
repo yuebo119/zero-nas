@@ -281,8 +281,6 @@
   },
   "page": {
     "loading": "Loading...",
-    "loadDataFailed": "Failed to load data",
-    "prevPage": "Previous",
-    "nextPage": "Next"
+    "loadDataFailed": "Failed to load data"
   }
 }

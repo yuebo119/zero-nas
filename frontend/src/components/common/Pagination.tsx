@@ -5,8 +5,9 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 /**
- * 文件列表分页控件
- * 前后翻页按钮 + 可点击页码，超过 7 页时折叠首尾为省略号
+ * 通用分页控件
+ * 前后翻页按钮 + 可点击页码，超过 7 页时折叠首尾为省略号。
+ * 全站列表页统一使用本组件，文案走 common 命名空间。
  */
 
 /** 页码项，'ellipsis' 表示折叠的省略号占位 */
@@ -31,7 +32,7 @@ export function getPageItems(current: number, totalPages: number): PageItem[] {
   return [1, 'ellipsis', current - 1, current, current + 1, 'ellipsis', totalPages];
 }
 
-interface FilePaginationProps {
+interface PaginationProps {
   /** 当前页码 */
   page: number;
   /** 总页数 */
@@ -39,24 +40,24 @@ interface FilePaginationProps {
   /** 总条目数 */
   total: number;
   /** 是否正在请求（请求中禁用翻页，防止连点竞态） */
-  isFetching: boolean;
+  isFetching?: boolean;
   /** 页码变更回调 */
   onPageChange: (page: number) => void;
 }
 
-export function FilePagination({
+export function Pagination({
   page,
   totalPages,
   total,
-  isFetching,
+  isFetching = false,
   onPageChange,
-}: FilePaginationProps) {
-  const t = useTranslations('files');
+}: PaginationProps) {
+  const t = useTranslations('common');
 
   return (
     <div className="flex items-center justify-between gap-4 border-t pt-3 mt-3">
       <span className="text-sm text-muted-foreground">
-        {t('pagination.total', { total })}
+        {t('pagination.total', { count: total })}
       </span>
       <div className="flex items-center gap-1">
         <Button
@@ -65,7 +66,7 @@ export function FilePagination({
           className="px-2"
           disabled={page === 1 || isFetching}
           onClick={() => onPageChange(page - 1)}
-          aria-label={t('pagination.prev')}
+          aria-label={t('pagination.previousPage')}
         >
           <ChevronLeft className="h-4 w-4" />
         </Button>
@@ -101,7 +102,7 @@ export function FilePagination({
           className="px-2"
           disabled={page === totalPages || isFetching}
           onClick={() => onPageChange(page + 1)}
-          aria-label={t('pagination.next')}
+          aria-label={t('pagination.nextPage')}
         >
           <ChevronRight className="h-4 w-4" />
         </Button>

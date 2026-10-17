@@ -12,10 +12,10 @@ import { useRootDirectory } from '@/hooks/useSettings';
 import {
   Breadcrumbs,
   FileList,
-  FilePagination,
   FileToolbar,
   isPreviewable,
 } from '@/components/files';
+import { Pagination } from '@/components/common';
 import type { FileItem } from '@/types/file';
 
 // 动态导入对话框组件 - 只在需要时加载
@@ -561,7 +561,7 @@ export default function FilesPage() {
 
         {/* 分页控件 */}
         {pagination && pagination.totalPages > 1 && (
-          <FilePagination
+          <Pagination
             page={page}
             totalPages={pagination.totalPages}
             total={pagination.total}

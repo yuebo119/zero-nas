@@ -30,6 +30,7 @@ import {
   MediaDirectorySetup,
   MediaScanDialog,
 } from '@/components/media';
+import { Pagination } from '@/components/common';
 import type { Photo } from '@/components/media/PhotoGrid';
 import { 
   usePhotos, 
@@ -63,8 +64,8 @@ export default function MediaPage() {
 
   const [activeTab, setActiveTab] = useState<MediaTab>('photos');
   const [searchQuery, setSearchQuery] = useState('');
-  const [photoPage, _setPhotoPage] = useState(1);
-  const [videoPage, _setVideoPage] = useState(1);
+  const [photoPage, setPhotoPage] = useState(1);
+  const [videoPage, setVideoPage] = useState(1);
   const [viewerOpen, setViewerOpen] = useState(false);
   const [viewerIndex, setViewerIndex] = useState(0);
   const [playerOpen, setPlayerOpen] = useState(false);
@@ -326,7 +327,17 @@ export default function MediaPage() {
             ) : photos.length === 0 ? (
               <EmptyMediaState type="photos" onOpenSettings={handleOpenSettings} />
             ) : (
-              <PhotoGrid photos={photos} onPhotoClick={handlePhotoClick} />
+              <>
+                <PhotoGrid photos={photos} onPhotoClick={handlePhotoClick} />
+                {photosData && photosData.pagination.totalPages > 1 && (
+                  <Pagination
+                    page={photosData.pagination.page}
+                    totalPages={photosData.pagination.totalPages}
+                    total={photosData.pagination.total}
+                    onPageChange={setPhotoPage}
+                  />
+                )}
+              </>
             )
           )
         )}
@@ -339,7 +350,17 @@ export default function MediaPage() {
           ) : videos.length === 0 ? (
             <EmptyMediaState type="videos" onOpenSettings={handleOpenSettings} />
           ) : (
-            <VideoGrid videos={videos} onVideoClick={handleVideoClick} />
+            <>
+              <VideoGrid videos={videos} onVideoClick={handleVideoClick} />
+              {videosData && videosData.pagination.totalPages > 1 && (
+                <Pagination
+                  page={videosData.pagination.page}
+                  totalPages={videosData.pagination.totalPages}
+                  total={videosData.pagination.total}
+                  onPageChange={setVideoPage}
+                />
+              )}
+            </>
           )
         )}
 

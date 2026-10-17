@@ -6,7 +6,7 @@
  * 功能：统计信息、搜索筛选、编辑分享设置
  */
 
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useEffect } from 'react';
 import { useRouter } from '@/i18n/navigation';
 import { useShareList, useDeleteShare, useUpdateShare, copyShareLink } from '@/hooks/useShare';
 import { Button } from '@/components/ui/button';
@@ -51,6 +51,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { Pagination } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
@@ -185,7 +186,7 @@ type FilterStatus = 'all' | 'active' | 'expired' | 'exhausted' | 'password';
 
 export default function SharesPage() {
   const router = useRouter();
-  const [page, _setPage] = useState(1);
+  const [page, setPage] = useState(1);
   const [deleteShareId, setDeleteShareId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -205,6 +206,11 @@ export default function SharesPage() {
   const { data, isLoading, refetch } = useShareList(page, 100);
   const deleteShare = useDeleteShare();
   const updateShare = useUpdateShare();
+
+  // 搜索词/筛选条件变化时回到第一页（筛选是客户端过滤，只作用于当前页数据）
+  useEffect(() => {
+    setPage(1);
+  }, [searchQuery, filterStatus]);
 
   // 计算统计信息
   const stats = useMemo(() => {
@@ -544,6 +550,16 @@ export default function SharesPage() {
                 </TableBody>
               </Table>
             </TooltipProvider>
+          )}
+
+          {/* 分页 */}
+          {data && data.pagination.totalPages > 1 && (
+            <Pagination
+              page={data.pagination.page}
+              totalPages={data.pagination.totalPages}
+              total={data.pagination.total}
+              onPageChange={setPage}
+            />
           )}
         </CardContent>
       </Card>

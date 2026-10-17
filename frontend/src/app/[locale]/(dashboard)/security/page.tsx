@@ -35,6 +35,7 @@ import {
 import { getSecurityLevel } from '@/lib/security-utils';
 import type { FirewallRule, CreateFirewallRuleRequest } from '@/types/security';
 import { NewFirewallRuleDialog } from '@/components/security/NewFirewallRuleDialog';
+import { Pagination } from '@/components/common';
 
 /**
  * 标签页配置
@@ -75,10 +76,12 @@ export default function SecurityPage() {
   const [editRule, setEditRule] = useState<FirewallRule | null>(null);
 
   // 数据查询
+  const [eventsPage, setEventsPage] = useState(1);
   const { data: status, isLoading: statusLoading, error: statusError } = useSecurityStatus();
   const { data: firewallRules = [], isLoading: rulesLoading } = useFirewallRules();
   const { data: twoFactorSettings, isLoading: twoFactorLoading } = useTwoFactorSettings();
-  const { data: events = [], isLoading: eventsLoading } = useSecurityEvents();
+  const { data: eventsData, isLoading: eventsLoading } = useSecurityEvents(eventsPage);
+  const events = eventsData?.items ?? [];
 
   // 数据操作
   const createRule = useCreateFirewallRule();
@@ -277,6 +280,14 @@ export default function SecurityPage() {
             </CardHeader>
             <CardContent>
               <SecurityEventList events={events} isLoading={eventsLoading} />
+              {eventsData && eventsData.pagination.totalPages > 1 && (
+                <Pagination
+                  page={eventsData.pagination.page}
+                  totalPages={eventsData.pagination.totalPages}
+                  total={eventsData.pagination.total}
+                  onPageChange={setEventsPage}
+                />
+              )}
             </CardContent>
           </Card>
         </TabsContent>

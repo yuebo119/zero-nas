@@ -268,9 +268,7 @@
   },
   "page": {
     "loadFailed": "Failed to load user list",
-    "retryLater": "Please try again later",
-    "totalUsers": "{total} users total",
-    "pageInfo": "Page {current} / {total}"
+    "retryLater": "Please try again later"
   },
   "batch": {
     "selected": "{count} users selected",

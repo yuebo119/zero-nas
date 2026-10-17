@@ -1,5 +1,7 @@
 // 安全中心类型定义
 
+import type { Pagination } from './file';
+
 export type SecurityLevel = 'Low' | 'Medium' | 'High' | 'Critical';
 export type FirewallRuleType = 'Allow' | 'Block';
 export type TwoFactorMethod = 'Authenticator' | 'Email' | 'SMS';
@@ -113,6 +115,14 @@ export interface SecurityEvent {
   level: SecurityLevel;
   occurredAt: string;
   isResolved: boolean;
+}
+
+/**
+ * 安全事件分页响应（后端 GET /security/events 返回 PagedResult）
+ */
+export interface SecurityEventsResponse {
+  items: SecurityEvent[];
+  pagination: Pagination;
 }
 
 export interface ActiveSession {

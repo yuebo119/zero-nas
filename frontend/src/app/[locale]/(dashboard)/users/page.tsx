@@ -25,6 +25,7 @@ import {
   CreateUserDialog,
   type UserQuickAction,
 } from '@/components/users';
+import { Pagination } from '@/components/common';
 import { AlertCircle } from 'lucide-react';
 
 /**
@@ -349,12 +350,14 @@ export default function UsersPage() {
         )}
       </div>
 
-      {/* 分页信息 */}
+      {/* 分页 */}
       {data && data.totalPages > 1 && (
-        <div className="flex items-center justify-between text-sm text-muted-foreground">
-          <span>{t('page.totalUsers', { total: data.total })}</span>
-          <span>{t('page.pageInfo', { current: data.page, total: data.totalPages })}</span>
-        </div>
+        <Pagination
+          page={data.page}
+          totalPages={data.totalPages}
+          total={data.total}
+          onPageChange={setPage}
+        />
       )}
 
       {/* 批量操作工具栏 */}

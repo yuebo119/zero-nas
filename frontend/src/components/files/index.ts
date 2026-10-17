@@ -7,7 +7,6 @@ export { FileIcon } from './FileIcon';
 export { FileListItem } from './FileListItem';
 export { FileGridItem } from './FileGridItem';
 export { FileList } from './FileList';
-export { FilePagination } from './FilePagination';
 export { FileToolbar } from './FileToolbar';
 export { FileContextMenu } from './FileContextMenu';
 export type { ContextMenuPosition } from './FileContextMenu';

@@ -15,6 +15,7 @@ import {
   EnhancedStatsCards, BackupPlanList, BackupHistoryList,
   NewBackupPlanDialog, RestoreDialog, RunningTasksPanel, HealthStatusIndicator,
 } from '@/components/backup';
+import { Pagination } from '@/components/common';
 import {
   useBackupStats, useBackupPlans, useBackupHistory, useCreateBackupPlan,
   useUpdateBackupPlan, useDeleteBackupPlan, useToggleBackupPlan, useRunBackup,
@@ -31,11 +32,13 @@ export default function BackupPage() {
   const [restoreBackupId, setRestoreBackupId] = useState<string | null>(null);
 
   // 查询
+  const [historyPage, setHistoryPage] = useState(1);
   const { data: stats, isLoading: statsLoading, refetch: refetchStats } = useBackupStats();
   const { data: plans = [], isLoading: plansLoading, refetch: refetchPlans } = useBackupPlans();
-  const { data: history = [], isLoading: historyLoading, refetch: refetchHistory } = useBackupHistory();
+  const { data: historyData, isLoading: historyLoading, refetch: refetchHistory } = useBackupHistory(undefined, historyPage);
   const { data: healthStatus, isLoading: healthLoading, refetch: refetchHealth } = useHealthStatus();
   const { data: runningTasks = [], refetch: refetchRunningTasks } = useRunningTasks();
+  const history = historyData?.items ?? [];
 
   // 操作
   const createPlan = useCreateBackupPlan();
@@ -118,7 +121,17 @@ export default function BackupPage() {
             <BackupPlanList plans={plans} isLoading={plansLoading} onToggle={(id, enabled) => togglePlan.mutate({ id, enabled })} onRun={(id) => runBackup.mutate(id)} onEdit={handleEditPlan} onDelete={(id) => deletePlan.mutate(id)} />
           )}
           {activeTab === 'history' && (
-            <BackupHistoryList history={history} isLoading={historyLoading} onRestore={(id) => setRestoreBackupId(id)} onDelete={(id, deleteFiles) => deleteHistory.mutate({ id, deleteFiles })} />
+            <>
+              <BackupHistoryList history={history} isLoading={historyLoading} onRestore={(id) => setRestoreBackupId(id)} onDelete={(id, deleteFiles) => deleteHistory.mutate({ id, deleteFiles })} />
+              {historyData && historyData.pagination.totalPages > 1 && (
+                <Pagination
+                  page={historyData.pagination.page}
+                  totalPages={historyData.pagination.totalPages}
+                  total={historyData.pagination.total}
+                  onPageChange={setHistoryPage}
+                />
+              )}
+            </>
           )}
         </CardContent>
       </Card>

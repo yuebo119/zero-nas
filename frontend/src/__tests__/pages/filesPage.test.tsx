@@ -44,7 +44,7 @@ jest.mock('@/lib/api', () => {
 
 import FilesPage from '@/app/[locale]/(dashboard)/files/page';
 import { useFileStore } from '@/stores/fileStore';
-import { getPageItems } from '@/components/files/FilePagination';
+import { getPageItems } from '@/components/common/Pagination';
 import type { FileItem, FileListResponse } from '@/types/file';
 
 function getMockApi() {

@@ -30,7 +30,7 @@ jest.mock('framer-motion', () => ({
 // Mock useBackupHistory hook
 jest.mock('@/hooks/useBackup', () => ({
   useBackupHistory: jest.fn(() => ({
-    data: [],
+    data: { items: [], pagination: { page: 1, pageSize: 5, total: 0, totalPages: 0 } },
     isLoading: false,
   })),
 }));
