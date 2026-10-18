@@ -77,5 +77,13 @@ public static class HangfireJobExtensions
             Cron.Daily(3, 0),
             new RecurringJobOptions { TimeZone = TimeZoneInfo.Local }
         );
+
+        // 过期快照清理 - 每天凌晨 4:30 执行（保留期内与 WORM 锁定中的跳过）
+        RecurringJob.AddOrUpdate<SnapshotRetentionJob>(
+            "snapshot-retention-cleanup",
+            job => job.ExecuteAsync(),
+            Cron.Daily(4, 30),
+            new RecurringJobOptions { TimeZone = TimeZoneInfo.Local }
+        );
     }
 }

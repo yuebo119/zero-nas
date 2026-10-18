@@ -1,0 +1,196 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Mvc;
+using Nexus.Core.DTOs;
+using Nexus.Core.Interfaces;
+
+namespace Nexus.API.Endpoints;
+
+/// <summary>
+/// 目录快照 API 端点
+/// 硬链接快照 + 保留期 + WORM 锁定，防误删与改名覆盖型勒索
+/// </summary>
+public static class SnapshotEndpoints
+{
+    /// <summary>
+    /// 注册快照相关的 API 端点
+    /// </summary>
+    public static IEndpointRouteBuilder MapSnapshotEndpoints(this IEndpointRouteBuilder app)
+    {
+        var group = app.MapGroup("/api/v1/snapshots")
+            .WithTags("目录快照")
+            .WithDescription("目录快照管理接口（硬链接快照、保留期、WORM 锁定）")
+            .RequireAuthorization();
+
+        group.MapPost("/", CreateSnapshotAsync)
+            .WithName("CreateSnapshot")
+            .WithSummary("创建目录快照")
+            .WithDescription("对指定目录创建硬链接快照；跨卷或不支持硬链接时自动回退为复制")
+            .Produces<ApiResponse<SnapshotDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest);
+
+        group.MapGet("/", GetSnapshotsAsync)
+            .WithName("GetSnapshots")
+            .WithSummary("获取快照列表")
+            .Produces<ApiResponse<PagedResult<SnapshotDto>>>(StatusCodes.Status200OK);
+
+        group.MapGet("/{id}", GetSnapshotByIdAsync)
+            .WithName("GetSnapshotById")
+            .WithSummary("获取快照详情")
+            .Produces<ApiResponse<SnapshotDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
+
+        group.MapGet("/{id}/files", GetSnapshotFilesAsync)
+            .WithName("GetSnapshotFiles")
+            .WithSummary("获取快照文件清单")
+            .Produces<ApiResponse<List<SnapshotFileDto>>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
+
+        group.MapPost("/{id}/restore", RestoreSnapshotAsync)
+            .WithName("RestoreSnapshot")
+            .WithSummary("从快照恢复")
+            .WithDescription("将快照内容写回源目录或指定目标目录（覆盖已存在文件）")
+            .Produces<ApiResponse<SnapshotRestoreResultDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
+
+        group.MapPost("/{id}/lock", LockSnapshotAsync)
+            .WithName("LockSnapshot")
+            .WithSummary("WORM 锁定快照")
+            .WithDescription("锁定期间禁止删除与自动清理；lockDays 传 null 为永久锁定")
+            .Produces<ApiResponse<SnapshotDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
+
+        group.MapPost("/{id}/unlock", UnlockSnapshotAsync)
+            .WithName("UnlockSnapshot")
+            .WithSummary("解锁快照")
+            .Produces<ApiResponse<SnapshotDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
+
+        group.MapDelete("/{id}", DeleteSnapshotAsync)
+            .WithName("DeleteSnapshot")
+            .WithSummary("删除快照")
+            .WithDescription("锁定中的快照拒绝删除")
+            .Produces<ApiResponse<object>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
+            .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
+
+        return app;
+    }
+
+    private static async Task<IResult> CreateSnapshotAsync(
+        [FromBody] CreateSnapshotRequest request,
+        HttpContext context,
+        ISnapshotService snapshotService)
+    {
+        var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            var snapshot = await snapshotService.CreateAsync(request, userId);
+            return Results.Ok(ApiResponse<SnapshotDto>.Ok(snapshot, "快照创建成功"));
+        }
+        catch (Exception ex) when (ex is ArgumentException or DirectoryNotFoundException or InvalidOperationException)
+        {
+            return Results.BadRequest(ApiResponse<object>.Fail("SNAPSHOT_ERROR", ex.Message));
+        }
+    }
+
+    private static async Task<IResult> GetSnapshotsAsync(
+        [FromQuery] int page,
+        [FromQuery] int pageSize,
+        ISnapshotService snapshotService)
+    {
+        var result = await snapshotService.GetListAsync(page < 1 ? 1 : page, pageSize is < 1 or > 100 ? 20 : pageSize);
+        return Results.Ok(ApiResponse<PagedResult<SnapshotDto>>.Ok(result));
+    }
+
+    private static async Task<IResult> GetSnapshotByIdAsync(
+        string id,
+        ISnapshotService snapshotService)
+    {
+        var snapshot = await snapshotService.GetByIdAsync(id);
+        return snapshot == null
+            ? Results.NotFound(ApiResponse<object>.Fail("SNAPSHOT_NOT_FOUND", "快照不存在"))
+            : Results.Ok(ApiResponse<SnapshotDto>.Ok(snapshot));
+    }
+
+    private static async Task<IResult> GetSnapshotFilesAsync(
+        string id,
+        ISnapshotService snapshotService)
+    {
+        try
+        {
+            var files = await snapshotService.GetFilesAsync(id);
+            return Results.Ok(ApiResponse<List<SnapshotFileDto>>.Ok(files));
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or DirectoryNotFoundException)
+        {
+            return Results.NotFound(ApiResponse<object>.Fail("SNAPSHOT_ERROR", ex.Message));
+        }
+    }
+
+    private static async Task<IResult> RestoreSnapshotAsync(
+        string id,
+        [FromBody] RestoreSnapshotRequest request,
+        ISnapshotService snapshotService)
+    {
+        try
+        {
+            var result = await snapshotService.RestoreAsync(id, request);
+            return Results.Ok(ApiResponse<SnapshotRestoreResultDto>.Ok(result, "恢复完成"));
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or DirectoryNotFoundException)
+        {
+            return Results.BadRequest(ApiResponse<object>.Fail("SNAPSHOT_ERROR", ex.Message));
+        }
+    }
+
+    private static async Task<IResult> LockSnapshotAsync(
+        string id,
+        [FromQuery] int? lockDays,
+        ISnapshotService snapshotService)
+    {
+        try
+        {
+            var snapshot = await snapshotService.LockAsync(id, lockDays);
+            return Results.Ok(ApiResponse<SnapshotDto>.Ok(snapshot, "快照已锁定"));
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+        {
+            return Results.BadRequest(ApiResponse<object>.Fail("SNAPSHOT_ERROR", ex.Message));
+        }
+    }
+
+    private static async Task<IResult> UnlockSnapshotAsync(
+        string id,
+        ISnapshotService snapshotService)
+    {
+        try
+        {
+            var snapshot = await snapshotService.UnlockAsync(id);
+            return Results.Ok(ApiResponse<SnapshotDto>.Ok(snapshot, "快照已解锁"));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(ApiResponse<object>.Fail("SNAPSHOT_ERROR", ex.Message));
+        }
+    }
+
+    private static async Task<IResult> DeleteSnapshotAsync(
+        string id,
+        ISnapshotService snapshotService)
+    {
+        try
+        {
+            await snapshotService.DeleteAsync(id);
+            return Results.Ok(ApiResponse<object>.Ok(null, "快照已删除"));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(ApiResponse<object>.Fail("SNAPSHOT_ERROR", ex.Message));
+        }
+    }
+}

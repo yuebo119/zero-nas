@@ -101,6 +101,9 @@ public static class CoreServiceExtensions
         // 安全服务
         services.AddScoped<ISecurityService, SecurityService>();
 
+        // 目录快照服务
+        services.AddScoped<ISnapshotService, SnapshotService>();
+
         // FluentValidation 验证器（从 Nexus.Core.Validators 程序集自动注册）
         services.AddValidatorsFromAssemblyContaining<LoginRequestValidator>();
 
