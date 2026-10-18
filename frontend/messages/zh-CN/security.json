@@ -23,7 +23,10 @@
       "label": "安全事件",
       "shortLabel": "事件"
     },
-    "passkeys": "Passkey"
+    "passkeys": {
+      "label": "Passkey",
+      "shortLabel": "Passkey"
+    }
   },
   "recommendations": {
     "title": "安全建议",

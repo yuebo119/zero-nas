@@ -53,7 +53,7 @@ public partial class MediaRepository(DataSessionPool<SqliteProvider> pool) : IMe
 
         var items = await db.QueryAsync<MediaMetadata>(
             FormattableStringFactory.Create(
-                "SELECT m.* FROM MediaMetadata m INNER JOIN FileItems f ON m.FileId = f.Id " +
+                "SELECT " + SqlFragments.MediaMetadataColumns("m") + " FROM MediaMetadata m INNER JOIN FileItems f ON m.FileId = f.Id " +
                 "WHERE f.IsDeleted = 0 AND " + where +
                 $" ORDER BY COALESCE(m.TakenAt, m.CreatedAt) DESC LIMIT {{{args.Length}}}, {{{args.Length + 1}}}",
                 [.. args, (page - 1) * pageSize, pageSize]));
@@ -82,7 +82,7 @@ public partial class MediaRepository(DataSessionPool<SqliteProvider> pool) : IMe
 
         var items = await db.QueryAsync<MediaMetadata>(
             FormattableStringFactory.Create(
-                "SELECT m.* FROM MediaMetadata m INNER JOIN FileItems f ON m.FileId = f.Id " +
+                "SELECT " + SqlFragments.MediaMetadataColumns("m") + " FROM MediaMetadata m INNER JOIN FileItems f ON m.FileId = f.Id " +
                 "WHERE f.IsDeleted = 0 AND " + where +
                 $" ORDER BY m.CreatedAt DESC LIMIT {{{2}}}, {{{3}}}",
                 ownerId, (int)MediaType.Video, (page - 1) * pageSize, pageSize));
@@ -105,7 +105,7 @@ public partial class MediaRepository(DataSessionPool<SqliteProvider> pool) : IMe
 
         var photos = await db.QueryAsync<MediaMetadata>(
             FormattableStringFactory.Create(
-                "SELECT m.* FROM MediaMetadata m INNER JOIN FileItems f ON m.FileId = f.Id " +
+                "SELECT " + SqlFragments.MediaMetadataColumns("m") + " FROM MediaMetadata m INNER JOIN FileItems f ON m.FileId = f.Id " +
                 "WHERE f.IsDeleted = 0 AND " + where +
                 " ORDER BY COALESCE(m.TakenAt, m.CreatedAt) DESC LIMIT 1000", args));
 
@@ -291,7 +291,7 @@ public partial class MediaRepository(DataSessionPool<SqliteProvider> pool) : IMe
         await using var db = await _pool.RentAsync(ct);
         var items = await db.QueryAsync<MediaMetadata>(
             FormattableStringFactory.Create(
-                "SELECT m.* FROM MediaMetadata m INNER JOIN FileItems f ON m.FileId = f.Id " +
+                "SELECT " + SqlFragments.MediaMetadataColumns("m") + " FROM MediaMetadata m INNER JOIN FileItems f ON m.FileId = f.Id " +
                 "WHERE f.OwnerId = {0} AND f.IsDeleted = 0 AND m.Type = {1} AND m.Tags LIKE {2} " +
                 "ORDER BY COALESCE(m.TakenAt, m.CreatedAt) DESC LIMIT {3}",
                 ownerId, (int)MediaType.Photo, $"%{keyword}%", limit));
@@ -311,7 +311,7 @@ public partial class MediaRepository(DataSessionPool<SqliteProvider> pool) : IMe
         var placeholders = string.Join(",", fileIds.Select((_, i) => $"{{{i}}}"));
         var items = await db.QueryAsync<MediaMetadata>(
             FormattableStringFactory.Create(
-                "SELECT m.* FROM MediaMetadata m INNER JOIN FileItems f ON m.FileId = f.Id " +
+                "SELECT " + SqlFragments.MediaMetadataColumns("m") + " FROM MediaMetadata m INNER JOIN FileItems f ON m.FileId = f.Id " +
                 $"WHERE f.IsDeleted = 0 AND m.Type = {(int)MediaType.Photo} AND f.Id IN ({placeholders}) " +
                 "ORDER BY COALESCE(m.TakenAt, m.CreatedAt) DESC",
                 [.. fileIds.Cast<object?>()]));

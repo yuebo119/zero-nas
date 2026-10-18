@@ -23,7 +23,10 @@
       "label": "Security Events",
       "shortLabel": "Events"
     },
-    "passkeys": "Passkeys"
+    "passkeys": {
+      "label": "Passkeys",
+      "shortLabel": "Passkeys"
+    }
   },
   "recommendations": {
     "title": "Security Recommendations",

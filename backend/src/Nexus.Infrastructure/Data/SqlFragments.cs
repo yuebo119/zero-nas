@@ -44,6 +44,33 @@ internal static class SqlFragments
     /// 递归项引用 d.Id 会报 no such column；显式声明列名可消歧。
     /// </summary>
     internal static string FileItemCteColumnNames() => string.Join(", ", FileItemColumnNames);
+
+    /// <summary>
+    /// MediaMetadata 列清单（同实体声明序）。
+    /// 存量库的 TMDB 字段经 ALTER 追加在表尾，SELECT m.* 的结果集序号与实体声明序不符，
+    /// PalORM 会拒绝映射（result column 11 is 'CreatedAt' but entity expects 'TmdbId'）
+    /// </summary>
+    private static readonly string[] MediaMetadataColumnNames =
+    [
+        "Id", "FileId", "Type", "Width", "Height", "Duration", "TakenAt", "Location",
+        "Tags", "Faces", "IsProcessed",
+        "TmdbId", "TmdbMediaType", "TmdbTitle", "TmdbOverview", "TmdbPosterPath",
+        "TmdbBackdropPath", "TmdbReleaseDate", "TmdbVoteAverage",
+        "CreatedAt"
+    ];
+
+    /// <summary>
+    /// 按实体声明序生成带表别名的 MediaMetadata 列清单
+    /// </summary>
+    internal static string MediaMetadataColumns(string alias)
+    {
+        var columns = new string[MediaMetadataColumnNames.Length];
+        for (var i = 0; i < MediaMetadataColumnNames.Length; i++)
+        {
+            columns[i] = $"{alias}.{MediaMetadataColumnNames[i]}";
+        }
+        return string.Join(", ", columns);
+    }
 }
 
 
