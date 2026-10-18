@@ -20,6 +20,12 @@ public record BackupPlanDto
     public DateTime? NextRunTime { get; init; }
     public BackupStatus LastStatus { get; init; }
     public DateTime CreatedAt { get; init; }
+
+    /// <summary>归档是否压缩</summary>
+    public bool CompressionEnabled { get; init; } = true;
+
+    /// <summary>是否已设置加密口令（口令本身永不通过 API 返回）</summary>
+    public bool HasEncryptionPassword { get; init; }
 }
 
 /// <summary>
@@ -34,6 +40,12 @@ public record CreateBackupPlanRequest
     public BackupSchedule Schedule { get; init; } = new();
     public int RetentionDays { get; init; } = 30;
     public int MaxVersions { get; init; } = 10;
+
+    /// <summary>归档是否压缩（默认 true）</summary>
+    public bool CompressionEnabled { get; init; } = true;
+
+    /// <summary>归档加密口令（null/空表示不加密）</summary>
+    public string? EncryptionPassword { get; init; }
 }
 
 /// <summary>
@@ -49,6 +61,12 @@ public record UpdateBackupPlanRequest
     public bool? IsEnabled { get; init; }
     public int? RetentionDays { get; init; }
     public int? MaxVersions { get; init; }
+
+    /// <summary>归档是否压缩（null 表示不修改）</summary>
+    public bool? CompressionEnabled { get; init; }
+
+    /// <summary>归档加密口令（null 不修改；空字符串表示清除加密）</summary>
+    public string? EncryptionPassword { get; init; }
 }
 
 /// <summary>

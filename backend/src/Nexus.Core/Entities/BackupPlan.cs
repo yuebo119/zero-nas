@@ -20,6 +20,17 @@ public partial class BackupPlan
     public bool IsEnabled { get; set; } = true;
     public int RetentionDays { get; set; } = 30;
     public int MaxVersions { get; set; } = 10;
+
+    /// <summary>
+    /// 归档是否压缩（zip 压缩级别；false 时仅存储）
+    /// </summary>
+    public bool CompressionEnabled { get; set; } = true;
+
+    /// <summary>
+    /// 归档加密口令（AES-256）；null/空表示不加密。
+    /// 存储于本地数据库属用户自有数据，绝不计入日志与 API 响应（对外仅暴露是否已设置）
+    /// </summary>
+    public string? EncryptionPassword { get; set; }
     public DateTime? LastRunTime { get; set; }
     public DateTime? NextRunTime { get; set; }
     public string LastStatus { get; set; } = "Pending";
@@ -53,6 +64,15 @@ public partial class BackupHistory
     public string? ErrorMessage { get; set; }
     public string BackupPath { get; set; } = string.Empty;
     public int VersionNumber { get; set; }
+
+    /// <summary>本版本新增文件数（执行时记录，避免列表页解密读 manifest）</summary>
+    public int AddedFiles { get; set; }
+
+    /// <summary>本版本修改文件数</summary>
+    public int ModifiedFiles { get; set; }
+
+    /// <summary>本版本删除文件数</summary>
+    public int DeletedFiles { get; set; }
     
     // 导航属性
     [NotMapped]

@@ -42,6 +42,8 @@ public class BackupService(IBackupRepository repository, ILogger<BackupService> 
             ScheduleJson = JsonSerializer.Serialize(request.Schedule),
             RetentionDays = request.RetentionDays,
             MaxVersions = request.MaxVersions,
+            CompressionEnabled = request.CompressionEnabled,
+            EncryptionPassword = string.IsNullOrEmpty(request.EncryptionPassword) ? null : request.EncryptionPassword,
             CreatedBy = userId,
             NextRunTime = CalculateNextRunTime(request.Schedule)
         };
@@ -68,6 +70,14 @@ public class BackupService(IBackupRepository repository, ILogger<BackupService> 
         if (request.IsEnabled != null) plan.IsEnabled = request.IsEnabled.Value;
         if (request.RetentionDays != null) plan.RetentionDays = request.RetentionDays.Value;
         if (request.MaxVersions != null) plan.MaxVersions = request.MaxVersions.Value;
+        if (request.CompressionEnabled != null) plan.CompressionEnabled = request.CompressionEnabled.Value;
+        // 口令更新：null 不修改，空字符串清除加密；口令不记日志
+        if (request.EncryptionPassword != null)
+        {
+            plan.EncryptionPassword = string.IsNullOrEmpty(request.EncryptionPassword)
+                ? null
+                : request.EncryptionPassword;
+        }
         
         plan.UpdatedAt = DateTime.UtcNow;
 
@@ -115,7 +125,9 @@ public class BackupService(IBackupRepository repository, ILogger<BackupService> 
             Status = "Running",
             StartTime = DateTime.UtcNow,
             VersionNumber = versionCount + 1,
-            BackupPath = Path.Combine(plan.DestinationPath, $"backup_{DateTime.UtcNow:yyyyMMdd_HHmmss}")
+            BackupPath = Path.Combine(
+                plan.DestinationPath,
+                BackupArchive.BuildArchiveFileName(DateTime.UtcNow, !string.IsNullOrEmpty(plan.EncryptionPassword)))
         };
 
         history = await _repository.CreateHistoryAsync(history, cancellationToken);
@@ -152,28 +164,67 @@ public class BackupService(IBackupRepository repository, ILogger<BackupService> 
                 throw new DirectoryNotFoundException($"源目录不存在: {plan.SourcePath}");
             }
 
-            Directory.CreateDirectory(history.BackupPath);
-
-            var files = Directory.GetFiles(plan.SourcePath, "*", SearchOption.AllDirectories);
-            history.FileCount = files.Length;
-            long totalSize = 0;
-
-            foreach (var file in files)
+            // 增量基线：上一完成版本的 manifest。读取失败（口令变更/文件损坏）时退化为完整备份
+            BackupManifest? previousManifest = null;
+            if (plan.Type == BackupTypes.Incremental)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                
-                var relativePath = Path.GetRelativePath(plan.SourcePath, file);
-                var destPath = Path.Combine(history.BackupPath, relativePath);
-                
-                Directory.CreateDirectory(Path.GetDirectoryName(destPath)!);
-                File.Copy(file, destPath, true);
-                
-                totalSize += new FileInfo(file).Length;
+                var histories = await _repository.GetHistoryByPlanAsync(plan.Id, cancellationToken);
+                var latest = histories
+                    .Where(h => h.Status == BackupStatuses.Completed && h.Id != history.Id)
+                    .OrderByDescending(h => h.VersionNumber)
+                    .FirstOrDefault();
+
+                if (latest != null)
+                {
+                    try
+                    {
+                        previousManifest = await BackupArchive.ReadManifestAsync(
+                            latest.BackupPath, plan.EncryptionPassword, cancellationToken);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning(ex,
+                            "读取上一版本 manifest 失败，本次退化为完整备份: {Path}", latest.BackupPath);
+                    }
+                }
             }
 
-            history.TotalSize = totalSize;
+            var isFull = plan.Type != BackupTypes.Incremental || previousManifest == null;
+            var manifest = BackupArchive.BuildManifest(plan.SourcePath, previousManifest, isFull, cancellationToken);
+
+            var archivePath = Path.Combine(
+                plan.DestinationPath,
+                BackupArchive.BuildArchiveFileName(DateTime.UtcNow, !string.IsNullOrEmpty(plan.EncryptionPassword)));
+
+            await BackupArchive.WriteArchiveAsync(
+                plan.SourcePath, manifest, archivePath, plan.CompressionEnabled, plan.EncryptionPassword, cancellationToken);
+
+            history.BackupPath = archivePath;
+            history.Type = manifest.Type; // 记录实际类型（无基线退化的完整备份也是 Full，否则恢复链断裂）
+            history.FileCount = manifest.Entries.Count;
+            history.TotalSize = manifest.Entries.Sum(e => e.Size);
+
+            // 变更统计（执行时记录，版本列表页免解密读取 manifest）
+            if (previousManifest != null)
+            {
+                var previousPaths = previousManifest.AllFiles
+                    .Select(f => f.Path)
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                history.AddedFiles = manifest.Entries.Count(e => !previousPaths.Contains(e.Path));
+                history.ModifiedFiles = manifest.Entries.Count - history.AddedFiles;
+                history.DeletedFiles = manifest.DeletedPaths.Count;
+            }
+            else
+            {
+                history.AddedFiles = manifest.Entries.Count;
+            }
+
             history.Status = "Completed";
             history.EndTime = DateTime.UtcNow;
+
+            _logger.LogInformation(
+                "备份完成: {PlanId}, 类型={Type}, 入包文件={FileCount}, 原始大小={Size} 字节",
+                plan.Id, manifest.Type, history.FileCount, history.TotalSize);
 
             // 更新计划状态
             plan.LastRunTime = DateTime.UtcNow;
@@ -297,9 +348,17 @@ public class BackupService(IBackupRepository repository, ILogger<BackupService> 
     public async Task DeleteHistoryAsync(string id, bool deleteFiles = false, CancellationToken cancellationToken = default)
     {
         var history = await _repository.GetHistoryByIdAsync(id, cancellationToken);
-        if (history != null && deleteFiles && Directory.Exists(history.BackupPath))
+        if (history != null && deleteFiles)
         {
-            Directory.Delete(history.BackupPath, true);
+            // 归档格式删文件；旧版目录格式删目录
+            if (File.Exists(history.BackupPath))
+            {
+                File.Delete(history.BackupPath);
+            }
+            else if (Directory.Exists(history.BackupPath))
+            {
+                Directory.Delete(history.BackupPath, true);
+            }
         }
         
         await _repository.DeleteHistoryAsync(id, cancellationToken);
@@ -321,13 +380,13 @@ public class BackupService(IBackupRepository repository, ILogger<BackupService> 
                 Size = h.TotalSize,
                 FileCount = h.FileCount,
                 Path = h.BackupPath,
-                IsIncremental = h.Type == "Incremental",
-                ParentVersionId = null, // 暂时不支持增量备份的父版本关联
+                IsIncremental = h.Type == BackupTypes.Incremental,
+                ParentVersionId = null,
                 ChangesSummary = new VersionChangesSummary
                 {
-                    AddedFiles = h.FileCount, // 完整备份时，所有文件都是新增
-                    ModifiedFiles = 0,
-                    DeletedFiles = 0
+                    AddedFiles = h.AddedFiles,
+                    ModifiedFiles = h.ModifiedFiles,
+                    DeletedFiles = h.DeletedFiles
                 }
             })];
     }
@@ -351,13 +410,13 @@ public class BackupService(IBackupRepository repository, ILogger<BackupService> 
             Size = history.TotalSize,
             FileCount = history.FileCount,
             Path = history.BackupPath,
-            IsIncremental = history.Type == "Incremental",
+            IsIncremental = history.Type == BackupTypes.Incremental,
             ParentVersionId = null,
             ChangesSummary = new VersionChangesSummary
             {
-                AddedFiles = history.FileCount,
-                ModifiedFiles = 0,
-                DeletedFiles = 0
+                AddedFiles = history.AddedFiles,
+                ModifiedFiles = history.ModifiedFiles,
+                DeletedFiles = history.DeletedFiles
             }
         };
     }
@@ -365,18 +424,97 @@ public class BackupService(IBackupRepository repository, ILogger<BackupService> 
     /// <summary>
     /// 获取版本文件树
     /// 需求: 5.1
+    ///
+    /// 归档格式从 manifest 的完整文件清单构建；旧版目录格式（迁移前数据）走原枚举逻辑
     /// </summary>
     public async Task<BackupFileTreeDto> GetVersionFilesAsync(string versionId, CancellationToken cancellationToken = default)
     {
         var history = await _repository.GetHistoryByIdAsync(versionId, cancellationToken)
             ?? throw new InvalidOperationException($"备份版本不存在: {versionId}");
 
-        if (!Directory.Exists(history.BackupPath))
+        // 旧版目录格式兼容
+        if (Directory.Exists(history.BackupPath))
         {
-            throw new DirectoryNotFoundException($"备份目录不存在: {history.BackupPath}");
+            return BuildFileTree(history.BackupPath, Path.GetFileName(history.BackupPath));
         }
 
-        return BuildFileTree(history.BackupPath, Path.GetFileName(history.BackupPath));
+        var manifest = await ReadManifestForHistoryAsync(history, cancellationToken)
+            ?? throw new DirectoryNotFoundException($"备份归档不存在: {history.BackupPath}");
+
+        return BuildFileTreeFromManifest(manifest, Path.GetFileName(history.BackupPath));
+    }
+
+    /// <summary>
+    /// 从 manifest 完整文件清单构建文件树（增量版本同样包含未入包文件，反映该时间点的完整状态）
+    /// </summary>
+    private BackupFileTreeDto BuildFileTreeFromManifest(BackupManifest manifest, string rootName)
+    {
+        var root = new BackupFileTreeDto
+        {
+            Name = rootName,
+            Path = rootName,
+            Type = "directory",
+            Children = []
+        };
+
+        foreach (var file in manifest.AllFiles.OrderBy(f => f.Path, StringComparer.Ordinal))
+        {
+            var segments = file.Path.Split('/', '\\');
+            var current = root;
+
+            for (var i = 0; i < segments.Length - 1; i++)
+            {
+                var existing = current.Children!.FirstOrDefault(c => c.Type == "directory" && c.Name == segments[i]);
+                if (existing == null)
+                {
+                    existing = new BackupFileTreeDto
+                    {
+                        Name = segments[i],
+                        Path = string.Join('/', segments.Take(i + 1)),
+                        Type = "directory",
+                        Children = []
+                    };
+                    current.Children!.Add(existing);
+                }
+                current = existing;
+            }
+
+            current.Children!.Add(new BackupFileTreeDto
+            {
+                Name = segments[^1],
+                Path = file.Path,
+                Type = "file",
+                Size = file.Size,
+                Children = null
+            });
+        }
+
+        return WithComputedDirectorySizes(root);
+    }
+
+    /// <summary>
+    /// 自底向上汇总目录大小（记录类型用 with 重建）
+    /// </summary>
+    private static BackupFileTreeDto WithComputedDirectorySizes(BackupFileTreeDto node)
+    {
+        if (node.Type != "directory" || node.Children == null) return node;
+
+        var children = node.Children.Select(WithComputedDirectorySizes).ToList();
+        return node with { Children = children, Size = children.Sum(c => c.Size) };
+    }
+
+    /// <summary>
+    /// 读取历史记录对应归档的 manifest（自动取计划口令；旧目录格式返回 null）
+    /// </summary>
+    private async Task<BackupManifest?> ReadManifestForHistoryAsync(
+        BackupHistory history,
+        CancellationToken cancellationToken)
+    {
+        if (Directory.Exists(history.BackupPath)) return null;
+        if (!File.Exists(history.BackupPath)) return null;
+
+        var plan = await _repository.GetPlanByIdAsync(history.PlanId, cancellationToken);
+        return await BackupArchive.ReadManifestAsync(history.BackupPath, plan?.EncryptionPassword, cancellationToken);
     }
 
     /// <summary>
@@ -444,18 +582,31 @@ public class BackupService(IBackupRepository repository, ILogger<BackupService> 
         var history = await _repository.GetHistoryByIdAsync(versionId, cancellationToken)
             ?? throw new InvalidOperationException($"备份版本不存在: {versionId}");
 
-        // 删除备份文件
-        if (Directory.Exists(history.BackupPath))
+        // 删除备份文件（归档格式）；旧版目录格式走目录删除
+        if (File.Exists(history.BackupPath))
+        {
+            try
+            {
+                File.Delete(history.BackupPath);
+                _logger.LogInformation("删除备份归档: {Path}", history.BackupPath);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "删除备份归档失败: {Path}", history.BackupPath);
+                throw new InvalidOperationException($"删除备份归档失败: {ex.Message}");
+            }
+        }
+        else if (Directory.Exists(history.BackupPath))
         {
             try
             {
                 Directory.Delete(history.BackupPath, true);
-                _logger.LogInformation("删除备份目录: {Path}", history.BackupPath);
+                _logger.LogInformation("删除旧版备份目录: {Path}", history.BackupPath);
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "删除备份目录失败: {Path}", history.BackupPath);
-                throw new InvalidOperationException($"删除备份目录失败: {ex.Message}");
+                _logger.LogWarning(ex, "删除旧版备份目录失败: {Path}", history.BackupPath);
+                throw new InvalidOperationException($"删除旧版备份目录失败: {ex.Message}");
             }
         }
 
@@ -467,6 +618,9 @@ public class BackupService(IBackupRepository repository, ILogger<BackupService> 
     /// <summary>
     /// 比较两个版本之间的差异
     /// 需求: 5.5
+    ///
+    /// 归档格式按 manifest 完整清单的 SHA-256 比对（比旧版按大小判断更准）；
+    /// 旧版目录格式走原枚举逻辑
     /// </summary>
     public async Task<VersionComparisonDto> CompareVersionsAsync(string versionId1, string versionId2, CancellationToken cancellationToken = default)
     {
@@ -475,45 +629,56 @@ public class BackupService(IBackupRepository repository, ILogger<BackupService> 
         var history2 = await _repository.GetHistoryByIdAsync(versionId2, cancellationToken)
             ?? throw new InvalidOperationException($"备份版本不存在: {versionId2}");
 
-        if (!Directory.Exists(history1.BackupPath))
-            throw new DirectoryNotFoundException($"备份目录不存在: {history1.BackupPath}");
-        if (!Directory.Exists(history2.BackupPath))
-            throw new DirectoryNotFoundException($"备份目录不存在: {history2.BackupPath}");
-
-        // 获取两个版本的文件列表（相对路径）
-        var files1 = GetRelativeFiles(history1.BackupPath);
-        var files2 = GetRelativeFiles(history2.BackupPath);
-
-        // 计算差异
-        var addedFiles = files2.Keys.Except(files1.Keys).ToList();
-        var removedFiles = files1.Keys.Except(files2.Keys).ToList();
-        var commonFiles = files1.Keys.Intersect(files2.Keys);
-        
-        // 检查修改的文件（通过大小和最后修改时间判断）
-        var modifiedFiles = new List<string>();
-        foreach (var file in commonFiles)
+        // 旧版目录格式兼容
+        if (Directory.Exists(history1.BackupPath) || Directory.Exists(history2.BackupPath))
         {
-            var (Size, LastModified) = files1[file];
-            var info2 = files2[file];
-            
-            // 如果大小不同，认为是修改过的
-            if (Size != info2.Size)
+            if (!Directory.Exists(history1.BackupPath))
+                throw new DirectoryNotFoundException($"备份目录不存在: {history1.BackupPath}");
+            if (!Directory.Exists(history2.BackupPath))
+                throw new DirectoryNotFoundException($"备份目录不存在: {history2.BackupPath}");
+
+            var legacyFiles1 = GetRelativeFiles(history1.BackupPath);
+            var legacyFiles2 = GetRelativeFiles(history2.BackupPath);
+
+            var legacyAdded = legacyFiles2.Keys.Except(legacyFiles1.Keys).ToList();
+            var legacyRemoved = legacyFiles1.Keys.Except(legacyFiles2.Keys).ToList();
+            var legacyModified = legacyFiles1.Keys
+                .Intersect(legacyFiles2.Keys)
+                .Where(f => legacyFiles1[f].Size != legacyFiles2[f].Size)
+                .ToList();
+
+            return new VersionComparisonDto
             {
-                modifiedFiles.Add(file);
-            }
+                AddedFiles = legacyAdded,
+                RemovedFiles = legacyRemoved,
+                ModifiedFiles = legacyModified,
+                AddedSize = legacyAdded.Sum(f => legacyFiles2[f].Size),
+                RemovedSize = legacyRemoved.Sum(f => legacyFiles1[f].Size)
+            };
         }
 
-        // 计算大小变化
-        long addedSize = addedFiles.Sum(f => files2[f].Size);
-        long removedSize = removedFiles.Sum(f => files1[f].Size);
+        var manifest1 = await ReadManifestForHistoryAsync(history1, cancellationToken)
+            ?? throw new DirectoryNotFoundException($"备份归档不存在: {history1.BackupPath}");
+        var manifest2 = await ReadManifestForHistoryAsync(history2, cancellationToken)
+            ?? throw new DirectoryNotFoundException($"备份归档不存在: {history2.BackupPath}");
+
+        var files1 = manifest1.AllFiles.ToDictionary(f => f.Path, StringComparer.OrdinalIgnoreCase);
+        var files2 = manifest2.AllFiles.ToDictionary(f => f.Path, StringComparer.OrdinalIgnoreCase);
+
+        var addedFiles = files2.Keys.Except(files1.Keys, StringComparer.OrdinalIgnoreCase).ToList();
+        var removedFiles = files1.Keys.Except(files2.Keys, StringComparer.OrdinalIgnoreCase).ToList();
+        var modifiedFiles = files1.Keys
+            .Intersect(files2.Keys, StringComparer.OrdinalIgnoreCase)
+            .Where(f => !string.Equals(files1[f].Sha256, files2[f].Sha256, StringComparison.OrdinalIgnoreCase))
+            .ToList();
 
         return new VersionComparisonDto
         {
             AddedFiles = addedFiles,
             RemovedFiles = removedFiles,
             ModifiedFiles = modifiedFiles,
-            AddedSize = addedSize,
-            RemovedSize = removedSize
+            AddedSize = addedFiles.Sum(f => files2[f].Size),
+            RemovedSize = removedFiles.Sum(f => files1[f].Size)
         };
     }
 
@@ -539,25 +704,73 @@ public class BackupService(IBackupRepository repository, ILogger<BackupService> 
         var history = await _repository.GetHistoryByIdAsync(request.BackupId, cancellationToken)
             ?? throw new InvalidOperationException($"备份记录不存在: {request.BackupId}");
 
-        if (!Directory.Exists(history.BackupPath))
-        {
-            throw new DirectoryNotFoundException($"备份目录不存在: {history.BackupPath}");
-        }
-
         var plan = await _repository.GetPlanByIdAsync(history.PlanId, cancellationToken);
         var targetPath = request.TargetPath ?? plan?.SourcePath ?? throw new InvalidOperationException("无法确定恢复目标路径");
+
+        // 旧版目录格式（迁移前数据）：直接按目录拷贝
+        if (Directory.Exists(history.BackupPath) && !File.Exists(history.BackupPath))
+        {
+            var legacyProgress = new RestoreProgressDto
+            {
+                TaskId = Guid.NewGuid().ToString(),
+                Status = RestoreStatus.Running,
+                TotalFiles = history.FileCount,
+                TotalSize = history.TotalSize
+            };
+
+            _restoreProgress[legacyProgress.TaskId] = legacyProgress;
+
+            var legacyCts = new CancellationTokenSource();
+            _runningTasks[legacyProgress.TaskId] = legacyCts;
+
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await ExecuteRestoreFromDirectoryAsync(history.BackupPath, targetPath, request, legacyProgress.TaskId, legacyCts.Token);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "恢复执行失败: {TaskId}", legacyProgress.TaskId);
+                    if (_restoreProgress.TryGetValue(legacyProgress.TaskId, out var p))
+                    {
+                        _restoreProgress[legacyProgress.TaskId] = p with { Status = RestoreStatus.Failed, ErrorMessage = ex.Message };
+                    }
+                }
+                finally
+                {
+                    _runningTasks.TryRemove(legacyProgress.TaskId, out _);
+                }
+            }, cancellationToken);
+
+            return legacyProgress;
+        }
+
+        // 归档格式：规划恢复链（目标版本向前最近的完整备份 + 其间增量）
+        var histories = await _repository.GetHistoryByPlanAsync(history.PlanId, cancellationToken);
+        var chain = BackupArchive.PlanRestoreChain(histories, request.BackupId);
+        if (chain.Count == 0)
+        {
+            throw new InvalidOperationException("备份记录不存在或未完成");
+        }
+
+        // 进度分母取目标版本的完整文件清单（反映该时间点的全量状态）
+        var targetManifest = await BackupArchive.ReadManifestAsync(
+            history.BackupPath, plan?.EncryptionPassword, cancellationToken);
+        var totalFiles = targetManifest?.AllFiles.Count ?? history.FileCount;
+        var totalSize = targetManifest?.AllFiles.Sum(f => f.Size) ?? history.TotalSize;
 
         var taskId = Guid.NewGuid().ToString();
         var progress = new RestoreProgressDto
         {
             TaskId = taskId,
             Status = RestoreStatus.Running,
-            TotalFiles = history.FileCount,
-            TotalSize = history.TotalSize
+            TotalFiles = totalFiles,
+            TotalSize = totalSize
         };
-        
+
         _restoreProgress[taskId] = progress;
-        
+
         var cts = new CancellationTokenSource();
         _runningTasks[taskId] = cts;
 
@@ -565,7 +778,7 @@ public class BackupService(IBackupRepository repository, ILogger<BackupService> 
         {
             try
             {
-                await ExecuteRestoreAsync(history.BackupPath, targetPath, request, taskId, cts.Token);
+                await ExecuteRestoreChainAsync(chain, targetPath, request, plan?.EncryptionPassword, taskId, cts.Token);
             }
             catch (Exception ex)
             {
@@ -584,31 +797,136 @@ public class BackupService(IBackupRepository repository, ILogger<BackupService> 
         return progress;
     }
 
-    private async Task ExecuteRestoreAsync(string backupPath, string targetPath, RestoreRequest request, string taskId, CancellationToken cancellationToken)
+    /// <summary>
+    /// 链式恢复：按版本顺序依次解压（链内后者覆盖前者，保证时间点一致），
+    /// 每层增量解压后应用其删除列表；目标目录中已存在且非本次链内产出的文件
+    /// 在 OverwriteExisting=false 时保留
+    /// </summary>
+    private async Task ExecuteRestoreChainAsync(
+        List<BackupHistory> chain,
+        string targetPath,
+        RestoreRequest request,
+        string? password,
+        string taskId,
+        CancellationToken cancellationToken)
+    {
+        var selectedFiles = request.SelectedFiles?.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var writtenByThisRestore = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var processedFiles = 0;
+        long processedSize = 0;
+
+        void ReportProgress(string currentFile)
+        {
+            if (!_restoreProgress.TryGetValue(taskId, out var progress)) return;
+
+            _restoreProgress[taskId] = progress with
+            {
+                ProcessedFiles = processedFiles,
+                ProcessedSize = processedSize,
+                Progress = progress.TotalFiles > 0 ? (double)processedFiles / progress.TotalFiles * 100 : 0,
+                CurrentFile = currentFile
+            };
+        }
+
+        foreach (var link in chain)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var extracted = await BackupArchive.ExtractArchiveAsync(
+                link.BackupPath,
+                targetPath,
+                password,
+                shouldExtract: relativePath =>
+                {
+                    if (selectedFiles != null && !selectedFiles.Contains(relativePath)) return false;
+
+                    // 链内已产出的文件允许被后续增量覆盖；目标目录预存文件尊重 OverwriteExisting
+                    if (!writtenByThisRestore.Contains(relativePath)
+                        && !request.OverwriteExisting
+                        && File.Exists(Path.Combine(targetPath, relativePath)))
+                    {
+                        return false;
+                    }
+
+                    return true;
+                },
+                onFileExtracted: file =>
+                {
+                    writtenByThisRestore.Add(file.Path);
+                    processedFiles++;
+                    processedSize += file.Size;
+                    ReportProgress(file.Path);
+                },
+                cancellationToken);
+
+            // 应用该层的删除列表（选择性恢复时不做删除，避免误删用户未选中的文件）
+            if (selectedFiles == null)
+            {
+                var manifest = await BackupArchive.ReadManifestAsync(link.BackupPath, password, cancellationToken);
+                if (manifest is { DeletedPaths.Count: > 0 })
+                {
+                    foreach (var deleted in manifest.DeletedPaths)
+                    {
+                        var deletedPath = Path.Combine(targetPath, deleted);
+                        if (File.Exists(deletedPath))
+                        {
+                            try
+                            {
+                                File.Delete(deletedPath);
+                            }
+                            catch (Exception ex)
+                            {
+                                _logger.LogWarning(ex, "应用删除列表失败: {Path}", deletedPath);
+                            }
+                        }
+                    }
+                }
+            }
+
+            _logger.LogInformation("恢复链一层完成: {HistoryId}, 解出 {Count} 个文件", link.Id, extracted);
+        }
+
+        if (_restoreProgress.TryGetValue(taskId, out var finalProgress))
+        {
+            _restoreProgress[taskId] = finalProgress with { Status = RestoreStatus.Completed, Progress = 100 };
+        }
+
+        _logger.LogInformation("恢复完成: {TaskId}, 文件数: {FileCount}", taskId, processedFiles);
+    }
+
+    /// <summary>
+    /// 旧版目录格式恢复（迁移前数据兼容）
+    /// </summary>
+    private async Task ExecuteRestoreFromDirectoryAsync(
+        string backupPath,
+        string targetPath,
+        RestoreRequest request,
+        string taskId,
+        CancellationToken cancellationToken)
     {
         var files = Directory.GetFiles(backupPath, "*", SearchOption.AllDirectories);
         var selectedFiles = request.SelectedFiles?.ToHashSet();
-        
+
         int processedFiles = 0;
         long processedSize = 0;
 
         foreach (var file in files)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            
+
             var relativePath = Path.GetRelativePath(backupPath, file);
-            
+
             if (selectedFiles != null && !selectedFiles.Contains(relativePath))
                 continue;
 
             var destPath = Path.Combine(targetPath, relativePath);
-            
+
             if (File.Exists(destPath) && !request.OverwriteExisting)
                 continue;
 
             Directory.CreateDirectory(Path.GetDirectoryName(destPath)!);
-            File.Copy(file, destPath, request.OverwriteExisting);
-            
+            File.Copy(file, destPath, true);
+
             processedFiles++;
             processedSize += new FileInfo(file).Length;
 
@@ -628,8 +946,9 @@ public class BackupService(IBackupRepository repository, ILogger<BackupService> 
         {
             _restoreProgress[taskId] = finalProgress with { Status = RestoreStatus.Completed, Progress = 100 };
         }
-        
+
         _logger.LogInformation("恢复完成: {TaskId}, 文件数: {FileCount}", taskId, processedFiles);
+        await Task.CompletedTask;
     }
 
     public Task<RestoreProgressDto?> GetRestoreProgressAsync(string taskId, CancellationToken cancellationToken = default)
@@ -689,7 +1008,18 @@ public class BackupService(IBackupRepository repository, ILogger<BackupService> 
         
         foreach (var history in oldHistories)
         {
-            if (Directory.Exists(history.BackupPath))
+            if (File.Exists(history.BackupPath))
+            {
+                try
+                {
+                    File.Delete(history.BackupPath);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "删除旧备份归档失败: {Path}", history.BackupPath);
+                }
+            }
+            else if (Directory.Exists(history.BackupPath))
             {
                 try
                 {
@@ -697,7 +1027,7 @@ public class BackupService(IBackupRepository repository, ILogger<BackupService> 
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogWarning(ex, "删除旧备份目录失败: {Path}", history.BackupPath);
+                    _logger.LogWarning(ex, "删除旧版备份目录失败: {Path}", history.BackupPath);
                 }
             }
             
@@ -765,7 +1095,9 @@ public class BackupService(IBackupRepository repository, ILogger<BackupService> 
             LastRunTime = plan.LastRunTime,
             NextRunTime = plan.NextRunTime,
             LastStatus = Enum.Parse<BackupStatus>(plan.LastStatus),
-            CreatedAt = plan.CreatedAt
+            CreatedAt = plan.CreatedAt,
+            CompressionEnabled = plan.CompressionEnabled,
+            HasEncryptionPassword = !string.IsNullOrEmpty(plan.EncryptionPassword)
         };
     }
 
