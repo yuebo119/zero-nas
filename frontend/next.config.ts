@@ -21,6 +21,11 @@ const nextConfig: NextConfig = {
   // 启用 React 严格模式
   reactStrictMode: true,
 
+  // 开发服务器跨源白名单：Next 16 对 /_next/* 内部端点（含 HMR WebSocket）校验
+  // Origin，默认只放行 localhost。用 http://127.0.0.1:3200 访问时浏览器发送的
+  // Origin 不在白名单，升级请求被 403，HMR 持续报 ERR_INVALID_HTTP_RESPONSE。
+  allowedDevOrigins: ['127.0.0.1'],
+
   // TypeScript 配置
   typescript: {
     ignoreBuildErrors: false,
