@@ -135,7 +135,7 @@ OpenTelemetry 原生集成，生产环境开箱即用：
 | **PalORM** | 6.5 | ORM（源码生成 + MigrateAsync 建表） |
 | **SignalR** | 11.0 | 实时双向通信 |
 | **Hangfire** | 1.8 | 定时/后台任务调度 |
-| **SQLite** | 3.x | 嵌入式数据库（开发）/ PostgreSQL（生产可选） |
+| **SQLite** | 3.x | 嵌入式数据库（唯一数据存储；PostgreSQL 适配已决策放弃，见批次说明） |
 | **Serilog** | 4.4 | 结构化日志 |
 | **OpenTelemetry** | 1.20 | 分布式追踪 + Metrics |
 | **Scalar** | 2.18 | 交互式 API 文档 |
