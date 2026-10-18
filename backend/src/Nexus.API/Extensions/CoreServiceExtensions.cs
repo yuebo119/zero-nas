@@ -107,6 +107,9 @@ public static class CoreServiceExtensions
         // WebAuthn/Passkey 服务
         services.AddScoped<IWebAuthnService, Nexus.Infrastructure.Security.WebAuthnService>();
 
+        // 影视刮削服务（TMDB）
+        services.AddScoped<ITmdbService, Nexus.Infrastructure.Media.TmdbService>();
+
         // FluentValidation 验证器（从 Nexus.Core.Validators 程序集自动注册）
         services.AddValidatorsFromAssemblyContaining<LoginRequestValidator>();
 

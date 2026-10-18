@@ -69,6 +69,30 @@ public partial class MediaMetadata
     /// </summary>
     public bool IsProcessed { get; set; }
 
+    /// <summary>TMDB 影片 ID（刮削结果）</summary>
+    public int? TmdbId { get; set; }
+
+    /// <summary>TMDB 媒体类型（movie/tv）</summary>
+    public string? TmdbMediaType { get; set; }
+
+    /// <summary>刮削标题</summary>
+    public string? TmdbTitle { get; set; }
+
+    /// <summary>刮削简介</summary>
+    public string? TmdbOverview { get; set; }
+
+    /// <summary>海报路径（TMDB 相对路径，需拼 image.tmdb.org 前缀）</summary>
+    public string? TmdbPosterPath { get; set; }
+
+    /// <summary>背景图路径（TMDB 相对路径）</summary>
+    public string? TmdbBackdropPath { get; set; }
+
+    /// <summary>上映日期（yyyy-MM-dd）</summary>
+    public string? TmdbReleaseDate { get; set; }
+
+    /// <summary>TMDB 评分</summary>
+    public double? TmdbVoteAverage { get; set; }
+
     /// <summary>
     /// 创建时间
     /// </summary>

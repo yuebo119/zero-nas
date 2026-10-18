@@ -54,6 +54,7 @@ public static class EndpointMappingExtensions
         app.MapWebDavEndpoints();
         app.MapWebAuthnEndpoints();
         app.MapFullTextSearchEndpoints();
+        app.MapMediaScrapeEndpoints();
 
         // ========================================
         // 基础设施端点
