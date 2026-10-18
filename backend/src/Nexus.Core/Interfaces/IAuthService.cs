@@ -43,4 +43,9 @@ public interface IAuthService
     /// 不计失败次数：文件管理器重试频繁，避免误锁账号
     /// </summary>
     Task<User?> ValidateCredentialsAsync(string username, string password, CancellationToken ct = default);
+
+    /// <summary>
+    /// 为已通过其他方式验证的用户签发令牌（Passkey 登录用）
+    /// </summary>
+    Task<TokenResult> IssueTokensForUserAsync(User user, CancellationToken ct = default);
 }

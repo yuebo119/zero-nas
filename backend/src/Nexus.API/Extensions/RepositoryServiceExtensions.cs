@@ -32,6 +32,7 @@ public static class RepositoryServiceExtensions
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<ISnapshotRepository, SnapshotRepository>();
         services.AddScoped<INotificationRepository, NotificationRepository>();
+        services.AddScoped<IWebAuthnRepository, WebAuthnRepository>();
 
         // 存储提供者
         services.AddScoped<IStorageProvider, LocalStorageProvider>();

@@ -434,6 +434,28 @@ public class AuthService(
         return VerifyPassword(password, user.PasswordHash) ? user : null;
     }
 
+    /// <summary>
+    /// 为已通过其他方式验证的用户签发令牌（Passkey 登录用）
+    /// </summary>
+    public async Task<TokenResult> IssueTokensForUserAsync(User user, CancellationToken ct = default)
+    {
+        long? permissionBits = null;
+        if (_permissionService != null)
+        {
+            try
+            {
+                var featurePermissions = await _permissionService.GetUserFeaturePermissionsAsync(user.Id);
+                permissionBits = (long)featurePermissions;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "签发令牌时获取权限失败: {UserId}", user.Id);
+            }
+        }
+
+        return GenerateTokens(user, permissionBits);
+    }
+
 
     #region 私有方法
 
