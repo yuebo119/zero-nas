@@ -29,6 +29,7 @@
     <PackageReference Include="Lucene.Net" Version="4.8.0-beta00016" />
     <PackageReference Include="Lucene.Net.Analysis.Common" Version="4.8.0-beta00016" />
     <PackageReference Include="Lucene.Net.QueryParser" Version="4.8.0-beta00016" />
+    <PackageReference Include="MonoTorrent" Version="3.0.2" />
     <PackageReference Include="PalORM.Sqlite" Version="6.5.0" />
     <PackageReference Include="palorm.sourcegen" Version="6.5.0" />
     

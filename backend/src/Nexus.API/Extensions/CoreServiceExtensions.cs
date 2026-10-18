@@ -113,6 +113,9 @@ public static class CoreServiceExtensions
         // 外网访问服务（frpc）
         services.AddScoped<IRemoteAccessService, Nexus.Infrastructure.RemoteAccess.RemoteAccessService>();
 
+        // BT/PT 下载服务（MonoTorrent 引擎单例）
+        services.AddSingleton<ITorrentService, Nexus.Infrastructure.Download.TorrentService>();
+
         // FluentValidation 验证器（从 Nexus.Core.Validators 程序集自动注册）
         services.AddValidatorsFromAssemblyContaining<LoginRequestValidator>();
 
