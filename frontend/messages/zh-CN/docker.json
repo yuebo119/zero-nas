@@ -95,7 +95,11 @@
     "readWrite": "读写",
     "readOnly": "只读",
     "noStorage": "无存储挂载",
-    "envVars": "环境变量"
+    "envVars": "环境变量",
+    "liveUsage": "实时资源使用",
+    "memory": "内存",
+    "networkRx": "网络接收",
+    "networkTx": "网络发送"
   },
   "logs": {
     "title": "容器日志 - {name}",

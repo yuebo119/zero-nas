@@ -52,7 +52,16 @@
   },
   "albums": {
     "comingSoon": "相册功能开发中",
-    "stayTuned": "敬请期待"
+    "stayTuned": "敬请期待",
+    "description": "共 {count} 个相册",
+    "create": "新建相册",
+    "empty": "还没有相册，点击右上角创建",
+    "photoCount": "{count} 张照片",
+    "delete": "删除相册",
+    "createTitle": "新建相册",
+    "createDescription": "为相册取一个名字，稍后可以从中添加照片",
+    "namePlaceholder": "相册名称",
+    "cancel": "取消"
   },
   "setup": {
     "title": "配置媒体目录",

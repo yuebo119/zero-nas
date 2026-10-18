@@ -30,6 +30,11 @@ public interface IMediaService
     Task<AlbumDto> CreateAlbumAsync(string name, string[] photoIds);
 
     /// <summary>
+    /// 删除相册（仅删相册记录与关联，不删照片文件）
+    /// </summary>
+    Task DeleteAlbumAsync(string albumId, CancellationToken ct = default);
+
+    /// <summary>
     /// 获取缩略图
     /// </summary>
     Task<Stream> GetThumbnailAsync(string fileId, ThumbnailSize size);

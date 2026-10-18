@@ -95,7 +95,11 @@
     "readWrite": "Read/Write",
     "readOnly": "Read Only",
     "noStorage": "No storage mounts",
-    "envVars": "Environment Variables"
+    "envVars": "Environment Variables",
+    "liveUsage": "Live resource usage",
+    "memory": "Memory",
+    "networkRx": "Network RX",
+    "networkTx": "Network TX"
   },
   "logs": {
     "title": "Container Logs - {name}",

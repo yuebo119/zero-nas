@@ -31,10 +31,12 @@ import {
   MediaScanDialog,
 } from '@/components/media';
 import { Pagination } from '@/components/common';
+import { AlbumManager } from '@/components/media/AlbumManager';
 import type { Photo } from '@/components/media/PhotoGrid';
 import { 
   usePhotos, 
   useVideos, 
+  useAlbums,
   useSemanticSearch, 
   useMediaDirectories,
   useGroupedMedia,
@@ -84,6 +86,8 @@ export default function MediaPage() {
 
   const { data: photosData, isLoading: photosLoading } = usePhotos({ page: photoPage, pageSize: 50 });
   const { data: videosData, isLoading: videosLoading } = useVideos({ page: videoPage, pageSize: 20 });
+  const { data: albums } = useAlbums();
+  const albumsCount = albums?.length ?? 0;
   const semanticSearch = useSemanticSearch();
   
   // 分组媒体查询
@@ -171,7 +175,7 @@ export default function MediaPage() {
   const tabs = [
     { id: 'photos' as const, label: t('tabs.photos'), icon: Image, count: photosData?.pagination?.total },
     { id: 'videos' as const, label: t('tabs.videos'), icon: Film, count: videosData?.pagination?.total },
-    { id: 'albums' as const, label: t('tabs.albums'), icon: FolderHeart, count: 0 },
+    { id: 'albums' as const, label: t('tabs.albums'), icon: FolderHeart, count: albumsCount },
   ];
 
   // 如果正在加载目录配置，显示加载状态
@@ -364,13 +368,7 @@ export default function MediaPage() {
           )
         )}
 
-        {activeTab === 'albums' && (
-          <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
-            <FolderHeart className="h-16 w-16 mb-4 opacity-50" />
-            <p className="text-lg">{t('albums.comingSoon')}</p>
-            <p className="text-sm">{t('albums.stayTuned')}</p>
-          </div>
-        )}
+        {activeTab === 'albums' && <AlbumManager />}
       </div>
 
       <PhotoViewer

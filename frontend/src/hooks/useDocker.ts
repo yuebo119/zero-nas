@@ -42,6 +42,32 @@ const DOCKER_KEYS = {
   volume: (name: string) => ['docker', 'volume', name] as const,
 };
 
+/** 容器实时资源使用（对应后端 ContainerResourceUsageDto） */
+export interface ContainerStats {
+  cpuPercent: number;
+  memoryUsage: number;
+  memoryLimit: number;
+  memoryPercent: number;
+  networkRx: number;
+  networkTx: number;
+}
+
+/**
+ * 单个容器实时统计（3 秒轮询，仅运行时有效）
+ */
+export function useContainerStats(containerId: string | null, enabled = true) {
+  return useQuery({
+    queryKey: DOCKER_KEYS.containerStats(containerId ?? 'none'),
+    queryFn: async (): Promise<ContainerStats> => {
+      const { data } = await api.get<ContainerStats>(`/docker/containers/${containerId}/stats`);
+      return data;
+    },
+    enabled: enabled && !!containerId,
+    refetchInterval: 3000,
+    retry: false,
+  });
+}
+
 // 检查 Docker 状态
 export function useDockerStatus() {
   return useQuery({

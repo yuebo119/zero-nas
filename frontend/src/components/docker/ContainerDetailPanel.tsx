@@ -12,7 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import {
   Collapsible, CollapsibleContent, CollapsibleTrigger,
 } from '@/components/ui/collapsible';
-import { useContainerDetail } from '@/hooks/useDocker';
+import { useContainerDetail, useContainerStats } from '@/hooks/useDocker';
 import type { ContainerDetail } from '@/types/docker';
 import { ContainerTerminalPanel } from '@/components/docker/terminal/ContainerTerminalPanel';
 
@@ -55,6 +55,7 @@ function KeyValue({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 export function ContainerDetailPanel({ containerId, isExpanded, onToggle }: ContainerDetailPanelProps) {
+  const { data: stats } = useContainerStats(containerId);
   const t = useTranslations('docker');
   const { data: detail, isLoading, error } = useContainerDetail(containerId);
   // 终端面板的打开/关闭状态
@@ -104,6 +105,49 @@ export function ContainerDetailPanel({ containerId, isExpanded, onToggle }: Cont
       </CollapsibleTrigger>
       <CollapsibleContent>
         <div className="mt-2 p-4 bg-muted/30 rounded-lg space-y-6">
+          {/* 实时资源使用（3 秒轮询） */}
+          <DetailSection title={t('detail.liveUsage')} icon={Cpu}>
+            {stats ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <div className="flex justify-between text-xs">
+                    <span className="text-muted-foreground">CPU</span>
+                    <span>{stats.cpuPercent.toFixed(2)}%</span>
+                  </div>
+                  <Progress value={Math.min(stats.cpuPercent, 100)} className="h-1.5" />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex justify-between text-xs">
+                    <span className="text-muted-foreground">{t('detail.memory')}</span>
+                    <span>
+                      {formatBytes(stats.memoryUsage)} / {stats.memoryLimit > 0 ? formatBytes(stats.memoryLimit) : t('detail.unlimited')}
+                    </span>
+                  </div>
+                  <Progress value={Math.min(stats.memoryPercent, 100)} className="h-1.5" />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex justify-between text-xs">
+                    <span className="text-muted-foreground">{t('detail.networkRx')}</span>
+                    <span>{formatBytes(stats.networkRx)}</span>
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <div className="flex justify-between text-xs">
+                    <span className="text-muted-foreground">{t('detail.networkTx')}</span>
+                    <span>{formatBytes(stats.networkTx)}</span>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <Skeleton className="h-8" />
+                <Skeleton className="h-8" />
+                <Skeleton className="h-8" />
+                <Skeleton className="h-8" />
+              </div>
+            )}
+          </DetailSection>
+
           {/* 基本配置 */}
           <DetailSection title={t('detail.config')} icon={Settings}>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2">

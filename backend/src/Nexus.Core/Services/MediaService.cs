@@ -210,6 +210,22 @@ with(StringComparer.OrdinalIgnoreCase),         "video/mp4", "video/webm", "vide
         );
     }
 
+    /// <summary>
+    /// 删除相册（不删照片文件本身）
+    /// </summary>
+    public async Task DeleteAlbumAsync(string albumId, CancellationToken ct = default)
+    {
+        var album = await _mediaRepository.GetAlbumByIdAsync(albumId, ct);
+        if (album == null)
+        {
+            throw new InvalidOperationException($"相册不存在: {albumId}");
+        }
+
+        await _mediaRepository.DeleteAlbumAsync(albumId, ct);
+        _logger.LogInformation("相册已删除: {AlbumId}", albumId);
+    }
+
+
 
     /// <summary>
     /// 获取缩略图

@@ -47,6 +47,13 @@ public static class MediaEndpoints
             .Produces<ApiResponse<AlbumDto>>(StatusCodes.Status201Created)
             .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest);
 
+        // 删除相册（不删照片文件）
+        group.MapDelete("/albums/{id}", DeleteAlbum)
+            .WithName("DeleteAlbum")
+            .WithSummary("删除相册（不删照片文件）")
+            .Produces<ApiResponse<object>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
+
         // 获取视频流
         group.MapGet("/stream/{fileId}", GetVideoStream)
             .WithName("GetVideoStream")
@@ -177,6 +184,24 @@ public static class MediaEndpoints
     {
         var album = await mediaService.CreateAlbumAsync(request.Name, request.PhotoIds);
         return Results.Created($"/api/v1/media/albums/{album.Id}", ApiResponse<AlbumDto>.Ok(album));
+    }
+
+    /// <summary>
+    /// 删除相册（不删照片文件）
+    /// </summary>
+    private static async Task<IResult> DeleteAlbum(
+        string id,
+        IMediaService mediaService)
+    {
+        try
+        {
+            await mediaService.DeleteAlbumAsync(id);
+            return Results.Ok(ApiResponse<object>.Ok(null, "相册已删除"));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.NotFound(ApiResponse<object>.Fail("ALBUM_NOT_FOUND", ex.Message));
+        }
     }
 
 

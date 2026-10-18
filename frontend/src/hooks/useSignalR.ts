@@ -95,10 +95,9 @@ export function useSignalR() {
   // 处理系统通知
   const handleSystemNotification = useCallback(
     (notification: SystemNotification) => {
-      addNotification({
-        type: 'system',
-        data: notification,
-      });
+      // 系统通知已由服务端持久化（/api/v1/notifications）：刷新持久化列表即可，
+      // 不再写入内存 store，避免同一条通知在 SignalR 与接口两个来源重复显示
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
 
       // 根据级别显示不同的 Toast
       const toastFn = {
@@ -110,7 +109,7 @@ export function useSignalR() {
 
       toastFn(notification.message, { description: notification.title });
     },
-    [addNotification]
+    [queryClient]
   );
 
   // 建立连接

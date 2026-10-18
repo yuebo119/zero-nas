@@ -77,6 +77,11 @@ public partial interface IMediaRepository
     /// 创建相册
     /// </summary>
     Task<Album> CreateAlbumAsync(Album album, CancellationToken ct = default);
+
+    /// <summary>
+    /// 删除相册
+    /// </summary>
+    Task DeleteAlbumAsync(string albumId, CancellationToken ct = default);
     /// <summary>
     /// 添加照片到相册
     /// </summary>

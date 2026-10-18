@@ -242,6 +242,15 @@ public partial class MediaRepository(DataSessionPool<SqliteProvider> pool) : IMe
         return album;
     }
 
+    /// <summary>
+    /// 删除相册（级联删除相册照片关联由外键/服务层保证）
+    /// </summary>
+    public async Task DeleteAlbumAsync(string albumId, CancellationToken ct = default)
+    {
+        await using var db = await _pool.RentAsync(ct);
+        await db.DeleteAsync<Album>(albumId, ct);
+    }
+
     public async Task AddPhotosToAlbumAsync(string albumId, IEnumerable<AlbumPhoto> photos, CancellationToken ct = default)
     {
         var photoList = photos.ToList();

@@ -52,7 +52,16 @@
   },
   "albums": {
     "comingSoon": "Albums feature coming soon",
-    "stayTuned": "Stay tuned"
+    "stayTuned": "Stay tuned",
+    "description": "{count} albums",
+    "create": "New album",
+    "empty": "No albums yet. Create one from the button above",
+    "photoCount": "{count} photos",
+    "delete": "Delete album",
+    "createTitle": "New album",
+    "createDescription": "Give your album a name. You can add photos to it later",
+    "namePlaceholder": "Album name",
+    "cancel": "Cancel"
   },
   "setup": {
     "title": "Configure Media Directories",
