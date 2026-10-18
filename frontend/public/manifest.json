@@ -1,9 +1,14 @@
 {
+  "id": "/",
   "name": "Nexus NAS",
   "short_name": "Nexus",
   "description": "现代化个人云存储系统",
   "start_url": "/",
+  "scope": "/",
+  "lang": "zh-CN",
+  "dir": "auto",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui", "browser"],
   "background_color": "#0f172a",
   "theme_color": "#3b82f6",
   "orientation": "any",
@@ -12,10 +17,33 @@
       "src": "/favicon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
     }
   ],
   "categories": ["productivity", "utilities"],
+  "shortcuts": [
+    {
+      "name": "文件管理",
+      "short_name": "文件",
+      "url": "/files"
+    },
+    {
+      "name": "媒体中心",
+      "short_name": "媒体",
+      "url": "/media"
+    },
+    {
+      "name": "备份恢复",
+      "short_name": "备份",
+      "url": "/backup"
+    }
+  ],
   "related_applications": [],
   "prefer_related_applications": false
 }
