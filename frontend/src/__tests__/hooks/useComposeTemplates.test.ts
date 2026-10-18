@@ -345,7 +345,7 @@ describe('useComposeTemplates Hooks', () => {
      */
     it('应成功获取单个模板详情', async () => {
       const mockApi = getMockApi();
-      mockApi.get.mockResolvedValueOnce({ data: nginxTemplate });
+      mockApi.get.mockResolvedValueOnce({ data: { data: nginxTemplate } });
 
       const { wrapper } = createWrapper();
       const { result } = renderHook(
@@ -415,7 +415,7 @@ describe('useComposeTemplates Hooks', () => {
      */
     it('应成功从模板部署项目', async () => {
       const mockApi = getMockApi();
-      mockApi.post.mockResolvedValueOnce({ data: deployedProject });
+      mockApi.post.mockResolvedValueOnce({ data: { data: deployedProject } });
 
       const { wrapper } = createWrapper();
       const { result } = renderHook(() => useDeployFromTemplate(), { wrapper });
@@ -452,7 +452,7 @@ describe('useComposeTemplates Hooks', () => {
      */
     it('部署成功后应刷新项目列表缓存', async () => {
       const mockApi = getMockApi();
-      mockApi.post.mockResolvedValueOnce({ data: deployedProject });
+      mockApi.post.mockResolvedValueOnce({ data: { data: deployedProject } });
 
       const { wrapper, queryClient } = createWrapper();
       const invalidateSpy = jest.spyOn(queryClient, 'invalidateQueries');
@@ -508,7 +508,7 @@ describe('useComposeTemplates Hooks', () => {
      */
     it('应正确传递模板参数到 API', async () => {
       const mockApi = getMockApi();
-      mockApi.post.mockResolvedValueOnce({ data: deployedProject });
+      mockApi.post.mockResolvedValueOnce({ data: { data: deployedProject } });
 
       const { wrapper } = createWrapper();
       const { result } = renderHook(() => useDeployFromTemplate(), { wrapper });

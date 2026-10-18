@@ -75,10 +75,10 @@ export function useComposeTemplate(id: string) {
   return useQuery({
     queryKey: TEMPLATE_KEYS.detail(id),
     queryFn: async () => {
-      const { data } = await api.get<ComposeTemplate>(
+      const { data } = await api.get<{ data: ComposeTemplate }>(
         `${TEMPLATE_API}/${id}`,
       );
-      return data;
+      return data.data;
     },
     enabled: !!id, // 仅在 id 有效时启用查询
     staleTime: 5 * 60 * 1000, // 模板数据变化不频繁，5 分钟内视为新鲜
@@ -109,11 +109,11 @@ export function useDeployFromTemplate() {
       templateId: string;
       request: DeployFromTemplateRequest;
     }) => {
-      const { data } = await api.post<ComposeProject>(
+      const { data } = await api.post<{ data: ComposeProject }>(
         `${TEMPLATE_API}/${templateId}/deploy`,
         request,
       );
-      return data;
+      return data.data;
     },
     onSuccess: () => {
       // 部署成功后刷新项目列表缓存，使新创建的项目立即可见
