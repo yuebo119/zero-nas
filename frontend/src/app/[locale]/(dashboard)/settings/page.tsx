@@ -16,6 +16,7 @@ import {
   FolderCog,
   Clock,
   Database,
+  Globe,
 } from "lucide-react";
 import { useAuthStore } from "@/stores/authStore";
 import {
@@ -26,9 +27,10 @@ import {
   DirectoryConfigPanel,
   TimeZoneSettingsPanel,
   DatabaseConfigPanel,
+  RemoteAccessPanel,
 } from "@/components/settings";
 
-type TabValue = 'system' | 'directories' | 'database' | 'timezone' | 'security' | 'notification' | 'preferences';
+type TabValue = 'system' | 'directories' | 'database' | 'timezone' | 'security' | 'notification' | 'remote' | 'preferences';
 
 /**
  * 系统设置页面组件
@@ -53,6 +55,7 @@ export default function SettingsPage() {
     { value: 'timezone' as const, label: t('tabs.timezone.label'), shortLabel: t('tabs.timezone.shortLabel'), icon: Clock },
     { value: 'security' as const, label: t('tabs.security.label'), shortLabel: t('tabs.security.shortLabel'), icon: Shield },
     { value: 'notification' as const, label: t('tabs.notification.label'), shortLabel: t('tabs.notification.shortLabel'), icon: Bell },
+    { value: 'remote' as const, label: t('tabs.remote.label'), shortLabel: t('tabs.remote.shortLabel'), icon: Globe },
   ], [t]);
 
   const userTabs = useMemo(() => [
@@ -154,6 +157,13 @@ export default function SettingsPage() {
         {isAdmin && (
           <TabsContent value="notification" className="mt-0">
             <NotificationSettingsPanel />
+          </TabsContent>
+        )}
+
+        {/* 外网访问面板（管理员） */}
+        {isAdmin && (
+          <TabsContent value="remote" className="mt-0">
+            <RemoteAccessPanel />
           </TabsContent>
         )}
 

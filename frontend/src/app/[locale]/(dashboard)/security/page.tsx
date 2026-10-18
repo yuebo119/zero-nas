@@ -15,13 +15,14 @@ import { useTranslations } from 'next-intl';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle, Shield, ShieldCheck, Lock, Activity, Users } from 'lucide-react';
+import { AlertCircle, Shield, ShieldCheck, Lock, Activity, Users, Fingerprint } from 'lucide-react';
 import {
   SecurityScoreCard,
   FirewallRuleList,
   TwoFactorSetup,
   SecurityEventList,
   SessionManager,
+  PasskeyPanel,
 } from '@/components/security';
 import {
   useSecurityStatus,
@@ -42,13 +43,14 @@ import { Pagination } from '@/components/common';
  * 包含完整标签和移动端短标签
  * @see 需求 15.2 - 移动端标签页简化显示
  */
-const TAB_VALUES = ['overview', 'firewall', '2fa', 'sessions', 'events'] as const;
+const TAB_VALUES = ['overview', 'firewall', '2fa', 'passkeys', 'sessions', 'events'] as const;
 type TabValue = typeof TAB_VALUES[number];
 
 const TAB_ICONS: Record<TabValue, typeof Shield> = {
   overview: Shield,
   firewall: ShieldCheck,
   '2fa': Lock,
+  passkeys: Fingerprint,
   sessions: Users,
   events: Activity,
 };
@@ -60,6 +62,7 @@ const TAB_KEYS: Record<TabValue, string> = {
   overview: 'tabs.overview',
   firewall: 'tabs.firewall',
   '2fa': 'tabs.twoFactor',
+  passkeys: 'tabs.passkeys',
   sessions: 'tabs.sessions',
   events: 'tabs.events',
 };
@@ -275,6 +278,18 @@ export default function SecurityPage() {
         {/* 两步验证标签页 */}
         <TabsContent value="2fa">
           <TwoFactorSetup settings={twoFactorSettings} isLoading={twoFactorLoading} />
+        </TabsContent>
+
+        {/* Passkey 标签页 - FIDO2/WebAuthn 免密登录 */}
+        <TabsContent value="passkeys">
+          <Card>
+            <CardHeader>
+              <CardTitle>{t('passkeys.title')}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <PasskeyPanel />
+            </CardContent>
+          </Card>
         </TabsContent>
 
         {/* 会话管理标签页 - 需求 13.1 */}

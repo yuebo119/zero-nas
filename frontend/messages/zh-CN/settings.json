@@ -30,6 +30,10 @@
     "preferences": {
       "label": "个人偏好",
       "shortLabel": "偏好"
+    },
+    "remote": {
+      "label": "外网访问",
+      "shortLabel": "外网"
     }
   },
   "directories": {
@@ -285,5 +289,27 @@
     "reset": "重置",
     "save": "保存",
     "configFile": "配置文件位置"
+  },
+  "remoteAccess": {
+    "title": "外网访问（frpc）",
+    "description": "没有公网 IP 时，通过 frps 服务器把本机服务映射到外网",
+    "statusRunning": "运行中",
+    "statusStopped": "未运行",
+    "serverAddr": "frps 服务器地址",
+    "serverPort": "服务器端口",
+    "token": "认证令牌",
+    "tokenPlaceholder": "与 frps 的 auth.token 一致",
+    "frpcPath": "frpc 可执行文件",
+    "localPort": "本地端口",
+    "remotePort": "远端端口",
+    "configPath": "配置文件",
+    "save": "保存配置",
+    "saved": "已保存",
+    "saveFailed": "保存失败",
+    "start": "启动",
+    "stop": "停止",
+    "startFailed": "启动失败",
+    "stopFailed": "停止失败",
+    "prerequisite": "前提：已有可用的 frps 服务器（公网 IP），并在本机安装了 frpc。"
   }
 }

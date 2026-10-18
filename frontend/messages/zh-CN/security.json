@@ -22,7 +22,8 @@
     "events": {
       "label": "安全事件",
       "shortLabel": "事件"
-    }
+    },
+    "passkeys": "Passkey"
   },
   "recommendations": {
     "title": "安全建议",
@@ -140,5 +141,26 @@
     "backupCodes": "备份码",
     "backupCodesHint": "请妥善保存这些备份码，当您无法使用验证器时可以使用它们登录",
     "verifyAndEnable": "验证并启用"
+  },
+  "passkeys": {
+    "title": "Passkey（无密码登录）",
+    "description": "使用指纹、面容或安全密钥登录，不需要输入密码",
+    "requirement": "需要 HTTPS 或 localhost 环境，且浏览器支持 WebAuthn",
+    "register": "注册 Passkey",
+    "registerTitle": "注册新的 Passkey",
+    "registerDescription": "点击注册后，浏览器会提示你使用指纹、面容或安全密钥",
+    "registerFailed": "注册 Passkey 失败",
+    "nickname": "设备名称（可选）",
+    "nicknamePlaceholder": "例如：MacBook 指纹",
+    "empty": "还没有 Passkey",
+    "unnamed": "未命名设备",
+    "signCount": "使用 {count} 次",
+    "lastUsed": "最近使用 {date}",
+    "neverUsed": "从未使用",
+    "createdAt": "创建于 {date}",
+    "delete": "删除",
+    "deleteTitle": "删除 Passkey",
+    "deleteDescription": "删除后该设备将无法用此 Passkey 登录。",
+    "unsupported": "当前浏览器或环境不支持 WebAuthn。Passkey 需要 HTTPS 或 localhost。"
   }
 }

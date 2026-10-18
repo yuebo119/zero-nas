@@ -12,21 +12,9 @@ import {
   useClearSearchHistory,
   useDeleteHistoryItem,
 } from '@/hooks/useSearch';
+import { useFullTextSearch } from '@/hooks/useFullTextSearch';
 import type { SearchResultItem, SearchResultType } from '@/types/search';
-import {
-  Search,
-  File,
-  Folder,
-  Image,
-  Video,
-  Music,
-  Settings,
-  Clock,
-  X,
-  Trash2,
-  TrendingUp,
-  Loader2,
-} from 'lucide-react';
+import { Search, File, Folder, Image, Video, Music, Settings, Clock, X, Trash2, TrendingUp, Loader2, FileText } from 'lucide-react';
 
 /**
  * 全局搜索组件
@@ -48,6 +36,7 @@ const typeIcons: Record<SearchResultType, React.ComponentType<{ className?: stri
   video: Video,
   audio: Music,
   setting: Settings,
+  document: FileText,
 };
 
 /**
@@ -104,6 +93,9 @@ export function GlobalSearch({ className, isOpen: externalIsOpen, onClose: exter
     enabled: debouncedQuery.trim().length > 0,
   });
 
+  // 全文检索（文件名 + 文本内容；与上面的基础搜索结果合并展示）
+  const { data: fullTextHits } = useFullTextSearch(debouncedQuery, debouncedQuery.trim().length > 0);
+
   // 搜索建议
   const { data: suggestionsData } = useSearchSuggestions(query, query.length > 0);
 
@@ -153,11 +145,25 @@ export function GlobalSearch({ className, isOpen: externalIsOpen, onClose: exter
 
   // 计算显示的结果列表
   const displayItems = useMemo(() => {
-    if (debouncedQuery.trim() && searchResult?.items) {
-      return searchResult.items;
-    }
-    return [];
-  }, [debouncedQuery, searchResult]);
+    if (!debouncedQuery.trim()) return [];
+
+    const baseItems = searchResult?.items ?? [];
+
+    // 全文检索命中（可搜到文档内容）；与基础结果按 id 去重
+    const knownIds = new Set(baseItems.map((item) => item.id));
+    const contentHits: SearchResultItem[] = (fullTextHits ?? [])
+      .filter((hit) => !knownIds.has(hit.fileId))
+      .map((hit) => ({
+        id: hit.fileId,
+        type: 'document' as const,
+        title: hit.fileName,
+        path: hit.fileName,
+        score: hit.score,
+        updatedAt: new Date().toISOString(),
+      }));
+
+    return [...baseItems, ...contentHits];
+  }, [debouncedQuery, searchResult, fullTextHits]);
 
   // 按类型分组结果
   const groupedResults = useMemo(() => {

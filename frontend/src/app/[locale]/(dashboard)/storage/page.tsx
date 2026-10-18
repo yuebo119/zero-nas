@@ -6,6 +6,8 @@ import { HardDrive, Trash2, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { SnapshotPanel } from '@/components/storage/SnapshotPanel';
+import { TemperaturePanel } from '@/components/storage/TemperaturePanel';
 import {
   StorageOverviewCard,
   DiskStatusCard,
@@ -176,10 +178,12 @@ export default function StoragePage() {
 
       {/* 分析标签页 */}
       <Tabs defaultValue="large-files" className="w-full">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-5">
           <TabsTrigger value="large-files">{t('tabs.largeFiles')}</TabsTrigger>
           <TabsTrigger value="duplicates">{t('tabs.duplicates')}</TabsTrigger>
           <TabsTrigger value="temp-files">{t('tabs.tempFiles')}</TabsTrigger>
+          <TabsTrigger value="snapshots">{t('tabs.snapshots')}</TabsTrigger>
+          <TabsTrigger value="temperature">{t('tabs.temperature')}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="large-files" className="mt-4">
@@ -192,6 +196,14 @@ export default function StoragePage() {
 
         <TabsContent value="temp-files" className="mt-4">
           <TempFilesList onDeleteFiles={handleDeleteTempFiles} />
+        </TabsContent>
+
+        <TabsContent value="snapshots" className="mt-4">
+          <SnapshotPanel />
+        </TabsContent>
+
+        <TabsContent value="temperature" className="mt-4">
+          <TemperaturePanel />
         </TabsContent>
       </Tabs>
 

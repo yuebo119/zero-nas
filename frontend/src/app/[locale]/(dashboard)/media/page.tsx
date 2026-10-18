@@ -2,18 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
-import { 
-  Image, 
-  Film, 
-  FolderHeart, 
-  Search, 
-  SlidersHorizontal, 
-  Settings, 
-  FolderOpen,
-  RefreshCw,
-  Calendar,
-  Folder,
-} from 'lucide-react';
+import { Image, Film, FolderHeart, Search, SlidersHorizontal, Settings, FolderOpen, RefreshCw, Calendar, Folder, Clapperboard } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -32,6 +21,7 @@ import {
 } from '@/components/media';
 import { Pagination } from '@/components/common';
 import { AlbumManager } from '@/components/media/AlbumManager';
+import { ScrapeDialog } from '@/components/media/ScrapePanel';
 import type { Photo } from '@/components/media/PhotoGrid';
 import { 
   usePhotos, 
@@ -72,6 +62,8 @@ export default function MediaPage() {
   const [viewerIndex, setViewerIndex] = useState(0);
   const [playerOpen, setPlayerOpen] = useState(false);
   const [selectedVideo, setSelectedVideo] = useState<Video | null>(null);
+  const [scrapeOpen, setScrapeOpen] = useState(false);
+  const [scrapeTarget, setScrapeTarget] = useState<{ fileId: string; fileName: string } | null>(null);
   // 目录配置对话框状态
   const [setupDialogOpen, setSetupDialogOpen] = useState(false);
   const [isWizardMode, setIsWizardMode] = useState(false);
@@ -355,6 +347,21 @@ export default function MediaPage() {
             <EmptyMediaState type="videos" onOpenSettings={handleOpenSettings} />
           ) : (
             <>
+              <div className="flex justify-end px-4 pb-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    // 默认取第一个视频作为刮削目标；可在对话框内改搜索词
+                    const first = videos[0];
+                    setScrapeTarget(first ? { fileId: first.id, fileName: first.name } : null);
+                    setScrapeOpen(true);
+                  }}
+                >
+                  <Clapperboard className="h-4 w-4 mr-1" />
+                  {t('scrape.entry')}
+                </Button>
+              </div>
               <VideoGrid videos={videos} onVideoClick={handleVideoClick} />
               {videosData && videosData.pagination.totalPages > 1 && (
                 <Pagination
@@ -370,6 +377,8 @@ export default function MediaPage() {
 
         {activeTab === 'albums' && <AlbumManager />}
       </div>
+
+      <ScrapeDialog open={scrapeOpen} onOpenChange={setScrapeOpen} target={scrapeTarget} />
 
       <PhotoViewer
         photos={photos}

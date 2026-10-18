@@ -25,6 +25,7 @@ import {
   DownloadStatsCards,
   DownloadTaskList,
   NewDownloadDialog,
+  TorrentTaskPanel,
 } from '@/components/download';
 import { Pagination } from '@/components/common';
 import {
@@ -44,6 +45,7 @@ export default function DownloadPage() {
   const tc = useTranslations('common.actions');
 
   const [activeTab, setActiveTab] = useState<string>('all');
+  const [protocol, setProtocol] = useState<'http' | 'torrent'>('http');
   const [page, setPage] = useState(1);
   const [newDownloadOpen, setNewDownloadOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -135,12 +137,26 @@ export default function DownloadPage() {
       {/* 页面标题 */}
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">{t('title')}</h1>
-        <Button onClick={() => setNewDownloadOpen(true)}>
-          <Plus className="h-4 w-4 mr-2" />
-          {t('actions.newDownload')}
-        </Button>
+        {protocol === 'http' && (
+          <Button onClick={() => setNewDownloadOpen(true)}>
+            <Plus className="h-4 w-4 mr-2" />
+            {t('actions.newDownload')}
+          </Button>
+        )}
       </div>
 
+      {/* 协议切换：HTTP 下载 / BT·PT（磁力与种子） */}
+      <Tabs value={protocol} onValueChange={(v) => setProtocol(v as 'http' | 'torrent')}>
+        <TabsList>
+          <TabsTrigger value="http">{t('protocols.http')}</TabsTrigger>
+          <TabsTrigger value="torrent">{t('protocols.torrent')}</TabsTrigger>
+        </TabsList>
+      </Tabs>
+
+      {protocol === 'torrent' && <TorrentTaskPanel />}
+
+      {protocol === 'http' && (
+        <>
       {/* 统计卡片 */}
       <DownloadStatsCards stats={stats} isLoading={statsLoading} />
 
@@ -242,6 +258,8 @@ export default function DownloadPage() {
           )}
         </CardContent>
       </Card>
+        </>
+      )}
 
       {/* 批量删除确认对话框 */}
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>

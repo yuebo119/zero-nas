@@ -7,7 +7,7 @@ import type { Pagination } from './file';
 /**
  * 搜索结果项类型
  */
-export type SearchResultType = 'file' | 'folder' | 'image' | 'video' | 'audio' | 'setting';
+export type SearchResultType = 'file' | 'folder' | 'image' | 'video' | 'audio' | 'setting' | 'document';
 
 /**
  * 搜索结果项

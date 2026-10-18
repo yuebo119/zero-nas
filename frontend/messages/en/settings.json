@@ -30,6 +30,10 @@
     "preferences": {
       "label": "Personal Preferences",
       "shortLabel": "Preferences"
+    },
+    "remote": {
+      "label": "Remote access",
+      "shortLabel": "Remote"
     }
   },
   "directories": {
@@ -285,5 +289,27 @@
     "reset": "Reset",
     "save": "Save",
     "configFile": "Config file location"
+  },
+  "remoteAccess": {
+    "title": "Remote access (frpc)",
+    "description": "Expose this server to the internet through an frps server when you have no public IP",
+    "statusRunning": "Running",
+    "statusStopped": "Stopped",
+    "serverAddr": "frps server address",
+    "serverPort": "Server port",
+    "token": "Auth token",
+    "tokenPlaceholder": "Must match frps auth.token",
+    "frpcPath": "frpc executable",
+    "localPort": "Local port",
+    "remotePort": "Remote port",
+    "configPath": "Config file",
+    "save": "Save config",
+    "saved": "Saved",
+    "saveFailed": "Failed to save",
+    "start": "Start",
+    "stop": "Stop",
+    "startFailed": "Failed to start",
+    "stopFailed": "Failed to stop",
+    "prerequisite": "Requires an frps server with a public IP, and frpc installed locally."
   }
 }

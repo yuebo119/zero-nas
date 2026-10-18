@@ -14,3 +14,4 @@ export { TwoFactorSetup } from './TwoFactorSetup';
 export { SecurityEventList } from './SecurityEventList';
 export { NewFirewallRuleDialog } from './NewFirewallRuleDialog';
 export { SessionManager } from './SessionManager';
+export { PasskeyPanel } from './PasskeyPanel';

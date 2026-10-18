@@ -115,5 +115,25 @@
     "location": "Location",
     "tags": "Tags"
   },
-  "loading": "Loading..."
+  "loading": "Loading...",
+  "scrape": {
+    "entry": "Scrape metadata",
+    "title": "Scrape metadata",
+    "dialogDescription": "Parse title and year from the file name, search TMDB, then write poster and overview",
+    "description": "Pick a candidate to write movie metadata (poster, overview, rating)",
+    "target": "Current target: {name}",
+    "batch": "Batch scrape",
+    "batchDone": "Scraped {count} videos",
+    "searchPlaceholder": "Search by title",
+    "searchFailed": "Search failed",
+    "parsed": "Parsed: {title} ({year})",
+    "noResults": "No matching titles found",
+    "movie": "Movie",
+    "tv": "TV",
+    "apply": "Apply",
+    "applied": "Applied",
+    "selectVideoFirst": "Select a video from the list first",
+    "notConfigured": "TMDB API key is not configured. Ask an admin to set it in Settings.",
+    "close": "Close"
+  }
 }

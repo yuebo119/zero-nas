@@ -9,3 +9,4 @@ export { UserPreferencesPanel } from "./UserPreferencesPanel";
 export { DirectoryConfigPanel } from "./DirectoryConfigPanel";
 export { TimeZoneSettingsPanel } from "./TimeZoneSettingsPanel";
 export { DatabaseConfigPanel } from "./DatabaseConfigPanel";
+export { RemoteAccessPanel } from "./RemoteAccessPanel";

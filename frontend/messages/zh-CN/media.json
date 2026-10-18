@@ -115,5 +115,25 @@
     "location": "位置",
     "tags": "标签"
   },
-  "loading": "加载中..."
+  "loading": "加载中...",
+  "scrape": {
+    "entry": "影视刮削",
+    "title": "影视刮削",
+    "dialogDescription": "从文件名解析标题与年份，到 TMDB 搜索并写入海报与简介",
+    "description": "选择候选后写入影片元数据（海报、简介、评分）",
+    "target": "当前目标：{name}",
+    "batch": "批量补刮",
+    "batchDone": "已刮削 {count} 个视频",
+    "searchPlaceholder": "输入影片名称搜索",
+    "searchFailed": "搜索失败",
+    "parsed": "解析结果：{title}（{year}）",
+    "noResults": "没有找到匹配的影片",
+    "movie": "电影",
+    "tv": "剧集",
+    "apply": "应用",
+    "applied": "已应用",
+    "selectVideoFirst": "请先在视频列表选择一个视频",
+    "notConfigured": "尚未配置 TMDB API Key，请管理员到设置中填写",
+    "close": "关闭"
+  }
 }

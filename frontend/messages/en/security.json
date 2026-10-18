@@ -22,7 +22,8 @@
     "events": {
       "label": "Security Events",
       "shortLabel": "Events"
-    }
+    },
+    "passkeys": "Passkeys"
   },
   "recommendations": {
     "title": "Security Recommendations",
@@ -140,5 +141,26 @@
     "backupCodes": "Backup Codes",
     "backupCodesHint": "Please save these backup codes securely. You can use them to log in when you can't access your authenticator",
     "verifyAndEnable": "Verify & Enable"
+  },
+  "passkeys": {
+    "title": "Passkeys (passwordless sign-in)",
+    "description": "Sign in with fingerprint, face, or a security key instead of a password",
+    "requirement": "Requires HTTPS or localhost, and a browser with WebAuthn support",
+    "register": "Register passkey",
+    "registerTitle": "Register a new passkey",
+    "registerDescription": "Your browser will prompt for fingerprint, face, or security key",
+    "registerFailed": "Failed to register passkey",
+    "nickname": "Device name (optional)",
+    "nicknamePlaceholder": "e.g. MacBook Touch ID",
+    "empty": "No passkeys yet",
+    "unnamed": "Unnamed device",
+    "signCount": "Used {count} times",
+    "lastUsed": "Last used {date}",
+    "neverUsed": "Never used",
+    "createdAt": "Created {date}",
+    "delete": "Delete",
+    "deleteTitle": "Delete passkey",
+    "deleteDescription": "This device will no longer be able to sign in with this passkey.",
+    "unsupported": "WebAuthn is not available in this browser or context. Passkeys require HTTPS or localhost."
   }
 }
