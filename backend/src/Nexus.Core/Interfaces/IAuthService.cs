@@ -37,4 +37,10 @@ public interface IAuthService
     /// 获取当前用户
     /// </summary>
     Task<User?> GetCurrentUserAsync();
+
+    /// <summary>
+    /// 校验用户名密码（供 Basic 认证的文件协议端点使用）
+    /// 不计失败次数：文件管理器重试频繁，避免误锁账号
+    /// </summary>
+    Task<User?> ValidateCredentialsAsync(string username, string password, CancellationToken ct = default);
 }

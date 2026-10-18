@@ -414,6 +414,26 @@ public class AuthService(
         return await _userRepository.GetByIdAsync(userId);
     }
 
+    /// <summary>
+    /// 校验用户名密码（Basic 认证端点用）
+    /// 不计失败次数，避免文件管理器频繁重试误锁账号
+    /// </summary>
+    public async Task<User?> ValidateCredentialsAsync(string username, string password, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(password))
+        {
+            return null;
+        }
+
+        var user = await _userRepository.GetByUsernameAsync(username);
+        if (user == null || !user.IsActive || user.IsLockedOut)
+        {
+            return null;
+        }
+
+        return VerifyPassword(password, user.PasswordHash) ? user : null;
+    }
+
 
     #region 私有方法
 

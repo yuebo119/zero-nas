@@ -1,5 +1,6 @@
 using Nexus.API.Endpoints;
 using Nexus.API.Hubs;
+using Nexus.API.Middleware;
 using Nexus.Core.DTOs;
 using Nexus.Core.Exceptions;
 
@@ -50,6 +51,7 @@ public static class EndpointMappingExtensions
         app.MapSchedulerEndpoints();
         app.MapSnapshotEndpoints();
         app.MapNotificationEndpoints();
+        app.MapWebDavEndpoints();
 
         // ========================================
         // 基础设施端点
