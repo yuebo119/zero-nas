@@ -110,6 +110,25 @@ public class FileRepository(DataSessionPool<SqliteProvider> pool) : IFileReposit
         return (items, (int)total);
     }
 
+    /// <inheritdoc />
+    public async Task<(IEnumerable<FileItem> Items, int Total)> GetAllForIndexingAsync(
+        int page, int pageSize, CancellationToken ct = default)
+    {
+        await using var db = await _pool.RentAsync(ct);
+
+        var total = await db.CountAsync<FileItem>(
+            FormattableStringFactory.Create("IsDeleted = 0"));
+
+        // 列清单显式按实体声明序（SqlFragments），与 GetFilesAsync 同口径
+        var items = await db.QueryAsync<FileItem>(
+            FormattableStringFactory.Create(
+                $"SELECT {SqlFragments.FileItemColumns("f")} FROM FileItems f WHERE f.IsDeleted = 0 " +
+                $"ORDER BY f.CreatedAt LIMIT {{0}}, {{1}}",
+                (page - 1) * pageSize, pageSize));
+
+        return (items, (int)total);
+    }
+
     /// <summary>
     /// 获取文件夹的直接子项
     /// </summary>

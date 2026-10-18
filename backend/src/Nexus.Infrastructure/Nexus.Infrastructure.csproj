@@ -26,6 +26,9 @@
          注意：palorm.sourcegen 不被 PalORM.Sqlite 传递引入，必须显式引用 -->
     <PackageReference Include="Fido2" Version="4.3.1" />
     <PackageReference Include="Fido2.Models" Version="4.3.1" />
+    <PackageReference Include="Lucene.Net" Version="4.8.0-beta00016" />
+    <PackageReference Include="Lucene.Net.Analysis.Common" Version="4.8.0-beta00016" />
+    <PackageReference Include="Lucene.Net.QueryParser" Version="4.8.0-beta00016" />
     <PackageReference Include="PalORM.Sqlite" Version="6.5.0" />
     <PackageReference Include="palorm.sourcegen" Version="6.5.0" />
     

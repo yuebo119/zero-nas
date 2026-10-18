@@ -44,6 +44,12 @@ public interface IFileRepository
         CancellationToken ct = default);
 
     /// <summary>
+    /// 分页获取全部未删除文件（跨用户，全文索引重建用）
+    /// </summary>
+    Task<(IEnumerable<FileItem> Items, int Total)> GetAllForIndexingAsync(
+        int page, int pageSize, CancellationToken ct = default);
+
+    /// <summary>
     /// 获取文件夹的子项数量
     /// </summary>
     Task<int> GetChildrenCountAsync(string folderId);

@@ -85,5 +85,13 @@ public static class HangfireJobExtensions
             Cron.Daily(4, 30),
             new RecurringJobOptions { TimeZone = TimeZoneInfo.Local }
         );
+
+        // 全文索引重建 - 每天凌晨 2:30 执行（上传增量更新之外的兜底）
+        RecurringJob.AddOrUpdate<FullTextIndexJob>(
+            "fulltext-index-rebuild",
+            job => job.ExecuteAsync(),
+            Cron.Daily(2, 30),
+            new RecurringJobOptions { TimeZone = TimeZoneInfo.Local }
+        );
     }
 }

@@ -26,6 +26,7 @@ public class FileService : IFileService
     private readonly ISettingsService _settingsService;
     private readonly ILogger<FileService> _logger;
     private readonly FileExtensionContentTypeProvider _contentTypeProvider;
+    private readonly IFullTextSearchService? _fullTextSearchService;
 
     // 分片临时目录
     private static readonly string ChunkTempDir = Path.Combine(Path.GetTempPath(), "nexus-chunks");
@@ -39,7 +40,8 @@ public class FileService : IFileService
         IStorageProvider storageProvider,
         ICurrentUserService currentUserService,
         ISettingsService settingsService,
-        ILogger<FileService> logger)
+        ILogger<FileService> logger,
+        IFullTextSearchService? fullTextSearchService = null)
     {
         _fileRepository = fileRepository;
         _userRepository = userRepository;
@@ -47,6 +49,7 @@ public class FileService : IFileService
         _currentUserService = currentUserService;
         _settingsService = settingsService;
         _logger = logger;
+        _fullTextSearchService = fullTextSearchService;
         _contentTypeProvider = new FileExtensionContentTypeProvider();
         
         // 确保分片临时目录存在
@@ -204,6 +207,7 @@ public class FileService : IFileService
                 };
 
                 await _fileRepository.CreateAsync(fileItem);
+                _fullTextSearchService?.IndexFile(fileItem);
                 break; // 成功，退出重试循环
             }
             catch (Exception ex) 
