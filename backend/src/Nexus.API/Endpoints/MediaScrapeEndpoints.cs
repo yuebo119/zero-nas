@@ -113,12 +113,13 @@ public static class MediaScrapeEndpoints
     }
 
     private static async Task<IResult> BatchAsync(
-        [FromQuery] int limit,
+        [FromQuery] int? limit,
         ITmdbService tmdbService)
     {
         try
         {
-            var scraped = await tmdbService.ScrapeMissingVideosAsync(limit is < 1 or > 500 ? 50 : limit);
+            var effectiveLimit = limit is null or < 1 or > 500 ? 50 : limit.Value;
+            var scraped = await tmdbService.ScrapeMissingVideosAsync(effectiveLimit);
             return Results.Ok(ApiResponse<object>.Ok(new { Scraped = scraped }, "批量刮削完成"));
         }
         catch (InvalidOperationException ex)

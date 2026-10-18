@@ -37,7 +37,7 @@ public static class FullTextSearchEndpoints
 
     private static async Task<IResult> SearchAsync(
         [FromQuery] string q,
-        [FromQuery] int limit,
+        [FromQuery] int? limit,
         HttpContext context,
         IFullTextSearchService fullTextSearchService)
     {
@@ -52,7 +52,8 @@ public static class FullTextSearchEndpoints
             return Results.BadRequest(ApiResponse<object>.Fail("EMPTY_QUERY", "检索词不能为空"));
         }
 
-        var hits = fullTextSearchService.Search(userId, q, limit is < 1 or > 200 ? 50 : limit);
+        var effectiveLimit = limit is null or < 1 or > 200 ? 50 : limit.Value;
+        var hits = fullTextSearchService.Search(userId, q, effectiveLimit);
 
         return Results.Ok(ApiResponse<List<FullTextSearchHit>>.Ok(hits.ToList()));
     }

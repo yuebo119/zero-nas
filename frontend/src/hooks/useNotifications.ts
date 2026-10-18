@@ -33,10 +33,11 @@ export function useNotificationList(unreadOnly = false, page = 1, pageSize = 20)
   return useQuery({
     queryKey: NOTIFICATION_KEYS.list(unreadOnly, page),
     queryFn: async () => {
-      const response = await api.get<PagedResult<PersistedNotification>>(
+      // api 是 axios 实例：response.data 是 ApiResponse 外壳，业务数据在 .data.data
+      const response = await api.get<{ data: PagedResult<PersistedNotification> }>(
         `/notifications?unreadOnly=${unreadOnly}&page=${page}&pageSize=${pageSize}`
       );
-      return response.data;
+      return response.data.data;
     },
     refetchInterval: 60_000,
   });
@@ -47,8 +48,8 @@ export function useUnreadNotificationCount() {
   return useQuery({
     queryKey: NOTIFICATION_KEYS.unreadCount,
     queryFn: async () => {
-      const response = await api.get<{ count: number }>('/notifications/unread-count');
-      return response.data.count;
+      const response = await api.get<{ data: { count: number } }>('/notifications/unread-count');
+      return response.data.data.count;
     },
     refetchInterval: 30_000,
   });

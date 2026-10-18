@@ -99,11 +99,13 @@ public static class SnapshotEndpoints
     }
 
     private static async Task<IResult> GetSnapshotsAsync(
-        [FromQuery] int page,
-        [FromQuery] int pageSize,
+        [FromQuery] int? page,
+        [FromQuery] int? pageSize,
         ISnapshotService snapshotService)
     {
-        var result = await snapshotService.GetListAsync(page < 1 ? 1 : page, pageSize is < 1 or > 100 ? 20 : pageSize);
+        var effectivePage = page is null or < 1 ? 1 : page.Value;
+        var effectivePageSize = pageSize is null or < 1 or > 100 ? 20 : pageSize.Value;
+        var result = await snapshotService.GetListAsync(effectivePage, effectivePageSize);
         return Results.Ok(ApiResponse<PagedResult<SnapshotDto>>.Ok(result));
     }
 

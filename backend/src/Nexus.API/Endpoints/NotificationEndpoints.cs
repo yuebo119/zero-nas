@@ -53,9 +53,9 @@ public static class NotificationEndpoints
     private static async Task<IResult> GetNotificationsAsync(
         HttpContext context,
         INotificationRepository repository,
-        [FromQuery] bool unreadOnly,
-        [FromQuery] int page,
-        [FromQuery] int pageSize)
+        [FromQuery] bool? unreadOnly,
+        [FromQuery] int? page,
+        [FromQuery] int? pageSize)
     {
         var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(userId))
@@ -63,8 +63,12 @@ public static class NotificationEndpoints
             return Results.Unauthorized();
         }
 
+        var effectiveUnreadOnly = unreadOnly ?? false;
+        var effectivePage = page is null or < 1 ? 1 : page.Value;
+        var effectivePageSize = pageSize is null or < 1 or > 100 ? 20 : pageSize.Value;
+
         var (items, total) = await repository.GetByUserPagedAsync(
-            userId, unreadOnly, page < 1 ? 1 : page, pageSize is < 1 or > 100 ? 20 : pageSize);
+            userId, effectiveUnreadOnly, effectivePage, effectivePageSize);
 
         var result = new PagedResult<NotificationDto>(
             items.Select(n => new NotificationDto
@@ -78,8 +82,8 @@ public static class NotificationEndpoints
                 IsRead = n.IsRead,
                 CreatedAt = n.CreatedAt
             }).ToList(),
-            new PaginationDto(page < 1 ? 1 : page, pageSize is < 1 or > 100 ? 20 : pageSize, total,
-                (int)Math.Ceiling(total / (double)(pageSize is < 1 or > 100 ? 20 : pageSize))));
+            new PaginationDto(effectivePage, effectivePageSize, total,
+                (int)Math.Ceiling(total / (double)effectivePageSize)));
 
         return Results.Ok(ApiResponse<PagedResult<NotificationDto>>.Ok(result));
     }

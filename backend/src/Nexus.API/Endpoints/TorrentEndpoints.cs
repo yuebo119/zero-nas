@@ -108,10 +108,10 @@ public static class TorrentEndpoints
 
     private static async Task<IResult> RemoveAsync(
         string id,
-        [FromQuery] bool deleteData,
+        [FromQuery] bool? deleteData,
         ITorrentService torrentService)
     {
-        var removed = await torrentService.RemoveAsync(id, deleteData);
+        var removed = await torrentService.RemoveAsync(id, deleteData ?? false);
         return removed
             ? Results.Ok(ApiResponse<object>.Ok(null, "已移除"))
             : Results.NotFound(ApiResponse<object>.Fail("TASK_NOT_FOUND", "任务不存在"));
