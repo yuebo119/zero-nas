@@ -1,5 +1,7 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
 using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
 using Nexus.Infrastructure.AI;
@@ -282,6 +284,108 @@ public class SemanticSearchTests
         var ranked = await service.RankPhotosBySemanticAsync("user-1", "海边的日落", 10);
 
         ranked.Should().BeEmpty();
+    }
+
+    #endregion
+
+    #region 场景分类（CLIP zero-shot）
+
+    [Fact]
+    public void SelectSceneLabels_WhenTopClearlyAboveFloor_ShouldReturnTopLabel()
+    {
+        // 风景（索引 1）明显领先，其余接近基线
+        var similarities = new float[] { 0.18f, 0.30f, 0.19f, 0.18f, 0.18f, 0.18f, 0.18f, 0.18f, 0.18f, 0.18f };
+
+        var tags = AIService.SelectSceneLabels(similarities);
+
+        tags.Should().ContainSingle().Which.Should().Be("风景");
+    }
+
+    [Fact]
+    public void SelectSceneLabels_WhenTopBelowAbsoluteFloor_ShouldReturnEmpty()
+    {
+        // 全部低于绝对相关性地板 0.20：不输出任何标签（宁可无标签也不错标）
+        var similarities = new float[] { 0.15f, 0.16f, 0.15f, 0.15f, 0.15f, 0.15f, 0.15f, 0.15f, 0.15f, 0.15f };
+
+        var tags = AIService.SelectSceneLabels(similarities);
+
+        tags.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void SelectSceneLabels_WhenSecondLabelClose_ShouldIncludeBoth()
+    {
+        // 风景 0.30 与海洋 0.295 接近：海滩照片应同时得到两个标签
+        var similarities = new float[] { 0.18f, 0.30f, 0.19f, 0.18f, 0.18f, 0.18f, 0.18f, 0.295f, 0.18f, 0.18f };
+
+        var tags = AIService.SelectSceneLabels(similarities);
+
+        tags.Should().HaveCount(2);
+        tags[0].Should().Be("风景");
+        tags[1].Should().Be("海洋");
+    }
+
+    [Fact]
+    public void SelectSceneLabels_ShouldCapAtThreeTags()
+    {
+        var similarities = new float[] { 0.30f, 0.299f, 0.298f, 0.297f, 0.18f, 0.18f, 0.18f, 0.18f, 0.18f, 0.18f };
+
+        var tags = AIService.SelectSceneLabels(similarities);
+
+        tags.Should().HaveCount(3, "最多输出 3 个标签，避免标签泛滥");
+    }
+
+    [Fact]
+    public void SelectSceneLabels_WhenLengthMismatch_ShouldReturnEmpty()
+    {
+        AIService.SelectSceneLabels(new float[] { 0.9f, 0.9f }).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void AverageAndNormalize_ShouldProduceUnitLengthVector()
+    {
+        var embeddings = new List<float[]>
+        {
+            new[] { 1f, 0f, 0f },
+            new[] { 0f, 1f, 0f },
+        };
+
+        var averaged = AIService.AverageAndNormalize(embeddings);
+
+        averaged.Should().HaveCount(3);
+        var length = Math.Sqrt(averaged.Sum(x => x * x));
+        Math.Abs(length - 1.0).Should().BeLessThan(0.0001);
+        averaged[0].Should().BeApproximately(0.7071f, 0.001f);
+        averaged[1].Should().BeApproximately(0.7071f, 0.001f);
+    }
+
+    [Fact]
+    public void AverageAndNormalize_WhenEmpty_ShouldReturnEmpty()
+    {
+        AIService.AverageAndNormalize([]).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ClassifyImage_WhenModelUnavailable_ShouldReturnEmpty_NotHeuristicTags()
+    {
+        var service = CreateServiceWithoutModels();
+
+        var tagsFromBytes = await service.ClassifyImageAsync(CreateTinyJpeg());
+        var tagsFromEmbedding = await service.ClassifyImageAsync(new float[512]);
+
+        tagsFromBytes.Should().BeEmpty("CLIP 不可用时不得输出宽高比/主色启发式伪标签");
+        tagsFromEmbedding.Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// 构造一张最小合法 JPEG（ImageSharp 可解析即可，内容无关）
+    /// </summary>
+    private static byte[] CreateTinyJpeg()
+    {
+        using var image = new SixLabors.ImageSharp.Image<Rgb24>(8, 8, new Rgb24(120, 130, 140));
+        using var ms = new MemoryStream();
+        image.SaveAsJpeg(ms);
+        return ms.ToArray();
     }
 
     #endregion

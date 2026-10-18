@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Drawing;
 using System.Text.Json;
 using MathNet.Numerics.LinearAlgebra;
@@ -24,6 +25,24 @@ public class AIService(
     private readonly OnnxModelManager _modelManager = modelManager;
     private readonly IAIRepository _aiRepository = aiRepository;
     private ClipTokenizer? _tokenizer;
+
+    // 场景标签嵌入缓存（标签名 -> 归一化嵌入，进程内常驻）
+    private readonly ConcurrentDictionary<string, float[]> _labelEmbeddingCache = new();
+
+    // 场景分类候选标签（中文名 + 英文提示词；openai CLIP 对英文提示词语义最稳）
+    private static readonly (string Label, string[] Prompts)[] SceneLabels =
+    [
+        ("人物", ["a photo of a person", "a photo of people", "a portrait of a human face"]),
+        ("风景", ["a photo of a landscape", "a photo of mountains and nature", "a beautiful scenic view"]),
+        ("美食", ["a photo of food", "a photo of a delicious meal", "a plate of food"]),
+        ("宠物", ["a photo of a cat", "a photo of a dog", "a photo of a cute pet"]),
+        ("文档", ["a photo of a document", "a screenshot of text", "a scanned page of paper"]),
+        ("建筑", ["a photo of a city building", "a photo of architecture", "a photo of a street with buildings"]),
+        ("植物", ["a photo of flowers", "a photo of green plants and trees", "a photo of a garden"]),
+        ("海洋", ["a photo of the sea and ocean", "a photo of a beach", "a photo of waves and water"]),
+        ("夜景", ["a photo taken at night", "a photo of a night city", "a dark evening scene"]),
+        ("交通", ["a photo of a car", "a photo of a vehicle", "a photo of a train or airplane"]),
+    ];
     
     // 人脸检测参数
     private const int FaceDetectionInputSize = 640;
@@ -203,45 +222,162 @@ public class AIService(
     }
 
     /// <summary>
-    /// 图像分类
+    /// 图像分类（CLIP zero-shot）
+    ///
+    /// 用候选场景标签的英文提示词经文本编码器得到标签嵌入（多提示词取均值），
+    /// 与图像嵌入算余弦相似度后过 softmax（CLIP logit scale 约 100）取高置信标签。
+    /// 模型或分词器不可用时返回空数组：宁可无标签，也不输出启发式伪标签污染搜索。
     /// </summary>
     public async Task<string[]> ClassifyImageAsync(byte[] imageData)
     {
-        // 简化实现：返回基于图像特征的标签
-        // 实际应用中可以使用专门的分类模型
-        var tags = new List<string>();
-        
-        try
+        var imageEmbedding = await GetImageEmbeddingAsync(imageData);
+        return await ClassifyImageAsync(imageEmbedding);
+    }
+
+    /// <summary>
+    /// 图像分类（基于已算出的图像嵌入，避免二次推理）
+    /// </summary>
+    public async Task<string[]> ClassifyImageAsync(float[] imageEmbedding)
+    {
+        if (imageEmbedding.Length == 0) return [];
+
+        var labelEmbeddings = await GetSceneLabelEmbeddingsAsync();
+        if (labelEmbeddings.Count == 0)
         {
-            using var image = Image.Load<Rgb24>(imageData);
-            
-            // 基于图像尺寸判断
-            if (image.Width > image.Height * 1.5)
+            _logger.LogWarning("场景标签嵌入不可用（CLIP 文本模型或分词器缺失），跳过自动分类");
+            return [];
+        }
+
+        var similarities = new float[SceneLabels.Length];
+        for (var i = 0; i < SceneLabels.Length; i++)
+        {
+            if (!labelEmbeddings.TryGetValue(SceneLabels[i].Label, out var labelEmbedding)
+                || labelEmbedding.Length != imageEmbedding.Length)
             {
-                tags.Add("风景");
+                similarities[i] = 0f;
+                continue;
             }
-            else if (image.Height > image.Width * 1.5)
+
+            var similarity = 0f;
+            for (var d = 0; d < imageEmbedding.Length; d++)
             {
-                tags.Add("人像");
+                similarity += imageEmbedding[d] * labelEmbedding[d];
             }
-            
-            // 基于颜色分析
-            var dominantColor = AnalyzeDominantColor(image);
-            if (dominantColor.B > dominantColor.R && dominantColor.B > dominantColor.G)
+            similarities[i] = similarity;
+        }
+
+        return [.. SelectSceneLabels(similarities)];
+    }
+
+    /// <summary>
+    /// 计算场景标签嵌入（多提示词嵌入取均值后归一化，带缓存）
+    /// </summary>
+    private async Task<Dictionary<string, float[]>> GetSceneLabelEmbeddingsAsync()
+    {
+        var result = new Dictionary<string, float[]>();
+        var changed = false;
+
+        foreach (var (label, prompts) in SceneLabels)
+        {
+            if (_labelEmbeddingCache.TryGetValue(label, out var cached))
             {
-                tags.Add("蓝色调");
+                result[label] = cached;
+                continue;
             }
-            else if (dominantColor.G > dominantColor.R && dominantColor.G > dominantColor.B)
+
+            var promptEmbeddings = new List<float[]>();
+            foreach (var prompt in prompts)
             {
-                tags.Add("绿色调");
+                var embedding = await GetTextEmbeddingAsync(prompt);
+                if (embedding.Length > 0) promptEmbeddings.Add(embedding);
+            }
+
+            if (promptEmbeddings.Count == 0) continue;
+
+            var averaged = AverageAndNormalize(promptEmbeddings);
+            _labelEmbeddingCache[label] = averaged;
+            result[label] = averaged;
+            changed = true;
+        }
+
+        if (changed)
+        {
+            _logger.LogInformation("场景标签嵌入计算完成，共 {Count} 个标签", result.Count);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// 从相似度向量选取场景标签（纯函数，便于测试）
+    ///
+    /// 规则：
+    /// 1. 最高相似度低于绝对地板（0.20）时不输出任何标签（无可匹配场景）
+    /// 2. 与最高分差距在边际（0.01）内的标签一并输出（海滩照片可同时得 海洋+风景）
+    /// 3. 最多输出 3 个标签，按相似度降序
+    /// 不用 softmax：logit scale 100 会把接近的第二名概率摊薄到阈值下，丢掉本应出现的标签
+    /// </summary>
+    internal static List<string> SelectSceneLabels(float[] similarities)
+    {
+        if (similarities.Length != SceneLabels.Length) return [];
+
+        const float minTopSimilarity = 0.20f; // 绝对相关性地板
+        const float relativeMargin = 0.01f;   // 与最高分的相对边际
+        const int maxTags = 3;
+
+        var bySimilarity = Enumerable.Range(0, similarities.Length)
+            .OrderByDescending(i => similarities[i])
+            .ToList();
+
+        var topSimilarity = similarities[bySimilarity[0]];
+        if (topSimilarity < minTopSimilarity) return [];
+
+        var tags = new List<string>(maxTags);
+        foreach (var index in bySimilarity)
+        {
+            if (tags.Count >= maxTags) break;
+            if (similarities[index] >= topSimilarity - relativeMargin)
+            {
+                tags.Add(SceneLabels[index].Label);
             }
         }
-        catch (Exception ex)
+
+        return tags;
+    }
+
+    /// <summary>
+    /// 多个嵌入向量取均值并归一化（纯函数）
+    /// </summary>
+    internal static float[] AverageAndNormalize(List<float[]> embeddings)
+    {
+        if (embeddings.Count == 0) return [];
+
+        var dimension = embeddings[0].Length;
+        var averaged = new float[dimension];
+        foreach (var embedding in embeddings)
         {
-            _logger.LogError(ex, "图像分类失败");
+            if (embedding.Length != dimension) continue;
+            for (var d = 0; d < dimension; d++)
+            {
+                averaged[d] += embedding[d];
+            }
         }
-        
-        return await Task.FromResult(tags.ToArray());
+
+        for (var d = 0; d < dimension; d++)
+        {
+            averaged[d] /= embeddings.Count;
+        }
+
+        var norm = (float)Math.Sqrt(averaged.Sum(x => x * x));
+        if (norm > 0)
+        {
+            for (var d = 0; d < dimension; d++)
+            {
+                averaged[d] /= norm;
+            }
+        }
+
+        return averaged;
     }
 
     /// <summary>
@@ -689,8 +825,10 @@ public class AIService(
                 }
             }
             
-            // 5. 图像分类
-            var tags = await ClassifyImageAsync(imageData);
+            // 5. 图像分类（复用已算出的图像嵌入，避免二次推理；模型缺失时返回空标签）
+            var tags = imageEmbedding.Length > 0
+                ? await ClassifyImageAsync(imageEmbedding)
+                : [];
             
             // 6. 更新媒体元数据
             if (file.MediaMetadata != null)
@@ -1299,29 +1437,6 @@ public class AIService(
         await _aiRepository.SaveChangesAsync();
         
         return newPerson.Id;
-    }
-
-    private Rgb24 AnalyzeDominantColor(Image<Rgb24> image)
-    {
-        long totalR = 0, totalG = 0, totalB = 0;
-        var pixelCount = image.Width * image.Height;
-        
-        for (int y = 0; y < image.Height; y++)
-        {
-            for (int x = 0; x < image.Width; x++)
-            {
-                var pixel = image[x, y];
-                totalR += pixel.R;
-                totalG += pixel.G;
-                totalB += pixel.B;
-            }
-        }
-        
-        return new Rgb24(
-            (byte)(totalR / pixelCount),
-            (byte)(totalG / pixelCount),
-            (byte)(totalB / pixelCount)
-        );
     }
 
     #endregion

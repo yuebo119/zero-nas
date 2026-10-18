@@ -31,9 +31,15 @@ public interface IAIService
     Task<string[]> IncrementalClusterAsync(List<FaceEmbedding> newFaces, string userId);
 
     /// <summary>
-    /// 图像分类
+    /// 图像分类（CLIP zero-shot：图像嵌入与候选场景标签的文本嵌入算相似度）
+    /// 模型或分词器不可用时返回空数组（不再输出误导性标签）
     /// </summary>
     Task<string[]> ClassifyImageAsync(byte[] imageData);
+
+    /// <summary>
+    /// 图像分类（基于已算出的图像嵌入，避免二次推理）
+    /// </summary>
+    Task<string[]> ClassifyImageAsync(float[] imageEmbedding);
 
     /// <summary>
     /// 获取图像嵌入向量
