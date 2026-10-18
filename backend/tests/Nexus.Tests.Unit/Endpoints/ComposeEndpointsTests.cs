@@ -1542,6 +1542,47 @@ public class ComposeEndpointsTests
         GetStatusCode(result).Should().Be(StatusCodes.Status500InternalServerError);
     }
 
+    /// <summary>
+    /// 获取模板详情：存在时返回 200 与模板数据
+    /// </summary>
+    [Fact]
+    public async Task GetTemplate_存在时返回模板详情()
+    {
+        // Arrange
+        var template = new ComposeTemplateDto(
+            "tpl-001", "Nginx", "高性能 Web 服务器", "Web 服务器", "🌐",
+            "version: '3'\nservices:\n  nginx:\n    image: nginx",
+            new List<TemplateParameterDto>
+            {
+                new("PORT", "端口", "HTTP 监听端口", "80", "port")
+            }.AsReadOnly());
+        _templateService.GetTemplateAsync("tpl-001").Returns(template);
+
+        // Act
+        var result = await InvokeEndpoint("GetTemplate", "tpl-001", _templateService);
+
+        // Assert
+        GetStatusCode(result).Should().Be(StatusCodes.Status200OK);
+        var data = GetResponseData<ComposeTemplateDto>(result);
+        data!.Name.Should().Be("Nginx");
+    }
+
+    /// <summary>
+    /// 获取模板详情：不存在时返回 404
+    /// </summary>
+    [Fact]
+    public async Task GetTemplate_不存在时返回404()
+    {
+        // Arrange
+        _templateService.GetTemplateAsync("not-exist").Returns((ComposeTemplateDto?)null);
+
+        // Act
+        var result = await InvokeEndpoint("GetTemplate", "not-exist", _templateService);
+
+        // Assert
+        GetStatusCode(result).Should().Be(StatusCodes.Status404NotFound);
+    }
+
     #endregion
 
     #region DeployFromTemplate 测试

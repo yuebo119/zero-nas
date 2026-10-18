@@ -155,6 +155,13 @@ public static class ComposeEndpoints
             .WithSummary("获取模板列表")
             .WithDescription("获取可用的 Compose 项目模板库");
 
+        group.MapGet("/templates/{id}", GetTemplate)
+            .WithName("GetComposeTemplate")
+            .WithSummary("获取模板详情")
+            .WithDescription("根据模板 ID 获取模板完整信息（前端 useComposeTemplate 依赖此端点）")
+            .Produces<ApiResponse<ComposeTemplateDto>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
+
         group.MapPost("/templates/{id}/deploy", DeployFromTemplate)
             .WithName("DeployFromComposeTemplate")
             .WithSummary("从模板部署")
@@ -522,6 +529,20 @@ public static class ComposeEndpoints
         {
             Data = new PagedResult<ComposeTemplateDto>(items, PaginationDto.Create(page, pageSize, templates.Count)),
         });
+    }
+
+    /// <summary>
+    /// 根据 ID 获取模板详情
+    /// </summary>
+    private static async Task<IResult> GetTemplate(
+        string id,
+        ITemplateService templateService,
+        CancellationToken cancellationToken)
+    {
+        var template = await templateService.GetTemplateAsync(id);
+        return template is not null
+            ? Results.Ok(new ApiResponse<object> { Data = template })
+            : Results.NotFound(ApiResponse<object>.Fail("COMPOSE_TEMPLATE_NOT_FOUND", $"模板 '{id}' 不存在"));
     }
 
     /// <summary>
