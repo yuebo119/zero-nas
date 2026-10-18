@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslations } from 'next-intl';
+import { toast } from 'sonner';
 import { useRouter } from '@/i18n/navigation';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
@@ -12,9 +13,10 @@ import {
   useClearSearchHistory,
   useDeleteHistoryItem,
 } from '@/hooks/useSearch';
-import { useFullTextSearch } from '@/hooks/useFullTextSearch';
+import { useFullTextSearch, useReindexFullText } from '@/hooks/useFullTextSearch';
+import { useAuthStore } from '@/stores/authStore';
 import type { SearchResultItem, SearchResultType } from '@/types/search';
-import { Search, File, Folder, Image, Video, Music, Settings, Clock, X, Trash2, TrendingUp, Loader2, FileText } from 'lucide-react';
+import { Search, File, Folder, Image, Video, Music, Settings, Clock, X, Trash2, TrendingUp, Loader2, FileText, RefreshCw } from 'lucide-react';
 
 /**
  * 全局搜索组件
@@ -107,6 +109,20 @@ export function GlobalSearch({ className, isOpen: externalIsOpen, onClose: exter
 
   // 删除单条历史
   const { mutate: deleteHistoryItem } = useDeleteHistoryItem();
+
+  // 全文索引重建（管理员）：索引落后于文件变动时手动重跑
+  const { user } = useAuthStore();
+  const reindex = useReindexFullText();
+  const isAdmin = user?.role === 'admin';
+
+  const handleReindex = useCallback(async () => {
+    try {
+      const result = await reindex.mutateAsync();
+      toast.success(t('reindexDone', { count: result.indexedFiles }));
+    } catch {
+      toast.error(t('reindexFailed'));
+    }
+  }, [reindex, t]);
 
   // 防抖搜索
   useEffect(() => {
@@ -467,10 +483,27 @@ export function GlobalSearch({ className, isOpen: externalIsOpen, onClose: exter
               <span>{t('select')}</span>
             </span>
           </div>
-          <span className="flex items-center gap-1">
-            <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono">Esc</kbd>
-            <span>{t('closeSearch')}</span>
-          </span>
+          <div className="flex items-center gap-3">
+            {isAdmin && (
+              <button
+                onClick={handleReindex}
+                disabled={reindex.isPending}
+                className="flex items-center gap-1 hover:text-foreground transition-colors disabled:opacity-50"
+                title={t('reindexHint')}
+              >
+                {reindex.isPending ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <RefreshCw className="h-3.5 w-3.5" />
+                )}
+                {t('reindex')}
+              </button>
+            )}
+            <span className="flex items-center gap-1">
+              <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono">Esc</kbd>
+              <span>{t('closeSearch')}</span>
+            </span>
+          </div>
         </div>
       </div>
     </div>

@@ -406,14 +406,13 @@ export interface UpdateUserRequest {
 
 /**
  * 修改密码请求
+ * 与后端 ChangePasswordRequest 对齐：确认密码只在前端做一致性校验，不下发
  */
 export interface ChangePasswordRequest {
   /** 当前密码 */
   currentPassword: string;
   /** 新密码 */
   newPassword: string;
-  /** 确认新密码 */
-  confirmPassword: string;
 }
 
 /**

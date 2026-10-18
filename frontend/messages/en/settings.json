@@ -34,6 +34,10 @@
     "remote": {
       "label": "Remote access",
       "shortLabel": "Remote"
+    },
+    "profile": {
+      "label": "Profile",
+      "shortLabel": "Profile"
     }
   },
   "directories": {
@@ -311,5 +315,30 @@
     "startFailed": "Failed to start",
     "stopFailed": "Failed to stop",
     "prerequisite": "Requires an frps server with a public IP, and frpc installed locally."
+  },
+  "profile": {
+    "basicTitle": "Basic profile",
+    "basicDescription": "Changes take effect immediately and update the top navigation and share info",
+    "username": "Username",
+    "usernameRequired": "Username cannot be empty",
+    "email": "Email",
+    "avatar": "Avatar URL",
+    "avatarHint": "Enter an image URL; leave empty to show the initial-letter avatar",
+    "roleLabel": "Current role",
+    "roleAdmin": "Administrator",
+    "roleUser": "Standard user",
+    "profileSaved": "Profile updated",
+    "profileSaveFailed": "Failed to update profile",
+    "passwordTitle": "Change password",
+    "passwordDescription": "After changing, sign in again with the new password",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "confirmPassword": "Confirm new password",
+    "passwordHint": "At least 8 characters",
+    "passwordTooShort": "The new password must be at least 8 characters",
+    "passwordMismatch": "The two new passwords do not match",
+    "changePassword": "Change password",
+    "passwordChanged": "Password changed",
+    "passwordChangeFailed": "Failed to change password. Check that the current password is correct"
   }
 }

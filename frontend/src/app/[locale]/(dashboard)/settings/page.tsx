@@ -17,6 +17,7 @@ import {
   Clock,
   Database,
   Globe,
+  UserCog,
 } from "lucide-react";
 import { useAuthStore } from "@/stores/authStore";
 import {
@@ -28,9 +29,10 @@ import {
   TimeZoneSettingsPanel,
   DatabaseConfigPanel,
   RemoteAccessPanel,
+  ProfilePanel,
 } from "@/components/settings";
 
-type TabValue = 'system' | 'directories' | 'database' | 'timezone' | 'security' | 'notification' | 'remote' | 'preferences';
+type TabValue = 'system' | 'directories' | 'database' | 'timezone' | 'security' | 'notification' | 'remote' | 'preferences' | 'profile';
 
 /**
  * 系统设置页面组件
@@ -60,6 +62,7 @@ export default function SettingsPage() {
 
   const userTabs = useMemo(() => [
     { value: 'preferences' as const, label: t('tabs.preferences.label'), shortLabel: t('tabs.preferences.shortLabel'), icon: User },
+    { value: 'profile' as const, label: t('tabs.profile.label'), shortLabel: t('tabs.profile.shortLabel'), icon: UserCog },
   ], [t]);
 
   // 合并标签页配置
@@ -170,6 +173,11 @@ export default function SettingsPage() {
         {/* 个人偏好设置面板 */}
         <TabsContent value="preferences" className="mt-0">
           <UserPreferencesPanel />
+        </TabsContent>
+
+        {/* 个人资料与密码面板 */}
+        <TabsContent value="profile" className="mt-0">
+          <ProfilePanel />
         </TabsContent>
       </Tabs>
     </div>

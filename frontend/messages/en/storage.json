@@ -128,7 +128,18 @@
     "meta": "{count} files · {size} · {date}",
     "deleteTitle": "Delete snapshot",
     "deleteDescription": "The snapshot directory and its index entry will be removed; the source is unaffected.",
-    "deleteLockedWarning": "This snapshot is locked. Unlock it before deleting."
+    "deleteLockedWarning": "This snapshot is locked. Unlock it before deleting.",
+    "viewFiles": "Browse files"
+  },
+  "snapshotFiles": {
+    "title": "Snapshot files",
+    "description": "Every file frozen by this snapshot",
+    "descriptionNamed": "Every file frozen by snapshot \"{name}\"",
+    "filterPlaceholder": "Filter by name...",
+    "summary": "{count} files · {size}",
+    "empty": "This snapshot contains no files",
+    "noMatch": "No files matching \"{keyword}\"",
+    "loadFailed": "Failed to load snapshot files"
   },
   "temperature": {
     "description": "Bucketed by last access time; never-accessed files fall back to creation time",

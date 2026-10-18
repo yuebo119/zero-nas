@@ -11,12 +11,32 @@ namespace Nexus.Core.Services;
 /// <summary>
 /// 备份服务实现
 /// </summary>
-public class BackupService(IBackupRepository repository, ILogger<BackupService> logger) : IBackupService
+public class BackupService(
+    IBackupRepository repository,
+    IExecutionLogService executionLogService,
+    ILogger<BackupService> logger) : IBackupService
 {
     private readonly IBackupRepository _repository = repository;
+    private readonly IExecutionLogService _executionLogService = executionLogService;
     private readonly ILogger<BackupService> _logger = logger;
     private readonly ConcurrentDictionary<string, RestoreProgressDto> _restoreProgress = new();
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _runningTasks = new();
+
+    /// <summary>
+    /// 写入执行日志。日志写失败只记警告不外抛：否则会中断备份/恢复主流程，
+    /// 把历史状态留在 Running（例如失败分支里抛异常会跳过 UpdateHistoryAsync）
+    /// </summary>
+    private async Task LogSafeAsync(Task writeTask)
+    {
+        try
+        {
+            await writeTask;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "写入执行日志失败");
+        }
+    }
 
     public async Task<PagedResult<BackupPlanDto>> GetPlansAsync(int page = 1, int pageSize = 20, CancellationToken cancellationToken = default)
     {
@@ -131,7 +151,10 @@ public class BackupService(IBackupRepository repository, ILogger<BackupService> 
         };
 
         history = await _repository.CreateHistoryAsync(history, cancellationToken);
-        
+
+        await LogSafeAsync(_executionLogService.AddInfoAsync(
+            history.Id, "backup", $"开始执行备份计划「{plan.Name}」（{plan.Type}）", cancellationToken));
+
         var cts = new CancellationTokenSource();
         _runningTasks[history.Id] = cts;
 
@@ -226,6 +249,11 @@ public class BackupService(IBackupRepository repository, ILogger<BackupService> 
                 "备份完成: {PlanId}, 类型={Type}, 入包文件={FileCount}, 原始大小={Size} 字节",
                 plan.Id, manifest.Type, history.FileCount, history.TotalSize);
 
+            await LogSafeAsync(_executionLogService.AddInfoAsync(
+                history.Id, "backup",
+                $"备份完成：{manifest.Type}，入包 {history.FileCount} 个文件，原始大小 {history.TotalSize} 字节",
+                cancellationToken));
+
             // 更新计划状态
             plan.LastRunTime = DateTime.UtcNow;
             plan.LastStatus = "Completed";
@@ -241,6 +269,8 @@ public class BackupService(IBackupRepository repository, ILogger<BackupService> 
             history.Status = "Cancelled";
             history.EndTime = DateTime.UtcNow;
             plan.LastStatus = "Cancelled";
+            await LogSafeAsync(_executionLogService.AddWarningAsync(
+                history.Id, "backup", "备份已被取消", cancellationToken: cancellationToken));
         }
         catch (Exception ex)
         {
@@ -251,6 +281,8 @@ public class BackupService(IBackupRepository repository, ILogger<BackupService> 
             plan.LastErrorMessage = ex.Message;
             await _repository.UpdatePlanAsync(plan, cancellationToken);
             _logger.LogError(ex, "备份失败: {PlanId}", plan.Id);
+            await LogSafeAsync(_executionLogService.AddErrorAsync(
+                history.Id, "backup", $"备份失败：{ex.Message}", ex.ToString(), cancellationToken));
         }
 
         await _repository.UpdateHistoryAsync(history, cancellationToken);
@@ -720,6 +752,9 @@ public class BackupService(IBackupRepository repository, ILogger<BackupService> 
 
             _restoreProgress[legacyProgress.TaskId] = legacyProgress;
 
+            await LogSafeAsync(_executionLogService.AddInfoAsync(
+                legacyProgress.TaskId, "restore", $"开始恢复到 {targetPath}（旧版目录格式）", cancellationToken));
+
             var legacyCts = new CancellationTokenSource();
             _runningTasks[legacyProgress.TaskId] = legacyCts;
 
@@ -732,6 +767,8 @@ public class BackupService(IBackupRepository repository, ILogger<BackupService> 
                 catch (Exception ex)
                 {
                     _logger.LogError(ex, "恢复执行失败: {TaskId}", legacyProgress.TaskId);
+                    await LogSafeAsync(_executionLogService.AddErrorAsync(
+                        legacyProgress.TaskId, "restore", $"恢复失败：{ex.Message}", ex.ToString()));
                     if (_restoreProgress.TryGetValue(legacyProgress.TaskId, out var p))
                     {
                         _restoreProgress[legacyProgress.TaskId] = p with { Status = RestoreStatus.Failed, ErrorMessage = ex.Message };
@@ -771,6 +808,9 @@ public class BackupService(IBackupRepository repository, ILogger<BackupService> 
 
         _restoreProgress[taskId] = progress;
 
+        await LogSafeAsync(_executionLogService.AddInfoAsync(
+            taskId, "restore", $"开始恢复到 {targetPath}，共 {chain.Count} 个版本", cancellationToken));
+
         var cts = new CancellationTokenSource();
         _runningTasks[taskId] = cts;
 
@@ -783,6 +823,7 @@ public class BackupService(IBackupRepository repository, ILogger<BackupService> 
             catch (Exception ex)
             {
                 _logger.LogError(ex, "恢复执行失败: {TaskId}", taskId);
+                await LogSafeAsync(_executionLogService.AddErrorAsync(taskId, "restore", $"恢复失败：{ex.Message}", ex.ToString()));
                 if (_restoreProgress.TryGetValue(taskId, out var p))
                 {
                     _restoreProgress[taskId] = p with { Status = RestoreStatus.Failed, ErrorMessage = ex.Message };
@@ -892,6 +933,9 @@ public class BackupService(IBackupRepository repository, ILogger<BackupService> 
         }
 
         _logger.LogInformation("恢复完成: {TaskId}, 文件数: {FileCount}", taskId, processedFiles);
+
+        await LogSafeAsync(_executionLogService.AddInfoAsync(
+            taskId, "restore", $"恢复完成，共写入 {processedFiles} 个文件", cancellationToken));
     }
 
     /// <summary>
@@ -948,6 +992,10 @@ public class BackupService(IBackupRepository repository, ILogger<BackupService> 
         }
 
         _logger.LogInformation("恢复完成: {TaskId}, 文件数: {FileCount}", taskId, processedFiles);
+
+        await LogSafeAsync(_executionLogService.AddInfoAsync(
+            taskId, "restore", $"恢复完成，共写入 {processedFiles} 个文件", cancellationToken));
+
         await Task.CompletedTask;
     }
 

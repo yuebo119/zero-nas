@@ -34,6 +34,10 @@
     "remote": {
       "label": "外网访问",
       "shortLabel": "外网"
+    },
+    "profile": {
+      "label": "个人资料",
+      "shortLabel": "资料"
     }
   },
   "directories": {
@@ -311,5 +315,30 @@
     "startFailed": "启动失败",
     "stopFailed": "停止失败",
     "prerequisite": "前提：已有可用的 frps 服务器（公网 IP），并在本机安装了 frpc。"
+  },
+  "profile": {
+    "basicTitle": "基本资料",
+    "basicDescription": "修改后立即生效，顶部导航与分享信息会同步更新",
+    "username": "用户名",
+    "usernameRequired": "用户名不能为空",
+    "email": "邮箱",
+    "avatar": "头像地址",
+    "avatarHint": "填写图片 URL，留空则显示首字母头像",
+    "roleLabel": "当前角色",
+    "roleAdmin": "管理员",
+    "roleUser": "普通用户",
+    "profileSaved": "资料已更新",
+    "profileSaveFailed": "更新资料失败",
+    "passwordTitle": "修改密码",
+    "passwordDescription": "修改成功后需使用新密码重新登录",
+    "currentPassword": "当前密码",
+    "newPassword": "新密码",
+    "confirmPassword": "确认新密码",
+    "passwordHint": "至少 8 个字符",
+    "passwordTooShort": "新密码至少需要 8 个字符",
+    "passwordMismatch": "两次输入的新密码不一致",
+    "changePassword": "修改密码",
+    "passwordChanged": "密码已修改",
+    "passwordChangeFailed": "修改密码失败，请检查当前密码是否正确"
   }
 }

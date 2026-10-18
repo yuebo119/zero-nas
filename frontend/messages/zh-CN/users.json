@@ -10,6 +10,8 @@
     "editUser": "编辑用户",
     "resetPassword": "重置密码",
     "deleteUser": "删除用户",
+    "unlock": "解锁账号",
+    "recalculate": "重算存储",
     "batchEnable": "批量启用",
     "batchDisable": "批量禁用",
     "batchDelete": "批量删除",
@@ -26,6 +28,20 @@
     "deleteFailed": "删除用户失败",
     "active": "激活",
     "disabled": "禁用"
+  },
+  "messages": {
+    "unlockSuccess": "已解锁用户 \"{username}\"",
+    "unlockFailed": "解锁用户失败",
+    "recalculateSuccess": "已重新统计 \"{username}\" 的存储用量",
+    "recalculateFailed": "重算存储失败"
+  },
+  "quotaWarnings": {
+    "title": "{count} 个用户存储接近或已达上限",
+    "thresholds": "预警线 {warning}%，达限线 {critical}%",
+    "percent": "{percent}%",
+    "usage": "已用 {used} / 上限 {limit}",
+    "unlimited": "不限",
+    "adjust": "调整配额"
   },
   "list": {
     "loadFailed": "加载用户列表失败",

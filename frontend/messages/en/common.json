@@ -131,7 +131,11 @@
     "popular": "Popular",
     "navigate": "Navigate",
     "select": "Select",
-    "closeSearch": "Close"
+    "closeSearch": "Close",
+    "reindex": "Rebuild index",
+    "reindexHint": "After files are added or changed, rebuild the index so full-text search sees the latest content",
+    "reindexDone": "Index rebuilt: {count} files indexed",
+    "reindexFailed": "Failed to rebuild the index"
   },
   "searchTypes": {
     "file": "File",

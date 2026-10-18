@@ -2,9 +2,11 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useTranslations } from 'next-intl';
-import { X, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, RotateCw, Download, Info } from 'lucide-react';
+import { toast } from 'sonner';
+import { X, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, RotateCw, Download, Info, Sparkles, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { useProcessPhoto } from '@/hooks/useAI';
 import type { Photo } from './PhotoGrid';
 
 /**
@@ -23,6 +25,7 @@ interface PhotoViewerProps {
  */
 export function PhotoViewer({ photos, initialIndex, isOpen, onClose }: PhotoViewerProps) {
   const t = useTranslations('media.viewer');
+  const processPhoto = useProcessPhoto();
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const [scale, setScale] = useState(1);
   const [rotation, setRotation] = useState(0);
@@ -92,6 +95,17 @@ export function PhotoViewer({ photos, initialIndex, isOpen, onClose }: PhotoView
     link.click();
   };
 
+  // 单张重新做 AI 分析：换脸漏检、标签缺失或模型更新后重跑
+  const handleReprocess = async () => {
+    if (!currentPhoto) return;
+    try {
+      await processPhoto.mutateAsync(currentPhoto.id);
+      toast.success(t('reprocessQueued'));
+    } catch {
+      toast.error(t('reprocessFailed'));
+    }
+  };
+
   if (!isOpen || !currentPhoto) return null;
 
   return (
@@ -114,6 +128,20 @@ export function PhotoViewer({ photos, initialIndex, isOpen, onClose }: PhotoView
           </Button>
           <Button variant="ghost" size="icon" onClick={rotate} className="text-white hover:bg-white/20">
             <RotateCw className="h-5 w-5" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={handleReprocess}
+            disabled={processPhoto.isPending}
+            className="text-white hover:bg-white/20"
+            title={t('reprocess')}
+          >
+            {processPhoto.isPending ? (
+              <Loader2 className="h-5 w-5 animate-spin" />
+            ) : (
+              <Sparkles className="h-5 w-5" />
+            )}
           </Button>
           <Button variant="ghost" size="icon" onClick={handleDownload} className="text-white hover:bg-white/20">
             <Download className="h-5 w-5" />

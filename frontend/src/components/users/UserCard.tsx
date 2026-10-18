@@ -18,6 +18,7 @@ import {
   Lock,
   Unlock,
   Trash2,
+  RefreshCw,
   AlertTriangle,
 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
@@ -46,7 +47,7 @@ import { QUOTA_WARNING_THRESHOLD, QUOTA_CRITICAL_THRESHOLD } from '@/stores/quot
 /**
  * 用户快捷操作类型
  */
-export type UserQuickAction = 'edit' | 'resetPassword' | 'toggleStatus' | 'delete';
+export type UserQuickAction = 'edit' | 'resetPassword' | 'toggleStatus' | 'unlock' | 'recalculate' | 'delete';
 
 /**
  * 用户卡片组件 Props
@@ -247,6 +248,14 @@ export function UserCard({
                   <DropdownMenuSeparator />
                   {!isCurrentUser && (
                     <>
+                      <DropdownMenuItem onClick={() => onQuickAction('unlock')}>
+                        <Unlock className="mr-2 h-4 w-4" />
+                        {t('actions.unlock')}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => onQuickAction('recalculate')}>
+                        <RefreshCw className="mr-2 h-4 w-4" />
+                        {t('actions.recalculate')}
+                      </DropdownMenuItem>
                       <DropdownMenuItem onClick={() => onQuickAction('toggleStatus')}>
                         {user.isActive ? (
                           <>

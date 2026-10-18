@@ -113,7 +113,10 @@
     "dimensions": "Dimensions",
     "takenAt": "Taken At",
     "location": "Location",
-    "tags": "Tags"
+    "tags": "Tags",
+    "reprocess": "Re-run AI analysis",
+    "reprocessQueued": "Re-analysis submitted; the view refreshes when it finishes",
+    "reprocessFailed": "Failed to submit re-analysis"
   },
   "loading": "Loading...",
   "scrape": {

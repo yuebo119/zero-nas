@@ -93,6 +93,35 @@ async function fetchSystemQuotaStats(): Promise<SystemQuotaStats> {
   throw response.data.error || new Error('获取系统配额统计失败');
 }
 
+/** 配额预警中的单个用户 */
+export interface QuotaWarningUser {
+  userId: string;
+  storageLimit: number;
+  storageUsed: number;
+  usagePercent: number;
+  /** warning 表示接近上限，critical 表示已达上限 */
+  level: string;
+}
+
+/** 配额预警响应 */
+export interface QuotaWarnings {
+  warningThreshold: number;
+  criticalThreshold: number;
+  nearLimitUsers: QuotaWarningUser[];
+  atLimitUsers: QuotaWarningUser[];
+}
+
+/**
+ * 获取配额预警列表（管理员）
+ */
+async function fetchQuotaWarnings(): Promise<QuotaWarnings> {
+  const response = await api.get<ApiResponse<QuotaWarnings>>('/quota/warnings');
+  if (response.data.success && response.data.data) {
+    return response.data.data;
+  }
+  throw response.data.error || new Error('获取配额预警失败');
+}
+
 /**
  * 更新用户配额（管理员）
  */
@@ -132,6 +161,7 @@ export const quotaKeys = {
   me: () => [...quotaKeys.all, 'me'] as const,
   trend: (days: number) => [...quotaKeys.all, 'trend', days] as const,
   stats: () => [...quotaKeys.all, 'stats'] as const,
+  warnings: () => [...quotaKeys.all, 'warnings'] as const,
   user: (userId: string) => [...quotaKeys.all, 'user', userId] as const,
 };
 
@@ -292,6 +322,18 @@ export function useSystemQuotaStats() {
     queryFn: fetchSystemQuotaStats,
     staleTime: 5 * 60 * 1000, // 5 分钟
     gcTime: 15 * 60 * 1000, // 15 分钟
+  });
+}
+
+/**
+ * 配额预警列表 Hook（管理员）
+ * 返回接近上限与已达上限的用户，供用户管理页顶部告警使用
+ */
+export function useQuotaWarnings() {
+  return useQuery({
+    queryKey: quotaKeys.warnings(),
+    queryFn: fetchQuotaWarnings,
+    staleTime: 60 * 1000, // 1 分钟
   });
 }
 

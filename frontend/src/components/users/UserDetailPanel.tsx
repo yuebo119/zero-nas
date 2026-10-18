@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Edit, Key, Lock, Unlock, Trash2 } from 'lucide-react';
+import { X, Edit, Key, Lock, Unlock, Trash2, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
@@ -35,6 +35,10 @@ interface UserDetailPanelProps {
   onResetPassword: () => void;
   /** 切换状态回调 */
   onToggleStatus: () => void;
+  /** 解锁账号回调 */
+  onUnlock: () => void;
+  /** 重算存储回调 */
+  onRecalculate: () => void;
   /** 删除回调 */
   onDelete: () => void;
   /** 活动记录 */
@@ -91,6 +95,8 @@ export function UserDetailPanel({
   onEdit,
   onResetPassword,
   onToggleStatus,
+  onUnlock,
+  onRecalculate,
   onDelete,
   activities = [],
   activitiesLoading = false,
@@ -226,33 +232,53 @@ export function UserDetailPanel({
                 </Button>
               </div>
               {!isCurrentUser && (
-                <div className="flex gap-2">
-                  <Button
-                    variant="outline"
-                    className="flex-1"
-                    onClick={onToggleStatus}
-                  >
-                    {user.isActive ? (
-                      <>
-                        <Lock className="mr-2 h-4 w-4" />
-                        {tc('actions.disable')}
-                      </>
-                    ) : (
-                      <>
-                        <Unlock className="mr-2 h-4 w-4" />
-                        {tc('actions.enable')}
-                      </>
-                    )}
-                  </Button>
-                  <Button
-                    variant="destructive"
-                    className="flex-1"
-                    onClick={onDelete}
-                  >
-                    <Trash2 className="mr-2 h-4 w-4" />
-                    {tc('actions.delete')}
-                  </Button>
-                </div>
+                <>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      className="flex-1"
+                      onClick={onUnlock}
+                    >
+                      <Unlock className="mr-2 h-4 w-4" />
+                      {t('actions.unlock')}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      className="flex-1"
+                      onClick={onRecalculate}
+                    >
+                      <RefreshCw className="mr-2 h-4 w-4" />
+                      {t('actions.recalculate')}
+                    </Button>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      className="flex-1"
+                      onClick={onToggleStatus}
+                    >
+                      {user.isActive ? (
+                        <>
+                          <Lock className="mr-2 h-4 w-4" />
+                          {tc('actions.disable')}
+                        </>
+                      ) : (
+                        <>
+                          <Unlock className="mr-2 h-4 w-4" />
+                          {tc('actions.enable')}
+                        </>
+                      )}
+                    </Button>
+                    <Button
+                      variant="destructive"
+                      className="flex-1"
+                      onClick={onDelete}
+                    >
+                      <Trash2 className="mr-2 h-4 w-4" />
+                      {tc('actions.delete')}
+                    </Button>
+                  </div>
+                </>
               )}
             </div>
           </motion.div>

@@ -113,7 +113,10 @@
     "dimensions": "尺寸",
     "takenAt": "拍摄时间",
     "location": "位置",
-    "tags": "标签"
+    "tags": "标签",
+    "reprocess": "重新做 AI 分析",
+    "reprocessQueued": "已提交重新分析，完成后自动刷新",
+    "reprocessFailed": "提交重新分析失败"
   },
   "loading": "加载中...",
   "scrape": {

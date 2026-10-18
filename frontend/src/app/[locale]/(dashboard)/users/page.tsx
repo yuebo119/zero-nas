@@ -3,10 +3,13 @@
 import { useState, useMemo, useCallback } from 'react';
 import { useTranslations } from 'next-intl';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  useUsers, 
-  useDeleteUser, 
+import { toast } from 'sonner';
+import {
+  useUsers,
+  useDeleteUser,
   useUpdateUserStatus,
+  useUnlockUser,
+  useRecalculateStorage,
   useBatchUserOperation,
 } from '@/hooks/useUsers';
 import { useAuthStore } from '@/stores/authStore';
@@ -18,6 +21,7 @@ import {
   UserListView,
   UserListSkeleton,
   EmptyState,
+  QuotaWarningsPanel,
   UserDetailPanel,
   UserBatchToolbar,
   EditUserDialog,
@@ -109,6 +113,12 @@ export default function UsersPage() {
   // 更新用户状态
   const updateStatusMutation = useUpdateUserStatus();
 
+  // 解锁被锁定的账号
+  const unlockUserMutation = useUnlockUser();
+
+  // 重新统计已用存储
+  const recalculateStorageMutation = useRecalculateStorage();
+
   // 批量操作
   const batchOperation = useBatchUserOperation();
 
@@ -188,8 +198,26 @@ export default function UsersPage() {
           }
         }
         break;
+      case 'unlock':
+        try {
+          await unlockUserMutation.mutateAsync(userId);
+          toast.success(t('messages.unlockSuccess', { username: user.username }));
+        } catch (error) {
+          console.error('解锁用户失败:', error);
+          toast.error(t('messages.unlockFailed'));
+        }
+        break;
+      case 'recalculate':
+        try {
+          await recalculateStorageMutation.mutateAsync(userId);
+          toast.success(t('messages.recalculateSuccess', { username: user.username }));
+        } catch (error) {
+          console.error('重算存储失败:', error);
+          toast.error(t('messages.recalculateFailed'));
+        }
+        break;
     }
-  }, [data?.items, openEditModal, openResetPasswordModal, updateStatusMutation, deleteUserMutation, detailPanelUserId, closeDetailPanel]);
+  }, [data?.items, openEditModal, openResetPasswordModal, updateStatusMutation, deleteUserMutation, detailPanelUserId, closeDetailPanel, unlockUserMutation, recalculateStorageMutation, t]);
 
   // 处理详情面板操作
   const handleDetailEdit = useCallback(() => {
@@ -217,6 +245,28 @@ export default function UsersPage() {
       }
     }
   }, [detailPanelUser, updateStatusMutation]);
+
+  const handleDetailUnlock = useCallback(async () => {
+    if (!detailPanelUser) return;
+    try {
+      await unlockUserMutation.mutateAsync(detailPanelUser.id);
+      toast.success(t('messages.unlockSuccess', { username: detailPanelUser.username }));
+    } catch (error) {
+      console.error('解锁用户失败:', error);
+      toast.error(t('messages.unlockFailed'));
+    }
+  }, [detailPanelUser, unlockUserMutation, t]);
+
+  const handleDetailRecalculate = useCallback(async () => {
+    if (!detailPanelUser) return;
+    try {
+      await recalculateStorageMutation.mutateAsync(detailPanelUser.id);
+      toast.success(t('messages.recalculateSuccess', { username: detailPanelUser.username }));
+    } catch (error) {
+      console.error('重算存储失败:', error);
+      toast.error(t('messages.recalculateFailed'));
+    }
+  }, [detailPanelUser, recalculateStorageMutation, t]);
 
   const handleDetailDelete = useCallback(async () => {
     if (!detailPanelUser) return;
@@ -295,6 +345,12 @@ export default function UsersPage() {
         stats={userStats}
         statsLoading={isLoading}
         onCreateUser={openCreateModal}
+      />
+
+      {/* 配额预警：接近或已达存储上限的用户 */}
+      <QuotaWarningsPanel
+        onAdjustQuota={openEditModal}
+        resolveName={(userId) => data?.items.find((u) => u.id === userId)?.username}
       />
 
       {/* 搜索筛选栏 */}
@@ -385,6 +441,8 @@ export default function UsersPage() {
         onEdit={handleDetailEdit}
         onResetPassword={handleDetailResetPassword}
         onToggleStatus={handleDetailToggleStatus}
+        onUnlock={handleDetailUnlock}
+        onRecalculate={handleDetailRecalculate}
         onDelete={handleDetailDelete}
       />
 

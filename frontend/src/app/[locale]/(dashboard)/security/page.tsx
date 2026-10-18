@@ -15,7 +15,7 @@ import { useTranslations } from 'next-intl';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle, Shield, ShieldCheck, Lock, Activity, Users, Fingerprint } from 'lucide-react';
+import { AlertCircle, Shield, ShieldCheck, Lock, Activity, Users, Fingerprint, ShieldAlert } from 'lucide-react';
 import {
   SecurityScoreCard,
   FirewallRuleList,
@@ -23,6 +23,7 @@ import {
   SecurityEventList,
   SessionManager,
   PasskeyPanel,
+  LoginProtectionPanel,
 } from '@/components/security';
 import {
   useSecurityStatus,
@@ -43,7 +44,7 @@ import { Pagination } from '@/components/common';
  * 包含完整标签和移动端短标签
  * @see 需求 15.2 - 移动端标签页简化显示
  */
-const TAB_VALUES = ['overview', 'firewall', '2fa', 'passkeys', 'sessions', 'events'] as const;
+const TAB_VALUES = ['overview', 'firewall', '2fa', 'passkeys', 'protection', 'sessions', 'events'] as const;
 type TabValue = typeof TAB_VALUES[number];
 
 const TAB_ICONS: Record<TabValue, typeof Shield> = {
@@ -51,6 +52,7 @@ const TAB_ICONS: Record<TabValue, typeof Shield> = {
   firewall: ShieldCheck,
   '2fa': Lock,
   passkeys: Fingerprint,
+  protection: ShieldAlert,
   sessions: Users,
   events: Activity,
 };
@@ -63,6 +65,7 @@ const TAB_KEYS: Record<TabValue, string> = {
   firewall: 'tabs.firewall',
   '2fa': 'tabs.twoFactor',
   passkeys: 'tabs.passkeys',
+  protection: 'tabs.protection',
   sessions: 'tabs.sessions',
   events: 'tabs.events',
 };
@@ -180,7 +183,7 @@ export default function SecurityPage() {
 
       {/* 标签页 - 需求 15.2: 移动端响应式优化 */}
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as TabValue)}>
-        <TabsList className="grid w-full grid-cols-5 lg:w-auto lg:inline-flex">
+        <TabsList className="grid w-full grid-cols-4 sm:grid-cols-5 lg:w-auto lg:inline-flex">
           {TAB_VALUES.map((value) => {
             const Icon = TAB_ICONS[value];
             const key = TAB_KEYS[value];
@@ -288,6 +291,18 @@ export default function SecurityPage() {
             </CardHeader>
             <CardContent>
               <PasskeyPanel />
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* 登录保护标签页 */}
+        <TabsContent value="protection">
+          <Card>
+            <CardHeader>
+              <CardTitle>{t('protection.title')}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <LoginProtectionPanel />
             </CardContent>
           </Card>
         </TabsContent>

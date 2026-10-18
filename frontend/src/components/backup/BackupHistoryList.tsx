@@ -2,8 +2,8 @@
 
 // 备份历史列表组件
 
-import { useState } from 'react';
-import { RotateCcw, Trash2, FileArchive } from 'lucide-react';
+import { useState, Fragment } from 'react';
+import { RotateCcw, Trash2, FileArchive, ChevronDown, ChevronRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -12,6 +12,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { ExecutionTimeline } from './ExecutionTimeline';
 import type { BackupHistory, BackupStatus } from '@/types/backup';
 
 interface BackupHistoryListProps {
@@ -39,6 +40,7 @@ function formatDate(dateStr: string | null): string {
 export function BackupHistoryList({ history, isLoading, onRestore, onDelete }: BackupHistoryListProps) {
   const t = useTranslations('backup');
   const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; id: string; planName: string }>({ open: false, id: '', planName: '' });
+  const [logsOf, setLogsOf] = useState<string | null>(null);
 
   // 格式化持续时间
   function formatDuration(start: string, end: string | null): string {
@@ -79,24 +81,47 @@ export function BackupHistoryList({ history, isLoading, onRestore, onDelete }: B
         </TableRow></TableHeader>
         <TableBody>
           {history.map((item) => (
-            <TableRow key={item.id}>
-              <TableCell className="font-medium">{item.planName}</TableCell>
-              <TableCell><Badge variant="outline">{item.type === 'Full' ? t('plan.full') : t('plan.incremental')}</Badge></TableCell>
-              <TableCell>{formatDate(item.startTime)}</TableCell>
-              <TableCell>{formatDuration(item.startTime, item.endTime)}</TableCell>
-              <TableCell>{formatBytes(item.totalSize)}</TableCell>
-              <TableCell>{item.fileCount.toLocaleString()}</TableCell>
-              <TableCell>
-                {getStatusBadge(item.status)}
-                {item.errorMessage && (<p className="text-xs text-destructive mt-1 truncate max-w-[150px]" title={item.errorMessage}>{item.errorMessage}</p>)}
-              </TableCell>
-              <TableCell className="text-right">
-                <div className="flex items-center justify-end gap-1">
-                  {item.status === 'Completed' && (<Button variant="ghost" size="icon" onClick={() => onRestore(item.id)} title={t('actions.restore')}><RotateCcw className="h-4 w-4" /></Button>)}
-                  <Button variant="ghost" size="icon" onClick={() => setDeleteDialog({ open: true, id: item.id, planName: item.planName })} title={t('actions.delete')} className="text-destructive hover:text-destructive"><Trash2 className="h-4 w-4" /></Button>
-                </div>
-              </TableCell>
-            </TableRow>
+            <Fragment key={item.id}>
+              <TableRow>
+                <TableCell className="font-medium">{item.planName}</TableCell>
+                <TableCell><Badge variant="outline">{item.type === 'Full' ? t('plan.full') : t('plan.incremental')}</Badge></TableCell>
+                <TableCell>{formatDate(item.startTime)}</TableCell>
+                <TableCell>{formatDuration(item.startTime, item.endTime)}</TableCell>
+                <TableCell>{formatBytes(item.totalSize)}</TableCell>
+                <TableCell>{item.fileCount.toLocaleString()}</TableCell>
+                <TableCell>
+                  {getStatusBadge(item.status)}
+                  {item.errorMessage && (<p className="text-xs text-destructive mt-1 truncate max-w-[150px]" title={item.errorMessage}>{item.errorMessage}</p>)}
+                </TableCell>
+                <TableCell className="text-right">
+                  <div className="flex items-center justify-end gap-1">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setLogsOf(logsOf === item.id ? null : item.id)}
+                      title={t('history.viewLogs')}
+                      aria-expanded={logsOf === item.id}
+                    >
+                      {logsOf === item.id ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                    </Button>
+                    {item.status === 'Completed' && (<Button variant="ghost" size="icon" onClick={() => onRestore(item.id)} title={t('actions.restore')}><RotateCcw className="h-4 w-4" /></Button>)}
+                    <Button variant="ghost" size="icon" onClick={() => setDeleteDialog({ open: true, id: item.id, planName: item.planName })} title={t('actions.delete')} className="text-destructive hover:text-destructive"><Trash2 className="h-4 w-4" /></Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+              {logsOf === item.id && (
+                <TableRow>
+                  <TableCell colSpan={8} className="bg-muted/30 p-4">
+                    <ExecutionTimeline
+                      taskId={item.id}
+                      taskType="backup"
+                      showHeader
+                      autoRefresh={item.status === 'Running'}
+                    />
+                  </TableCell>
+                </TableRow>
+              )}
+            </Fragment>
           ))}
         </TableBody>
       </Table>

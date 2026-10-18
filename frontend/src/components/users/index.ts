@@ -22,6 +22,7 @@ export { EmptyState } from './EmptyState';
 
 // 用户详情面板组件
 export { UserDetailPanel } from './UserDetailPanel';
+export { QuotaWarningsPanel } from './QuotaWarningsPanel';
 export { UserProfileHeader } from './UserProfileHeader';
 export { StorageUsageChart } from './StorageUsageChart';
 export { ActivityTimeline } from './ActivityTimeline';

@@ -110,7 +110,8 @@
     "deleteRecordAndFiles": "删除记录和文件",
     "durationSeconds": "{count}秒",
     "durationMinutes": "{min}分{sec}秒",
-    "durationHours": "{hour}小时{min}分"
+    "durationHours": "{hour}小时{min}分",
+    "viewLogs": "执行日志"
   },
   "newPlan": {
     "title": "新建备份计划",

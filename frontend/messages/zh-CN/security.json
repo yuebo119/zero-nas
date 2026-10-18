@@ -26,6 +26,10 @@
     "passkeys": {
       "label": "Passkey",
       "shortLabel": "Passkey"
+    },
+    "protection": {
+      "label": "登录保护",
+      "shortLabel": "保护"
     }
   },
   "recommendations": {
@@ -165,5 +169,27 @@
     "deleteTitle": "删除 Passkey",
     "deleteDescription": "删除后该设备将无法用此 Passkey 登录。",
     "unsupported": "当前浏览器或环境不支持 WebAuthn。Passkey 需要 HTTPS 或 localhost。"
+  },
+  "protection": {
+    "title": "登录保护",
+    "description": "通过失败锁定、验证码和 IP 白名单降低密码被暴力破解的风险。",
+    "enable": "启用登录保护",
+    "enableHint": "关闭后以下所有策略都不生效",
+    "maxFailedAttempts": "最大失败次数",
+    "maxFailedAttemptsHint": "连续输错密码达到此次数后锁定账户",
+    "invalidMaxAttempts": "最大失败次数需在 {min} 到 {max} 之间",
+    "lockoutDuration": "锁定时长（分钟）",
+    "lockoutDurationHint": "账户被锁后自动解锁的等待时间",
+    "invalidLockout": "锁定时长需在 {min} 到 {max} 分钟之间",
+    "captcha": "启用验证码",
+    "captchaHint": "登录失败次数达到阈值后要求输入验证码",
+    "captchaThreshold": "验证码触发阈值",
+    "invalidCaptchaThreshold": "验证码阈值需在 {min} 到 {max} 之间",
+    "ipWhitelist": "启用 IP 白名单",
+    "ipWhitelistHint": "仅白名单内的 IP 可以登录，请确认已包含你当前的地址",
+    "ipWhitelistLabel": "白名单地址（每行一个）",
+    "ipWhitelistCount": "共 {count} 个地址",
+    "selfLockWarning": "失败次数过低容易把自己锁在门外，建议保持 3 次以上。",
+    "saved": "登录保护设置已保存"
   }
 }

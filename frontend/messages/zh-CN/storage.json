@@ -128,7 +128,18 @@
     "meta": "{count} 个文件 · {size} · {date}",
     "deleteTitle": "删除快照",
     "deleteDescription": "快照目录与其索引记录将被删除，源目录不受影响。",
-    "deleteLockedWarning": "该快照处于锁定状态，请先解锁再删除。"
+    "deleteLockedWarning": "该快照处于锁定状态，请先解锁再删除。",
+    "viewFiles": "查看文件"
+  },
+  "snapshotFiles": {
+    "title": "快照文件",
+    "description": "该快照冻结的全部文件",
+    "descriptionNamed": "快照「{name}」冻结的全部文件",
+    "filterPlaceholder": "按名称过滤...",
+    "summary": "共 {count} 个文件 · {size}",
+    "empty": "快照内没有文件",
+    "noMatch": "没有匹配「{keyword}」的文件",
+    "loadFailed": "加载快照文件失败"
   },
   "temperature": {
     "description": "按最后访问时间分桶；从未访问的文件按创建时间归桶",

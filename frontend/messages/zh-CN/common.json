@@ -131,7 +131,11 @@
     "popular": "热门",
     "navigate": "导航",
     "select": "选择",
-    "closeSearch": "关闭"
+    "closeSearch": "关闭",
+    "reindex": "重建索引",
+    "reindexHint": "文件新增或修改后，重建索引让全文检索能搜到最新内容",
+    "reindexDone": "索引重建完成，已索引 {count} 个文件",
+    "reindexFailed": "索引重建失败"
   },
   "searchTypes": {
     "file": "文件",

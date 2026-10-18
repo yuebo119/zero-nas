@@ -10,6 +10,8 @@
     "editUser": "Edit User",
     "resetPassword": "Reset Password",
     "deleteUser": "Delete User",
+    "unlock": "Unlock account",
+    "recalculate": "Recalculate storage",
     "batchEnable": "Batch Enable",
     "batchDisable": "Batch Disable",
     "batchDelete": "Batch Delete",
@@ -26,6 +28,20 @@
     "deleteFailed": "Failed to delete user",
     "active": "Active",
     "disabled": "Disabled"
+  },
+  "messages": {
+    "unlockSuccess": "User \"{username}\" unlocked",
+    "unlockFailed": "Failed to unlock user",
+    "recalculateSuccess": "Storage usage recalculated for \"{username}\"",
+    "recalculateFailed": "Failed to recalculate storage"
+  },
+  "quotaWarnings": {
+    "title": "{count} user(s) close to or at their storage limit",
+    "thresholds": "Warning at {warning}%, limit at {critical}%",
+    "percent": "{percent}%",
+    "usage": "{used} used / {limit} limit",
+    "unlimited": "Unlimited",
+    "adjust": "Adjust quota"
   },
   "list": {
     "loadFailed": "Failed to load user list",

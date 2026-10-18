@@ -23,7 +23,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Camera, Lock, Unlock, RotateCcw, Trash2, Loader2, Plus, ShieldCheck } from 'lucide-react';
+import { Camera, Lock, Unlock, RotateCcw, Trash2, Loader2, Plus, ShieldCheck, FolderTree } from 'lucide-react';
+import { SnapshotFilesDialog } from './SnapshotFilesDialog';
 
 function formatBytes(bytes: number): string {
   if (bytes <= 0) return '0 B';
@@ -54,6 +55,7 @@ export function SnapshotPanel() {
   const [lockDays, setLockDays] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<Snapshot | null>(null);
+  const [filesOf, setFilesOf] = useState<Snapshot | null>(null);
 
   const snapshots = data?.items ?? [];
 
@@ -142,6 +144,15 @@ export function SnapshotPanel() {
                       variant="ghost"
                       size="sm"
                       className="h-8 w-8 p-0"
+                      onClick={() => setFilesOf(snapshot)}
+                      title={t('viewFiles')}
+                    >
+                      <FolderTree className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 w-8 p-0"
                       onClick={() => handleRestore(snapshot)}
                       disabled={restoreSnapshot.isPending}
                       title={t('restore')}
@@ -188,6 +199,14 @@ export function SnapshotPanel() {
           ))}
         </div>
       )}
+
+      {/* 快照文件浏览 */}
+      <SnapshotFilesDialog
+        open={!!filesOf}
+        onOpenChange={(open) => !open && setFilesOf(null)}
+        snapshotId={filesOf?.id ?? null}
+        snapshotName={filesOf?.name}
+      />
 
       {/* 创建快照对话框 */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>

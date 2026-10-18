@@ -26,6 +26,10 @@
     "passkeys": {
       "label": "Passkeys",
       "shortLabel": "Passkeys"
+    },
+    "protection": {
+      "label": "Login Protection",
+      "shortLabel": "Protection"
     }
   },
   "recommendations": {
@@ -165,5 +169,27 @@
     "deleteTitle": "Delete passkey",
     "deleteDescription": "This device will no longer be able to sign in with this passkey.",
     "unsupported": "WebAuthn is not available in this browser or context. Passkeys require HTTPS or localhost."
+  },
+  "protection": {
+    "title": "Login Protection",
+    "description": "Reduce the risk of password brute forcing with failed-attempt lockout, captcha and an IP allowlist.",
+    "enable": "Enable login protection",
+    "enableHint": "When disabled, none of the policies below take effect",
+    "maxFailedAttempts": "Maximum failed attempts",
+    "maxFailedAttemptsHint": "Lock the account after this many consecutive wrong passwords",
+    "invalidMaxAttempts": "Maximum failed attempts must be between {min} and {max}",
+    "lockoutDuration": "Lockout duration (minutes)",
+    "lockoutDurationHint": "How long a locked account stays locked before automatic unlock",
+    "invalidLockout": "Lockout duration must be between {min} and {max} minutes",
+    "captcha": "Enable captcha",
+    "captchaHint": "Require a captcha once login failures reach the threshold",
+    "captchaThreshold": "Captcha trigger threshold",
+    "invalidCaptchaThreshold": "Captcha threshold must be between {min} and {max}",
+    "ipWhitelist": "Enable IP allowlist",
+    "ipWhitelistHint": "Only addresses in the allowlist can sign in; make sure your current address is included",
+    "ipWhitelistLabel": "Allowed addresses (one per line)",
+    "ipWhitelistCount": "{count} address(es) in total",
+    "selfLockWarning": "A very low failure count can lock you out easily. Keep it at 3 or above.",
+    "saved": "Login protection settings saved"
   }
 }

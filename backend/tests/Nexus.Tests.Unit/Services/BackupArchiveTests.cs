@@ -269,7 +269,7 @@ public class BackupArchiveTests : IDisposable
     public async Task BackupService_IncrementalEncryptedBackup_AndChainRestore_ShouldWorkEndToEnd()
     {
         var repository = new FakeBackupRepository();
-        var service = new BackupService(repository, Substitute.For<ILogger<BackupService>>());
+        var service = new BackupService(repository, Substitute.For<IExecutionLogService>(), Substitute.For<ILogger<BackupService>>());
 
         var sourceDir = Path.Combine(_root, "src");
         Directory.CreateDirectory(Path.Combine(sourceDir, "sub"));
@@ -340,7 +340,7 @@ public class BackupArchiveTests : IDisposable
     public async Task BackupService_DeletedFiles_ShouldBeAppliedOnRestore()
     {
         var repository = new FakeBackupRepository();
-        var service = new BackupService(repository, Substitute.For<ILogger<BackupService>>());
+        var service = new BackupService(repository, Substitute.For<IExecutionLogService>(), Substitute.For<ILogger<BackupService>>());
 
         var sourceDir = Path.Combine(_root, "src-del");
         Directory.CreateDirectory(sourceDir);
@@ -380,7 +380,7 @@ public class BackupArchiveTests : IDisposable
     public async Task BackupService_VersionFileTree_ShouldReflectFullFileList()
     {
         var repository = new FakeBackupRepository();
-        var service = new BackupService(repository, Substitute.For<ILogger<BackupService>>());
+        var service = new BackupService(repository, Substitute.For<IExecutionLogService>(), Substitute.For<ILogger<BackupService>>());
 
         var sourceDir = Path.Combine(_root, "src-tree");
         Directory.CreateDirectory(Path.Combine(sourceDir, "sub"));
