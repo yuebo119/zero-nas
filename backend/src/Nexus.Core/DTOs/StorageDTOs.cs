@@ -375,3 +375,18 @@ public record CleanupDetail(
     /// </summary>
     long FreedSpace
 );
+
+/// <summary>
+/// 冷热温度分桶（按 COALESCE(LastAccessAt, CreatedAt) 距今天数）
+/// </summary>
+public record TemperatureBucket(long FileCount, long TotalSize);
+
+/// <summary>
+/// 存储冷热分布报告
+/// Hot: 30 天内访问；Warm: 30-90 天；Cold: 90 天以上
+/// </summary>
+public record StorageTemperatureResponse(
+    TemperatureBucket Hot,
+    TemperatureBucket Warm,
+    TemperatureBucket Cold,
+    long TotalSize);

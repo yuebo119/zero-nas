@@ -54,7 +54,8 @@ public class FileItemColumnOrderTests : RepositoryTestBase
             "DeletedAt TEXT NULL, " +
             "CreatedAt TEXT NOT NULL, " +
             "UpdatedAt TEXT NOT NULL, " +
-            "Hash TEXT NULL)")); // Hash 追加在表尾，即 ALTER 补列后的位置
+            "Hash TEXT NULL, " +
+            "LastAccessAt TEXT NULL)")); // Hash 与 LastAccessAt 追加在表尾，即 ALTER 补列后的位置
     }
 
     /// <summary>创建测试文件（基类只有文件夹助手）</summary>

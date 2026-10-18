@@ -53,6 +53,13 @@ public static class StorageEndpoints
             .Produces<ApiResponse<TempFilesResponse>>(StatusCodes.Status200OK)
             .CacheOutput(policy => policy.Expire(TimeSpan.FromSeconds(60)));
 
+        group.MapGet("/temperature", GetTemperatureAsync)
+            .WithName("GetStorageTemperature")
+            .WithSummary("存储冷热分布")
+            .WithDescription("按最后访问时间（未访问按创建时间）分 Hot(30天内)/Warm(30-90天)/Cold(90天以上) 三桶")
+            .Produces<ApiResponse<StorageTemperatureResponse>>(StatusCodes.Status200OK)
+            .CacheOutput(policy => policy.Expire(TimeSpan.FromSeconds(300)));
+
         // POST /api/v1/storage/cleanup - 执行清理（不缓存）
         group.MapPost("/cleanup", CleanupAsync)
             .WithName("CleanupStorage")
@@ -133,6 +140,19 @@ public static class StorageEndpoints
     /// 验收标准:
     /// - 22.6: 识别临时文件和缓存文件
     /// </remarks>
+    private static async Task<IResult> GetTemperatureAsync(
+        HttpContext context,
+        IStorageAnalyzerService storageAnalyzerService)
+    {
+        // 管理员可看全局，普通用户看自己的
+        var userId = context.User.IsInRole("Admin")
+            ? context.Request.Query["userId"].FirstOrDefault()
+            : context.User.FindFirstValue(System.Security.Claims.ClaimTypes.NameIdentifier);
+
+        var result = await storageAnalyzerService.GetTemperatureReportAsync(userId);
+        return Results.Ok(ApiResponse<StorageTemperatureResponse>.Ok(result));
+    }
+
     private static async Task<IResult> GetTempFilesAsync(
         IStorageAnalyzerService storageAnalyzerService)
     {

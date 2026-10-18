@@ -129,6 +129,59 @@ public class FileRepository(DataSessionPool<SqliteProvider> pool) : IFileReposit
         return (items, (int)total);
     }
 
+    /// <inheritdoc />
+    public async Task TouchAccessAsync(string fileId, DateTime accessedAt, CancellationToken ct = default)
+    {
+        await using var db = await _pool.RentAsync(ct);
+        await db.ExecuteAsync(
+            FormattableStringFactory.Create(
+                "UPDATE FileItems SET LastAccessAt = {0} WHERE Id = {1}", accessedAt, fileId),
+            ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<StorageTemperatureResponse> GetTemperatureAggregatesAsync(
+        DateTime hotSince, DateTime coldBefore, string? userId, CancellationToken ct = default)
+    {
+        await using var db = await _pool.RentAsync(ct);
+
+        // 动态条件一律 {N} 占位符 + args（userId/日期绝不 C# 插值进 SQL）
+        var ownerArgs = new List<object?>();
+        var ownerFilter = string.IsNullOrEmpty(userId) ? "" : $" AND OwnerId = {{{ownerArgs.Count}}}";
+        if (!string.IsNullOrEmpty(userId)) ownerArgs.Add(userId);
+
+        async Task<TemperatureBucket> BucketAsync(string accessTemplate, object?[] accessArgs)
+        {
+            var where = $"IsDeleted = 0 AND IsDirectory = 0{ownerFilter} AND {accessTemplate}";
+
+            var allArgs = new object?[ownerArgs.Count + accessArgs.Length];
+            ownerArgs.CopyTo(allArgs, 0);
+            accessArgs.CopyTo(allArgs, ownerArgs.Count);
+
+            var count = await db.ScalarAsync<long>(
+                FormattableStringFactory.Create($"SELECT COUNT(*) FROM FileItems WHERE {where}", allArgs),
+                false, ct);
+            var size = await db.ScalarAsync<long>(
+                FormattableStringFactory.Create($"SELECT COALESCE(SUM(Size), 0) FROM FileItems WHERE {where}", allArgs),
+                false, ct);
+
+            return new TemperatureBucket(count, size);
+        }
+
+        // COALESCE(LastAccessAt, CreatedAt)：从未访问的文件按创建时间归桶
+        var hot = await BucketAsync(
+            $"COALESCE(LastAccessAt, CreatedAt) >= {{{ownerArgs.Count}}}",
+            [hotSince]);
+        var warm = await BucketAsync(
+            $"COALESCE(LastAccessAt, CreatedAt) < {{{ownerArgs.Count}}} AND COALESCE(LastAccessAt, CreatedAt) >= {{{ownerArgs.Count + 1}}}",
+            [hotSince, coldBefore]);
+        var cold = await BucketAsync(
+            $"COALESCE(LastAccessAt, CreatedAt) < {{{ownerArgs.Count}}}",
+            [coldBefore]);
+
+        return new StorageTemperatureResponse(hot, warm, cold, hot.TotalSize + warm.TotalSize + cold.TotalSize);
+    }
+
     /// <summary>
     /// 获取文件夹的直接子项
     /// </summary>

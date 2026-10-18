@@ -53,4 +53,9 @@ public interface IStorageAnalyzerService
     /// <param name="filePath">文件物理路径</param>
     /// <returns>SHA256 哈希值</returns>
     Task<string> ComputeFileHashAsync(string filePath);
+
+    /// <summary>
+    /// 存储冷热分布报告（按最后访问时间，未访问退化为创建时间）
+    /// </summary>
+    Task<StorageTemperatureResponse> GetTemperatureReportAsync(string? userId, CancellationToken ct = default);
 }

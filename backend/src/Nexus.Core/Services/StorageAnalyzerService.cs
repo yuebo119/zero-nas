@@ -210,6 +210,18 @@ public class StorageAnalyzerService(
     /// <summary>
     /// 获取临时文件列表
     /// </summary>
+    /// <summary>
+    /// 存储冷热分布报告（聚合下沉到仓储的 SQL，避免全量加载文件行）
+    /// Hot: 30 天内访问；Warm: 30-90 天；Cold: 90 天以上。
+    /// 访问时间取 COALESCE(LastAccessAt, CreatedAt)：从未访问的文件按创建时间归桶
+    /// </summary>
+    public async Task<StorageTemperatureResponse> GetTemperatureReportAsync(string? userId, CancellationToken ct = default)
+    {
+        var now = DateTime.UtcNow;
+        return await _fileRepository.GetTemperatureAggregatesAsync(
+            now.AddDays(-30), now.AddDays(-90), userId, ct);
+    }
+
     public async Task<TempFilesResponse> GetTempFilesAsync()
     {
         _logger.LogDebug("扫描临时文件");

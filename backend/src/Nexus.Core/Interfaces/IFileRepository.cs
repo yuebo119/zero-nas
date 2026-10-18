@@ -95,6 +95,17 @@ public interface IFileRepository
     Task UpdateAsync(FileItem item);
 
     /// <summary>
+    /// 更新最后访问时间（下载/预览触点，冷热数据统计用）
+    /// </summary>
+    Task TouchAccessAsync(string fileId, DateTime accessedAt, CancellationToken ct = default);
+
+    /// <summary>
+    /// 冷热分布聚合（hotSince 之前为 Warm/Cold，coldBefore 之前为 Cold）
+    /// </summary>
+    Task<StorageTemperatureResponse> GetTemperatureAggregatesAsync(
+        DateTime hotSince, DateTime coldBefore, string? userId, CancellationToken ct = default);
+
+    /// <summary>
     /// 批量更新文件/文件夹
     /// </summary>
     Task UpdateManyAsync(IEnumerable<FileItem> items);

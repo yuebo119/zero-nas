@@ -468,6 +468,16 @@ public class FileService : IFileService
         var stream = await _storageProvider.ReadAsync(file.PhysicalPath);
         var contentType = file.MimeType ?? "application/octet-stream";
 
+        // 冷热统计触点：更新最后访问时间，失败不影响下载本身
+        try
+        {
+            await _fileRepository.TouchAccessAsync(fileId, DateTime.UtcNow);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "更新最后访问时间失败: {FileId}", fileId);
+        }
+
         _logger.LogInformation("文件下载开始: FileId={FileId}, FileName={FileName}", fileId, file.Name);
 
         return new FileDownloadResult(stream, file.Name, contentType, file.Size);

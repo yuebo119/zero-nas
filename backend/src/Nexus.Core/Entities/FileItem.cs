@@ -97,6 +97,11 @@ public partial class FileItem
     /// </summary>
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
+    /// <summary>
+    /// 最后访问时间（下载/预览时更新；null 表示从未访问，冷热统计退化为创建时间）
+    /// </summary>
+    public DateTime? LastAccessAt { get; set; }
+
     #region 导航属性
 
     /// <summary>

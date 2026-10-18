@@ -21,7 +21,7 @@ internal static class SqlFragments
     [
         "Id", "Name", "Path", "PhysicalPath", "Size", "MimeType", "Extension", "Hash",
         "IsDirectory", "ParentId", "OwnerId", "ThumbnailPath", "IsDeleted", "DeletedAt",
-        "CreatedAt", "UpdatedAt"
+        "CreatedAt", "UpdatedAt", "LastAccessAt"
     ];
 
     /// <summary>
