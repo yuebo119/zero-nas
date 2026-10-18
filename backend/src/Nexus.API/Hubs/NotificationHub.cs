@@ -236,11 +236,40 @@ public class NotificationHub(ILogger<NotificationHub> logger, IMetricsService? m
 
 /// <summary>
 /// 通知服务实现
+/// 实时推送（SignalR）+ 站内通知持久化（落库失败不影响推送）
 /// </summary>
-public class NotificationService(IHubContext<NotificationHub> hubContext, ILogger<NotificationService> logger) : INotificationService
+public class NotificationService(
+    IHubContext<NotificationHub> hubContext,
+    ILogger<NotificationService> logger,
+    INotificationRepository? notificationRepository = null) : INotificationService
 {
     private readonly IHubContext<NotificationHub> _hubContext = hubContext;
     private readonly ILogger<NotificationService> _logger = logger;
+    private readonly INotificationRepository? _notificationRepository = notificationRepository;
+
+    /// <summary>
+    /// 持久化站内通知（userId 为 null 表示广播）；失败只记日志，不阻塞实时推送
+    /// </summary>
+    private async Task PersistAsync(string? userId, string title, string message, string level)
+    {
+        if (_notificationRepository == null) return;
+
+        try
+        {
+            await _notificationRepository.CreateAsync(new Nexus.Core.Entities.Notification
+            {
+                UserId = userId,
+                Title = title,
+                Message = message,
+                Level = level,
+                Category = "System"
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "站内通知落库失败（不影响实时推送）: Title={Title}", title);
+        }
+    }
 
     public async Task NotifyFolderChangedAsync(string? folderId, FileChangeType changeType, object fileInfo)
     {
@@ -322,6 +351,8 @@ public class NotificationService(IHubContext<NotificationHub> hubContext, ILogge
         _logger.LogDebug("发送用户通知: UserId={UserId}, Title={Title}, Level={Level}",
             userId, title, level);
 
+        await PersistAsync(userId, title, message, level.ToString());
+
         await _hubContext.Clients.Group(groupName).SendAsync("SystemNotification", notification);
     }
 
@@ -337,6 +368,8 @@ public class NotificationService(IHubContext<NotificationHub> hubContext, ILogge
 
         _logger.LogDebug("发送管理员通知: Title={Title}, Level={Level}", title, level);
 
+        await PersistAsync(null, title, message, level.ToString());
+
         await _hubContext.Clients.Group("admins").SendAsync("SystemNotification", notification);
     }
 
@@ -351,6 +384,8 @@ public class NotificationService(IHubContext<NotificationHub> hubContext, ILogge
         };
 
         _logger.LogDebug("广播系统通知: Title={Title}, Level={Level}", title, level);
+
+        await PersistAsync(null, title, message, level.ToString());
 
         await _hubContext.Clients.All.SendAsync("SystemNotification", notification);
     }

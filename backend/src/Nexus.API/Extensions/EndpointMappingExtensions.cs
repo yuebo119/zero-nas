@@ -49,6 +49,7 @@ public static class EndpointMappingExtensions
         app.MapSecurityEndpoints();
         app.MapSchedulerEndpoints();
         app.MapSnapshotEndpoints();
+        app.MapNotificationEndpoints();
 
         // ========================================
         // 基础设施端点
