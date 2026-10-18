@@ -339,7 +339,24 @@ export default function MediaPage() {
         )}
 
         {activeTab === 'videos' && (
-          videosLoading ? (
+          <>
+            {/* 刮削入口始终可见：无视频时也能手动搜索或批量补刮 */}
+            <div className="flex justify-end px-4 pb-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  // 默认取第一个视频作为刮削目标；可在对话框内改搜索词
+                  const first = videos[0];
+                  setScrapeTarget(first ? { fileId: first.id, fileName: first.name } : null);
+                  setScrapeOpen(true);
+                }}
+              >
+                <Clapperboard className="h-4 w-4 mr-1" />
+                {t('scrape.entry')}
+              </Button>
+            </div>
+            {videosLoading ? (
             <div className="flex items-center justify-center py-16">
               <div className="animate-spin h-8 w-8 border-2 border-primary border-t-transparent rounded-full" />
             </div>
@@ -347,21 +364,6 @@ export default function MediaPage() {
             <EmptyMediaState type="videos" onOpenSettings={handleOpenSettings} />
           ) : (
             <>
-              <div className="flex justify-end px-4 pb-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    // 默认取第一个视频作为刮削目标；可在对话框内改搜索词
-                    const first = videos[0];
-                    setScrapeTarget(first ? { fileId: first.id, fileName: first.name } : null);
-                    setScrapeOpen(true);
-                  }}
-                >
-                  <Clapperboard className="h-4 w-4 mr-1" />
-                  {t('scrape.entry')}
-                </Button>
-              </div>
               <VideoGrid videos={videos} onVideoClick={handleVideoClick} />
               {videosData && videosData.pagination.totalPages > 1 && (
                 <Pagination
@@ -372,7 +374,8 @@ export default function MediaPage() {
                 />
               )}
             </>
-          )
+          )}
+          </>
         )}
 
         {activeTab === 'albums' && <AlbumManager />}

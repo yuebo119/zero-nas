@@ -133,7 +133,10 @@
     "apply": "应用",
     "applied": "已应用",
     "selectVideoFirst": "请先在视频列表选择一个视频",
-    "notConfigured": "尚未配置 TMDB API Key，请管理员到设置中填写",
-    "close": "关闭"
+    "notConfigured": "尚未配置 TMDB API Key，可在下方直接粘贴保存（管理员）。",
+    "close": "关闭",
+    "apiKeyPlaceholder": "粘贴 TMDB API Key（v3）",
+    "saveKey": "保存 Key",
+    "apiKeyHint": "在 themoviedb.org 免费申请 API Key；保存后即可搜索并写入影片元数据。"
   }
 }

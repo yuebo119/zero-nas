@@ -133,7 +133,10 @@
     "apply": "Apply",
     "applied": "Applied",
     "selectVideoFirst": "Select a video from the list first",
-    "notConfigured": "TMDB API key is not configured. Ask an admin to set it in Settings.",
-    "close": "Close"
+    "notConfigured": "TMDB API key is not configured. Paste and save one below (admin).",
+    "close": "Close",
+    "apiKeyPlaceholder": "Paste your TMDB API key (v3)",
+    "saveKey": "Save key",
+    "apiKeyHint": "Get a free API key at themoviedb.org; once saved you can search and write metadata."
   }
 }

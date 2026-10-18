@@ -70,6 +70,19 @@ function useApplyScrape() {
   });
 }
 
+/** 保存 TMDB API Key（管理员） */
+function useSaveScrapeKey() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (apiKey: string) => {
+      await api.put('/media/scrape/settings', { apiKey });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['media', 'scrape', 'status'] });
+    },
+  });
+}
+
 /** 批量补刮缺失元数据的视频 */
 function useBatchScrape() {
   const queryClient = useQueryClient();
@@ -99,9 +112,11 @@ export function ScrapePanel({ target }: ScrapePanelProps) {
   const search = useScrapeSearch();
   const apply = useApplyScrape();
   const batch = useBatchScrape();
+  const saveKey = useSaveScrapeKey();
 
   const [manualQuery, setManualQuery] = useState('');
   const [applied, setApplied] = useState<number | null>(null);
+  const [apiKey, setApiKey] = useState('');
 
   const runSearch = (query: string) => {
     setApplied(null);
@@ -120,9 +135,25 @@ export function ScrapePanel({ target }: ScrapePanelProps) {
 
   if (status && !status.configured) {
     return (
-      <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-400">
-        <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
-        <span>{t('notConfigured')}</span>
+      <div className="space-y-3">
+        <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-400">
+          <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
+          <span>{t('notConfigured')}</span>
+        </div>
+        <div className="flex gap-2">
+          <Input
+            type="password"
+            value={apiKey}
+            onChange={(e) => setApiKey(e.target.value)}
+            placeholder={t('apiKeyPlaceholder')}
+            autoComplete="new-password"
+            data-1p-ignore
+          />
+          <Button onClick={() => saveKey.mutate(apiKey.trim())} disabled={!apiKey.trim() || saveKey.isPending}>
+            {saveKey.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : t('saveKey')}
+          </Button>
+        </div>
+        <p className="text-xs text-muted-foreground">{t('apiKeyHint')}</p>
       </div>
     );
   }
