@@ -110,6 +110,9 @@ public static class CoreServiceExtensions
         // 影视刮削服务（TMDB）
         services.AddScoped<ITmdbService, Nexus.Infrastructure.Media.TmdbService>();
 
+        // 外网访问服务（frpc）
+        services.AddScoped<IRemoteAccessService, Nexus.Infrastructure.RemoteAccess.RemoteAccessService>();
+
         // FluentValidation 验证器（从 Nexus.Core.Validators 程序集自动注册）
         services.AddValidatorsFromAssemblyContaining<LoginRequestValidator>();
 
