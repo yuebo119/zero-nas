@@ -99,6 +99,9 @@ OpenTelemetry 原生集成，生产环境开箱即用：
 | **安全中心** | Security | 安全评分、防火墙规则、两步验证、会话管理 |
 | **审计日志** | Audit | 操作追踪、时间/用户/类型筛选、CSV 导出、自动清理 |
 | **计划任务** | Scheduler | Hangfire 任务管理、手动触发、状态监控 |
+| **目录快照** | Snapshots | 硬链接快照、保留期、WORM 锁定（防误删/防改名覆盖） |
+| **外网访问** | Remote Access | frpc 反向代理管理（无公网 IP 场景） |
+| **BT 下载** | Torrents | 磁力/种子任务、暂停恢复、进度追踪 |
 | **用户管理** | Users | 多用户、角色权限、配额分配 |
 | **系统设置** | Settings | 站点配置、注册策略、存储路径、安全策略 |
 | **健康监控** | Health | 组件健康状态、数据库/SignalR/存储检查 |
@@ -111,6 +114,11 @@ OpenTelemetry 原生集成，生产环境开箱即用：
 - **实时通信** - SignalR Hub（文件变更、AI 进度、备份状态、终端日志）
 - **后台任务** - Hangfire 定时任务（审计清理、AI 处理、配额计算、Token 清理等）
 - **文件操作** - 分块上传、断点续传、缩略图生成、EXIF 提取
+- **WebDAV** - /webdav 文件协议端点（PROPFIND/PUT/MKCOL/COPY/MOVE，Basic 认证）
+- **Passkey** - FIDO2/WebAuthn 无密码登录（注册/断言两阶段）
+- **全文检索** - Lucene.NET 索引文件名与文本内容（中英文分词）
+- **影视刮削** - TMDB 元数据（海报/简介/评分），批量补刮
+- **外网访问** - frpc 配置生成与进程托管
 - **性能优化** - OutputCache、内存缓存、数据库索引、动态导入
 - **安全加固** - HSTS、COOP、CORP、CORS 严格策略、速率限制
 
@@ -339,6 +347,7 @@ npm run test:e2e
 | [10-开发规范](./docs/10-开发规范.md) | 编码风格、Git 工作流、命名约定 |
 | [迁移方案](./docs/plans/net11-palorm-migration-plan.md) | .NET 11 升级与 PalORM 替换执行方案（含三态性能基准设计） |
 | [性能基准基线](./docs/performance/benchmark-baseline-net10-sqlsugar.md) | R1 基线（net10 + SqlSugar）微基准与负载测试报告 |
+| [功能完善批次说明](./docs/11-功能完善批次-2026-10-18.md) | 2026-10-18 对标主流 NAS 的 13 项功能与已知边界 |
 
 ---
 
