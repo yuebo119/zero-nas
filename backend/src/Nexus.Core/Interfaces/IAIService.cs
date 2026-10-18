@@ -41,6 +41,24 @@ public interface IAIService
     Task<float[]> GetImageEmbeddingAsync(byte[] imageData);
 
     /// <summary>
+    /// 获取文本嵌入向量（CLIP 文本编码器，用于语义搜索）
+    /// 模型或分词器不可用时返回空数组（调用方降级为标签匹配）
+    /// </summary>
+    Task<float[]> GetTextEmbeddingAsync(string text);
+
+    /// <summary>
+    /// 按文本语义对用户照片排序（CLIP 向量余弦相似度）
+    /// 模型或分词器不可用、或无达到相似度阈值的照片时返回空列表
+    /// </summary>
+    Task<List<(string FileId, float Score)>> RankPhotosBySemanticAsync(
+        string userId, string query, int limit, CancellationToken ct = default);
+
+    /// <summary>
+    /// 语义相似度阈值（余弦相似度，低于该值的结果不返回）
+    /// </summary>
+    const float SemanticSimilarityThreshold = 0.20f;
+
+    /// <summary>
     /// 处理新上传的照片
     /// </summary>
     Task ProcessNewPhotoAsync(string fileId);

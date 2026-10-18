@@ -394,16 +394,58 @@ public static class AIEndpoints
             return Results.BadRequest(new { Success = false, Error = new { Code = "AI_NOT_AVAILABLE", Message = "语义搜索功能不可用，请确保 CLIP 模型已加载" } });
         }
 
-        // 简化实现：基于标签匹配
-        var matchingFiles = await aiRepo.SearchPhotosByTagAsync(userId, request.Query, request.Limit);
+        // 混合检索：CLIP 语义向量为主，标签关键词兜底（中文查询主要走标签）
+        var merged = new Dictionary<string, float>();
 
-        var matchingPhotos = matchingFiles.Select(f => new SemanticSearchResultDto(
-            f.Id,
-            f.Name,
-            $"/api/v1/files/{f.Id}/thumbnail",
-            1.0f,
-            f.MediaMetadata?.TakenAt ?? f.CreatedAt
-        )).ToList();
+        var semanticHits = await aiService.RankPhotosBySemanticAsync(userId, request.Query, request.Limit);
+        foreach (var (fileId, score) in semanticHits)
+        {
+            merged[fileId] = score;
+        }
+
+        var keywords = request.Query.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var tagHitCounts = new Dictionary<string, int>();
+        foreach (var keyword in keywords)
+        {
+            var tagged = await aiRepo.SearchPhotosByTagAsync(userId, keyword, request.Limit);
+            foreach (var file in tagged)
+            {
+                tagHitCounts[file.Id] = tagHitCounts.TryGetValue(file.Id, out var count) ? count + 1 : 1;
+            }
+        }
+
+        foreach (var (fileId, hitCount) in tagHitCounts)
+        {
+            var boost = 0.1f * hitCount;
+            merged[fileId] = merged.TryGetValue(fileId, out var existing) ? existing + boost : 0.05f * hitCount;
+        }
+
+        var rankedIds = merged
+            .OrderByDescending(kvp => kvp.Value)
+            .Take(request.Limit)
+            .Select(kvp => kvp.Key)
+            .ToList();
+
+        if (rankedIds.Count == 0)
+        {
+            return Results.Ok(new { Success = true, Data = Array.Empty<SemanticSearchResultDto>() });
+        }
+
+        // 回填文件信息并恢复搜索排序
+        var files = await aiRepo.GetPhotosByIdsPagedAsync(rankedIds, 1, rankedIds.Count);
+        var filesById = files.ToDictionary(f => f.Id);
+
+        var matchingPhotos = rankedIds
+            .Where(filesById.ContainsKey)
+            .Select(id => filesById[id])
+            .Select(f => new SemanticSearchResultDto(
+                f.Id,
+                f.Name,
+                $"/api/v1/files/{f.Id}/thumbnail",
+                1.0f,
+                f.MediaMetadata?.TakenAt ?? f.CreatedAt
+            ))
+            .ToList();
 
         return Results.Ok(new { Success = true, Data = matchingPhotos });
     }
@@ -618,6 +660,16 @@ public static class AIEndpoints
             "https://huggingface.co/Qdrant/clip-ViT-B-32-text/resolve/main/model.onnx",
             "https://huggingface.co/chflame163/ComfyUI_LayerStyle/resolve/main/ComfyUI/models/yolo-world/clip/ViT-B-32/textual.onnx",
             "https://huggingface.co/canavar/clip-ViT-B-32-multilingual-v1-ONNX/resolve/main/model.onnx"
+        ]),
+        // CLIP 分词器词表（openai/clip-vit-base-patch32，与上述 ONNX 导出同源；缺失时语义搜索降级为标签匹配）
+        ["clipVocab"] = new ModelDownloadInfo("vocab.json", "CLIP分词器词表", [
+            "https://huggingface.co/openai/clip-vit-base-patch32/resolve/main/vocab.json",
+            "https://huggingface.co/Xenova/clip-vit-base-patch32/resolve/main/vocab.json"
+        ]),
+        // CLIP 分词器合并规则
+        ["clipMerges"] = new ModelDownloadInfo("merges.txt", "CLIP分词器合并规则", [
+            "https://huggingface.co/openai/clip-vit-base-patch32/resolve/main/merges.txt",
+            "https://huggingface.co/Xenova/clip-vit-base-patch32/resolve/main/merges.txt"
         ])
     };
 

@@ -101,6 +101,10 @@ public interface IAIRepository
     /// 添加图像嵌入
     /// </summary>
     Task AddImageEmbeddingAsync(ImageEmbedding embedding, CancellationToken ct = default);
+    /// <summary>
+    /// 获取用户名下所有未删除照片的图像嵌入（语义搜索用）
+    /// </summary>
+    Task<List<ImageEmbedding>> GetImageEmbeddingsByOwnerAsync(string userId, CancellationToken ct = default);
     // ============ AI 状态查询 ============
 
     /// <summary>

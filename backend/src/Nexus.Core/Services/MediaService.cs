@@ -277,59 +277,97 @@ with(StringComparer.OrdinalIgnoreCase),         "video/mp4", "video/webm", "vide
     }
 
     /// <summary>
-    /// 语义搜索照片
+    /// 语义搜索照片（混合模式）
+    ///
+    /// 1. CLIP 语义向量检索：查询文本经文本编码器得嵌入，与用户照片的 CLIP 图像嵌入算余弦相似度
+    ///    （openai CLIP 仅英文语义，中文查询的向量质量有限）
+    /// 2. 标签关键词匹配：按查询词匹配 AI 标签（中文查询的主要兜底）
+    /// 3. 合并排序：语义相似度为主分，标签命中加分；纯标签命中给保底分，保证模型缺失时行为与原标签搜索一致
     /// </summary>
     public async Task<IEnumerable<PhotoDto>> SemanticSearchAsync(string query, int limit = 20)
     {
         var userId = GetCurrentUserId();
         _logger.LogInformation("语义搜索请求: UserId={UserId}, Query={Query}, Limit={Limit}", userId, query, limit);
 
-        // 使用标签匹配实现语义搜索（Tag-based semantic search）
-        // 将查询拆分为关键词，匹配 AI 分类生成的标签
+        // 1. CLIP 语义向量检索（模型/分词器不可用或推理失败时静默降级）
+        var semanticHits = new List<(string FileId, float Score)>();
+        try
+        {
+            using var scope = _serviceScopeFactory.CreateScope();
+            var aiService = scope.ServiceProvider.GetService<IAIService>();
+            if (aiService != null)
+            {
+                semanticHits = await aiService.RankPhotosBySemanticAsync(userId, query, limit);
+                _logger.LogInformation("CLIP 语义命中 {Count} 张照片", semanticHits.Count);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "CLIP 语义检索失败，降级为标签匹配");
+        }
+
+        // 2. 标签关键词匹配（按空格拆词，命中数计分）
         var keywords = query.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
-        // 查询含有匹配标签的照片
-        var matchedPhotos = new List<(FileItem File, MediaMetadata Meta, int Score)>();
-
+        var tagHits = new Dictionary<string, int>();
         foreach (var keyword in keywords)
         {
             var photos = await _mediaRepository.GetPhotosWithTagAsync(userId, keyword, limit);
             foreach (var meta in photos)
             {
                 if (meta.File == null) continue;
-                var existing = matchedPhotos.FindIndex(p => p.File.Id == meta.File.Id);
-                if (existing >= 0)
-                {
-                    // 多个关键词匹配的照片得分更高
-                    var item = matchedPhotos[existing];
-                    matchedPhotos[existing] = (item.File, item.Meta, item.Score + 1);
-                }
-                else
-                {
-                    matchedPhotos.Add((meta.File, meta, 1));
-                }
+                tagHits[meta.File.Id] = tagHits.TryGetValue(meta.File.Id, out var count) ? count + 1 : 1;
             }
         }
 
-        // 按匹配得分降序排列，取 limit 个
-        var results = matchedPhotos
-            .OrderByDescending(p => p.Score)
-            .ThenByDescending(p => p.Meta.TakenAt ?? p.File.CreatedAt)
-            .Take(limit)
-            .Select(p => new PhotoDto(
-                p.File.Id,
-                p.File.Name,
-                $"/api/v1/files/{p.File.Id}/thumbnail",
-                $"/api/v1/files/{p.File.Id}/preview",
-                p.Meta.Width ?? 0,
-                p.Meta.Height ?? 0,
-                p.Meta.TakenAt,
-                p.Meta.Location,
-                ParseTags(p.Meta.Tags)
-            ));
+        // 3. 合并排序
+        var merged = new Dictionary<string, float>();
+        foreach (var (fileId, score) in semanticHits)
+        {
+            var tagBoost = tagHits.TryGetValue(fileId, out var hitCount) ? TagHitBoost * hitCount : 0f;
+            merged[fileId] = score + tagBoost;
+        }
+        foreach (var (fileId, hitCount) in tagHits)
+        {
+            if (!merged.ContainsKey(fileId))
+            {
+                merged[fileId] = TagOnlyBaseScore * hitCount;
+            }
+        }
 
-        return results;
+        var rankedIds = merged
+            .OrderByDescending(kvp => kvp.Value)
+            .Take(limit)
+            .Select(kvp => kvp.Key)
+            .ToList();
+
+        if (rankedIds.Count == 0) return [];
+
+        // 4. 回填照片详情并按合并分排序（仓储按拍摄时间倒序返回，这里恢复搜索排序）
+        var photosById = (await _mediaRepository.GetPhotosByIdsAsync(rankedIds))
+            .Where(m => m.File != null)
+            .ToDictionary(m => m.File!.Id);
+
+        return rankedIds
+            .Where(photosById.ContainsKey)
+            .Select(id => photosById[id])
+            .Select(m => new PhotoDto(
+                m.File!.Id,
+                m.File.Name,
+                $"/api/v1/files/{m.File.Id}/thumbnail",
+                $"/api/v1/files/{m.File.Id}/preview",
+                m.Width ?? 0,
+                m.Height ?? 0,
+                m.TakenAt,
+                m.Location,
+                ParseTags(m.Tags)
+            ));
     }
+
+    // 标签命中在语义分基础上的加分（每个命中词）
+    private const float TagHitBoost = 0.1f;
+
+    // 纯标签命中（无语义结果）时的保底分，低于语义阈值，保证语义结果优先
+    private const float TagOnlyBaseScore = 0.05f;
 
     /// <summary>
     /// 生成缩略图

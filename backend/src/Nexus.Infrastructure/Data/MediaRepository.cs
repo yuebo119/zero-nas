@@ -291,6 +291,26 @@ public partial class MediaRepository(DataSessionPool<SqliteProvider> pool) : IMe
         return items;
     }
 
+    /// <inheritdoc />
+    public async Task<List<MediaMetadata>> GetPhotosByIdsAsync(List<string> fileIds, CancellationToken ct = default)
+    {
+        if (fileIds.Count == 0) return [];
+
+        await using var db = await _pool.RentAsync(ct);
+
+        // IN 占位符按 ID 数量动态生成（与相册照片批量查询同模式）
+        var placeholders = string.Join(",", fileIds.Select((_, i) => $"{{{i}}}"));
+        var items = await db.QueryAsync<MediaMetadata>(
+            FormattableStringFactory.Create(
+                "SELECT m.* FROM MediaMetadata m INNER JOIN FileItems f ON m.FileId = f.Id " +
+                $"WHERE f.IsDeleted = 0 AND m.Type = {(int)MediaType.Photo} AND f.Id IN ({placeholders}) " +
+                "ORDER BY COALESCE(m.TakenAt, m.CreatedAt) DESC",
+                [.. fileIds.Cast<object?>()]));
+
+        await LoadFilesForMetadata(db, items);
+        return items;
+    }
+
     #region 辅助方法
 
     /// <summary>

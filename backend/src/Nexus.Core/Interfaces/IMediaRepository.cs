@@ -91,6 +91,11 @@ public partial interface IMediaRepository
     /// 根据标签关键词搜索照片
     /// </summary>
     Task<List<MediaMetadata>> GetPhotosWithTagAsync(string ownerId, string keyword, int limit, CancellationToken ct = default);
+
+    /// <summary>
+    /// 按文件 ID 批量获取照片元数据（含 File 导航，语义搜索结果回填详情用）
+    /// </summary>
+    Task<List<MediaMetadata>> GetPhotosByIdsAsync(List<string> fileIds, CancellationToken ct = default);
 }
 
 

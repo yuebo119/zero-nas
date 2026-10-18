@@ -23,6 +23,7 @@ public class AIService(
     private readonly ILogger<AIService> _logger = logger;
     private readonly OnnxModelManager _modelManager = modelManager;
     private readonly IAIRepository _aiRepository = aiRepository;
+    private ClipTokenizer? _tokenizer;
     
     // 人脸检测参数
     private const int FaceDetectionInputSize = 640;
@@ -275,16 +276,271 @@ public class AIService(
             using var results = session.Run(inputs);
             var output = results.First().AsTensor<float>();
             
-            // 归一化
-            var embedding = NormalizeEmbedding([.. output]);
+            // 输出形状兼容：[1, dim] 直接取池化结果；[1, seq, dim] 取 CLS 位（首 token）
+            var dimensions = output.Dimensions.ToArray();
+            float[] embedding;
+            if (dimensions.Length == 3)
+            {
+                var clsRow = ExtractTokenRow(output, 0);
+                if (clsRow is null)
+                {
+                    _logger.LogWarning("CLIP 图像模型输出形状无法解析: [{Dims}]", string.Join(", ", dimensions));
+                    return [];
+                }
+                embedding = clsRow;
+            }
+            else
+            {
+                embedding = [.. output];
+            }
             
-            return embedding;
+            // 归一化
+            return NormalizeEmbedding(embedding);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "图像嵌入提取失败");
             return [];
         }
+    }
+
+    /// <summary>
+    /// 获取文本嵌入向量（CLIP 文本编码器）
+    ///
+    /// 输入签名通过 session.InputMetadata 运行时自省适配：
+    /// input_ids 必选，attention_mask / position_ids 存在时自动构造，
+    /// 元素类型按模型声明（Int64/Int32）转换，不硬编码具体导出的张量名。
+    /// 输出优先取 pooler，否则取 last_hidden_state 的 EOS 位（与 HF CLIPTextModel.pooler_output 语义一致）。
+    /// </summary>
+    public async Task<float[]> GetTextEmbeddingAsync(string text)
+    {
+        var session = _modelManager.ClipTextSession;
+        if (session == null)
+        {
+            _logger.LogWarning("CLIP 文本编码器不可用，无法计算文本嵌入");
+            return [];
+        }
+
+        var tokenizer = _tokenizer ??= ClipTokenizer.TryLoad(_modelManager.ModelsPath, _logger);
+        if (tokenizer == null)
+        {
+            // 分词器文件缺失：语义搜索降级为标签匹配（由调用方处理）
+            return [];
+        }
+
+        if (string.IsNullOrWhiteSpace(text)) return [];
+
+        try
+        {
+            var (inputIds, attentionMask, length) = tokenizer.Encode(text);
+
+            var inputs = new List<NamedOnnxValue>();
+            foreach (var input in session.InputMetadata)
+            {
+                var name = input.Key.ToLowerInvariant();
+                try
+                {
+                    if (name.Contains("input_ids") || name.Contains("inputid"))
+                    {
+                        inputs.Add(BuildIntInput(input.Key, inputIds, input.Value.ElementDataType));
+                    }
+                    else if (name.Contains("attention"))
+                    {
+                        inputs.Add(BuildIntInput(input.Key, attentionMask, input.Value.ElementDataType));
+                    }
+                    else if (name.Contains("position"))
+                    {
+                        inputs.Add(BuildIntInput(input.Key, BuildPositionIds(length), input.Value.ElementDataType));
+                    }
+                    else
+                    {
+                        _logger.LogWarning("CLIP 文本模型存在未处理的输入 {Name}，跳过", input.Key);
+                    }
+                }
+                catch (NotSupportedException ex)
+                {
+                    _logger.LogError(ex, "CLIP 文本模型输入 {Name} 元素类型不受支持: {Type}", input.Key, input.Value.ElementDataType);
+                    return [];
+                }
+            }
+
+            if (inputs.Count == 0)
+            {
+                _logger.LogError("CLIP 文本模型无可用输入（InputMetadata 为空）");
+                return [];
+            }
+
+            using var results = session.Run(inputs);
+
+            var embedding = ExtractTextEmbedding(results, length);
+            if (embedding is null || embedding.Length == 0)
+            {
+                _logger.LogWarning("CLIP 文本模型输出格式无法解析");
+                return [];
+            }
+
+            return NormalizeEmbedding(embedding);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "CLIP 文本嵌入提取失败");
+            return [];
+        }
+    }
+
+    /// <summary>
+    /// 按文本语义对用户照片排序（余弦相似度）
+    /// </summary>
+    public async Task<List<(string FileId, float Score)>> RankPhotosBySemanticAsync(
+        string userId, string query, int limit, CancellationToken ct = default)
+    {
+        var queryEmbedding = await GetTextEmbeddingAsync(query);
+        if (queryEmbedding.Length == 0) return [];
+
+        List<ImageEmbedding> embeddings;
+        try
+        {
+            embeddings = await _aiRepository.GetImageEmbeddingsByOwnerAsync(userId, ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "获取用户图像嵌入失败: UserId={UserId}", userId);
+            return [];
+        }
+
+        return RankByCosine(queryEmbedding, embeddings, IAIService.SemanticSimilarityThreshold, limit);
+    }
+
+    /// <summary>
+    /// 余弦相似度排序（纯函数，便于测试；两侧向量均已归一化，点积即余弦相似度）
+    /// </summary>
+    internal static List<(string FileId, float Score)> RankByCosine(
+        float[] queryEmbedding,
+        List<ImageEmbedding> candidates,
+        float threshold,
+        int limit)
+    {
+        var scored = new List<(string FileId, float Score)>(candidates.Count);
+
+        foreach (var candidate in candidates)
+        {
+            if (string.IsNullOrEmpty(candidate.Embedding)) continue;
+
+            float[]? embedding;
+            try
+            {
+                embedding = JsonSerializer.Deserialize<float[]>(candidate.Embedding);
+            }
+            catch (JsonException)
+            {
+                continue;
+            }
+
+            if (embedding is null || embedding.Length != queryEmbedding.Length) continue;
+
+            var similarity = 0f;
+            for (var i = 0; i < queryEmbedding.Length; i++)
+            {
+                similarity += queryEmbedding[i] * embedding[i];
+            }
+
+            if (similarity >= threshold)
+            {
+                scored.Add((candidate.FileId, similarity));
+            }
+        }
+
+        return scored
+            .OrderByDescending(x => x.Score)
+            .Take(limit)
+            .ToList();
+    }
+
+    /// <summary>
+    /// 从文本模型输出提取嵌入向量
+    /// </summary>
+    private static float[]? ExtractTextEmbedding(
+        IDisposableReadOnlyCollection<DisposableNamedOnnxValue> results, int realLength)
+    {
+        // 优先 pooler 输出；否则 last_hidden_state 取 EOS 位；都没有则取第一个输出
+        var chosen = results.FirstOrDefault(r => r.Name.Contains("pooler", StringComparison.OrdinalIgnoreCase))
+                     ?? results.FirstOrDefault(r => r.Name.Contains("last_hidden", StringComparison.OrdinalIgnoreCase))
+                     ?? results.FirstOrDefault();
+
+        if (chosen is null) return null;
+
+        var tensor = chosen.AsTensor<float>();
+        var dimensions = tensor.Dimensions.ToArray();
+
+        if (dimensions.Length == 2)
+        {
+            // [1, dim] 已是池化结果
+            return [.. tensor];
+        }
+
+        if (dimensions.Length == 3)
+        {
+            // [1, seq, dim]：取 EOS 位（真实长度末位）
+            var seqLength = dimensions[1];
+            var eosIndex = Math.Min(Math.Max(realLength - 1, 0), seqLength - 1);
+            return ExtractTokenRow(tensor, eosIndex);
+        }
+
+        if (dimensions.Length == 1)
+        {
+            return [.. tensor];
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// 从 [1, seq, dim] 张量取第 tokenIndex 行（图像侧为 CLS 位 0，文本侧为 EOS 位）
+    /// </summary>
+    internal static float[]? ExtractTokenRow(Tensor<float> tensor, int tokenIndex)
+    {
+        var dimensions = tensor.Dimensions.ToArray();
+        if (dimensions.Length != 3) return null;
+
+        var seqLength = dimensions[1];
+        var dim = dimensions[2];
+        if (tokenIndex < 0 || tokenIndex >= seqLength) return null;
+
+        var row = new float[dim];
+        for (var d = 0; d < dim; d++)
+        {
+            row[d] = tensor[0, tokenIndex, d];
+        }
+
+        return row;
+    }
+
+    private static long[] BuildPositionIds(int length)
+    {
+        var ids = new long[ClipTokenizer.ContextLength];
+        for (var i = 0; i < length && i < ids.Length; i++) ids[i] = i;
+        return ids;
+    }
+
+    private static NamedOnnxValue BuildIntInput(string name, long[] values, TensorElementType elementType)
+    {
+        return elementType switch
+        {
+            TensorElementType.Int64 => NamedOnnxValue.CreateFromTensor(name, BuildIntTensor<long>(values)),
+            TensorElementType.Int32 => NamedOnnxValue.CreateFromTensor(name, BuildIntTensor<int>(values)),
+            _ => throw new NotSupportedException($"不支持的输入元素类型: {elementType}")
+        };
+    }
+
+    private static DenseTensor<T> BuildIntTensor<T>(long[] values)
+    {
+        var tensor = new DenseTensor<T>([1, values.Length]);
+        for (var i = 0; i < values.Length; i++)
+        {
+            tensor[0, i] = (T)Convert.ChangeType(values[i], typeof(T));
+        }
+
+        return tensor;
     }
 
     /// <summary>
@@ -306,14 +562,17 @@ public class AIService(
         {
             _logger.LogInformation("========== 开始处理照片: {FileId} ==========", fileId);
             
-            // 检查人脸检测模型是否可用
-            if (!_modelManager.IsFaceDetectionAvailable)
+            // 检查模型可用性：人脸检测或 CLIP 图像编码器任一可用即继续处理
+            // （仅装 CLIP 模型的部署也要能建语义索引，不能因无人脸模型整张跳过）
+            var faceAvailable = _modelManager.IsFaceDetectionAvailable;
+            var clipAvailable = _modelManager.ClipImageSession != null;
+            if (!faceAvailable && !clipAvailable)
             {
-                _logger.LogWarning("人脸检测模型不可用，跳过照片处理: {FileId}", fileId);
+                _logger.LogWarning("人脸检测与 CLIP 模型均不可用，跳过照片处理: {FileId}", fileId);
                 return;
             }
             
-            _logger.LogDebug("人脸检测模型可用，继续处理");
+            _logger.LogDebug("模型状态: 人脸检测={FaceAvailable}, CLIP={ClipAvailable}", faceAvailable, clipAvailable);
             
             var file = await _aiRepository.GetFileWithMetadataAsync(fileId);
             

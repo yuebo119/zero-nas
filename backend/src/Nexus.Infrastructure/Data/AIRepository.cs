@@ -244,6 +244,25 @@ public class AIRepository(DataSessionPool<SqliteProvider> pool) : IAIRepository
         await db.InsertAsync(embedding, ct);
     }
 
+    /// <inheritdoc />
+    public async Task<List<ImageEmbedding>> GetImageEmbeddingsByOwnerAsync(string userId, CancellationToken ct = default)
+    {
+        await using var db = await _pool.RentAsync(ct);
+        // 语义搜索需要用户全部照片的嵌入做余弦排序，走原生 JOIN 一次取回
+        var rows = await db.QueryAsync<ImageEmbeddingProjection>(
+            FormattableStringFactory.Create(
+                "SELECT e.FileId, e.Embedding FROM ImageEmbeddings e " +
+                "INNER JOIN FileItems f ON e.FileId = f.Id " +
+                "WHERE f.OwnerId = {0} AND f.IsDeleted = 0",
+                userId));
+
+        return rows.Select(r => new ImageEmbedding
+        {
+            FileId = r.FileId,
+            Embedding = r.Embedding
+        }).ToList();
+    }
+
     // ============ AI 状态查询 ============
 
     /// <inheritdoc />
@@ -373,4 +392,16 @@ public class AIRepository(DataSessionPool<SqliteProvider> pool) : IAIRepository
                 file.MediaMetadata = meta;
         }
     }
+}
+
+/// <summary>
+/// 图像嵌入投影（语义搜索按用户批量取嵌入用，列名与实体属性对应）
+/// </summary>
+public partial class ImageEmbeddingProjection
+{
+    /// <summary>关联的文件 ID</summary>
+    public string FileId { get; set; } = string.Empty;
+
+    /// <summary>嵌入向量（JSON 数组）</summary>
+    public string Embedding { get; set; } = string.Empty;
 }
