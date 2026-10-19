@@ -48,7 +48,8 @@ public class MediaMetadataColumnOrderTests : RepositoryTestBase
             "Faces TEXT NULL, " +
             "IsProcessed INTEGER NOT NULL, " +
             "CreatedAt TEXT NOT NULL, " +
-            // 以下 7 列经 ALTER 追加在表尾，与实体声明序（CreatedAt 之前）不一致
+            // 以下 8 列经 ALTER 追加在表尾，与实体声明序（CreatedAt 之后是 OcrText）不一致。
+            // OcrText 也要放在这里：存量库的补列顺序就是"新列追加在表尾"
             "TmdbId INTEGER NULL, " +
             "TmdbMediaType TEXT NULL, " +
             "TmdbTitle TEXT NULL, " +
@@ -56,7 +57,8 @@ public class MediaMetadataColumnOrderTests : RepositoryTestBase
             "TmdbPosterPath TEXT NULL, " +
             "TmdbBackdropPath TEXT NULL, " +
             "TmdbReleaseDate TEXT NULL, " +
-            "TmdbVoteAverage REAL NULL)"));
+            "TmdbVoteAverage REAL NULL, " +
+            "OcrText TEXT NULL)"));
     }
 
     private static FormattableString FormattableStringToSql(string sql) =>
@@ -117,12 +119,30 @@ public class MediaMetadataColumnOrderTests : RepositoryTestBase
         items.Single().TmdbTitle.Should().Be("某部电影");
     }
 
+    [Fact]
+    public async Task GetPhotosAsync_存量库OcrText列在表尾_OCR文字应正确落位()
+    {
+        await RebuildMediaMetadataAsLegacyOrderAsync();
+
+        var user = await CreateTestUserAsync();
+        await InsertPhotoAsync(
+            user.Id, "ocr-1", "截图.png", tmdbTitle: null, ocrText: "识别出的文字");
+
+        var (items, _) = await _mediaRepository.GetPhotosAsync(user.Id, null, null, null, null, 1, 10);
+
+        var photo = items.Single();
+        photo.OcrText.Should().Be("识别出的文字", "OcrText 在表尾，列序错位会落进别的字段");
+        photo.CreatedAt.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromMinutes(1),
+            "表尾新增列不能把 CreatedAt 挤错位");
+    }
+
     private async Task InsertPhotoAsync(
         string ownerId,
         string fileId,
         string name,
         string? tmdbTitle,
-        MediaType type = MediaType.Photo)
+        MediaType type = MediaType.Photo,
+        string? ocrText = null)
     {
         await using var db = await PalormPool.RentAsync();
 
@@ -141,9 +161,10 @@ public class MediaMetadataColumnOrderTests : RepositoryTestBase
         });
 
         await db.ExecuteAsync(FormattableStringFactory.Create(
-            "INSERT INTO MediaMetadata (Id, FileId, Type, Width, Height, Duration, TakenAt, Location, Tags, Faces, IsProcessed, CreatedAt, TmdbId, TmdbMediaType, TmdbTitle, TmdbOverview, TmdbPosterPath, TmdbBackdropPath, TmdbReleaseDate, TmdbVoteAverage) " +
-            "VALUES ({0}, {1}, {2}, {3}, {4}, {5}, {6}, {7}, {8}, {9}, {10}, {11}, {12}, {13}, {14}, {15}, {16}, {17}, {18}, {19})",
+            "INSERT INTO MediaMetadata (Id, FileId, Type, Width, Height, Duration, TakenAt, Location, Tags, Faces, IsProcessed, CreatedAt, TmdbId, TmdbMediaType, TmdbTitle, TmdbOverview, TmdbPosterPath, TmdbBackdropPath, TmdbReleaseDate, TmdbVoteAverage, OcrText) " +
+            "VALUES ({0}, {1}, {2}, {3}, {4}, {5}, {6}, {7}, {8}, {9}, {10}, {11}, {12}, {13}, {14}, {15}, {16}, {17}, {18}, {19}, {20})",
             Guid.NewGuid().ToString(), fileId, (int)type, 1920, 1080, 0, DateTime.UtcNow, null, null, null, true, DateTime.UtcNow,
-            tmdbTitle == null ? null : 101, tmdbTitle == null ? null : "movie", tmdbTitle, null, null, null, null, tmdbTitle == null ? null : 7.5));
+            tmdbTitle == null ? null : 101, tmdbTitle == null ? null : "movie", tmdbTitle, null, null, null, null, tmdbTitle == null ? null : 7.5,
+            ocrText));
     }
 }

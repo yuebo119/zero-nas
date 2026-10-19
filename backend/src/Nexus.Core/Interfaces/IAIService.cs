@@ -68,6 +68,12 @@ public interface IAIService
     /// 处理新上传的照片
     /// </summary>
     Task ProcessNewPhotoAsync(string fileId);
+
+    /// <summary>
+    /// 对已入库的照片单独执行 OCR 并写回元数据（手动触发）
+    /// </summary>
+    /// <returns>识别到的文字；文件不存在时抛异常，识别失败返回空串</returns>
+    Task<string> RunOcrForPhotoAsync(string fileId);
 }
 
 /// <summary>

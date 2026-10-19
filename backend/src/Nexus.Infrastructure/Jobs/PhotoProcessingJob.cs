@@ -26,7 +26,7 @@ public class PhotoProcessingJob(
     public async Task ProcessPhotoAsync(string fileId)
     {
         _logger.LogInformation("开始处理照片: {FileId}", fileId);
-        
+
         try
         {
             await _aiService.ProcessNewPhotoAsync(fileId);

@@ -3,10 +3,10 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
-import { X, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, RotateCw, Download, Info, Sparkles, Loader2 } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, RotateCw, Download, Info, Sparkles, Loader2, ScanText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { useProcessPhoto } from '@/hooks/useAI';
+import { usePhotoAIInfo, useProcessPhoto, useRunOcr } from '@/hooks/useAI';
 import type { Photo } from './PhotoGrid';
 
 /**
@@ -26,12 +26,31 @@ interface PhotoViewerProps {
 export function PhotoViewer({ photos, initialIndex, isOpen, onClose }: PhotoViewerProps) {
   const t = useTranslations('media.viewer');
   const processPhoto = useProcessPhoto();
+  const runOcr = useRunOcr();
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const [scale, setScale] = useState(1);
   const [rotation, setRotation] = useState(0);
   const [showInfo, setShowInfo] = useState(false);
 
   const currentPhoto = photos[currentIndex];
+
+  // OCR 文字按需加载：仅打开信息面板时才查，避免每张照片都发一次请求
+  const { data: aiInfo, isLoading: ocrLoading } = usePhotoAIInfo(showInfo && currentPhoto ? currentPhoto.id : '');
+  const ocrText = aiInfo?.ocrText ?? null;
+
+  const handleRunOcr = useCallback(async () => {
+    if (!currentPhoto) return;
+    try {
+      const result = await runOcr.mutateAsync(currentPhoto.id);
+      if (result.length > 0) {
+        toast.success(t('ocrDone', { count: result.length }));
+      } else {
+        toast.info(t('ocrNoText'));
+      }
+    } catch {
+      toast.error(t('ocrFailed'));
+    }
+  }, [currentPhoto, runOcr, t]);
 
   // 重置状态
   useEffect(() => {
@@ -229,6 +248,31 @@ export function PhotoViewer({ photos, initialIndex, isOpen, onClose }: PhotoView
                   </dd>
                 </div>
               )}
+              <div>
+                <dt className="text-white/60">{t('ocrText')}</dt>
+                <dd className="mt-1">
+                  {ocrLoading ? (
+                    <span className="text-white/50 text-xs">{t('ocrLoading')}</span>
+                  ) : ocrText ? (
+                    <p className="whitespace-pre-wrap break-words text-xs leading-relaxed">
+                      {ocrText}
+                    </p>
+                  ) : (
+                    <button
+                      onClick={handleRunOcr}
+                      disabled={runOcr.isPending}
+                      className="flex items-center gap-1.5 rounded bg-white/15 px-2 py-1 text-xs hover:bg-white/25 disabled:opacity-50"
+                    >
+                      {runOcr.isPending ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <ScanText className="h-3.5 w-3.5" />
+                      )}
+                      {runOcr.isPending ? t('ocrRunning') : t('ocrRun')}
+                    </button>
+                  )}
+                </dd>
+              </div>
             </dl>
           </div>
         )}

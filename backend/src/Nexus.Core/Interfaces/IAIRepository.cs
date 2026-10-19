@@ -143,4 +143,9 @@ public interface IAIRepository
     /// 保存所有待处理的变更
     /// </summary>
     Task SaveChangesAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// 更新媒体元数据（PalORM 每次操作自动提交，改实体属性后必须显式调用才会落库）
+    /// </summary>
+    Task UpdateMediaMetadataAsync(MediaMetadata metadata, CancellationToken ct = default);
 }

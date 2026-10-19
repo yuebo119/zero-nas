@@ -43,7 +43,8 @@ public partial class LuceneFullTextSearchService : IFullTextSearchService, IDisp
     // 按字段选择分析器：name 用 SimpleAnalyzer（按字母切分+小写，photo.png → photo/png；
     // StandardAnalyzer 会把 photo.png 识别为 HOST 域名整词导致查不到），
     // content 用 CJK（中文二元切分，年度/度预/预算…）。CJKAnalyzer 同时输出 unigram
-    // 以支持单字查询，单字跨文档命中是该分词器的已知取舍，词级查询不受影响
+    // 以支持单字查询，单字跨文档命中是该分词器的已知取舍，词级查询不受影响。
+    // ocr 与 content 共用 CJK：图片里的中文同样需要二元切分
     private readonly PerFieldAnalyzerWrapper _analyzer;
     private readonly object _writeGate = new();
     private bool _disposed;
@@ -55,13 +56,14 @@ public partial class LuceneFullTextSearchService : IFullTextSearchService, IDisp
         _directory = FSDirectory.Open(indexPath);
         // name 用 SimpleAnalyzer：按字母切分并小写（photo.png → photo/png）。
         // 不用 StandardAnalyzer：它会把 photo.png 识别为 HOST 域名整词，导致按 photo 查不到。
-        // nameCjk 与 content 用 CJKAnalyzer：中文二元切分（「预算」命中「年度预算报告」）
+        // nameCjk、content 与 ocr 用 CJKAnalyzer：中文二元切分（「预算」命中「年度预算报告」）
         _analyzer = new PerFieldAnalyzerWrapper(
             new SimpleAnalyzer(LuceneVersion.LUCENE_48),
             new Dictionary<string, Analyzer>
             {
                 ["nameCjk"] = new CJKAnalyzer(LuceneVersion.LUCENE_48),
-                ["content"] = new CJKAnalyzer(LuceneVersion.LUCENE_48)
+                ["content"] = new CJKAnalyzer(LuceneVersion.LUCENE_48),
+                ["ocr"] = new CJKAnalyzer(LuceneVersion.LUCENE_48)
             });
     }
 
@@ -82,7 +84,13 @@ public partial class LuceneFullTextSearchService : IFullTextSearchService, IDisp
         }
     }
 
-    public void IndexFile(FileItem file)
+    /// <summary>
+    /// 索引单个文件。
+    /// ocrText 为图片 OCR 识别出的文字（无则传 null）：图片没有可读文本内容，
+    ///  OCR 结果是让图片进入全文检索的唯一途径，故由调用方显式传入而不在此查库
+    ///  （索引查询走的是不带导航属性的列清单，取不到 MediaMetadata）
+    /// </summary>
+    public void IndexFile(FileItem file, string? ocrText = null)
     {
         if (file.IsDeleted || string.IsNullOrEmpty(file.PhysicalPath)) return;
 
@@ -109,6 +117,7 @@ public partial class LuceneFullTextSearchService : IFullTextSearchService, IDisp
                 new TextField("name", file.Name, Field.Store.YES),
                 new TextField("nameCjk", file.Name, Field.Store.NO),
                 new TextField("content", content ?? string.Empty, Field.Store.NO),
+                new TextField("ocr", ocrText ?? string.Empty, Field.Store.NO),
                 new Int64Field("lastModified", new DateTimeOffset(file.UpdatedAt == default ? file.CreatedAt : file.UpdatedAt).ToUnixTimeSeconds(), Field.Store.NO)
             };
 
@@ -187,6 +196,21 @@ public partial class LuceneFullTextSearchService : IFullTextSearchService, IDisp
                     contentQuery = new TermQuery(new Term("content", query.ToLower(CultureInfo.InvariantCulture)));
                 }
 
+                // 图片 OCR 文字查询：与 content 同分词器，同样单独构造以防整体解析失败
+                Query ocrQuery;
+                try
+                {
+                    var ocrParser = new QueryParser(LuceneVersion.LUCENE_48, "ocr", _analyzer)
+                    {
+                        DefaultOperator = Lucene.Net.QueryParsers.Classic.Operator.OR
+                    };
+                    ocrQuery = ocrParser.Parse(QueryParserBase.Escape(query));
+                }
+                catch (ParseException)
+                {
+                    ocrQuery = new TermQuery(new Term("ocr", query.ToLower(CultureInfo.InvariantCulture)));
+                }
+
                 // 关键：查询条件本身必须作为 MUST 参与组合。
                 // Lucene 语义下外层只要有 MUST，内层 SHOULD 会退化为可选加分，
                 // 直接平铺会导致任何查询词都返回该用户全部文档
@@ -194,7 +218,8 @@ public partial class LuceneFullTextSearchService : IFullTextSearchService, IDisp
                 {
                     { nameQuery, Occur.SHOULD },
                     { nameCjkQuery, Occur.SHOULD },
-                    { contentQuery, Occur.SHOULD }
+                    { contentQuery, Occur.SHOULD },
+                    { ocrQuery, Occur.SHOULD }
                 };
 
                 combined = new BooleanQuery

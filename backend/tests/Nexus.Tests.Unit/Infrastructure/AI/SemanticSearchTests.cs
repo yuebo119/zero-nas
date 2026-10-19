@@ -398,7 +398,13 @@ public class SemanticSearchTests
         var modelManager = new OnnxModelManager(Substitute.For<ILogger<OnnxModelManager>>());
         var aiRepository = Substitute.For<IAIRepository>();
 
-        return new AIService(logger, modelManager, aiRepository);
+        // OCR/索引是可选出参（模型缺失时降级），测试用接口替身即可
+        return new AIService(
+            logger,
+            modelManager,
+            aiRepository,
+            Substitute.For<IOcrService>(),
+            Substitute.For<IFileRepository>());
     }
 
     private static ClipTokenizer CreateTokenizer(Action<string> writeFiles)

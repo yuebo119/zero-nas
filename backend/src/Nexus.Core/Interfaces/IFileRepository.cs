@@ -50,6 +50,12 @@ public interface IFileRepository
         int page, int pageSize, CancellationToken ct = default);
 
     /// <summary>
+    /// 批量获取文件的 OCR 文字（fileId -> 文字），用于全文索引重建。
+    /// 图片没有可读文本内容，OCR 结果是其进入全文检索的唯一途径
+    /// </summary>
+    Task<Dictionary<string, string>> GetOcrTextsAsync(IEnumerable<string> fileIds, CancellationToken ct = default);
+
+    /// <summary>
     /// 获取文件夹的子项数量
     /// </summary>
     Task<int> GetChildrenCountAsync(string folderId);

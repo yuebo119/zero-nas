@@ -56,7 +56,7 @@ internal static class SqlFragments
         "Tags", "Faces", "IsProcessed",
         "TmdbId", "TmdbMediaType", "TmdbTitle", "TmdbOverview", "TmdbPosterPath",
         "TmdbBackdropPath", "TmdbReleaseDate", "TmdbVoteAverage",
-        "CreatedAt"
+        "CreatedAt", "OcrText"
     ];
 
     /// <summary>

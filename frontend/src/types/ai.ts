@@ -50,6 +50,8 @@ export interface PhotoAIInfo {
   faces: FaceInfo[];
   tags: ImageTag[];
   isProcessed: boolean;
+  /** OCR 识别出的图中文字（未识别或识别不到为 null） */
+  ocrText: string | null;
 }
 
 // AI 处理状态

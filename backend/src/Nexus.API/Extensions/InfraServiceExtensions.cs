@@ -57,6 +57,8 @@ public static class InfraServiceExtensions
         // AI 服务
         services.AddSingleton<OnnxModelManager>();
         services.AddScoped<IAIService, AIService>();
+        // OCR（PP-OCRv6 纯托管推理）：单例，模型从嵌入资源加载一次后复用
+        services.AddSingleton<IOcrService, OcrService>();
 
         // 后台任务
         services.AddScoped<PhotoProcessingJob>();

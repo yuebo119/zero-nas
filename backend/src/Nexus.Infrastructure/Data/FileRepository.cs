@@ -15,6 +15,9 @@ namespace Nexus.Infrastructure.Data;
 /// </summary>
 public class FileRepository(DataSessionPool<SqliteProvider> pool) : IFileRepository
 {
+    /// <summary>IN 列表分片大小，避开 SQLite 变量上限（与 ShareRepository 同口径）</summary>
+    private const int FileIdChunkSize = 2000;
+
     private readonly DataSessionPool<SqliteProvider> _pool = pool;
 
     /// <summary>
@@ -127,6 +130,38 @@ public class FileRepository(DataSessionPool<SqliteProvider> pool) : IFileReposit
                 (page - 1) * pageSize, pageSize));
 
         return (items, (int)total);
+    }
+
+    /// <inheritdoc />
+    public async Task<Dictionary<string, string>> GetOcrTextsAsync(
+        IEnumerable<string> fileIds, CancellationToken ct = default)
+    {
+        var ids = fileIds.ToList();
+        if (ids.Count == 0) return [];
+
+        await using var db = await _pool.RentAsync(ct);
+
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        // 按片查询，避开 SQLite 变量上限；只取非空 OCR 文字
+        foreach (var chunk in ids.Chunk(FileIdChunkSize))
+        {
+            var placeholders = string.Join(", ", chunk.Select((_, i) => $"{{{i}}}"));
+            var rows = await db.QueryAsync<OcrTextProjection>(
+                FormattableStringFactory.Create(
+                    $"SELECT m.FileId AS FileId, m.OcrText AS OcrText FROM MediaMetadata m " +
+                    $"WHERE m.OcrText IS NOT NULL AND m.OcrText <> '' AND m.FileId IN ({placeholders})",
+                    chunk.Cast<object>().ToArray()));
+
+            foreach (var row in rows)
+            {
+                if (!string.IsNullOrEmpty(row.OcrText))
+                {
+                    result[row.FileId] = row.OcrText;
+                }
+            }
+        }
+
+        return result;
     }
 
     /// <inheritdoc />
@@ -692,6 +727,17 @@ public class FileRepository(DataSessionPool<SqliteProvider> pool) : IFileReposit
     }
 
     #endregion
+}
+
+/// <summary>
+/// OCR 文字查询投影（全文索引重建用，只取 fileId 与文字，避免拉整行）
+/// 必须在命名空间下、类外声明：PalORM 源生成器只收录这个作用域的 [Projection] 类型
+/// </summary>
+[Projection]
+public partial class OcrTextProjection
+{
+    public string FileId { get; set; } = string.Empty;
+    public string? OcrText { get; set; }
 }
 
 /// <summary>

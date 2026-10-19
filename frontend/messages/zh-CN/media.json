@@ -116,7 +116,14 @@
     "tags": "标签",
     "reprocess": "重新做 AI 分析",
     "reprocessQueued": "已提交重新分析，完成后自动刷新",
-    "reprocessFailed": "提交重新分析失败"
+    "reprocessFailed": "提交重新分析失败",
+    "ocrText": "图中文字",
+    "ocrRun": "识别图中文字",
+    "ocrRunning": "识别中...",
+    "ocrLoading": "加载中...",
+    "ocrDone": "已识别 {count} 个字符，可被全局搜索搜到",
+    "ocrNoText": "未在这张照片里识别到文字",
+    "ocrFailed": "文字识别失败"
   },
   "loading": "加载中...",
   "scrape": {

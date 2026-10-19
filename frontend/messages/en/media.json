@@ -116,7 +116,14 @@
     "tags": "Tags",
     "reprocess": "Re-run AI analysis",
     "reprocessQueued": "Re-analysis submitted; the view refreshes when it finishes",
-    "reprocessFailed": "Failed to submit re-analysis"
+    "reprocessFailed": "Failed to submit re-analysis",
+    "ocrText": "Text in image",
+    "ocrRun": "Recognize text",
+    "ocrRunning": "Recognizing...",
+    "ocrLoading": "Loading...",
+    "ocrDone": "Recognized {count} characters; now searchable via global search",
+    "ocrNoText": "No text found in this photo",
+    "ocrFailed": "Text recognition failed"
   },
   "loading": "Loading...",
   "scrape": {

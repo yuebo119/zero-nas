@@ -98,6 +98,11 @@ public partial class MediaMetadata
     /// </summary>
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
+    /// <summary>
+    /// OCR 识别出的图片文字（PP-OCRv6，空表示未识别或无文字）
+    /// </summary>
+    public string? OcrText { get; set; }
+
     // 导航属性
     [NotMapped]
     public FileItem File { get; set; } = null!;

@@ -36,10 +36,15 @@ public class FullTextIndexJob(
             var fileList = items.ToList();
             if (fileList.Count == 0) break;
 
+            // 图片没有可读文本内容，OCR 文字是其进入全文检索的唯一途径，故按页批量取回
+            var ocrTexts = await _fileRepository.GetOcrTextsAsync(
+                fileList.Where(f => !f.IsDirectory).Select(f => f.Id));
+
             foreach (var file in fileList)
             {
                 if (file.IsDirectory) continue;
-                _fullTextSearchService.IndexFile(file);
+                ocrTexts.TryGetValue(file.Id, out var ocrText);
+                _fullTextSearchService.IndexFile(file, ocrText);
                 indexed++;
             }
 

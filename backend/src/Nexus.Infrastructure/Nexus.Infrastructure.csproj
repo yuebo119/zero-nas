@@ -32,6 +32,8 @@
     <PackageReference Include="MonoTorrent" Version="3.0.2" />
     <PackageReference Include="PalORM.Sqlite" Version="6.5.0" />
     <PackageReference Include="palorm.sourcegen" Version="6.5.0" />
+    <PackageReference Include="Sdcb.SimdPaddleOCR" Version="2.0.0" />
+    <PackageReference Include="Sdcb.SimdPaddleOCR.Models.ChineseV6Tiny" Version="1.0.0" />
     
     <!-- 图像处理（Split License：本项目 MIT 开源，按 Apache 2.0 授权；
          4.x 构建期需 sixlabors.lic，配置见部署运维文档） -->

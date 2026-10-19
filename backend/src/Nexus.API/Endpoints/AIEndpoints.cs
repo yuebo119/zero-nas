@@ -78,6 +78,12 @@ public static class AIEndpoints
             .WithSummary("批量处理未处理的照片")
             .WithDescription("批量触发所有未处理照片的 AI 分析任务");
 
+        // 单张照片 OCR
+        group.MapPost("/ocr/{fileId}", RunOcrAsync)
+            .WithName("RunOcr")
+            .WithSummary("触发单张照片的 OCR 文字识别")
+            .WithDescription("识别照片中的文字（PP-OCRv6），结果写回媒体元数据并供全文检索");
+
         // 重新聚类人脸
         group.MapPost("/recluster", ReclusterFacesAsync)
             .WithName("ReclusterFaces")
@@ -511,6 +517,41 @@ public static class AIEndpoints
     }
 
     /// <summary>
+    /// 触发单张照片的 OCR 文字识别
+    /// </summary>
+    private static async Task<IResult> RunOcrAsync(
+        string fileId,
+        HttpContext context,
+        IAIRepository aiRepo,
+        IAIService aiService)
+    {
+        var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        var file = await aiRepo.GetFileByIdAndOwnerAsync(fileId, userId);
+
+        if (file == null)
+        {
+            return Results.NotFound(new { Success = false, Error = new { Code = "FILE_NOT_FOUND", Message = "文件不存在" } });
+        }
+
+        string text;
+        try
+        {
+            text = await aiService.RunOcrForPhotoAsync(fileId);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { Success = false, Error = new { Code = "OCR_FAILED", Message = ex.Message } });
+        }
+
+        return Results.Ok(ApiResponse<object>.Ok(new { text, length = text.Length }, "OCR 识别完成"));
+    }
+
+    /// <summary>
     /// 批量处理未处理的照片
     /// </summary>
     private static async Task<IResult> ProcessBatchAsync(
@@ -597,7 +638,8 @@ public static class AIEndpoints
                 fileId,
                 faces,
                 tags,
-                file.MediaMetadata?.IsProcessed ?? false
+                file.MediaMetadata?.IsProcessed ?? false,
+                file.MediaMetadata?.OcrText
             )
         });
     }

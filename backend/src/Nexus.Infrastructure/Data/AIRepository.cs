@@ -372,6 +372,13 @@ public class AIRepository(DataSessionPool<SqliteProvider> pool) : IAIRepository
         return Task.CompletedTask;
     }
 
+    /// <inheritdoc />
+    public async Task UpdateMediaMetadataAsync(MediaMetadata metadata, CancellationToken ct = default)
+    {
+        await using var db = await _pool.RentAsync(ct);
+        await db.UpdateAsync(metadata, ct);
+    }
+
     // ============ 私有辅助方法 ============
 
     /// <summary>
@@ -382,9 +389,14 @@ public class AIRepository(DataSessionPool<SqliteProvider> pool) : IAIRepository
         if (files.Count == 0) return;
 
         var fileIds = files.Select(f => f.Id).ToList();
-        var metadataList = await db.From<MediaMetadata>()
-            .WhereIn(m => m.FileId, fileIds)
-            .ToListAsync();
+        // 列清单显式按实体声明序（SqlFragments）：From<MediaMetadata>() 走 SELECT *，
+        // 存量库 ALTER 补列后物理列序与实体声明序不符，PalORM 会拒绝映射
+        var metadataList = await db.QueryAsync<MediaMetadata>(
+            FormattableStringFactory.Create(
+                "SELECT " + SqlFragments.MediaMetadataColumns("m") +
+                " FROM MediaMetadata m WHERE m.FileId IN (" +
+                string.Join(", ", fileIds.Select((_, i) => $"{{{i}}}")) + ")",
+                fileIds.Cast<object>().ToArray()));
         var metaDict = metadataList.ToDictionary(m => m.FileId);
         foreach (var file in files)
         {

@@ -19,11 +19,17 @@ namespace Nexus.Infrastructure.AI;
 public class AIService(
     ILogger<AIService> logger,
     OnnxModelManager modelManager,
-    IAIRepository aiRepository) : IAIService
+    IAIRepository aiRepository,
+    IOcrService ocrService,
+    IFileRepository fileRepository,
+    IFullTextSearchService? fullTextSearchService = null) : IAIService
 {
     private readonly ILogger<AIService> _logger = logger;
     private readonly OnnxModelManager _modelManager = modelManager;
     private readonly IAIRepository _aiRepository = aiRepository;
+    private readonly IOcrService _ocrService = ocrService;
+    private readonly IFileRepository _fileRepository = fileRepository;
+    private readonly IFullTextSearchService? _fullTextSearchService = fullTextSearchService;
     private ClipTokenizer? _tokenizer;
 
     // 场景标签嵌入缓存（标签名 -> 归一化嵌入，进程内常驻）
@@ -829,8 +835,11 @@ public class AIService(
             var tags = imageEmbedding.Length > 0
                 ? await ClassifyImageAsync(imageEmbedding)
                 : [];
-            
-            // 6. 更新媒体元数据
+
+            // 6. OCR 识别图中文字（模型不可用或识别失败时留空，不影响其他步骤）
+            var ocrText = await RecognizeTextSafelyAsync(imageData);
+
+            // 7. 更新媒体元数据
             if (file.MediaMetadata != null)
             {
                 file.MediaMetadata.Faces = JsonSerializer.Serialize(faces.Select(f => new
@@ -842,16 +851,90 @@ public class AIService(
                     f.Confidence
                 }));
                 file.MediaMetadata.Tags = JsonSerializer.Serialize(tags);
+                file.MediaMetadata.OcrText = string.IsNullOrWhiteSpace(ocrText) ? null : ocrText;
                 file.MediaMetadata.IsProcessed = true;
             }
-            
+
             await _aiRepository.SaveChangesAsync();
-            
-            _logger.LogInformation("照片处理完成: {FileId}, 检测到 {FaceCount} 个人脸", fileId, faces.Length);
+
+            await ReindexAfterOcrAsync(fileId, ocrText);
+
+            _logger.LogInformation(
+                "照片处理完成: {FileId}, 检测到 {FaceCount} 个人脸, OCR 文字 {OcrLength} 字符",
+                fileId, faces.Length, ocrText?.Length ?? 0);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "处理照片失败: {FileId}", fileId);
+        }
+    }
+
+    /// <summary>
+    /// 识别图片文字，异常与模型缺失都降级为空串（OCR 是增强能力，不阻断主流程）
+    /// </summary>
+    private async Task<string> RecognizeTextSafelyAsync(byte[] imageData)
+    {
+        try
+        {
+            var ocr = await _ocrService.RecognizeAsync(imageData);
+            return ocr.Text;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "OCR 识别异常，按无文字处理");
+            return string.Empty;
+        }
+    }
+    /// <summary>
+    /// 对已入库的照片单独执行 OCR 并写回元数据，供手动触发端点使用。
+    /// 返回识别到的文字；文件不存在时抛异常，识别失败返回空串。
+    /// 识别成功后同步刷新全文索引，使 OCR 文字立即可被检索。
+    /// </summary>
+    public async Task<string> RunOcrForPhotoAsync(string fileId)
+    {
+        var file = await _aiRepository.GetFileWithMetadataAsync(fileId)
+            ?? throw new InvalidOperationException($"文件不存在: {fileId}");
+
+        if (!File.Exists(file.PhysicalPath))
+        {
+            throw new InvalidOperationException($"物理文件不存在: {file.PhysicalPath}");
+        }
+
+        var imageData = await File.ReadAllBytesAsync(file.PhysicalPath);
+        var ocrText = await RecognizeTextSafelyAsync(imageData);
+
+        if (file.MediaMetadata != null)
+        {
+            file.MediaMetadata.OcrText = string.IsNullOrWhiteSpace(ocrText) ? null : ocrText;
+            // PalORM 每次操作自动提交，改实体属性本身不落库，必须显式 Update
+            await _aiRepository.UpdateMediaMetadataAsync(file.MediaMetadata);
+        }
+
+        await ReindexAfterOcrAsync(fileId, ocrText);
+
+        return ocrText;
+    }
+
+    /// <summary>
+    /// OCR 写回后刷新该文件的全文索引。失败只记警告：夜间重建任务会兜底，
+    /// 不应让索引问题把已经成功的 OCR 判失败。
+    /// </summary>
+    private async Task ReindexAfterOcrAsync(string fileId, string ocrText)
+    {
+        if (_fullTextSearchService is null) return;
+
+        try
+        {
+            var fileItem = await _fileRepository.GetByIdAsync(fileId);
+            if (fileItem is null || fileItem.IsDirectory) return;
+
+            _fullTextSearchService.IndexFile(
+                fileItem,
+                string.IsNullOrWhiteSpace(ocrText) ? null : ocrText);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "OCR 后刷新全文索引失败: {FileId}", fileId);
         }
     }
 
