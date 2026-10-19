@@ -22,6 +22,7 @@ import {
   RoleDefinition,
   PermissionCheckResult,
   SetFolderPermissionRequest,
+  BatchSetFolderPermissionsRequest,
 } from '@/types/permission';
 
 // ============================================================================
@@ -149,6 +150,22 @@ async function removeFolderPermission(folderId: string, userId: string): Promise
   );
   if (!response.data.success) {
     throw response.data.error || new Error('移除文件夹权限失败');
+  }
+}
+
+/**
+ * 批量为多个用户设置同一文件夹的访问权限
+ * 与单用户设置相同，端点只返回 success + message
+ */
+async function batchSetFolderPermissions(
+  request: BatchSetFolderPermissionsRequest
+): Promise<void> {
+  const response = await api.post<ApiResponse<null>>(
+    '/permissions/folders/batch',
+    request
+  );
+  if (!response.data.success) {
+    throw response.data.error || new Error('批量设置文件夹权限失败');
   }
 }
 
@@ -324,6 +341,22 @@ export function useSetFolderPermission() {
     }) => setFolderPermission(folderId, request),
     onSuccess: (_, { folderId }) => {
       queryClient.invalidateQueries({ queryKey: permissionKeys.folder(folderId) });
+    },
+  });
+}
+
+/**
+ * 批量设置文件夹权限 Hook
+ * 一次调用为多个用户授予同一文件夹的同一权限档位
+ */
+export function useBatchSetFolderPermissions() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (request: BatchSetFolderPermissionsRequest) =>
+      batchSetFolderPermissions(request),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: permissionKeys.all });
     },
   });
 }

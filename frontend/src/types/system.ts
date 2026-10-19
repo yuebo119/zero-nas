@@ -123,6 +123,7 @@ export interface SystemStats {
 
 /**
  * 活动日志项
+ * 与后端 RecentActivity 记录对应（SystemDTOs.cs）：用户名是平铺字符串，时间字段名是 timestamp
  */
 export interface ActivityItem {
   /** 活动 ID */
@@ -131,16 +132,10 @@ export interface ActivityItem {
   type: "upload" | "download" | "delete" | "share" | "login" | "logout" | "file_uploaded" | "folder_created" | "create_folder" | "rename";
   /** 活动描述 */
   description: string;
-  /** 相关文件名 */
-  fileName?: string;
-  /** 用户信息 */
-  user: {
-    id: string;
-    username: string;
-    avatar?: string;
-  };
-  /** 活动时间 */
-  createdAt: string;
+  /** 用户名 */
+  username: string;
+  /** 活动时间（ISO 字符串，无时区后缀按本地时间解析） */
+  timestamp: string;
 }
 
 /**

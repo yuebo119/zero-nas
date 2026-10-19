@@ -120,11 +120,12 @@ function ActivityItemComponent({ activity }: { activity: ActivityItem }) {
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium">{label}</p>
         <p className="text-xs text-muted-foreground truncate">
-          {activity.fileName || activity.description}
+          {activity.username ? `${activity.username} · ` : ''}
+          {activity.description}
         </p>
       </div>
       <span className="text-xs text-muted-foreground whitespace-nowrap">
-        {formatRelativeTime(activity.createdAt, t)}
+        {formatRelativeTime(activity.timestamp, t)}
       </span>
     </div>
   );
@@ -132,12 +133,15 @@ function ActivityItemComponent({ activity }: { activity: ActivityItem }) {
 
 /**
  * 格式化相对时间（使用翻译函数）
+ * 时间字段来自后端 DateTime，序列化为无时区 ISO 字符串（如 2026-10-11T19:15:34.9342464），
+ * new Date 按本地时间解析；解析失败时返回绝对日期避免渲染 Invalid Date
  */
 function formatRelativeTime(
   dateString: string,
   t: ReturnType<typeof useTranslations<'dashboard.activityFeed'>>
 ): string {
   const date = new Date(dateString);
+  if (Number.isNaN(date.getTime())) return '--';
   const now = new Date();
   const diffMs = now.getTime() - date.getTime();
   const diffSeconds = Math.floor(diffMs / 1000);

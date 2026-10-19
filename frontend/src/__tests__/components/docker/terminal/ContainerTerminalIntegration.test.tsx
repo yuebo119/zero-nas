@@ -73,6 +73,9 @@ jest.mock('@/hooks/useDocker', () => ({
     isLoading: mockIsLoading,
     error: mockError,
   }),
+  useContainerStats: () => ({
+    data: null,
+  }),
 }));
 
 // ---- 模拟 ContainerTerminalPanel（避免深层依赖） ----

@@ -7,9 +7,9 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
-import { usePermissions, useFilePermissions, useUserManagementPermissions } from '@/hooks/usePermissions';
+import { usePermissions, useFilePermissions, useUserManagementPermissions, useBatchSetFolderPermissions } from '@/hooks/usePermissions';
 import { usePermissionStore } from '@/stores/permissionStore';
-import { FeaturePermission, UserPermissionInfo, UserQuota } from '@/types/user';
+import { FeaturePermission, UserPermissionInfo, UserQuota, ResourcePermission } from '@/types/user';
 
 // Mock api 模块
 jest.mock('@/lib/api', () => {
@@ -461,5 +461,58 @@ describe('useUserManagementPermissions Hook', () => {
     expect(result.current.canCreate).toBe(false);
     expect(result.current.canEdit).toBe(false);
     expect(result.current.canDelete).toBe(false);
+  });
+});
+
+describe('useBatchSetFolderPermissions Hook', () => {
+  /**
+   * 测试：批量授权请求按契约POST到 /permissions/folders/batch
+   */
+  it('批量授权请求应POST到 /permissions/folders/batch 并携带完整权限列表', async () => {
+    const mockApi = getMockApi();
+    mockApi.post.mockResolvedValueOnce({
+      data: { success: true, data: null },
+    });
+
+    const { result } = renderHook(() => useBatchSetFolderPermissions(), {
+      wrapper: createWrapper(),
+    });
+
+    await result.current.mutateAsync({
+      permissions: [
+        { folderId: 'folder-1', userId: 'user-1', permission: ResourcePermission.ReadWrite },
+        { folderId: 'folder-1', userId: 'user-2', permission: ResourcePermission.ReadWrite },
+      ],
+    });
+
+    expect(mockApi.post).toHaveBeenCalledWith('/permissions/folders/batch', {
+      permissions: [
+        { folderId: 'folder-1', userId: 'user-1', permission: ResourcePermission.ReadWrite },
+        { folderId: 'folder-1', userId: 'user-2', permission: ResourcePermission.ReadWrite },
+      ],
+    });
+  });
+
+  /**
+   * 测试：后端返回 success=false 时应抛出错误（页面走 catch 分支弹 toast）
+   * 与既有 setFolderPermission 一致：抛的是 response.data.error 对象本身
+   */
+  it('后端返回 success=false 时应抛出错误', async () => {
+    const mockApi = getMockApi();
+    mockApi.post.mockResolvedValueOnce({
+      data: { success: false, error: { message: '部分用户不存在' } },
+    });
+
+    const { result } = renderHook(() => useBatchSetFolderPermissions(), {
+      wrapper: createWrapper(),
+    });
+
+    await expect(
+      result.current.mutateAsync({
+        permissions: [
+          { folderId: 'folder-1', userId: 'user-1', permission: ResourcePermission.Read },
+        ],
+      })
+    ).rejects.toEqual({ message: '部分用户不存在' });
   });
 });

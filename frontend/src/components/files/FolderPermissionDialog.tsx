@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Select,
   SelectContent,
@@ -21,10 +22,11 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
+import { Loader2, ShieldCheck, Trash2, UserPlus, Users } from 'lucide-react';
 import {
   useFolderPermissions,
   useSetFolderPermission,
+  useBatchSetFolderPermissions,
   useRemoveFolderPermission,
 } from '@/hooks/usePermissions';
 import { useUsers } from '@/hooks/useUsers';
@@ -45,6 +47,9 @@ function toLevel(permission: ResourcePermission): ResourcePermission | null {
   return exact ? exact.value : null;
 }
 
+/** 授权模式：单个用户或批量多用户 */
+type GrantMode = 'single' | 'batch';
+
 interface FolderPermissionDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -53,7 +58,8 @@ interface FolderPermissionDialogProps {
 
 /**
  * 文件夹访问权限对话框
- * 查看/授予/移除单个用户对该文件夹的访问权限；未列出的用户按角色默认权限访问
+ * 查看/授予/移除用户对该文件夹的访问权限；未列出的用户按角色默认权限访问
+ * 支持单个用户授权与批量授权（一次为多个用户授予同一权限档位）两种模式
  */
 export function FolderPermissionDialog({
   open,
@@ -66,15 +72,20 @@ export function FolderPermissionDialog({
 
   const { data: permissions, isLoading } = useFolderPermissions(open ? folderId : null);
   const setPermission = useSetFolderPermission();
+  const batchSetPermission = useBatchSetFolderPermissions();
   const removePermission = useRemoveFolderPermission();
   const { data: usersData } = useUsers({ page: 1, pageSize: 100 });
 
+  const [mode, setMode] = useState<GrantMode>('single');
   const [targetUserId, setTargetUserId] = useState('');
+  const [batchUserIds, setBatchUserIds] = useState<string[]>([]);
   const [level, setLevel] = useState<ResourcePermission>(ResourcePermission.ReadWrite);
 
   useEffect(() => {
     if (open) {
+      setMode('single');
       setTargetUserId('');
+      setBatchUserIds([]);
       setLevel(ResourcePermission.ReadWrite);
     }
   }, [open]);
@@ -84,6 +95,22 @@ export function FolderPermissionDialog({
     const granted = new Set((permissions ?? []).map((p) => p.userId));
     return (usersData?.items ?? []).filter((u) => !granted.has(u.id));
   }, [usersData?.items, permissions]);
+
+  // 待选列表变化后（如授权成功刷新）清掉已不在列表中的批量选择
+  useEffect(() => {
+    setBatchUserIds((prev) => {
+      if (prev.length === 0) return prev;
+      const available = new Set(selectableUsers.map((u) => u.id));
+      const filtered = prev.filter((id) => available.has(id));
+      return filtered.length === prev.length ? prev : filtered;
+    });
+  }, [selectableUsers]);
+
+  const toggleBatchUser = useCallback((userId: string) => {
+    setBatchUserIds((prev) =>
+      prev.includes(userId) ? prev.filter((id) => id !== userId) : [...prev, userId]
+    );
+  }, []);
 
   const handleGrant = useCallback(async () => {
     if (!folderId || !targetUserId) return;
@@ -98,6 +125,23 @@ export function FolderPermissionDialog({
       toast.error(t('addFailed'));
     }
   }, [folderId, targetUserId, level, setPermission, t]);
+
+  const handleBatchGrant = useCallback(async () => {
+    if (!folderId || batchUserIds.length === 0) return;
+    try {
+      await batchSetPermission.mutateAsync({
+        permissions: batchUserIds.map((userId) => ({
+          folderId,
+          userId,
+          permission: level,
+        })),
+      });
+      toast.success(t('batchAdded', { count: batchUserIds.length }));
+      setBatchUserIds([]);
+    } catch {
+      toast.error(t('addFailed'));
+    }
+  }, [folderId, batchUserIds, level, batchSetPermission, t]);
 
   const handleRemove = useCallback(
     async (userId: string) => {
@@ -117,6 +161,9 @@ export function FolderPermissionDialog({
     const key = PERMISSION_LEVELS.find((l) => l.value === matched)?.key;
     return key ? t(key) : t('custom');
   };
+
+  const allSelected =
+    selectableUsers.length > 0 && batchUserIds.length === selectableUsers.length;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -177,34 +224,107 @@ export function FolderPermissionDialog({
             </div>
           )}
 
-          {/* 新增授权 */}
+          {/* 新增授权：单个用户 / 批量授权两种模式 */}
           <div className="space-y-3 rounded-lg border p-3">
-            <div className="flex items-center gap-2 text-sm font-medium">
-              <UserPlus className="h-4 w-4" />
-              {t('addTitle')}
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="perm-user">{t('user')}</Label>
-                <Select value={targetUserId} onValueChange={setTargetUserId}>
-                  <SelectTrigger id="perm-user">
-                    <SelectValue placeholder={t('selectUser')} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {selectableUsers.length === 0 ? (
-                      <div className="px-2 py-1.5 text-sm text-muted-foreground">
-                        {t('noUsersAvailable')}
-                      </div>
-                    ) : (
-                      selectableUsers.map((user) => (
-                        <SelectItem key={user.id} value={user.id}>
-                          {user.username}
-                        </SelectItem>
-                      ))
-                    )}
-                  </SelectContent>
-                </Select>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-medium">
+                <UserPlus className="h-4 w-4" />
+                {t('addTitle')}
               </div>
+              <div className="flex gap-1" role="tablist">
+                <Button
+                  type="button"
+                  role="tab"
+                  size="sm"
+                  variant={mode === 'single' ? 'secondary' : 'ghost'}
+                  className="h-7 px-2 text-xs"
+                  aria-selected={mode === 'single'}
+                  onClick={() => setMode('single')}
+                >
+                  {t('modeSingle')}
+                </Button>
+                <Button
+                  type="button"
+                  role="tab"
+                  size="sm"
+                  variant={mode === 'batch' ? 'secondary' : 'ghost'}
+                  className="h-7 px-2 text-xs"
+                  aria-selected={mode === 'batch'}
+                  onClick={() => setMode('batch')}
+                >
+                  <Users className="mr-1 h-3 w-3" />
+                  {t('modeBatch')}
+                </Button>
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              {mode === 'single' ? (
+                <div className="space-y-1.5">
+                  <Label htmlFor="perm-user">{t('user')}</Label>
+                  <Select value={targetUserId} onValueChange={setTargetUserId}>
+                    <SelectTrigger id="perm-user">
+                      <SelectValue placeholder={t('selectUser')} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {selectableUsers.length === 0 ? (
+                        <div className="px-2 py-1.5 text-sm text-muted-foreground">
+                          {t('noUsersAvailable')}
+                        </div>
+                      ) : (
+                        selectableUsers.map((user) => (
+                          <SelectItem key={user.id} value={user.id}>
+                            {user.username}
+                          </SelectItem>
+                        ))
+                      )}
+                    </SelectContent>
+                  </Select>
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <Label>{t('user')}</Label>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-muted-foreground">
+                        {t('selectedCount', { count: batchUserIds.length })}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="link"
+                        size="sm"
+                        className="h-auto p-0 text-xs"
+                        disabled={selectableUsers.length === 0}
+                        onClick={() =>
+                          setBatchUserIds(allSelected ? [] : selectableUsers.map((u) => u.id))
+                        }
+                      >
+                        {allSelected ? t('clearSelection') : t('selectAll')}
+                      </Button>
+                    </div>
+                  </div>
+                  {selectableUsers.length === 0 ? (
+                    <p className="py-4 text-center text-sm text-muted-foreground">
+                      {t('noUsersAvailable')}
+                    </p>
+                  ) : (
+                    <div className="max-h-[160px] space-y-1 overflow-y-auto rounded-md border p-2">
+                      {selectableUsers.map((user) => (
+                        <label
+                          key={user.id}
+                          className="flex cursor-pointer items-center gap-2 rounded px-1 py-1.5 hover:bg-accent"
+                        >
+                          <Checkbox
+                            checked={batchUserIds.includes(user.id)}
+                            onCheckedChange={() => toggleBatchUser(user.id)}
+                          />
+                          <span className="text-sm">{user.username}</span>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
               <div className="space-y-1.5">
                 <Label htmlFor="perm-level">{t('level')}</Label>
                 <Select
@@ -224,7 +344,9 @@ export function FolderPermissionDialog({
                 </Select>
               </div>
             </div>
-            <p className="text-xs text-muted-foreground">{t('levelHint')}</p>
+            <p className="text-xs text-muted-foreground">
+              {mode === 'batch' ? t('batchHint') : t('levelHint')}
+            </p>
           </div>
         </div>
 
@@ -232,18 +354,33 @@ export function FolderPermissionDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {tc('close')}
           </Button>
-          <Button
-            onClick={handleGrant}
-            disabled={!targetUserId || setPermission.isPending}
-            title={targetUserId ? undefined : t('selectUserRequired')}
-          >
-            {setPermission.isPending ? (
-              <Loader2 className="h-4 w-4 mr-1 animate-spin" />
-            ) : (
-              <UserPlus className="h-4 w-4 mr-1" />
-            )}
-            {t('add')}
-          </Button>
+          {mode === 'single' ? (
+            <Button
+              onClick={handleGrant}
+              disabled={!targetUserId || setPermission.isPending}
+              title={targetUserId ? undefined : t('selectUserRequired')}
+            >
+              {setPermission.isPending ? (
+                <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+              ) : (
+                <UserPlus className="h-4 w-4 mr-1" />
+              )}
+              {t('add')}
+            </Button>
+          ) : (
+            <Button
+              onClick={handleBatchGrant}
+              disabled={batchUserIds.length === 0 || batchSetPermission.isPending}
+              title={batchUserIds.length === 0 ? t('batchSelectRequired') : undefined}
+            >
+              {batchSetPermission.isPending ? (
+                <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+              ) : (
+                <Users className="h-4 w-4 mr-1" />
+              )}
+              {t('batchAdd')}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
