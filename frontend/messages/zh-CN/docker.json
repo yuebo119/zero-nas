@@ -20,7 +20,8 @@
     "cancel": "取消",
     "expand": "展开详情",
     "collapse": "收起详情",
-    "terminal": "终端"
+    "terminal": "终端",
+    "detail": "详情"
   },
   "tabs": {
     "containers": "容器",
@@ -164,7 +165,18 @@
     "deleted": "网络已删除",
     "deleteFailed": "删除失败",
     "confirmDelete": "确认删除网络",
-    "confirmDeleteDesc": "确定要删除网络 \"{name}\" 吗？此操作不可撤销。"
+    "confirmDeleteDesc": "确定要删除网络 \"{name}\" 吗？此操作不可撤销。",
+    "detailTitle": "网络详情",
+    "detailFailed": "加载网络详情失败",
+    "internal": "内部网络",
+    "attachable": "可挂载",
+    "ipam": "IPAM 配置",
+    "ipamDriver": "IPAM 驱动",
+    "subnets": "子网",
+    "gateway": "网关",
+    "connectedContainers": "接入的容器",
+    "noContainers": "暂无容器接入该网络",
+    "labels": "标签"
   },
   "createNetwork": {
     "title": "创建网络",
@@ -200,7 +212,11 @@
     "deleted": "卷已删除",
     "deleteFailed": "删除失败",
     "confirmDelete": "确认删除卷",
-    "confirmDeleteDesc": "确定要删除卷 \"{name}\" 吗？此操作不可撤销，卷中的数据将被永久删除。"
+    "confirmDeleteDesc": "确定要删除卷 \"{name}\" 吗？此操作不可撤销，卷中的数据将被永久删除。",
+    "detailTitle": "卷详情",
+    "detailFailed": "加载卷详情失败",
+    "usedBy": "被以下容器使用",
+    "options": "选项"
   },
   "createVolume": {
     "title": "创建卷",
@@ -255,5 +271,9 @@
     "version": "Docker 版本",
     "platform": "运行平台",
     "tip": "如果自动启动失败，请手动启动 Docker Desktop（Windows/macOS）或运行 sudo systemctl start docker（Linux）。"
+  },
+  "common": {
+    "yes": "是",
+    "no": "否"
   }
 }

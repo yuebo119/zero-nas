@@ -83,6 +83,19 @@ async function fetchStorageTrend(days: number = 30): Promise<StorageUsageTrend[]
 }
 
 /**
+ * 获取指定用户的存储使用趋势（管理员）
+ */
+async function fetchUserStorageTrend(userId: string, days: number = 30): Promise<StorageUsageTrend[]> {
+  const response = await api.get<ApiResponse<StorageUsageTrend[]>>(`/quota/users/${userId}/trend`, {
+    params: { days },
+  });
+  if (response.data.success && response.data.data) {
+    return response.data.data;
+  }
+  throw response.data.error || new Error('获取用户存储趋势失败');
+}
+
+/**
  * 获取系统配额统计（管理员）
  */
 async function fetchSystemQuotaStats(): Promise<SystemQuotaStats> {
@@ -160,6 +173,7 @@ export const quotaKeys = {
   all: ['quota'] as const,
   me: () => [...quotaKeys.all, 'me'] as const,
   trend: (days: number) => [...quotaKeys.all, 'trend', days] as const,
+  userTrend: (userId: string, days: number) => [...quotaKeys.all, 'trend', 'user', userId, days] as const,
   stats: () => [...quotaKeys.all, 'stats'] as const,
   warnings: () => [...quotaKeys.all, 'warnings'] as const,
   user: (userId: string) => [...quotaKeys.all, 'user', userId] as const,
@@ -303,11 +317,12 @@ export function useBatchPreCheckUpload() {
 
 /**
  * 存储使用趋势 Hook
+ * 传 userId 时查该用户的趋势（管理员查看他人），否则查当前用户
  */
-export function useStorageTrend(days: number = 30) {
+export function useStorageTrend(days: number = 30, userId?: string) {
   return useQuery({
-    queryKey: quotaKeys.trend(days),
-    queryFn: () => fetchStorageTrend(days),
+    queryKey: userId ? quotaKeys.userTrend(userId, days) : quotaKeys.trend(days),
+    queryFn: () => (userId ? fetchUserStorageTrend(userId, days) : fetchStorageTrend(days)),
     staleTime: 10 * 60 * 1000, // 10 分钟
     gcTime: 30 * 60 * 1000, // 30 分钟
   });

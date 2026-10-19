@@ -20,7 +20,8 @@
     "cancel": "Cancel",
     "expand": "Expand Details",
     "collapse": "Collapse Details",
-    "terminal": "Terminal"
+    "terminal": "Terminal",
+    "detail": "Details"
   },
   "tabs": {
     "containers": "Containers",
@@ -164,7 +165,18 @@
     "deleted": "Network deleted",
     "deleteFailed": "Delete failed",
     "confirmDelete": "Confirm Delete Network",
-    "confirmDeleteDesc": "Are you sure you want to delete network \"{name}\"? This action cannot be undone."
+    "confirmDeleteDesc": "Are you sure you want to delete network \"{name}\"? This action cannot be undone.",
+    "detailTitle": "Network details",
+    "detailFailed": "Failed to load network details",
+    "internal": "Internal",
+    "attachable": "Attachable",
+    "ipam": "IPAM",
+    "ipamDriver": "IPAM driver",
+    "subnets": "Subnets",
+    "gateway": "Gateway",
+    "connectedContainers": "Connected containers",
+    "noContainers": "No containers attached",
+    "labels": "Labels"
   },
   "createNetwork": {
     "title": "Create Network",
@@ -200,7 +212,11 @@
     "deleted": "Volume deleted",
     "deleteFailed": "Delete failed",
     "confirmDelete": "Confirm Delete Volume",
-    "confirmDeleteDesc": "Are you sure you want to delete volume \"{name}\"? This action cannot be undone. All data in the volume will be permanently deleted."
+    "confirmDeleteDesc": "Are you sure you want to delete volume \"{name}\"? This action cannot be undone. All data in the volume will be permanently deleted.",
+    "detailTitle": "Volume details",
+    "detailFailed": "Failed to load volume details",
+    "usedBy": "Used by containers",
+    "options": "Options"
   },
   "createVolume": {
     "title": "Create Volume",
@@ -255,5 +271,9 @@
     "version": "Docker Version",
     "platform": "Platform",
     "tip": "If auto-start fails, please manually start Docker Desktop (Windows/macOS) or run sudo systemctl start docker (Linux)."
+  },
+  "common": {
+    "yes": "Yes",
+    "no": "No"
   }
 }

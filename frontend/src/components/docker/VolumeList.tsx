@@ -3,7 +3,7 @@
 // 卷列表组件
 
 import { useState } from 'react';
-import { Plus, Trash2, HardDrive, Loader2 } from 'lucide-react';
+import { Plus, Trash2, HardDrive, Loader2, Info } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -15,6 +15,7 @@ import {
 import { useVolumes, useRemoveVolume } from '@/hooks/useDocker';
 import { toast } from 'sonner';
 import { CreateVolumeDialog } from './CreateVolumeDialog';
+import { VolumeDetailDialog } from './VolumeDetailDialog';
 import { Pagination } from '@/components/common';
 import type { DockerVolume } from '@/types/docker';
 
@@ -42,6 +43,7 @@ export function VolumeList() {
   const { data: volumes, isLoading, refetch } = useVolumes();
   const removeVolume = useRemoveVolume();
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [detailName, setDetailName] = useState<string | null>(null);
   const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; name: string }>({ open: false, name: '' });
   const [page, setPage] = useState(1);
 
@@ -88,7 +90,12 @@ export function VolumeList() {
                 <TableCell><Badge variant={volume.inUse ? 'default' : 'secondary'}>{volume.inUse ? t('volume.inUse') : t('volume.notInUse')}</Badge></TableCell>
                 <TableCell className="text-sm text-muted-foreground">{formatDate(volume.created)}</TableCell>
                 <TableCell className="text-right">
-                  <Button variant="ghost" size="icon" onClick={() => setDeleteDialog({ open: true, name: volume.name })} title={t('actions.delete')} className="text-destructive hover:text-destructive" disabled={volume.inUse}><Trash2 className="h-4 w-4" /></Button>
+                  <div className="flex items-center justify-end gap-1">
+                    <Button variant="ghost" size="icon" onClick={() => setDetailName(volume.name)} title={t('actions.detail')}>
+                      <Info className="h-4 w-4" />
+                    </Button>
+                    <Button variant="ghost" size="icon" onClick={() => setDeleteDialog({ open: true, name: volume.name })} title={t('actions.delete')} className="text-destructive hover:text-destructive" disabled={volume.inUse}><Trash2 className="h-4 w-4" /></Button>
+                  </div>
                 </TableCell>
               </TableRow>
             ))}
@@ -104,6 +111,7 @@ export function VolumeList() {
         />
       )}
       <CreateVolumeDialog open={createDialogOpen} onOpenChange={setCreateDialogOpen} onSuccess={() => refetch()} />
+      <VolumeDetailDialog volumeName={detailName} open={detailName !== null} onOpenChange={(open) => { if (!open) setDetailName(null); }} />
       <AlertDialog open={deleteDialog.open} onOpenChange={(open) => setDeleteDialog({ ...deleteDialog, open })}>
         <AlertDialogContent>
           <AlertDialogHeader>

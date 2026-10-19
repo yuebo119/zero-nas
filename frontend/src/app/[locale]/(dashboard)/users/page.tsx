@@ -22,6 +22,7 @@ import {
   UserListSkeleton,
   EmptyState,
   QuotaWarningsPanel,
+  SystemQuotaStatsBar,
   UserDetailPanel,
   UserBatchToolbar,
   EditUserDialog,
@@ -31,6 +32,7 @@ import {
 } from '@/components/users';
 import { Pagination } from '@/components/common';
 import { AlertCircle } from 'lucide-react';
+import { PermissionGuard } from '@/components/auth';
 
 /**
  * 用户管理页面
@@ -43,7 +45,7 @@ import { AlertCircle } from 'lucide-react';
  * - 响应式布局
  * - 三种主题适配
  */
-export default function UsersPage() {
+function UsersPageContent() {
   const t = useTranslations('users');
   const { user: currentUser } = useAuthStore();
   
@@ -322,17 +324,7 @@ export default function UsersPage() {
     setPage(1);
   }, []);
 
-  // 检查是否为管理员
-  if (currentUser?.role !== 'admin') {
-    return (
-      <div className="flex flex-col items-center justify-center h-[60vh] text-center">
-        <AlertCircle className="h-16 w-16 text-muted-foreground mb-4" />
-        <h2 className="text-xl font-semibold mb-2">{t('accessDenied.title')}</h2>
-        <p className="text-muted-foreground">{t('accessDenied.description')}</p>
-      </div>
-    );
-  }
-
+  // 检查是否为管理员（由 PermissionGuard 在外层统一拦截，这里不再重复判断）
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -346,6 +338,9 @@ export default function UsersPage() {
         statsLoading={isLoading}
         onCreateUser={openCreateModal}
       />
+
+      {/* 系统配额统计总览（管理员） */}
+      <SystemQuotaStatsBar />
 
       {/* 配额预警：接近或已达存储上限的用户 */}
       <QuotaWarningsPanel
@@ -474,5 +469,25 @@ export default function UsersPage() {
         onClose={closeResetPasswordModal}
       />
     </motion.div>
+  );
+}
+
+/** 无管理员权限时的占位面板 */
+function UsersAccessDenied() {
+  const t = useTranslations('users');
+  return (
+    <div className="flex flex-col items-center justify-center h-[60vh] text-center">
+      <AlertCircle className="h-16 w-16 text-muted-foreground mb-4" />
+      <h2 className="text-xl font-semibold mb-2">{t('accessDenied.title')}</h2>
+      <p className="text-muted-foreground">{t('accessDenied.description')}</p>
+    </div>
+  );
+}
+
+export default function UsersPage() {
+  return (
+    <PermissionGuard roles={['admin']} fallback={<UsersAccessDenied />}>
+      <UsersPageContent />
+    </PermissionGuard>
   );
 }

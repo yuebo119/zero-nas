@@ -184,6 +184,16 @@ export interface AddMediaDirectoryRequest {
 }
 
 /**
+ * 更新媒体目录请求（路径与类型均为可选，只传要改的字段）
+ */
+export interface UpdateMediaDirectoryRequest {
+  /** 目录路径 */
+  path?: string;
+  /** 目录类型 */
+  type?: 'photos' | 'videos' | 'all';
+}
+
+/**
  * 验证路径响应
  */
 export interface ValidatePathResponse {
@@ -239,6 +249,23 @@ export function useDeleteMediaDirectory() {
   return useMutation({
     mutationFn: async (id: string): Promise<void> => {
       await api.delete(`/media/directories/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: MEDIA_DIRECTORY_KEYS.directories() });
+    },
+  });
+}
+
+/**
+ * 更新媒体目录（路径与类型可改）
+ */
+export function useUpdateMediaDirectory() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: UpdateMediaDirectoryRequest }): Promise<MediaDirectory> => {
+      const response = await api.put<{ data: MediaDirectory }>(`/media/directories/${id}`, data);
+      return response.data.data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: MEDIA_DIRECTORY_KEYS.directories() });

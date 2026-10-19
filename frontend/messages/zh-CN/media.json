@@ -97,7 +97,11 @@
     "completeSetup": "完成配置",
     "lastScanned": "上次扫描: {date}",
     "selectMediaDir": "选择媒体目录",
-    "selectMediaDirDesc": "浏览并选择包含照片或视频的目录"
+    "selectMediaDirDesc": "浏览并选择包含照片或视频的目录",
+    "editDir": "编辑目录",
+    "saveEdit": "保存修改",
+    "updateSuccess": "目录已更新",
+    "updateFailed": "更新目录失败"
   },
   "photoGrid": {
     "noPhotos": "暂无照片",

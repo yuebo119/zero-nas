@@ -29,6 +29,8 @@ import type { StorageUsageTrend } from '@/types/permission';
 interface StorageTrendChartProps {
   /** 天数，默认 30 */
   days?: number;
+  /** 查看指定用户的趋势（管理员用）；不传则查当前用户 */
+  userId?: string;
   /** 存储限制（用于显示参考线） */
   storageLimit?: number;
   /** 是否显示卡片包装 */
@@ -92,13 +94,14 @@ function CustomTooltip({
  */
 export function StorageTrendChart({
   days = 30,
+  userId,
   storageLimit,
   showCard = true,
   height = 200,
   className,
 }: StorageTrendChartProps) {
   const t = useTranslations('users');
-  const { data: trendData, isLoading, error } = useStorageTrend(days);
+  const { data: trendData, isLoading, error } = useStorageTrend(days, userId);
 
   // 处理图表数据
   const chartData = useMemo(() => {

@@ -129,7 +129,12 @@
     "deleteTitle": "Delete snapshot",
     "deleteDescription": "The snapshot directory and its index entry will be removed; the source is unaffected.",
     "deleteLockedWarning": "This snapshot is locked. Unlock it before deleting.",
-    "viewFiles": "Browse files"
+    "viewFiles": "Browse files",
+    "restoreTitle": "Restore snapshot",
+    "restoreDescription": "Restore the contents of snapshot \"{name}\" to a target location.",
+    "restoreTargetPath": "Target path (optional)",
+    "restoreTargetPathPlaceholder": "Leave empty to restore to the original location",
+    "restoreOriginalHint": "Leave empty to restore to the original location recorded in the snapshot; specify another existing path to restore elsewhere."
   },
   "snapshotFiles": {
     "title": "Snapshot files",

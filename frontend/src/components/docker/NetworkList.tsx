@@ -3,7 +3,7 @@
 // 网络列表组件
 
 import { useState } from 'react';
-import { Plus, Trash2, Network, Loader2 } from 'lucide-react';
+import { Plus, Trash2, Network, Loader2, Info } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -15,6 +15,7 @@ import {
 import { useNetworks, useRemoveNetwork } from '@/hooks/useDocker';
 import { toast } from 'sonner';
 import { CreateNetworkDialog } from './CreateNetworkDialog';
+import { NetworkDetailDialog } from './NetworkDetailDialog';
 import { Pagination } from '@/components/common';
 import type { DockerNetwork } from '@/types/docker';
 
@@ -44,6 +45,7 @@ export function NetworkList() {
   const { data: networks, isLoading, refetch } = useNetworks();
   const removeNetwork = useRemoveNetwork();
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [detailId, setDetailId] = useState<string | null>(null);
   const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; id: string; name: string }>({ open: false, id: '', name: '' });
   const [page, setPage] = useState(1);
 
@@ -88,9 +90,14 @@ export function NetworkList() {
                 <TableCell><Badge variant={network.containerCount > 0 ? 'default' : 'secondary'}>{network.containerCount}</Badge></TableCell>
                 <TableCell className="text-sm text-muted-foreground">{formatDate(network.created)}</TableCell>
                 <TableCell className="text-right">
-                  <Button variant="ghost" size="icon" onClick={() => setDeleteDialog({ open: true, id: network.id, name: network.name })} title={t('actions.delete')} className="text-destructive hover:text-destructive" disabled={network.containerCount > 0 || ['bridge', 'host', 'none'].includes(network.name)}>
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+                  <div className="flex items-center justify-end gap-1">
+                    <Button variant="ghost" size="icon" onClick={() => setDetailId(network.id)} title={t('actions.detail')}>
+                      <Info className="h-4 w-4" />
+                    </Button>
+                    <Button variant="ghost" size="icon" onClick={() => setDeleteDialog({ open: true, id: network.id, name: network.name })} title={t('actions.delete')} className="text-destructive hover:text-destructive" disabled={network.containerCount > 0 || ['bridge', 'host', 'none'].includes(network.name)}>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
                 </TableCell>
               </TableRow>
             ))}
@@ -106,6 +113,7 @@ export function NetworkList() {
         />
       )}
       <CreateNetworkDialog open={createDialogOpen} onOpenChange={setCreateDialogOpen} onSuccess={() => refetch()} />
+      <NetworkDetailDialog networkId={detailId} open={detailId !== null} onOpenChange={(open) => { if (!open) setDetailId(null); }} />
       <AlertDialog open={deleteDialog.open} onOpenChange={(open) => setDeleteDialog({ ...deleteDialog, open })}>
         <AlertDialogContent>
           <AlertDialogHeader>

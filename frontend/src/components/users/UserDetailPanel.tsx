@@ -188,9 +188,10 @@ export function UserDetailPanel({
 
                 <Separator />
 
-                {/* 存储使用趋势图表 */}
+                {/* 存储使用趋势图表（管理员视角：展示该用户的趋势） */}
                 <StorageTrendChart
                   days={30}
+                  userId={isCurrentUser ? undefined : user.id}
                   storageLimit={user.storageQuota > 0 ? user.storageQuota : undefined}
                   showCard={false}
                   height={150}

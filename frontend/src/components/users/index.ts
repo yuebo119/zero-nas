@@ -24,6 +24,7 @@ export { EmptyState } from './EmptyState';
 export { UserDetailPanel } from './UserDetailPanel';
 export { RolePermissionSummary } from './RolePermissionSummary';
 export { QuotaWarningsPanel } from './QuotaWarningsPanel';
+export { SystemQuotaStatsBar } from './SystemQuotaStatsBar';
 export { UserProfileHeader } from './UserProfileHeader';
 export { StorageUsageChart } from './StorageUsageChart';
 export { ActivityTimeline } from './ActivityTimeline';

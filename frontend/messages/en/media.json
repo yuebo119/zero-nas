@@ -97,7 +97,11 @@
     "completeSetup": "Complete Setup",
     "lastScanned": "Last scanned: {date}",
     "selectMediaDir": "Select Media Directory",
-    "selectMediaDirDesc": "Browse and select a directory containing photos or videos"
+    "selectMediaDirDesc": "Browse and select a directory containing photos or videos",
+    "editDir": "Edit directory",
+    "saveEdit": "Save changes",
+    "updateSuccess": "Directory updated",
+    "updateFailed": "Failed to update directory"
   },
   "photoGrid": {
     "noPhotos": "No Photos",

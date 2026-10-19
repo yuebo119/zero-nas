@@ -37,7 +37,8 @@
     "move": "Move",
     "startUse": "Start Using",
     "laterOn": "Later",
-    "resetStatus": "Reset Status"
+    "resetStatus": "Reset Status",
+    "downloadAll": "Download all missing"
   },
   "status": {
     "connected": "Connected",

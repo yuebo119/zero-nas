@@ -311,5 +311,13 @@
     "roleChangedSuccess": "Changed role for {count} users",
     "operationFailed": "Operation failed",
     "processing": "Processing..."
+  },
+  "quotaStats": {
+    "totalUsers": "Total users",
+    "usedOfAllocated": "Used / allocated quota",
+    "averageUsage": "Average usage",
+    "unlimitedUsers": "Unlimited quota",
+    "percent": "{percent}%",
+    "summary": "{percent}% of total quota used, {near} near limit, {at} at limit"
   }
 }

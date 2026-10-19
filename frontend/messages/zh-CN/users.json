@@ -311,5 +311,13 @@
     "roleChangedSuccess": "已修改 {count} 个用户的角色",
     "operationFailed": "操作失败",
     "processing": "处理中..."
+  },
+  "quotaStats": {
+    "totalUsers": "总用户数",
+    "usedOfAllocated": "已用 / 已分配配额",
+    "averageUsage": "平均使用率",
+    "unlimitedUsers": "无限配额用户",
+    "percent": "{percent}%",
+    "summary": "全站配额已用 {percent}%，{near} 人接近上限，{at} 人已达上限"
   }
 }

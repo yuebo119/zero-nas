@@ -129,7 +129,12 @@
     "deleteTitle": "删除快照",
     "deleteDescription": "快照目录与其索引记录将被删除，源目录不受影响。",
     "deleteLockedWarning": "该快照处于锁定状态，请先解锁再删除。",
-    "viewFiles": "查看文件"
+    "viewFiles": "查看文件",
+    "restoreTitle": "恢复快照",
+    "restoreDescription": "将快照「{name}」的内容恢复到目标位置。",
+    "restoreTargetPath": "目标路径（可选）",
+    "restoreTargetPathPlaceholder": "留空则恢复到原位置",
+    "restoreOriginalHint": "留空表示恢复到快照记录的原始位置；填写其他路径可恢复到别处（需已存在）。"
   },
   "snapshotFiles": {
     "title": "快照文件",

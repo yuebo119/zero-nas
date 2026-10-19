@@ -13,6 +13,7 @@ import {
 } from '@/hooks/useSnapshots';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -55,6 +56,8 @@ export function SnapshotPanel() {
   const [lockDays, setLockDays] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<Snapshot | null>(null);
+  const [confirmRestore, setConfirmRestore] = useState<Snapshot | null>(null);
+  const [restoreTargetPath, setRestoreTargetPath] = useState('');
   const [filesOf, setFilesOf] = useState<Snapshot | null>(null);
 
   const snapshots = data?.items ?? [];
@@ -76,9 +79,15 @@ export function SnapshotPanel() {
     }
   };
 
-  const handleRestore = async (snapshot: Snapshot) => {
+  const handleRestore = async () => {
+    if (!confirmRestore) return;
     try {
-      await restoreSnapshot.mutateAsync({ id: snapshot.id });
+      await restoreSnapshot.mutateAsync({
+        id: confirmRestore.id,
+        targetPath: restoreTargetPath.trim() || undefined,
+      });
+      setConfirmRestore(null);
+      setRestoreTargetPath('');
     } catch {
       // 失败态由 button disabled + 列表不刷新体现
     }
@@ -153,7 +162,7 @@ export function SnapshotPanel() {
                       variant="ghost"
                       size="sm"
                       className="h-8 w-8 p-0"
-                      onClick={() => handleRestore(snapshot)}
+                      onClick={() => { setRestoreTargetPath(''); setConfirmRestore(snapshot); }}
                       disabled={restoreSnapshot.isPending}
                       title={t('restore')}
                     >
@@ -288,6 +297,38 @@ export function SnapshotPanel() {
               }}
             >
               {tc('delete')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 恢复确认（可选自定义目标路径，留空恢复到原位置） */}
+      <Dialog open={!!confirmRestore} onOpenChange={(open) => !open && setConfirmRestore(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t('restoreTitle')}</DialogTitle>
+            <DialogDescription>
+              {t('restoreDescription', { name: confirmRestore?.name ?? confirmRestore?.sourcePath ?? '' })}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 py-2">
+            <Label htmlFor="snapshot-restore-target">{t('restoreTargetPath')}</Label>
+            <Input
+              id="snapshot-restore-target"
+              value={restoreTargetPath}
+              onChange={(e) => setRestoreTargetPath(e.target.value)}
+              placeholder={t('restoreTargetPathPlaceholder')}
+              disabled={restoreSnapshot.isPending}
+            />
+            <p className="text-xs text-muted-foreground">{t('restoreOriginalHint')}</p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmRestore(null)}>
+              {tc('cancel')}
+            </Button>
+            <Button onClick={handleRestore} disabled={restoreSnapshot.isPending}>
+              {restoreSnapshot.isPending && <Loader2 className="h-4 w-4 mr-1 animate-spin" />}
+              {t('restore')}
             </Button>
           </DialogFooter>
         </DialogContent>
