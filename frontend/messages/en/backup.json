@@ -334,7 +334,8 @@
     "error": "Error",
     "showAll": "Show All",
     "collapseDetails": "Collapse Details",
-    "expandDetails": "View Details"
+    "expandDetails": "View Details",
+    "taskStats": "{total} log entries: {info} info · {warning} warnings · {error} errors"
   },
   "fileTree": {
     "noFiles": "No Files",
@@ -445,6 +446,19 @@
     "totalSize": "Total size: {size}",
     "totalFiles": "Total files: {count}",
     "latestVersion": "Latest version: {time}",
-    "files": "{count} files"
+    "files": "{count} files",
+    "viewFiles": "View files",
+    "deleteSuccess": "Version deleted",
+    "deleteFailed": "Failed to delete version"
+  },
+  "versionFiles": {
+    "title": "Version files",
+    "description": "Files contained in this backup version",
+    "descriptionNamed": "Files contained in version v{version}",
+    "filterPlaceholder": "Filter by file name...",
+    "loadFailed": "Failed to load file list",
+    "empty": "This version contains no files",
+    "summary": "Total {size}",
+    "noMatch": "No files matching \"{keyword}\""
   }
 }

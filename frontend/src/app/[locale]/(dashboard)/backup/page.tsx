@@ -121,7 +121,7 @@ export default function BackupPage() {
         <CardContent className="pt-6">
           {activeTab === 'plans' && (
             <>
-              <BackupPlanList plans={plans} isLoading={plansLoading} onToggle={(id, enabled) => togglePlan.mutate({ id, enabled })} onRun={(id) => runBackup.mutate(id)} onEdit={handleEditPlan} onDelete={(id) => deletePlan.mutate(id)} />
+              <BackupPlanList plans={plans} isLoading={plansLoading} onToggle={(id, enabled) => togglePlan.mutate({ id, enabled })} onRun={(id) => runBackup.mutate(id)} onEdit={handleEditPlan} onDelete={(id) => deletePlan.mutate(id)} onRestoreVersion={(id) => setRestoreBackupId(id)} />
               {plansData && plansData.pagination.totalPages > 1 && (
                 <Pagination
                   page={plansData.pagination.page}

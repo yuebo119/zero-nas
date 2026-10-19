@@ -334,7 +334,8 @@
     "error": "错误",
     "showAll": "全部显示",
     "collapseDetails": "收起详情",
-    "expandDetails": "查看详情"
+    "expandDetails": "查看详情",
+    "taskStats": "本任务共 {total} 条日志：信息 {info} · 警告 {warning} · 错误 {error}"
   },
   "fileTree": {
     "noFiles": "暂无文件",
@@ -445,6 +446,19 @@
     "totalSize": "总大小：{size}",
     "totalFiles": "总文件：{count} 个",
     "latestVersion": "最新版本：{time}",
-    "files": "{count} 个文件"
+    "files": "{count} 个文件",
+    "viewFiles": "查看文件",
+    "deleteSuccess": "版本已删除",
+    "deleteFailed": "删除版本失败"
+  },
+  "versionFiles": {
+    "title": "版本文件",
+    "description": "该备份版本包含的文件目录",
+    "descriptionNamed": "版本 v{version} 包含的文件目录",
+    "filterPlaceholder": "按文件名过滤...",
+    "loadFailed": "加载文件列表失败",
+    "empty": "该版本没有文件",
+    "summary": "共 {size}",
+    "noMatch": "没有匹配「{keyword}」的文件"
   }
 }

@@ -11,4 +11,5 @@ export { PlanHistoryList } from './PlanHistoryList';
 export { ExecutionTimeline } from './ExecutionTimeline';
 export { VersionManager } from './VersionManager';
 export { VersionCompareDialog } from './VersionCompareDialog';
+export { VersionFilesDialog } from './VersionFilesDialog';
 export { HealthStatusIndicator } from './HealthStatusIndicator';

@@ -222,6 +222,8 @@ export interface ComposeServiceLogsProps {
   projectId: string;
   /** 项目中的服务列表 */
   services: ComposeService[];
+  /** 初始选中的服务（打开面板时预订阅，如行内「查看日志」带入的单个服务） */
+  initialSelectedServices?: string[];
   /** 自定义类名 */
   className?: string;
 }
@@ -725,12 +727,15 @@ function useAutoScroll(logCount: number) {
 export function ComposeServiceLogs({
   projectId,
   services,
+  initialSelectedServices,
   className,
 }: ComposeServiceLogsProps) {
   // ---- 状态管理 ----
 
-  /** 当前选中的服务名称集合 */
-  const [selectedServices, setSelectedServices] = useState<Set<string>>(new Set());
+  /** 当前选中的服务名称集合（初始选中由外部预选驱动） */
+  const [selectedServices, setSelectedServices] = useState<Set<string>>(
+    () => new Set(initialSelectedServices ?? []),
+  );
 
   /** 所有服务名称列表（用于确定性颜色映射） */
   const allServiceNames = useMemo(

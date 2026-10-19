@@ -104,7 +104,7 @@ export default function MediaPage() {
     id: item.id,
     name: item.name,
     thumbnailUrl: getAuthenticatedThumbnailUrl(item.thumbnailUrl),
-    fullUrl: getAuthenticatedThumbnailUrl(item.url?.replace('/thumbnail', '/download') || item.thumbnailUrl.replace('/thumbnail', '/download')),
+    fullUrl: getAuthenticatedThumbnailUrl(item.fullUrl || item.thumbnailUrl.replace('/thumbnail', '/download')),
     width: item.width,
     height: item.height,
     takenAt: item.takenAt,
@@ -116,7 +116,7 @@ export default function MediaPage() {
     id: item.id,
     name: item.name,
     thumbnailUrl: getAuthenticatedThumbnailUrl(item.thumbnailUrl),
-    streamUrl: getAuthenticatedThumbnailUrl(item.url || item.thumbnailUrl.replace('/thumbnail', '/stream')),
+    streamUrl: getAuthenticatedThumbnailUrl(item.streamUrl),
     width: item.width,
     height: item.height,
     duration: item.duration,
@@ -512,7 +512,7 @@ function GroupedMediaView({ groups, onPhotoClick, onVideoClick }: GroupedMediaVi
             {/* 视频 */}
             {group.videos.map((video) => {
               const authThumbnailUrl = getAuthenticatedThumbnailUrl(video.thumbnailUrl);
-              const authStreamUrl = getAuthenticatedThumbnailUrl(video.streamUrl || video.thumbnailUrl.replace('/thumbnail', '/stream'));
+              const authStreamUrl = getAuthenticatedThumbnailUrl(video.streamUrl);
               return (
                 <div
                   key={video.id}

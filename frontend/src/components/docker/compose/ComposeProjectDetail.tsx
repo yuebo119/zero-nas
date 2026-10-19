@@ -19,10 +19,9 @@ import {
   Layers,
   KeyRound,
   History,
-  Eye,
-  EyeOff,
   ArrowLeft,
   ArrowUpDown,
+  ScrollText,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -50,7 +49,6 @@ import type { ComposeTab } from '@/stores/useComposeStore';
 import {
   useComposeProject,
   useComposeServices,
-  useComposeEnvironment,
   useDeployComposeProject,
   useStopComposeProject,
   useRestartComposeProject,
@@ -58,19 +56,17 @@ import {
 import { ComposeEditor } from './ComposeEditor';
 import { ComposeEnvEditor } from './ComposeEnvEditor';
 import { ComposeVersionHistory } from './ComposeVersionHistory';
+import { ComposeScaleDialog } from './ComposeScaleDialog';
+import { ComposeServiceLogs } from './ComposeServiceLogs';
 import type {
   ComposeProjectDetail as ComposeProjectDetailType,
   ComposeService,
   ComposeProjectStatus,
-  ComposeEnvVar,
 } from '@/types/compose';
 
 // ============================================
 // 常量定义
 // ============================================
-
-/** 敏感变量掩码显示文本 */
-const SENSITIVE_MASK = '••••••••';
 
 /** 淡入动画配置 */
 const FADE_IN = {
@@ -422,6 +418,17 @@ const ServicesTabContent = memo(function ServicesTabContent({
 }: ServicesTabContentProps) {
   const { data: services, isLoading, isError } = useComposeServices(projectId);
 
+  // 扩缩容对话框目标服务
+  const [scaleTarget, setScaleTarget] = useState<ComposeService | null>(null);
+  // 日志面板开关与初始预选服务
+  const [logsOpen, setLogsOpen] = useState(false);
+  const [logsInitialService, setLogsInitialService] = useState<string | null>(null);
+
+  const handleViewLogs = useCallback((serviceName: string) => {
+    setLogsInitialService(serviceName);
+    setLogsOpen(true);
+  }, []);
+
   // 加载状态
   if (isLoading) {
     return (
@@ -466,6 +473,19 @@ const ServicesTabContent = memo(function ServicesTabContent({
 
   return (
     <motion.div {...FADE_IN}>
+      {/* 工具栏：日志面板开关 */}
+      <div className="mb-3 flex justify-end">
+        <Button
+          variant="outline"
+          size="sm"
+          className="gap-1.5"
+          onClick={() => { setLogsInitialService(null); setLogsOpen((v) => !v); }}
+        >
+          <ScrollText className="h-3.5 w-3.5" />
+          {logsOpen ? '收起日志' : '服务日志'}
+        </Button>
+      </div>
+
       <div className="rounded-md border">
         <Table>
           <TableHeader>
@@ -482,11 +502,38 @@ const ServicesTabContent = memo(function ServicesTabContent({
           </TableHeader>
           <TableBody>
             {services.map((service) => (
-              <ServiceRow key={service.name} service={service} />
+              <ServiceRow
+                key={service.name}
+                service={service}
+                onScale={() => setScaleTarget(service)}
+                onViewLogs={() => handleViewLogs(service.name)}
+              />
             ))}
           </TableBody>
         </Table>
       </div>
+
+      {/* 扩缩容对话框 */}
+      {scaleTarget && (
+        <ComposeScaleDialog
+          projectId={projectId}
+          serviceName={scaleTarget.name}
+          currentReplicas={scaleTarget.replicas}
+          open={scaleTarget !== null}
+          onOpenChange={(open) => { if (!open) setScaleTarget(null); }}
+        />
+      )}
+
+      {/* 服务实时日志面板（打开时挂载，预选行内带入的服务） */}
+      {logsOpen && (
+        <div className="mt-4">
+          <ComposeServiceLogs
+            projectId={projectId}
+            services={services}
+            initialSelectedServices={logsInitialService ? [logsInitialService] : []}
+          />
+        </div>
+      )}
     </motion.div>
   );
 });
@@ -498,10 +545,14 @@ const ServicesTabContent = memo(function ServicesTabContent({
 interface ServiceRowProps {
   /** 服务数据 */
   service: ComposeService;
+  /** 打开扩缩容对话框回调 */
+  onScale: () => void;
+  /** 查看该服务日志回调（打开日志面板并预选） */
+  onViewLogs: () => void;
 }
 
 /** 服务列表中的单行 */
-const ServiceRow = memo(function ServiceRow({ service }: ServiceRowProps) {
+const ServiceRow = memo(function ServiceRow({ service, onScale, onViewLogs }: ServiceRowProps) {
   const statusConfig = getServiceStatusBadgeConfig(service.status);
 
   return (
@@ -569,7 +620,7 @@ const ServiceRow = memo(function ServiceRow({ service }: ServiceRowProps) {
         </span>
       </TableCell>
 
-      {/* 操作按钮（扩缩容、日志 - 后续任务实现） */}
+      {/* 操作按钮（扩缩容、查看日志） */}
       <TableCell className="py-2.5 text-right">
         <TooltipProvider delayDuration={300}>
           <div className="flex items-center justify-end gap-1">
@@ -579,12 +630,12 @@ const ServiceRow = memo(function ServiceRow({ service }: ServiceRowProps) {
                   variant="ghost"
                   size="icon"
                   className="h-7 w-7"
-                  disabled
+                  onClick={onScale}
                 >
                   <ArrowUpDown className="h-3.5 w-3.5" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>扩缩容（即将推出）</TooltipContent>
+              <TooltipContent>扩缩容</TooltipContent>
             </Tooltip>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -592,12 +643,12 @@ const ServiceRow = memo(function ServiceRow({ service }: ServiceRowProps) {
                   variant="ghost"
                   size="icon"
                   className="h-7 w-7"
-                  disabled
+                  onClick={onViewLogs}
                 >
                   <FileCode2 className="h-3.5 w-3.5" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>查看日志（即将推出）</TooltipContent>
+              <TooltipContent>查看日志</TooltipContent>
             </Tooltip>
           </div>
         </TooltipProvider>
@@ -606,198 +657,7 @@ const ServiceRow = memo(function ServiceRow({ service }: ServiceRowProps) {
   );
 });
 
-// ============================================
-// 子组件：环境变量 Tab（占位，后续任务 15.1 实现完整编辑器）
-// ============================================
-
-interface EnvironmentTabContentProps {
-  /** 项目 ID */
-  projectId: string;
-}
-
-/** 环境变量 Tab 内容（只读展示，敏感变量掩码） */
-const _EnvironmentTabContent = memo(function EnvironmentTabContent({
-  projectId,
-}: EnvironmentTabContentProps) {
-  const { data: envVars, isLoading, isError } = useComposeEnvironment(projectId);
-
-  // 用于切换敏感变量显示/隐藏的状态
-  const [revealedKeys, setRevealedKeys] = useState<Set<string>>(new Set());
-
-  /** 切换某个敏感变量的显示/隐藏 */
-  const toggleReveal = useCallback((key: string) => {
-    setRevealedKeys((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) {
-        next.delete(key);
-      } else {
-        next.add(key);
-      }
-      return next;
-    });
-  }, []);
-
-  // 加载状态
-  if (isLoading) {
-    return (
-      <div className="space-y-3 p-4">
-        {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="flex items-center gap-4">
-            <Skeleton className="h-5 w-40" />
-            <Skeleton className="h-5 w-60" />
-          </div>
-        ))}
-      </div>
-    );
-  }
-
-  // 错误状态
-  if (isError) {
-    return (
-      <div className="flex items-center gap-2 p-6 text-destructive">
-        <AlertCircle className="h-4 w-4 shrink-0" />
-        <span className="text-sm">加载环境变量失败，请稍后重试。</span>
-      </div>
-    );
-  }
-
-  // 空状态
-  if (!envVars || envVars.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center py-12 text-center">
-        <KeyRound className="h-8 w-8 text-muted-foreground mb-3" />
-        <p className="text-sm text-muted-foreground">暂无环境变量</p>
-        <p className="text-xs text-muted-foreground mt-1">
-          后续版本将支持完整的环境变量编辑功能
-        </p>
-      </div>
-    );
-  }
-
-  return (
-    <motion.div {...FADE_IN}>
-      <div className="rounded-md border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-[280px]">变量名</TableHead>
-              <TableHead>变量值</TableHead>
-              <TableHead className="w-[80px]">类型</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {envVars.map((envVar) => (
-              <EnvironmentRow
-                key={envVar.key}
-                envVar={envVar}
-                isRevealed={revealedKeys.has(envVar.key)}
-                onToggleReveal={() => toggleReveal(envVar.key)}
-              />
-            ))}
-          </TableBody>
-        </Table>
-      </div>
-      <p className="text-xs text-muted-foreground mt-3 px-1">
-        💡 完整的环境变量编辑功能将在后续版本中提供。
-      </p>
-    </motion.div>
-  );
-});
-
-// ============================================
-// 子组件：环境变量行
-// ============================================
-
-interface EnvironmentRowProps {
-  /** 环境变量数据 */
-  envVar: ComposeEnvVar;
-  /** 敏感变量是否已显示 */
-  isRevealed: boolean;
-  /** 切换显示/隐藏回调 */
-  onToggleReveal: () => void;
-}
-
-/** 环境变量列表中的单行 */
-const EnvironmentRow = memo(function EnvironmentRow({
-  envVar,
-  isRevealed,
-  onToggleReveal,
-}: EnvironmentRowProps) {
-  /** 获取显示的变量值（敏感变量根据 isRevealed 决定是否掩码） */
-  const displayValue = useMemo(() => {
-    if (envVar.isSensitive && !isRevealed) {
-      return SENSITIVE_MASK;
-    }
-    return envVar.value;
-  }, [envVar.isSensitive, envVar.value, isRevealed]);
-
-  return (
-    <TableRow className="hover:bg-muted/30">
-      {/* 变量名 */}
-      <TableCell className="py-2.5">
-        <span className="font-mono text-sm font-medium">{envVar.key}</span>
-      </TableCell>
-
-      {/* 变量值 */}
-      <TableCell className="py-2.5">
-        <div className="flex items-center gap-2">
-          <span
-            className={cn(
-              'text-sm font-mono truncate max-w-[400px]',
-              envVar.isSensitive && !isRevealed
-                ? 'text-muted-foreground tracking-wider'
-                : 'text-foreground',
-            )}
-          >
-            {displayValue}
-          </span>
-          {envVar.isSensitive && (
-            <TooltipProvider delayDuration={300}>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-6 w-6 shrink-0"
-                    onClick={onToggleReveal}
-                  >
-                    {isRevealed ? (
-                      <EyeOff className="h-3.5 w-3.5" />
-                    ) : (
-                      <Eye className="h-3.5 w-3.5" />
-                    )}
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  {isRevealed ? '隐藏值' : '显示值'}
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-          )}
-        </div>
-      </TableCell>
-
-      {/* 类型标签 */}
-      <TableCell className="py-2.5">
-        {envVar.isSensitive ? (
-          <Badge
-            variant="outline"
-            className="text-xs text-yellow-600 dark:text-yellow-400 border-yellow-500/30"
-          >
-            敏感
-          </Badge>
-        ) : (
-          <Badge variant="outline" className="text-xs">
-            普通
-          </Badge>
-        )}
-      </TableCell>
-    </TableRow>
-  );
-});
-
-// ============================================
-// 主组件 Props 接口
+// ============================================\n// 主组件 Props 接口
 // ============================================
 
 export interface ComposeProjectDetailProps {

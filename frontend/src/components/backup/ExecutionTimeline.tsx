@@ -48,7 +48,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Pagination } from '@/components/common';
 import { cn } from '@/lib/utils';
-import { useExecutionLogs, useExportExecutionLogs } from '@/hooks/useBackup';
+import { useExecutionLogs, useExportExecutionLogs, useExecutionLogStats } from '@/hooks/useBackup';
 import type { ExecutionLogEntry, ExecutionLogLevel } from '@/types/backup';
 
 /**
@@ -459,6 +459,9 @@ export function ExecutionTimeline({
     page,
   });
 
+  // 任务级日志统计（跨分页的全量口径，来自 /backup/tasks/{id}/logs/stats）
+  const { data: taskLogStats } = useExecutionLogStats(taskId);
+
   const logs = useMemo(() => logsData?.items ?? [], [logsData]);
   
   // 导出日志
@@ -636,6 +639,18 @@ export function ExecutionTimeline({
       )}
 
       <CardContent className={cn(!showHeader && 'pt-4')}>
+        {/* 任务级统计条 */}
+        {taskLogStats && taskLogStats.totalCount > 0 && (
+          <p className="mb-3 text-xs text-muted-foreground">
+            {t('timeline.taskStats', {
+              total: taskLogStats.totalCount,
+              info: taskLogStats.infoCount,
+              warning: taskLogStats.warningCount,
+              error: taskLogStats.errorCount,
+            })}
+          </p>
+        )}
+
         {/* 加载状态 */}
         {isLoading && <TimelineSkeleton />}
 
