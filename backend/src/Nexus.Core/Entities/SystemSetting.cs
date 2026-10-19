@@ -193,4 +193,8 @@ public static class SystemSettingKeys
     public const string DownloadDirectory = "download.directory";
     public const string BackupDirectory = "backup.directory";
     public const string AiModelsDirectory = "ai.models_directory";
+
+    // 计划任务（调度器页暂停/恢复与 cron 覆盖，重启后保持）
+    public const string SchedulerDisabledJobs = "scheduler.disabled_jobs";
+    public const string SchedulerCronOverrides = "scheduler.cron_overrides";
 }

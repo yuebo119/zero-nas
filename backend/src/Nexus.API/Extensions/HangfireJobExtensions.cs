@@ -1,97 +1,105 @@
 using Hangfire;
+using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
 using Nexus.Infrastructure.Jobs;
 
 namespace Nexus.API.Extensions;
 
 /// <summary>
+/// 定时作业目录：单一事实源，启动注册、暂停/恢复、改 cron 都从这里取定义
+/// </summary>
+public static class HangfireJobCatalog
+{
+    /// <summary>
+    /// 作业定义：ID、默认 cron、注册动作（id 与 cron 均为入参，供覆盖 cron 复用）
+    /// </summary>
+    public sealed record RecurringJobDefinition(
+        string Id,
+        string DefaultCron,
+        Action<string, string> Register);
+
+    private static readonly RecurringJobOptions Options = new()
+    {
+        TimeZone = TimeZoneInfo.Local
+    };
+
+    /// <summary>全部内置作业（顺序即启动注册顺序）</summary>
+    public static IReadOnlyList<RecurringJobDefinition> Jobs { get; } = new List<RecurringJobDefinition>
+    {
+        new("audit-cleanup", Cron.Daily(3, 0), (id, cron) =>
+            RecurringJob.AddOrUpdate<AuditCleanupJob>(id, job => job.ExecuteAsync(), cron, Options)),
+
+        new("ai-photo-processing", "*/1 * * * *", (id, cron) =>
+            RecurringJob.AddOrUpdate<PhotoProcessingJob>(id, job => job.ProcessPendingPhotosAsync(10), cron, Options)),
+
+        new("quota-recalculation", Cron.Hourly(30), (id, cron) =>
+            RecurringJob.AddOrUpdate<QuotaRecalculationJob>(id, job => job.ExecuteAsync(), cron, Options)),
+
+        new("quota-warning", "0 */6 * * *", (id, cron) =>
+            RecurringJob.AddOrUpdate<QuotaWarningJob>(id, job => job.ExecuteAsync(), cron, Options)),
+
+        new("storage-usage-history", Cron.Daily(1, 0), (id, cron) =>
+            RecurringJob.AddOrUpdate<StorageUsageHistoryJob>(id, job => job.ExecuteAsync(), cron, Options)),
+
+        new("chunk-cleanup", Cron.Daily(4, 0), (id, cron) =>
+            RecurringJob.AddOrUpdate<ChunkCleanupJob>(id, job => job.ExecuteAsync(), cron, Options)),
+
+        new("database-backup", Cron.Daily(2, 0), (id, cron) =>
+            RecurringJob.AddOrUpdate<DatabaseBackupJob>(id, job => job.ExecuteAsync(), cron, Options)),
+
+        new("refresh-token-cleanup", Cron.Daily(3, 0), (id, cron) =>
+            RecurringJob.AddOrUpdate<IRefreshTokenRepository>(id,
+                repo => repo.CleanupExpiredTokensAsync(DateTime.UtcNow.AddDays(-30)), cron, Options)),
+
+        // 过期快照清理 - 每天凌晨 4:30 执行（保留期内与 WORM 锁定中的跳过）
+        new("snapshot-retention-cleanup", Cron.Daily(4, 30), (id, cron) =>
+            RecurringJob.AddOrUpdate<SnapshotRetentionJob>(id, job => job.ExecuteAsync(), cron, Options)),
+
+        // 全文索引重建 - 每天凌晨 2:30 执行（上传增量更新之外的兜底）
+        new("fulltext-index-rebuild", Cron.Daily(2, 30), (id, cron) =>
+            RecurringJob.AddOrUpdate<FullTextIndexJob>(id, job => job.ExecuteAsync(), cron, Options)),
+    };
+
+    /// <summary>按 ID 查找作业定义</summary>
+    public static RecurringJobDefinition? Find(string jobId) =>
+        Jobs.FirstOrDefault(j => j.Id == jobId);
+
+    /// <summary>
+    /// 生效的 cron：管理员改过的优先，否则用代码默认
+    /// </summary>
+    public static string ResolveCron(RecurringJobDefinition definition, IReadOnlyDictionary<string, string> overrides) =>
+        overrides.TryGetValue(definition.Id, out var cron) && !string.IsNullOrWhiteSpace(cron)
+            ? cron
+            : definition.DefaultCron;
+}
+
+/// <summary>
 /// Hangfire 定时任务注册扩展方法
+/// 暂停（禁用）与 cron 覆盖持久化在系统设置中，重启后保持管理员的选择
 /// </summary>
 public static class HangfireJobExtensions
 {
     /// <summary>
-    /// 注册所有 Hangfire 定时任务
+    /// 注册所有 Hangfire 定时任务（跳过被暂停的，应用 cron 覆盖）
     /// </summary>
-    public static void RegisterHangfireJobs()
+    public static void RegisterHangfireJobs(ISettingsService settingsService)
     {
-        // 审计日志清理 - 每天凌晨 3 点执行
-        RecurringJob.AddOrUpdate<AuditCleanupJob>(
-            "audit-cleanup",
-            job => job.ExecuteAsync(),
-            Cron.Daily(3, 0),
-            new RecurringJobOptions { TimeZone = TimeZoneInfo.Local }
-        );
+        // 启动路径尚无异步上下文，设置读取为一次性的短查询，阻塞等待可接受
+        var disabled = settingsService
+            .GetSettingAsync(SystemSettingKeys.SchedulerDisabledJobs, Array.Empty<string>())
+            .GetAwaiter().GetResult();
+        var overrides = settingsService
+            .GetSettingAsync(SystemSettingKeys.SchedulerCronOverrides, new Dictionary<string, string>())
+            .GetAwaiter().GetResult();
 
-        // AI 照片处理 - 每分钟检查并处理未处理的照片
-        RecurringJob.AddOrUpdate<PhotoProcessingJob>(
-            "ai-photo-processing",
-            job => job.ProcessPendingPhotosAsync(10),
-            "*/1 * * * *",
-            new RecurringJobOptions { TimeZone = TimeZoneInfo.Local }
-        );
+        foreach (var job in HangfireJobCatalog.Jobs)
+        {
+            if (disabled.Contains(job.Id))
+            {
+                continue;
+            }
 
-        // 配额重新计算 - 每小时的第 30 分钟执行
-        RecurringJob.AddOrUpdate<QuotaRecalculationJob>(
-            "quota-recalculation",
-            job => job.ExecuteAsync(),
-            Cron.Hourly(30),
-            new RecurringJobOptions { TimeZone = TimeZoneInfo.Local }
-        );
-
-        // 配额警告检查 - 每 6 小时执行一次
-        RecurringJob.AddOrUpdate<QuotaWarningJob>(
-            "quota-warning",
-            job => job.ExecuteAsync(),
-            "0 */6 * * *",
-            new RecurringJobOptions { TimeZone = TimeZoneInfo.Local }
-        );
-
-        // 存储使用历史记录 - 每天凌晨 1 点执行
-        RecurringJob.AddOrUpdate<StorageUsageHistoryJob>(
-            "storage-usage-history",
-            job => job.ExecuteAsync(),
-            Cron.Daily(1, 0),
-            new RecurringJobOptions { TimeZone = TimeZoneInfo.Local }
-        );
-
-        // 分片孤儿清理 - 每天凌晨 4 点执行
-        RecurringJob.AddOrUpdate<ChunkCleanupJob>(
-            "chunk-cleanup",
-            job => job.ExecuteAsync(),
-            Cron.Daily(4, 0),
-            new RecurringJobOptions { TimeZone = TimeZoneInfo.Local }
-        );
-
-        // SQLite 数据库自动备份 - 每天凌晨 2 点执行
-        RecurringJob.AddOrUpdate<DatabaseBackupJob>(
-            "database-backup",
-            job => job.ExecuteAsync(),
-            Cron.Daily(2, 0),
-            new RecurringJobOptions { TimeZone = TimeZoneInfo.Local }
-        );
-
-        // RefreshToken 过期清理 - 每天凌晨 3 点清理 30 天前过期/撤销的 Token
-        RecurringJob.AddOrUpdate<IRefreshTokenRepository>(
-            "refresh-token-cleanup",
-            repo => repo.CleanupExpiredTokensAsync(DateTime.UtcNow.AddDays(-30)),
-            Cron.Daily(3, 0),
-            new RecurringJobOptions { TimeZone = TimeZoneInfo.Local }
-        );
-
-        // 过期快照清理 - 每天凌晨 4:30 执行（保留期内与 WORM 锁定中的跳过）
-        RecurringJob.AddOrUpdate<SnapshotRetentionJob>(
-            "snapshot-retention-cleanup",
-            job => job.ExecuteAsync(),
-            Cron.Daily(4, 30),
-            new RecurringJobOptions { TimeZone = TimeZoneInfo.Local }
-        );
-
-        // 全文索引重建 - 每天凌晨 2:30 执行（上传增量更新之外的兜底）
-        RecurringJob.AddOrUpdate<FullTextIndexJob>(
-            "fulltext-index-rebuild",
-            job => job.ExecuteAsync(),
-            Cron.Daily(2, 30),
-            new RecurringJobOptions { TimeZone = TimeZoneInfo.Local }
-        );
+            job.Register(job.Id, HangfireJobCatalog.ResolveCron(job, overrides));
+        }
     }
 }

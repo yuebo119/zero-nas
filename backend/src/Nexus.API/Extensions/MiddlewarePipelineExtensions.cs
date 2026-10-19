@@ -1,5 +1,7 @@
 using Hangfire;
+using Microsoft.Extensions.DependencyInjection;
 using Nexus.API.Middleware;
+using Nexus.Core.Interfaces;
 using Scalar.AspNetCore;
 using Serilog;
 
@@ -108,8 +110,9 @@ public static class MiddlewarePipelineExtensions
             });
         }
 
-        // 注册 Hangfire 定时任务
-        HangfireJobExtensions.RegisterHangfireJobs();
+        // 注册 Hangfire 定时任务（暂停状态与 cron 覆盖来自系统设置）
+        var settingsServiceForJobs = app.Services.GetRequiredService<ISettingsService>();
+        HangfireJobExtensions.RegisterHangfireJobs(settingsServiceForJobs);
 
         return app;
     }

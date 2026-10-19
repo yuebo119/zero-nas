@@ -11,6 +11,7 @@ import {
   Calendar, Clock, Play, CheckCircle2, XCircle, RefreshCw,
   ExternalLink, Zap, Database, Shield, Image, HardDrive,
   Trash2, Key, AlertTriangle, Timer, Search, Loader2,
+  Pause, RotateCcw, Settings2, History,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -28,9 +29,16 @@ import {
   AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import {
+  Dialog, DialogContent, DialogDescription, DialogFooter,
+  DialogHeader, DialogTitle,
+} from '@/components/ui/dialog';
+import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
-import { useRecurringJobs, useTriggerJob, useRemoveJob } from '@/hooks/useScheduler';
+import {
+  useRecurringJobs, useTriggerJob, useRemoveJob,
+  usePauseJob, useResumeJob, useUpdateJobCron, useJobHistory,
+} from '@/hooks/useScheduler';
 import type { RecurringJobInfo, JobCategory } from '@/types/scheduler';
 
 // 分类图标 & 颜色映射
@@ -100,6 +108,16 @@ export default function SchedulerPage() {
   const { data: jobs, isLoading, refetch } = useRecurringJobs();
   const triggerJob = useTriggerJob();
   const removeJob = useRemoveJob();
+  const pauseJob = usePauseJob();
+  const resumeJob = useResumeJob();
+  const updateCron = useUpdateJobCron();
+
+  // 改 cron 对话框状态
+  const [cronJob, setCronJob] = useState<RecurringJobInfo | null>(null);
+  const [cronValue, setCronValue] = useState('');
+  // 执行历史对话框状态
+  const [historyJobId, setHistoryJobId] = useState<string | null>(null);
+  const { data: history, isLoading: historyLoading } = useJobHistory(historyJobId);
 
   const filteredJobs = useMemo(() => {
     let list = jobs ?? [];
@@ -121,7 +139,7 @@ export default function SchedulerPage() {
     const all = jobs ?? [];
     return {
       total: all.length,
-      running: all.filter((j) => !j.removed).length,
+      running: all.filter((j) => !j.removed && !j.isPaused).length,
       succeeded: all.filter((j) => j.lastJobState?.toLowerCase() === 'succeeded').length,
       failed: all.filter((j) => j.lastJobState?.toLowerCase() === 'failed' || j.error).length,
     };
@@ -142,6 +160,40 @@ export default function SchedulerPage() {
       toast.success(`已移除「${job.displayName}」`);
     } catch {
       toast.error(`移除「${job.displayName}」失败`);
+    }
+  };
+
+  const handlePause = async (job: RecurringJobInfo) => {
+    try {
+      await pauseJob.mutateAsync(job.id);
+      toast.success(`已暂停「${job.displayName}」，重启后仍保持暂停`);
+    } catch {
+      toast.error(`暂停「${job.displayName}」失败`);
+    }
+  };
+
+  const handleResume = async (job: RecurringJobInfo) => {
+    try {
+      await resumeJob.mutateAsync(job.id);
+      toast.success(`已恢复「${job.displayName}」`);
+    } catch {
+      toast.error(`恢复「${job.displayName}」失败`);
+    }
+  };
+
+  const handleOpenCronDialog = (job: RecurringJobInfo) => {
+    setCronValue(job.cron);
+    setCronJob(job);
+  };
+
+  const handleSaveCron = async () => {
+    if (!cronJob) return;
+    try {
+      await updateCron.mutateAsync({ jobId: cronJob.id, cron: cronValue.trim() });
+      toast.success(`「${cronJob.displayName}」的调度已更新`);
+      setCronJob(null);
+    } catch {
+      toast.error('更新调度失败，请检查 cron 表达式');
     }
   };
 
@@ -327,7 +379,11 @@ export default function SchedulerPage() {
                           <span className="text-sm">{formatTime(job.nextExecution)}</span>
                         </TableCell>
                         <TableCell>
-                          {job.removed ? (
+                          {job.isPaused ? (
+                            <Badge variant="secondary" className="text-xs">
+                              <Pause className="mr-1 h-3 w-3" />已暂停
+                            </Badge>
+                          ) : job.removed ? (
                             <Badge variant="outline" className="text-xs text-muted-foreground">已移除</Badge>
                           ) : job.error ? (
                             <Tooltip>
@@ -353,13 +409,73 @@ export default function SchedulerPage() {
                                   size="icon"
                                   className="h-7 w-7"
                                   onClick={() => handleTrigger(job)}
-                                  disabled={triggerJob.isPending || job.removed}
+                                  disabled={triggerJob.isPending || job.removed || job.isPaused}
                                 >
                                   <Play className="h-3.5 w-3.5" />
                                 </Button>
                               </TooltipTrigger>
                               <TooltipContent>立即执行</TooltipContent>
                             </Tooltip>
+
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-7 w-7"
+                                  onClick={() => setHistoryJobId(job.id)}
+                                >
+                                  <History className="h-3.5 w-3.5" />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent>执行历史</TooltipContent>
+                            </Tooltip>
+
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-7 w-7"
+                                  onClick={() => handleOpenCronDialog(job)}
+                                >
+                                  <Settings2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent>修改调度周期</TooltipContent>
+                            </Tooltip>
+
+                            {job.isPaused ? (
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-7 w-7 text-green-600 hover:text-green-600"
+                                    onClick={() => handleResume(job)}
+                                    disabled={resumeJob.isPending}
+                                  >
+                                    <RotateCcw className="h-3.5 w-3.5" />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>恢复调度</TooltipContent>
+                              </Tooltip>
+                            ) : (
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-7 w-7"
+                                    onClick={() => handlePause(job)}
+                                    disabled={pauseJob.isPending || job.removed}
+                                  >
+                                    <Pause className="h-3.5 w-3.5" />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>暂停调度（重启后仍保持）</TooltipContent>
+                              </Tooltip>
+                            )}
 
                             <AlertDialog>
                               <Tooltip>
@@ -406,6 +522,92 @@ export default function SchedulerPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* ===== 修改调度周期对话框 ===== */}
+      <Dialog open={cronJob !== null} onOpenChange={(open) => !open && setCronJob(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>修改调度周期</DialogTitle>
+            <DialogDescription>
+              {cronJob?.displayName}（{cronJob?.id}）。cron 为 5 段：分 时 日 月 周。
+              暂停中的任务只保存新值，恢复后生效。
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 py-2">
+            <Input
+              value={cronValue}
+              onChange={(e) => setCronValue(e.target.value)}
+              placeholder="0 2 * * *"
+              className="font-mono"
+              spellCheck={false}
+            />
+            <p className="text-xs text-muted-foreground">
+              常用：每天 2:00 = <code>0 2 * * *</code>；每小时 = <code>0 * * * *</code>；每 10 分钟 = <code>*/10 * * * *</code>
+            </p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCronJob(null)}>取消</Button>
+            <Button onClick={handleSaveCron} disabled={updateCron.isPending || !cronValue.trim()}>
+              {updateCron.isPending && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+              保存
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ===== 执行历史对话框 ===== */}
+      <Dialog open={historyJobId !== null} onOpenChange={(open) => !open && setHistoryJobId(null)}>
+        <DialogContent className="sm:max-w-[560px]">
+          <DialogHeader>
+            <DialogTitle>执行历史</DialogTitle>
+            <DialogDescription>
+              {jobs?.find((j) => j.id === historyJobId)?.displayName ?? historyJobId} 最近的执行记录
+            </DialogDescription>
+          </DialogHeader>
+          {historyLoading ? (
+            <div className="flex items-center justify-center py-12">
+              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+            </div>
+          ) : !history || history.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
+              <History className="h-10 w-10 mb-3 opacity-40" />
+              <p className="text-sm">暂无执行记录（Hangfire 默认只保留近期作业）</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {history.map((exec) => (
+                <div key={exec.jobId} className="flex items-center gap-3 rounded-lg border p-3">
+                  {exec.state === 'Succeeded' ? (
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-green-500" />
+                  ) : (
+                    <XCircle className="h-4 w-4 shrink-0 text-destructive" />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 text-sm">
+                      <span className="font-medium">
+                        {exec.state === 'Succeeded' ? '成功' : '失败'}
+                      </span>
+                      {exec.durationMs != null && (
+                        <span className="text-xs text-muted-foreground">
+                          耗时 {exec.durationMs < 1000
+                            ? `${exec.durationMs} ms`
+                            : `${(exec.durationMs / 1000).toFixed(1)} s`}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      {exec.startedAt ? new Date(exec.startedAt).toLocaleString('zh-CN') : '时间未知'}
+                    </p>
+                    {exec.error && (
+                      <p className="mt-1 text-xs text-destructive break-all line-clamp-2">{exec.error}</p>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

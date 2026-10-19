@@ -18,6 +18,22 @@ export interface RecurringJobInfo {
   error: string | null;
   removed: boolean;
   timeZoneId: string | null;
+  /** 是否已被管理员暂停（重启后仍保持） */
+  isPaused: boolean;
+}
+
+/** 任务执行记录 */
+export interface JobExecution {
+  /** Hangfire 作业 ID */
+  jobId: string;
+  /** 状态（Succeeded / Failed） */
+  state: string;
+  /** 开始时间（ISO，成功态由完成时间减耗时推导） */
+  startedAt: string | null;
+  /** 耗时（毫秒） */
+  durationMs: number | null;
+  /** 失败原因（截断） */
+  error: string | null;
 }
 
 /** 任务分类 */
