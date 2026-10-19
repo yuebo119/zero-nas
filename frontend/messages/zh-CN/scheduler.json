@@ -1,0 +1,96 @@
+{
+  "title": "计划任务",
+  "subtitle": "统一管理 Hangfire 定时任务调度",
+  "actions": {
+    "refresh": "刷新",
+    "hangfireConsole": "Hangfire 控制台"
+  },
+  "stats": {
+    "total": "任务总数",
+    "totalHint": "已注册定时任务",
+    "running": "运行中",
+    "runningHint": "活跃调度任务",
+    "succeeded": "最近成功",
+    "succeededHint": "上次执行成功",
+    "failed": "失败/异常",
+    "failedHint": "需要关注"
+  },
+  "searchPlaceholder": "搜索任务名称、描述...",
+  "categories": {
+    "all": "全部",
+    "system": "系统",
+    "ai": "AI",
+    "storage": "存储",
+    "security": "安全"
+  },
+  "list": {
+    "title": "任务列表",
+    "count": "{count} 个",
+    "empty": "暂无匹配的任务"
+  },
+  "table": {
+    "task": "任务",
+    "schedule": "调度",
+    "lastExecution": "上次执行",
+    "nextExecution": "下次执行",
+    "status": "状态",
+    "operations": "操作"
+  },
+  "status": {
+    "unknown": "未知",
+    "succeeded": "成功",
+    "failed": "失败",
+    "running": "执行中",
+    "scheduled": "已调度",
+    "paused": "已暂停",
+    "removed": "已移除",
+    "error": "错误"
+  },
+  "time": {
+    "soon": "即将执行",
+    "justNow": "刚刚",
+    "inMinutes": "{count} 分钟后",
+    "minutesAgo": "{count} 分钟前",
+    "inHours": "{count} 小时后",
+    "hoursAgo": "{count} 小时前"
+  },
+  "tooltips": {
+    "trigger": "立即执行",
+    "history": "执行历史",
+    "editCron": "修改调度周期",
+    "resume": "恢复调度",
+    "pause": "暂停调度（重启后仍保持）",
+    "remove": "移除任务"
+  },
+  "toast": {
+    "triggered": "已触发「{name}」",
+    "triggerFailed": "触发「{name}」失败",
+    "removed": "已移除「{name}」",
+    "removeFailed": "移除「{name}」失败",
+    "paused": "已暂停「{name}」，重启后仍保持暂停",
+    "pauseFailed": "暂停「{name}」失败",
+    "resumed": "已恢复「{name}」",
+    "resumeFailed": "恢复「{name}」失败",
+    "cronUpdated": "「{name}」的调度已更新",
+    "cronUpdateFailed": "更新调度失败，请检查 cron 表达式"
+  },
+  "removeConfirm": {
+    "title": "确认移除任务",
+    "description": "确定要移除「{name}」吗？移除后该任务将不再自动调度执行。重启应用后任务会重新注册。",
+    "confirm": "确认移除"
+  },
+  "cronDialog": {
+    "title": "修改调度周期",
+    "description": "{name}（{id}）。cron 为 5 段：分 时 日 月 周。暂停中的任务只保存新值，恢复后生效。",
+    "hint": "常用：每天 2:00 = 0 2 * * *；每小时 = 0 * * * *；每 10 分钟 = */10 * * * *",
+    "save": "保存"
+  },
+  "historyDialog": {
+    "title": "执行历史",
+    "description": "{name} 最近的执行记录",
+    "empty": "暂无执行记录（Hangfire 默认只保留近期作业）",
+    "durationMs": "耗时 {count} ms",
+    "durationSec": "耗时 {count} s",
+    "timeUnknown": "时间未知"
+  }
+}

@@ -9,6 +9,7 @@
 
 import { useState, useCallback, useMemo } from "react";
 import { useParams } from "next/navigation";
+import { useTranslations, useLocale } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -41,15 +42,7 @@ import {
   Presentation,
 } from "lucide-react";
 import type { ShareFileItem } from "@/types/file";
-
-// 文件大小格式化
-function formatFileSize(bytes: number): string {
-  if (bytes === 0) return "0 B";
-  const k = 1024;
-  const sizes = ["B", "KB", "MB", "GB", "TB"];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
-}
+import { formatFileSize } from "@/lib/i18n-utils";
 
 // 根据 MIME 类型获取图标和颜色
 function getFileIconAndColor(mimeType?: string, type?: string): { icon: React.ReactNode; color: string; bgColor: string } {
@@ -167,6 +160,7 @@ function LargeIcon({ mimeType, fileType }: { mimeType?: string; fileType: string
 
 // 文件列表项组件
 function FileListItem({ file }: { file: ShareFileItem }) {
+  const locale = useLocale();
   const { icon, color, bgColor } = getFileIconAndColor(file.mimeType, file.type);
   
   // 解析文件路径，获取目录层级
@@ -194,7 +188,7 @@ function FileListItem({ file }: { file: ShareFileItem }) {
       </div>
       <div className="flex items-center gap-2">
         <Badge variant="secondary" className="text-xs font-normal">
-          {formatFileSize(file.size)}
+          {formatFileSize(file.size, locale)}
         </Badge>
       </div>
     </div>
@@ -217,6 +211,8 @@ function StatsCard({ icon, label, value, color }: { icon: React.ReactNode; label
 }
 
 export default function SharePage() {
+  const t = useTranslations('share');
+  const locale = useLocale();
   const params = useParams();
   const token = params.token as string;
 
@@ -251,7 +247,7 @@ export default function SharePage() {
   // 验证密码
   const handleVerifyPassword = useCallback(async () => {
     if (!password) {
-      setPasswordError("请输入密码");
+      setPasswordError(t('public.password.errorRequired'));
       return;
     }
 
@@ -261,12 +257,12 @@ export default function SharePage() {
         setIsPasswordVerified(true);
         setPasswordError("");
       } else {
-        setPasswordError("密码错误");
+        setPasswordError(t('public.password.errorWrong'));
       }
     } catch {
-      setPasswordError("验证失败，请重试");
+      setPasswordError(t('public.password.errorFailed'));
     }
-  }, [token, password, verifyPassword]);
+  }, [token, password, verifyPassword, t]);
 
   // 下载文件
   const handleDownload = useCallback(() => {
@@ -295,7 +291,7 @@ export default function SharePage() {
       <div className="min-h-screen flex items-center justify-center bg-background text-foreground">
         <div className="text-center">
           <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto" />
-          <p className="mt-4 text-muted-foreground">正在加载分享信息...</p>
+          <p className="mt-4 text-muted-foreground">{t('public.loading')}</p>
         </div>
       </div>
     );
@@ -310,14 +306,14 @@ export default function SharePage() {
             <div className="mx-auto mb-4 h-20 w-20 rounded-full bg-destructive/10 flex items-center justify-center">
               <AlertCircle className="h-10 w-10 text-destructive" />
             </div>
-            <CardTitle className="text-xl text-destructive">分享链接无效</CardTitle>
+            <CardTitle className="text-xl text-destructive">{t('public.invalid.title')}</CardTitle>
             <CardDescription className="text-base">
-              该分享链接不存在、已被删除或已过期
+              {t('public.invalid.description')}
             </CardDescription>
           </CardHeader>
           <CardContent className="text-center">
             <p className="text-sm text-muted-foreground">
-              请检查链接是否正确，或联系分享者获取新的链接
+              {t('public.invalid.hint')}
             </p>
           </CardContent>
         </Card>
@@ -334,14 +330,16 @@ export default function SharePage() {
             <div className="mx-auto mb-4 h-20 w-20 rounded-full bg-orange-500/10 flex items-center justify-center">
               <Clock className="h-10 w-10 text-orange-500" />
             </div>
-            <CardTitle className="text-xl text-orange-600 dark:text-orange-400">分享链接已过期</CardTitle>
+            <CardTitle className="text-xl text-orange-600 dark:text-orange-400">{t('public.expired.title')}</CardTitle>
             <CardDescription className="text-base">
-              该分享链接已于 {shareInfo.expiresAt && new Date(shareInfo.expiresAt).toLocaleString('zh-CN')} 过期
+              {t('public.expired.description', {
+                date: shareInfo.expiresAt ? new Date(shareInfo.expiresAt).toLocaleString('zh-CN') : '',
+              })}
             </CardDescription>
           </CardHeader>
           <CardContent className="text-center">
             <p className="text-sm text-muted-foreground">
-              请联系分享者获取新的分享链接
+              {t('public.expired.hint')}
             </p>
           </CardContent>
         </Card>
@@ -358,14 +356,14 @@ export default function SharePage() {
             <div className="mx-auto mb-4 h-20 w-20 rounded-full bg-yellow-500/10 flex items-center justify-center">
               <Download className="h-10 w-10 text-yellow-500" />
             </div>
-            <CardTitle className="text-xl text-yellow-600 dark:text-yellow-400">下载次数已用完</CardTitle>
+            <CardTitle className="text-xl text-yellow-600 dark:text-yellow-400">{t('public.exhausted.title')}</CardTitle>
             <CardDescription className="text-base">
-              该分享链接已达到最大下载次数限制
+              {t('public.exhausted.description')}
             </CardDescription>
           </CardHeader>
           <CardContent className="text-center">
             <p className="text-sm text-muted-foreground">
-              请联系分享者重新生成分享链接
+              {t('public.exhausted.hint')}
             </p>
           </CardContent>
         </Card>
@@ -382,9 +380,9 @@ export default function SharePage() {
             <div className="mx-auto mb-4 h-20 w-20 rounded-full bg-primary/10 flex items-center justify-center">
               <Lock className="h-10 w-10 text-primary" />
             </div>
-            <CardTitle className="text-xl">需要访问密码</CardTitle>
+            <CardTitle className="text-xl">{t('public.password.title')}</CardTitle>
             <CardDescription className="text-base">
-              此分享链接受密码保护
+              {t('public.password.description')}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
@@ -396,11 +394,11 @@ export default function SharePage() {
               <div className="flex-1 min-w-0">
                 <h3 className="font-semibold truncate">{shareInfo.fileName}</h3>
                 <p className="text-sm text-muted-foreground">
-                  {formatFileSize(shareInfo.fileSize)}
+                  {formatFileSize(shareInfo.fileSize, locale)}
                 </p>
                 {(shareInfo.isBatch || shareInfo.fileType === "folder") && (
                   <Badge variant="secondary" className="mt-1">
-                    {shareInfo.fileType === "folder" ? "文件夹" : "多文件"}
+                    {shareInfo.fileType === "folder" ? t('public.fileType.folder') : t('public.fileType.batch')}
                   </Badge>
                 )}
               </div>
@@ -410,7 +408,7 @@ export default function SharePage() {
             <div className="space-y-3">
               <Input
                 type="password"
-                placeholder="请输入访问密码"
+                placeholder={t('public.password.placeholder')}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && handleVerifyPassword()}
@@ -432,12 +430,12 @@ export default function SharePage() {
               {verifyPassword.isPending ? (
                 <>
                   <Loader2 className="h-5 w-5 mr-2 animate-spin" />
-                  验证中...
+                  {t('public.password.verifying')}
                 </>
               ) : (
                 <>
                   <Shield className="h-5 w-5 mr-2" />
-                  验证密码
+                  {t('public.password.verify')}
                 </>
               )}
             </Button>
@@ -481,24 +479,24 @@ export default function SharePage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant="secondary" className="text-sm">
                     <HardDrive className="h-3.5 w-3.5 mr-1" />
-                    {formatFileSize(shareInfo.fileSize)}
+                    {formatFileSize(shareInfo.fileSize, locale)}
                   </Badge>
                   {isMultipleItems && (
                     <Badge variant="outline" className="text-sm">
                       <Files className="h-3.5 w-3.5 mr-1" />
-                      {totalItems} 个项目
+                      {t('public.itemsCount', { count: totalItems })}
                     </Badge>
                   )}
                   {shareInfo.fileType === "folder" && (
                     <Badge className="bg-yellow-500/10 text-yellow-600 hover:bg-yellow-500/20">
                       <FolderIcon className="h-3.5 w-3.5 mr-1" />
-                      文件夹
+                      {t('public.fileType.folder')}
                     </Badge>
                   )}
                   {shareInfo.isBatch && shareInfo.fileType !== "folder" && (
                     <Badge className="bg-blue-500/10 text-blue-600 hover:bg-blue-500/20">
                       <Package className="h-3.5 w-3.5 mr-1" />
-                      批量分享
+                      {t('public.fileType.batchShare')}
                     </Badge>
                   )}
                 </div>
@@ -508,13 +506,13 @@ export default function SharePage() {
                   {shareInfo.expiresAt && (
                     <div className="flex items-center gap-1.5">
                       <Calendar className="h-4 w-4" />
-                      <span>有效期至 {new Date(shareInfo.expiresAt).toLocaleDateString('zh-CN')}</span>
+                      <span>{t('public.validUntil', { date: new Date(shareInfo.expiresAt).toLocaleDateString('zh-CN') })}</span>
                     </div>
                   )}
                   {shareInfo.requiresPassword && isPasswordVerified && (
                     <div className="flex items-center gap-1.5 text-green-600">
                       <CheckCircle2 className="h-4 w-4" />
-                      <span>密码已验证</span>
+                      <span>{t('public.password.verified')}</span>
                     </div>
                   )}
                 </div>
@@ -531,32 +529,32 @@ export default function SharePage() {
                   {fileStats.folders > 0 && (
                     <StatsCard
                       icon={<FolderIcon className="h-5 w-5 text-yellow-600" />}
-                      label="文件夹"
-                      value={`${fileStats.folders} 个`}
+                      label={t('public.stats.folders')}
+                      value={t('public.countValue', { count: fileStats.folders })}
                       color="bg-yellow-100 dark:bg-yellow-900/30"
                     />
                   )}
                   {fileStats.images > 0 && (
                     <StatsCard
                       icon={<Image className="h-5 w-5 text-green-600" />}
-                      label="图片"
-                      value={`${fileStats.images} 个`}
-                      color="bg-green-100 dark:bg-green-900/30"
+                      label={t('public.stats.images')}
+                      value={t('public.countValue', { count: fileStats.images })}
+                      color="bg-green-100 dark:bg-green-800"
                     />
                   )}
                   {fileStats.videos > 0 && (
                     <StatsCard
                       icon={<Video className="h-5 w-5 text-purple-600" />}
-                      label="视频"
-                      value={`${fileStats.videos} 个`}
+                      label={t('public.stats.videos')}
+                      value={t('public.countValue', { count: fileStats.videos })}
                       color="bg-purple-100 dark:bg-purple-900/30"
                     />
                   )}
                   {fileStats.others > 0 && (
                     <StatsCard
                       icon={<File className="h-5 w-5 text-gray-600" />}
-                      label="其他文件"
-                      value={`${fileStats.others} 个`}
+                      label={t('public.stats.others')}
+                      value={t('public.countValue', { count: fileStats.others })}
                       color="bg-gray-100 dark:bg-gray-800"
                     />
                   )}
@@ -573,9 +571,9 @@ export default function SharePage() {
               <div className="flex items-center justify-between">
                 <CardTitle className="text-lg flex items-center gap-2">
                   <Files className="h-5 w-5" />
-                  文件列表
+                  {t('public.fileList.title')}
                 </CardTitle>
-                <Badge variant="outline">{shareInfo.files!.length} 个项目</Badge>
+                <Badge variant="outline">{t('public.itemsCount', { count: shareInfo.files!.length })}</Badge>
               </div>
             </CardHeader>
             <Separator />
@@ -594,11 +592,11 @@ export default function SharePage() {
           <CardContent className="py-6">
             <div className="flex flex-col md:flex-row items-center gap-4">
               <div className="flex-1 text-center md:text-left">
-                <h3 className="font-semibold text-lg">准备下载</h3>
+                <h3 className="font-semibold text-lg">{t('public.download.title')}</h3>
                 <p className="text-sm text-muted-foreground">
                   {isMultipleItems 
-                    ? `${totalItems} 个项目将打包为 ZIP 文件下载` 
-                    : "点击下方按钮开始下载文件"}
+                    ? t('public.download.zipHint', { count: totalItems })
+                    : t('public.download.singleHint')}
                 </p>
               </div>
               <Button 
@@ -610,12 +608,12 @@ export default function SharePage() {
                 {isDownloading ? (
                   <>
                     <Loader2 className="h-6 w-6 animate-spin" />
-                    准备下载...
+                    {t('public.download.preparing')}
                   </>
                 ) : (
                   <>
                     <Download className="h-6 w-6" />
-                    {isMultipleItems ? "打包下载 (ZIP)" : "下载文件"}
+                    {isMultipleItems ? t('public.download.zipButton') : t('public.download.button')}
                   </>
                 )}
               </Button>
@@ -626,7 +624,9 @@ export default function SharePage() {
         {/* 底部信息 */}
         <div className="text-center py-4">
           <p className="text-sm text-muted-foreground">
-            由 <span className="font-semibold text-primary">Nexus NAS</span> 提供分享服务
+            {t.rich('public.poweredBy', {
+              app: (chunks) => <span className="font-semibold text-primary">{chunks}</span>,
+            })}
           </p>
         </div>
       </div>

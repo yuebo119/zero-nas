@@ -161,13 +161,15 @@
   },
   "offline": {
     "title": "You are offline",
-    "description": "Unable to connect to the server. Please check your network connection and try again.",
-    "cachedContent": "Some cached content may still be available"
+    "description": "Cannot reach the server. Please check your network connection and try again.",
+    "cachedHint": "Some cached content may still be available"
   },
   "accessDenied": {
-    "title": "Access Denied",
+    "title": "Access denied",
     "description": "You do not have permission to access this page",
-    "contactAdmin": "If you believe this is an error, please contact the system administrator."
+    "currentUser": "Signed in as",
+    "userRole": "Role",
+    "contactAdmin": "If you believe this is an error, please contact your administrator."
   },
   "confirm": {
     "areYouSure": "Are you sure you want to proceed?",

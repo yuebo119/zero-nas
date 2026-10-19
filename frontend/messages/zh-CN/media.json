@@ -51,8 +51,6 @@
     "manageDirectories": "管理媒体目录"
   },
   "albums": {
-    "comingSoon": "相册功能开发中",
-    "stayTuned": "敬请期待",
     "description": "共 {count} 个相册",
     "create": "新建相册",
     "empty": "还没有相册，点击右上角创建",

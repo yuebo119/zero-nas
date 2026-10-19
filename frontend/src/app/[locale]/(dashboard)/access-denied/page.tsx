@@ -8,12 +8,15 @@
  */
 
 import { useRouter } from '@/i18n/navigation';
+import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuthStore } from '@/stores/authStore';
 import { ShieldX, Home, ArrowLeft, LogOut } from 'lucide-react';
 
 export default function AccessDeniedPage() {
+  const t = useTranslations('common.accessDenied');
+  const tc = useTranslations('common.actions');
   const router = useRouter();
   const { user, logout } = useAuthStore();
 
@@ -37,35 +40,35 @@ export default function AccessDeniedPage() {
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-destructive/10">
             <ShieldX className="h-8 w-8 text-destructive" />
           </div>
-          <CardTitle className="text-2xl">访问被拒绝</CardTitle>
+          <CardTitle className="text-2xl">{t('title')}</CardTitle>
           <CardDescription>
-            您没有权限访问此页面
+            {t('description')}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {user && (
             <div className="text-center text-sm text-muted-foreground">
-              <p>当前登录用户: <span className="font-medium">{user.username}</span></p>
-              <p>用户角色: <span className="font-medium capitalize">{user.role}</span></p>
+              <p>{t('currentUser')}: <span className="font-medium">{user.username}</span></p>
+              <p>{t('userRole')}: <span className="font-medium capitalize">{user.role}</span></p>
             </div>
           )}
 
           <div className="text-center text-sm text-muted-foreground">
-            <p>如果您认为这是一个错误，请联系系统管理员。</p>
+            <p>{t('contactAdmin')}</p>
           </div>
 
           <div className="flex flex-col gap-2">
             <Button onClick={handleGoHome} className="w-full">
               <Home className="mr-2 h-4 w-4" />
-              返回首页
+              {tc('goHome')}
             </Button>
             <Button variant="outline" onClick={handleGoBack} className="w-full">
               <ArrowLeft className="mr-2 h-4 w-4" />
-              返回上一页
+              {tc('goBack')}
             </Button>
             <Button variant="ghost" onClick={handleLogout} className="w-full">
               <LogOut className="mr-2 h-4 w-4" />
-              切换账号
+              {tc('switchAccount')}
             </Button>
           </div>
         </CardContent>

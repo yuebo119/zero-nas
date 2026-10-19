@@ -51,8 +51,6 @@
     "manageDirectories": "Manage Media Directories"
   },
   "albums": {
-    "comingSoon": "Albums feature coming soon",
-    "stayTuned": "Stay tuned",
     "description": "{count} albums",
     "create": "New album",
     "empty": "No albums yet. Create one from the button above",

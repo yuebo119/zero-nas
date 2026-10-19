@@ -9,8 +9,9 @@
     "exportFailedDesc": "Please try again later"
   },
   "list": {
-    "title": "Log List",
-    "description": "View audit logs of all user operations"
+    "title": "Event records",
+    "description": "View audit logs of all user operations",
+    "countBadge": "{count}"
   },
   "cleanup": {
     "title": "Log Cleanup Settings",
@@ -54,7 +55,7 @@
     "operationDetails": "Operation Details"
   },
   "filters": {
-    "searchPlaceholder": "Search log details...",
+    "searchPlaceholder": "Search user, action, IP address...",
     "search": "Search",
     "actionType": "Action Type",
     "allActions": "All Actions",
@@ -63,7 +64,14 @@
     "startDate": "Start Date",
     "endDate": "End Date",
     "selectDate": "Select Date",
-    "clearFilters": "Clear Filters"
+    "clearFilters": "Clear filters",
+    "filter": "Filter",
+    "entityAll": "All",
+    "entityUser": "User",
+    "entityFile": "File",
+    "entityShareLink": "Share",
+    "entitySystem": "System",
+    "entitySetting": "Setting"
   },
   "table": {
     "time": "Time",
@@ -80,11 +88,11 @@
     "nextPage": "Next"
   },
   "stats": {
-    "totalLogs": "Total Logs",
+    "totalLogs": "Total records",
     "totalLogsDesc": "All audit logs",
     "todayLogs": "Today",
     "todayLogsDesc": "Logs generated today",
-    "weekLogs": "This Week",
+    "weekLogs": "This week",
     "weekLogsDesc": "Logs generated this week",
     "actionTypes": "Action Types",
     "actionTypesDesc": "Different action types"

@@ -133,15 +133,16 @@ function ComposeActionButtons({
   onCreateProject,
   onDeployFromTemplate,
 }: ComposeActionButtonsProps) {
+  const t = useTranslations('docker');
   return (
     <>
       <Button onClick={onCreateProject}>
         <Plus className="h-4 w-4 mr-2" />
-        创建 Compose 项目
+        {t('compose.createProject')}
       </Button>
       <Button variant="outline" onClick={onDeployFromTemplate}>
         <FileUp className="h-4 w-4 mr-2" />
-        从模板部署
+        {t('compose.deployFromTemplate')}
       </Button>
     </>
   );
@@ -388,11 +389,12 @@ function TemplateGalleryDialog({
   onOpenChange,
   onSelectTemplate,
 }: TemplateGalleryDialogProps) {
+  const t = useTranslations('docker');
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>从模板部署</DialogTitle>
+          <DialogTitle>{t('compose.deployFromTemplate')}</DialogTitle>
         </DialogHeader>
         <ComposeTemplateGallery onDeploy={onSelectTemplate} />
       </DialogContent>

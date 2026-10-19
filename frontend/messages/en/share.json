@@ -1,6 +1,7 @@
 {
   "title": "Share Management",
   "description": "Manage all your file share links",
+  "loading": "Loading...",
   "actions": {
     "refresh": "Refresh",
     "createShare": "Create Share",
@@ -82,5 +83,60 @@
   "errors": {
     "deleteFailed": "Failed to delete share link",
     "updateFailed": "Failed to update share link"
+  },
+  "public": {
+    "loading": "Loading share information...",
+    "invalid": {
+      "title": "Invalid Share Link",
+      "description": "This share link does not exist, has been deleted, or has expired",
+      "hint": "Please check that the link is correct, or contact the sharer for a new link"
+    },
+    "expired": {
+      "title": "Share Link Expired",
+      "description": "This share link expired on {date}",
+      "hint": "Please contact the sharer for a new share link"
+    },
+    "exhausted": {
+      "title": "Download Limit Reached",
+      "description": "This share link has reached its maximum number of downloads",
+      "hint": "Please contact the sharer to regenerate the share link"
+    },
+    "password": {
+      "title": "Password Required",
+      "description": "This share link is password protected",
+      "placeholder": "Enter access password",
+      "verify": "Verify Password",
+      "verifying": "Verifying...",
+      "verified": "Password verified",
+      "errorRequired": "Please enter the password",
+      "errorWrong": "Incorrect password",
+      "errorFailed": "Verification failed, please try again"
+    },
+    "fileType": {
+      "folder": "Folder",
+      "batch": "Multiple Files",
+      "batchShare": "Batch Share"
+    },
+    "itemsCount": "{count} items",
+    "countValue": "{count}",
+    "validUntil": "Valid until {date}",
+    "stats": {
+      "folders": "Folders",
+      "images": "Images",
+      "videos": "Videos",
+      "others": "Other Files"
+    },
+    "fileList": {
+      "title": "File List"
+    },
+    "download": {
+      "title": "Ready to Download",
+      "zipHint": "{count} items will be packaged into a ZIP file for download",
+      "singleHint": "Click the button below to start downloading the file",
+      "preparing": "Preparing...",
+      "button": "Download File",
+      "zipButton": "Download as ZIP"
+    },
+    "poweredBy": "Sharing service provided by <app>Nexus NAS</app>"
   }
 }

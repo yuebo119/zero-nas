@@ -6,6 +6,7 @@
  */
 
 import { useState, useMemo } from 'react';
+import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import {
   Calendar, Clock, Play, CheckCircle2, XCircle, RefreshCw,
@@ -41,12 +42,12 @@ import {
 } from '@/hooks/useScheduler';
 import type { RecurringJobInfo, JobCategory } from '@/types/scheduler';
 
-// 分类图标 & 颜色映射
-const CATEGORY_META: Record<string, { icon: React.ReactNode; color: string; label: string }> = {
-  system:   { icon: <RefreshCw className="h-4 w-4" />, color: 'text-indigo-500', label: '系统' },
-  ai:       { icon: <Image className="h-4 w-4" />,     color: 'text-purple-500', label: 'AI' },
-  storage:  { icon: <HardDrive className="h-4 w-4" />, color: 'text-green-500',  label: '存储' },
-  security: { icon: <Shield className="h-4 w-4" />,    color: 'text-blue-500',   label: '安全' },
+// 分类图标 & 颜色映射（label 为 i18n 键，渲染时解析）
+const CATEGORY_META: Record<string, { icon: React.ReactNode; color: string; labelKey: string }> = {
+  system:   { icon: <RefreshCw className="h-4 w-4" />, color: 'text-indigo-500', labelKey: 'categories.system' },
+  ai:       { icon: <Image className="h-4 w-4" />,     color: 'text-purple-500', labelKey: 'categories.ai' },
+  storage:  { icon: <HardDrive className="h-4 w-4" />, color: 'text-green-500',  labelKey: 'categories.storage' },
+  security: { icon: <Shield className="h-4 w-4" />,    color: 'text-blue-500',   labelKey: 'categories.security' },
 };
 
 // 任务图标映射（按 job id）
@@ -62,24 +63,24 @@ const JOB_ICONS: Record<string, React.ReactNode> = {
 };
 
 // 状态 badge 映射
-function getStateBadge(state: string | null) {
-  if (!state) return <Badge variant="outline" className="text-xs">未知</Badge>;
+function getStateBadge(state: string | null, t: ReturnType<typeof useTranslations<'scheduler'>>) {
+  if (!state) return <Badge variant="outline" className="text-xs">{t('status.unknown')}</Badge>;
   switch (state.toLowerCase()) {
     case 'succeeded':
-      return <Badge className="bg-green-500/15 text-green-600 hover:bg-green-500/20 border-0 text-xs"><CheckCircle2 className="mr-1 h-3 w-3" />成功</Badge>;
+      return <Badge className="bg-green-500/15 text-green-600 hover:bg-green-500/20 border-0 text-xs"><CheckCircle2 className="mr-1 h-3 w-3" />{t('status.succeeded')}</Badge>;
     case 'failed':
-      return <Badge className="bg-red-500/15 text-red-600 hover:bg-red-500/20 border-0 text-xs"><XCircle className="mr-1 h-3 w-3" />失败</Badge>;
+      return <Badge className="bg-red-500/15 text-red-600 hover:bg-red-500/20 border-0 text-xs"><XCircle className="mr-1 h-3 w-3" />{t('status.failed')}</Badge>;
     case 'enqueued':
     case 'processing':
-      return <Badge className="bg-blue-500/15 text-blue-600 hover:bg-blue-500/20 border-0 text-xs"><Loader2 className="mr-1 h-3 w-3 animate-spin" />执行中</Badge>;
+      return <Badge className="bg-blue-500/15 text-blue-600 hover:bg-blue-500/20 border-0 text-xs"><Loader2 className="mr-1 h-3 w-3 animate-spin" />{t('status.running')}</Badge>;
     case 'scheduled':
-      return <Badge className="bg-amber-500/15 text-amber-600 hover:bg-amber-500/20 border-0 text-xs"><Clock className="mr-1 h-3 w-3" />已调度</Badge>;
+      return <Badge className="bg-amber-500/15 text-amber-600 hover:bg-amber-500/20 border-0 text-xs"><Clock className="mr-1 h-3 w-3" />{t('status.scheduled')}</Badge>;
     default:
       return <Badge variant="outline" className="text-xs">{state}</Badge>;
   }
 }
 
-function formatTime(iso: string | null) {
+function formatTime(iso: string | null, t: ReturnType<typeof useTranslations<'scheduler'>>) {
   if (!iso) return '—';
   const d = new Date(iso);
   const now = new Date();
@@ -87,21 +88,23 @@ function formatTime(iso: string | null) {
   const absDiffMs = Math.abs(diffMs);
 
   // 小于 1 分钟
-  if (absDiffMs < 60_000) return diffMs > 0 ? '即将执行' : '刚刚';
+  if (absDiffMs < 60_000) return diffMs > 0 ? t('time.soon') : t('time.justNow');
   // 小于 1 小时
   if (absDiffMs < 3_600_000) {
     const mins = Math.round(absDiffMs / 60_000);
-    return diffMs > 0 ? `${mins} 分钟后` : `${mins} 分钟前`;
+    return diffMs > 0 ? t('time.inMinutes', { count: mins }) : t('time.minutesAgo', { count: mins });
   }
   // 小于 24 小时
   if (absDiffMs < 86_400_000) {
     const hours = Math.round(absDiffMs / 3_600_000);
-    return diffMs > 0 ? `${hours} 小时后` : `${hours} 小时前`;
+    return diffMs > 0 ? t('time.inHours', { count: hours }) : t('time.hoursAgo', { count: hours });
   }
-  return d.toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleString();
 }
 
 export default function SchedulerPage() {
+  const t = useTranslations('scheduler');
+  const tc = useTranslations('common.actions');
   const [activeCategory, setActiveCategory] = useState<JobCategory>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -148,36 +151,36 @@ export default function SchedulerPage() {
   const handleTrigger = async (job: RecurringJobInfo) => {
     try {
       await triggerJob.mutateAsync(job.id);
-      toast.success(`已触发「${job.displayName}」`);
+      toast.success(t('toast.triggered', { name: job.displayName }));
     } catch {
-      toast.error(`触发「${job.displayName}」失败`);
+      toast.error(t('toast.triggerFailed', { name: job.displayName }));
     }
   };
 
   const handleRemove = async (job: RecurringJobInfo) => {
     try {
       await removeJob.mutateAsync(job.id);
-      toast.success(`已移除「${job.displayName}」`);
+      toast.success(t('toast.removed', { name: job.displayName }));
     } catch {
-      toast.error(`移除「${job.displayName}」失败`);
+      toast.error(t('toast.removeFailed', { name: job.displayName }));
     }
   };
 
   const handlePause = async (job: RecurringJobInfo) => {
     try {
       await pauseJob.mutateAsync(job.id);
-      toast.success(`已暂停「${job.displayName}」，重启后仍保持暂停`);
+      toast.success(t('toast.paused', { name: job.displayName }));
     } catch {
-      toast.error(`暂停「${job.displayName}」失败`);
+      toast.error(t('toast.pauseFailed', { name: job.displayName }));
     }
   };
 
   const handleResume = async (job: RecurringJobInfo) => {
     try {
       await resumeJob.mutateAsync(job.id);
-      toast.success(`已恢复「${job.displayName}」`);
+      toast.success(t('toast.resumed', { name: job.displayName }));
     } catch {
-      toast.error(`恢复「${job.displayName}」失败`);
+      toast.error(t('toast.resumeFailed', { name: job.displayName }));
     }
   };
 
@@ -190,10 +193,10 @@ export default function SchedulerPage() {
     if (!cronJob) return;
     try {
       await updateCron.mutateAsync({ jobId: cronJob.id, cron: cronValue.trim() });
-      toast.success(`「${cronJob.displayName}」的调度已更新`);
+      toast.success(t('toast.cronUpdated', { name: cronJob.displayName }));
       setCronJob(null);
     } catch {
-      toast.error('更新调度失败，请检查 cron 表达式');
+      toast.error(t('toast.cronUpdateFailed'));
     }
   };
 
@@ -206,19 +209,19 @@ export default function SchedulerPage() {
             <Calendar className="h-5 w-5 text-primary" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">计划任务</h1>
-            <p className="text-sm text-muted-foreground">统一管理 Hangfire 定时任务调度</p>
+            <h1 className="text-2xl font-bold tracking-tight">{t('title')}</h1>
+            <p className="text-sm text-muted-foreground">{t('subtitle')}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isLoading}>
             <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-            刷新
+            {t('actions.refresh')}
           </Button>
           <Button variant="outline" size="sm" asChild>
             <a href="/hangfire" target="_blank" rel="noopener noreferrer">
               <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
-              Hangfire 控制台
+              {t('actions.hangfireConsole')}
             </a>
           </Button>
         </div>
@@ -228,42 +231,42 @@ export default function SchedulerPage() {
       <div className="grid gap-4 md:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">任务总数</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">{t('stats.total')}</CardTitle>
             <Zap className="h-4 w-4 text-primary" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{isLoading ? <Skeleton className="h-8 w-12" /> : categoryStats.total}</div>
-            <p className="mt-1 text-xs text-muted-foreground">已注册定时任务</p>
+            <p className="mt-1 text-xs text-muted-foreground">{t('stats.totalHint')}</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">运行中</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">{t('stats.running')}</CardTitle>
             <Play className="h-4 w-4 text-green-500" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-green-600">{isLoading ? <Skeleton className="h-8 w-12" /> : categoryStats.running}</div>
-            <p className="mt-1 text-xs text-muted-foreground">活跃调度任务</p>
+            <p className="mt-1 text-xs text-muted-foreground">{t('stats.runningHint')}</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">最近成功</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">{t('stats.succeeded')}</CardTitle>
             <CheckCircle2 className="h-4 w-4 text-green-500" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-green-600">{isLoading ? <Skeleton className="h-8 w-12" /> : categoryStats.succeeded}</div>
-            <p className="mt-1 text-xs text-muted-foreground">上次执行成功</p>
+            <p className="mt-1 text-xs text-muted-foreground">{t('stats.succeededHint')}</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">失败/异常</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">{t('stats.failed')}</CardTitle>
             <XCircle className="h-4 w-4 text-red-500" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-red-600">{isLoading ? <Skeleton className="h-8 w-12" /> : categoryStats.failed}</div>
-            <p className="mt-1 text-xs text-muted-foreground">需要关注</p>
+            <p className="mt-1 text-xs text-muted-foreground">{t('stats.failedHint')}</p>
           </CardContent>
         </Card>
       </div>
@@ -276,7 +279,7 @@ export default function SchedulerPage() {
               <div className="relative flex-1">
                 <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
-                  placeholder="搜索任务名称、描述..."
+                  placeholder={t('searchPlaceholder')}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="pl-9 h-9"
@@ -286,14 +289,14 @@ export default function SchedulerPage() {
             <Tabs value={activeCategory} onValueChange={(v) => setActiveCategory(v as JobCategory)}>
               <TabsList className="h-8">
                 <TabsTrigger value="all" className="text-xs px-3 h-7">
-                  全部
+                  {t('categories.all')}
                   <Badge variant="secondary" className="ml-1.5 h-4 px-1 text-[10px]">{jobs?.length ?? 0}</Badge>
                 </TabsTrigger>
                 {Object.entries(CATEGORY_META).map(([key, meta]) => {
                   const count = (jobs ?? []).filter((j) => j.category === key).length;
                   return (
                     <TabsTrigger key={key} value={key} className="text-xs px-3 h-7">
-                      {meta.label}
+                      {t(meta.labelKey as 'categories.system' | 'categories.ai' | 'categories.storage' | 'categories.security')}
                       {count > 0 && <Badge variant="secondary" className="ml-1.5 h-4 px-1 text-[10px]">{count}</Badge>}
                     </TabsTrigger>
                   );
@@ -308,8 +311,8 @@ export default function SchedulerPage() {
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base">
-            任务列表
-            <Badge variant="outline" className="ml-2 font-normal">{filteredJobs.length} 个</Badge>
+            {t('list.title')}
+            <Badge variant="outline" className="ml-2 font-normal">{t('list.count', { count: filteredJobs.length })}</Badge>
           </CardTitle>
         </CardHeader>
         <CardContent className="pt-0">
@@ -322,19 +325,19 @@ export default function SchedulerPage() {
           ) : filteredJobs.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
               <Calendar className="h-10 w-10 mb-3 opacity-40" />
-              <p className="text-sm">暂无匹配的任务</p>
+              <p className="text-sm">{t('list.empty')}</p>
             </div>
           ) : (
             <TooltipProvider>
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-70">任务</TableHead>
-                    <TableHead>调度</TableHead>
-                    <TableHead>上次执行</TableHead>
-                    <TableHead>下次执行</TableHead>
-                    <TableHead>状态</TableHead>
-                    <TableHead className="text-right">操作</TableHead>
+                    <TableHead className="w-70">{t('table.task')}</TableHead>
+                    <TableHead>{t('table.schedule')}</TableHead>
+                    <TableHead>{t('table.lastExecution')}</TableHead>
+                    <TableHead>{t('table.nextExecution')}</TableHead>
+                    <TableHead>{t('table.status')}</TableHead>
+                    <TableHead className="text-right">{t('table.operations')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -352,7 +355,9 @@ export default function SchedulerPage() {
                               <div className="flex items-center gap-2">
                                 <span className="font-medium text-sm truncate">{job.displayName}</span>
                                 {catMeta && (
-                                  <Badge variant="outline" className="text-[10px] px-1.5 h-4 shrink-0">{catMeta.label}</Badge>
+                                  <Badge variant="outline" className="text-[10px] px-1.5 h-4 shrink-0">
+                                    {t(catMeta.labelKey as 'categories.system' | 'categories.ai' | 'categories.storage' | 'categories.security')}
+                                  </Badge>
                                 )}
                               </div>
                               <p className="text-xs text-muted-foreground truncate max-w-55">{job.description}</p>
@@ -373,23 +378,23 @@ export default function SchedulerPage() {
                           </Tooltip>
                         </TableCell>
                         <TableCell>
-                          <span className="text-sm text-muted-foreground">{formatTime(job.lastExecution)}</span>
+                          <span className="text-sm text-muted-foreground">{formatTime(job.lastExecution, t)}</span>
                         </TableCell>
                         <TableCell>
-                          <span className="text-sm">{formatTime(job.nextExecution)}</span>
+                          <span className="text-sm">{formatTime(job.nextExecution, t)}</span>
                         </TableCell>
                         <TableCell>
                           {job.isPaused ? (
                             <Badge variant="secondary" className="text-xs">
-                              <Pause className="mr-1 h-3 w-3" />已暂停
+                              <Pause className="mr-1 h-3 w-3" />{t('status.paused')}
                             </Badge>
                           ) : job.removed ? (
-                            <Badge variant="outline" className="text-xs text-muted-foreground">已移除</Badge>
+                            <Badge variant="outline" className="text-xs text-muted-foreground">{t('status.removed')}</Badge>
                           ) : job.error ? (
                             <Tooltip>
                               <TooltipTrigger asChild>
                                 <Badge className="bg-red-500/15 text-red-600 hover:bg-red-500/20 border-0 text-xs cursor-help">
-                                  <XCircle className="mr-1 h-3 w-3" />错误
+                                  <XCircle className="mr-1 h-3 w-3" />{t('status.error')}
                                 </Badge>
                               </TooltipTrigger>
                               <TooltipContent className="max-w-xs">
@@ -397,7 +402,7 @@ export default function SchedulerPage() {
                               </TooltipContent>
                             </Tooltip>
                           ) : (
-                            getStateBadge(job.lastJobState)
+                            getStateBadge(job.lastJobState, t)
                           )}
                         </TableCell>
                         <TableCell className="text-right">
@@ -414,7 +419,7 @@ export default function SchedulerPage() {
                                   <Play className="h-3.5 w-3.5" />
                                 </Button>
                               </TooltipTrigger>
-                              <TooltipContent>立即执行</TooltipContent>
+                              <TooltipContent>{t('tooltips.trigger')}</TooltipContent>
                             </Tooltip>
 
                             <Tooltip>
@@ -428,7 +433,7 @@ export default function SchedulerPage() {
                                   <History className="h-3.5 w-3.5" />
                                 </Button>
                               </TooltipTrigger>
-                              <TooltipContent>执行历史</TooltipContent>
+                              <TooltipContent>{t('tooltips.history')}</TooltipContent>
                             </Tooltip>
 
                             <Tooltip>
@@ -442,7 +447,7 @@ export default function SchedulerPage() {
                                   <Settings2 className="h-3.5 w-3.5" />
                                 </Button>
                               </TooltipTrigger>
-                              <TooltipContent>修改调度周期</TooltipContent>
+                              <TooltipContent>{t('tooltips.editCron')}</TooltipContent>
                             </Tooltip>
 
                             {job.isPaused ? (
@@ -458,7 +463,7 @@ export default function SchedulerPage() {
                                     <RotateCcw className="h-3.5 w-3.5" />
                                   </Button>
                                 </TooltipTrigger>
-                                <TooltipContent>恢复调度</TooltipContent>
+                                <TooltipContent>{t('tooltips.resume')}</TooltipContent>
                               </Tooltip>
                             ) : (
                               <Tooltip>
@@ -473,7 +478,7 @@ export default function SchedulerPage() {
                                     <Pause className="h-3.5 w-3.5" />
                                   </Button>
                                 </TooltipTrigger>
-                                <TooltipContent>暂停调度（重启后仍保持）</TooltipContent>
+                                <TooltipContent>{t('tooltips.pause')}</TooltipContent>
                               </Tooltip>
                             )}
 
@@ -491,22 +496,22 @@ export default function SchedulerPage() {
                                     </Button>
                                   </AlertDialogTrigger>
                                 </TooltipTrigger>
-                                <TooltipContent>移除任务</TooltipContent>
+                                <TooltipContent>{t('tooltips.remove')}</TooltipContent>
                               </Tooltip>
                               <AlertDialogContent>
                                 <AlertDialogHeader>
-                                  <AlertDialogTitle>确认移除任务</AlertDialogTitle>
+                                  <AlertDialogTitle>{t('removeConfirm.title')}</AlertDialogTitle>
                                   <AlertDialogDescription>
-                                    确定要移除「{job.displayName}」吗？移除后该任务将不再自动调度执行。重启应用后任务会重新注册。
+                                    {t('removeConfirm.description', { name: job.displayName })}
                                   </AlertDialogDescription>
                                 </AlertDialogHeader>
                                 <AlertDialogFooter>
-                                  <AlertDialogCancel>取消</AlertDialogCancel>
+                                  <AlertDialogCancel>{tc('cancel')}</AlertDialogCancel>
                                   <AlertDialogAction
                                     onClick={() => handleRemove(job)}
                                     className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                                   >
-                                    确认移除
+                                    {t('removeConfirm.confirm')}
                                   </AlertDialogAction>
                                 </AlertDialogFooter>
                               </AlertDialogContent>
@@ -527,10 +532,9 @@ export default function SchedulerPage() {
       <Dialog open={cronJob !== null} onOpenChange={(open) => !open && setCronJob(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>修改调度周期</DialogTitle>
+            <DialogTitle>{t('cronDialog.title')}</DialogTitle>
             <DialogDescription>
-              {cronJob?.displayName}（{cronJob?.id}）。cron 为 5 段：分 时 日 月 周。
-              暂停中的任务只保存新值，恢复后生效。
+              {t('cronDialog.description', { name: cronJob?.displayName ?? '', id: cronJob?.id ?? '' })}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 py-2">
@@ -541,15 +545,13 @@ export default function SchedulerPage() {
               className="font-mono"
               spellCheck={false}
             />
-            <p className="text-xs text-muted-foreground">
-              常用：每天 2:00 = <code>0 2 * * *</code>；每小时 = <code>0 * * * *</code>；每 10 分钟 = <code>*/10 * * * *</code>
-            </p>
+            <p className="text-xs text-muted-foreground">{t('cronDialog.hint')}</p>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setCronJob(null)}>取消</Button>
+            <Button variant="outline" onClick={() => setCronJob(null)}>{tc('cancel')}</Button>
             <Button onClick={handleSaveCron} disabled={updateCron.isPending || !cronValue.trim()}>
               {updateCron.isPending && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
-              保存
+              {t('cronDialog.save')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -559,9 +561,9 @@ export default function SchedulerPage() {
       <Dialog open={historyJobId !== null} onOpenChange={(open) => !open && setHistoryJobId(null)}>
         <DialogContent className="sm:max-w-[560px]">
           <DialogHeader>
-            <DialogTitle>执行历史</DialogTitle>
+            <DialogTitle>{t('historyDialog.title')}</DialogTitle>
             <DialogDescription>
-              {jobs?.find((j) => j.id === historyJobId)?.displayName ?? historyJobId} 最近的执行记录
+              {t('historyDialog.description', { name: jobs?.find((j) => j.id === historyJobId)?.displayName ?? historyJobId ?? '' })}
             </DialogDescription>
           </DialogHeader>
           {historyLoading ? (
@@ -571,7 +573,7 @@ export default function SchedulerPage() {
           ) : !history || history.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
               <History className="h-10 w-10 mb-3 opacity-40" />
-              <p className="text-sm">暂无执行记录（Hangfire 默认只保留近期作业）</p>
+              <p className="text-sm">{t('historyDialog.empty')}</p>
             </div>
           ) : (
             <div className="space-y-2">
@@ -585,18 +587,18 @@ export default function SchedulerPage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 text-sm">
                       <span className="font-medium">
-                        {exec.state === 'Succeeded' ? '成功' : '失败'}
+                        {exec.state === 'Succeeded' ? t('status.succeeded') : t('status.failed')}
                       </span>
                       {exec.durationMs != null && (
                         <span className="text-xs text-muted-foreground">
-                          耗时 {exec.durationMs < 1000
-                            ? `${exec.durationMs} ms`
-                            : `${(exec.durationMs / 1000).toFixed(1)} s`}
+                          {exec.durationMs < 1000
+                            ? t('historyDialog.durationMs', { count: exec.durationMs })
+                            : t('historyDialog.durationSec', { count: (exec.durationMs / 1000).toFixed(1) })}
                         </span>
                       )}
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      {exec.startedAt ? new Date(exec.startedAt).toLocaleString('zh-CN') : '时间未知'}
+                      {exec.startedAt ? new Date(exec.startedAt).toLocaleString() : t('historyDialog.timeUnknown')}
                     </p>
                     {exec.error && (
                       <p className="mt-1 text-xs text-destructive break-all line-clamp-2">{exec.error}</p>

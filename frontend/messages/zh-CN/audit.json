@@ -9,8 +9,9 @@
     "exportFailedDesc": "请稍后重试"
   },
   "list": {
-    "title": "日志列表",
-    "description": "查看所有用户操作的审计日志"
+    "title": "事件记录",
+    "description": "查看所有用户操作的审计日志",
+    "countBadge": "{count} 条"
   },
   "cleanup": {
     "title": "日志清理设置",
@@ -54,7 +55,7 @@
     "operationDetails": "操作详情"
   },
   "filters": {
-    "searchPlaceholder": "搜索日志详情...",
+    "searchPlaceholder": "搜索用户、操作、IP 地址...",
     "search": "搜索",
     "actionType": "操作类型",
     "allActions": "全部操作",
@@ -63,7 +64,14 @@
     "startDate": "开始日期",
     "endDate": "结束日期",
     "selectDate": "选择日期",
-    "clearFilters": "清除筛选"
+    "clearFilters": "清除筛选",
+    "filter": "筛选",
+    "entityAll": "全部",
+    "entityUser": "用户",
+    "entityFile": "文件",
+    "entityShareLink": "分享",
+    "entitySystem": "系统",
+    "entitySetting": "设置"
   },
   "table": {
     "time": "时间",
@@ -80,11 +88,11 @@
     "nextPage": "下一页"
   },
   "stats": {
-    "totalLogs": "总日志数",
+    "totalLogs": "总记录数",
     "totalLogsDesc": "所有审计日志",
-    "todayLogs": "今日日志",
+    "todayLogs": "今日事件",
     "todayLogsDesc": "今天产生的日志",
-    "weekLogs": "本周日志",
+    "weekLogs": "本周事件",
     "weekLogsDesc": "本周产生的日志",
     "actionTypes": "操作类型",
     "actionTypesDesc": "不同的操作类型"

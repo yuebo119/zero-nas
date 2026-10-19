@@ -1,0 +1,96 @@
+{
+  "title": "Scheduled Jobs",
+  "subtitle": "Manage all Hangfire recurring jobs in one place",
+  "actions": {
+    "refresh": "Refresh",
+    "hangfireConsole": "Hangfire Console"
+  },
+  "stats": {
+    "total": "Total jobs",
+    "totalHint": "Registered recurring jobs",
+    "running": "Active",
+    "runningHint": "Jobs on schedule",
+    "succeeded": "Last succeeded",
+    "succeededHint": "Succeeded on last run",
+    "failed": "Failed / errors",
+    "failedHint": "Needs attention"
+  },
+  "searchPlaceholder": "Search job name or description...",
+  "categories": {
+    "all": "All",
+    "system": "System",
+    "ai": "AI",
+    "storage": "Storage",
+    "security": "Security"
+  },
+  "list": {
+    "title": "Job list",
+    "count": "{count}",
+    "empty": "No matching jobs"
+  },
+  "table": {
+    "task": "Job",
+    "schedule": "Schedule",
+    "lastExecution": "Last run",
+    "nextExecution": "Next run",
+    "status": "Status",
+    "operations": "Actions"
+  },
+  "status": {
+    "unknown": "Unknown",
+    "succeeded": "Succeeded",
+    "failed": "Failed",
+    "running": "Running",
+    "scheduled": "Scheduled",
+    "paused": "Paused",
+    "removed": "Removed",
+    "error": "Error"
+  },
+  "time": {
+    "soon": "Soon",
+    "justNow": "Just now",
+    "inMinutes": "in {count} min",
+    "minutesAgo": "{count} min ago",
+    "inHours": "in {count} h",
+    "hoursAgo": "{count} h ago"
+  },
+  "tooltips": {
+    "trigger": "Run now",
+    "history": "Execution history",
+    "editCron": "Edit schedule",
+    "resume": "Resume schedule",
+    "pause": "Pause schedule (survives restart)",
+    "remove": "Remove job"
+  },
+  "toast": {
+    "triggered": "Triggered \"{name}\"",
+    "triggerFailed": "Failed to trigger \"{name}\"",
+    "removed": "Removed \"{name}\"",
+    "removeFailed": "Failed to remove \"{name}\"",
+    "paused": "\"{name}\" paused (survives restart)",
+    "pauseFailed": "Failed to pause \"{name}\"",
+    "resumed": "\"{name}\" resumed",
+    "resumeFailed": "Failed to resume \"{name}\"",
+    "cronUpdated": "Schedule for \"{name}\" updated",
+    "cronUpdateFailed": "Failed to update schedule, please check the cron expression"
+  },
+  "removeConfirm": {
+    "title": "Remove job",
+    "description": "Remove \"{name}\"? It will no longer be scheduled automatically. The job will be re-registered when the app restarts.",
+    "confirm": "Remove"
+  },
+  "cronDialog": {
+    "title": "Edit schedule",
+    "description": "{name} ({id}). Cron has 5 fields: minute hour day-of-month month day-of-week. For paused jobs the new value is saved and takes effect on resume.",
+    "hint": "Common: daily at 2:00 = 0 2 * * *; hourly = 0 * * * *; every 10 min = */10 * * * *",
+    "save": "Save"
+  },
+  "historyDialog": {
+    "title": "Execution history",
+    "description": "Recent executions of {name}",
+    "empty": "No execution records (Hangfire keeps only recent jobs)",
+    "durationMs": "{count} ms",
+    "durationSec": "{count} s",
+    "timeUnknown": "Unknown time"
+  }
+}
