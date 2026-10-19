@@ -18,7 +18,7 @@ public class AuthServiceTests
 {
     private readonly IUserRepository _userRepository;
     private readonly IOptions<JwtSettings> _jwtSettings;
-    private readonly IOptions<AuthSettings> _authSettings;
+    private readonly ISettingsService _settingsService;
     private readonly ILogger<AuthService> _logger;
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly AuthService _authService;
@@ -33,25 +33,23 @@ public class AuthServiceTests
         RefreshTokenExpirationDays = 7
     };
 
-    // 测试用的认证配置
-    private static readonly AuthSettings TestAuthSettings = new()
-    {
-        MaxFailedAttempts = 5,
-        LockoutDurationMinutes = 15
-    };
-
     public AuthServiceTests()
     {
         _userRepository = Substitute.For<IUserRepository>();
         _jwtSettings = Options.Create(TestJwtSettings);
-        _authSettings = Options.Create(TestAuthSettings);
+        // 系统设置替身：未配置的键返回其默认值（等价于历史 appsettings Auth 节 5/15）
+        _settingsService = Substitute.For<ISettingsService>();
+        _settingsService.GetSettingAsync(Arg.Any<string>(), Arg.Any<bool>())
+            .Returns(ci => ci.Arg<bool>());
+        _settingsService.GetSettingAsync(Arg.Any<string>(), Arg.Any<int>())
+            .Returns(ci => ci.Arg<int>());
         _logger = Substitute.For<ILogger<AuthService>>();
         _httpContextAccessor = Substitute.For<IHttpContextAccessor>();
 
         _authService = new AuthService(
             _userRepository,
             _jwtSettings,
-            _authSettings,
+            _settingsService,
             _logger,
             _httpContextAccessor);
     }
@@ -196,6 +194,62 @@ public class AuthServiceTests
             u.LockoutEnd != null && 
             u.LockoutEnd > DateTime.UtcNow &&
             u.FailedLoginAttempts == 5));
+    }
+
+    /// <summary>
+    /// 测试：锁定阈值来自系统设置（安全中心「登录保护」面板），而非 appsettings
+    /// 改造前 AuthService 读 IOptions&lt;AuthSettings&gt;，面板改 DB 键无人消费、改了不生效
+    /// </summary>
+    [Fact]
+    public async Task LoginAsync_WhenMaxFailedAttemptsLoweredInSettings_ShouldLockAtConfiguredValue()
+    {
+        // Arrange：面板把阈值调小到 3
+        _settingsService.GetSettingAsync(SystemSettingKeys.MaxLoginAttempts, Arg.Any<int>()).Returns(3);
+
+        var password = "CorrectPass123";
+        var user = CreateTestUser(passwordHash: BCrypt.Net.BCrypt.HashPassword(password));
+        user.FailedLoginAttempts = 2; // 已失败2次，本次是第3次
+
+        _userRepository.GetByUsernameAsync(user.Username).Returns(user);
+        _userRepository.UpdateAsync(Arg.Any<User>()).Returns(Task.CompletedTask);
+
+        var request = new LoginRequest(user.Username, "WrongPass123");
+
+        // Act
+        var act = async () => await _authService.LoginAsync(request);
+
+        // Assert：第3次失败即锁定（旧行为要第5次）
+        await act.Should().ThrowAsync<InvalidCredentialsException>();
+        await _userRepository.Received(1).UpdateAsync(Arg.Is<User>(u =>
+            u.LockoutEnd != null &&
+            u.LockoutEnd > DateTime.UtcNow &&
+            u.FailedLoginAttempts == 3));
+    }
+
+    /// <summary>
+    /// 测试：登录保护总开关关闭时不锁定账号
+    /// </summary>
+    [Fact]
+    public async Task LoginAsync_WhenLoginProtectionDisabled_ShouldNotLockAccount()
+    {
+        // Arrange：面板关闭登录保护
+        _settingsService.GetSettingAsync(SystemSettingKeys.LoginProtectionEnabled, Arg.Any<bool>()).Returns(false);
+
+        var password = "CorrectPass123";
+        var user = CreateTestUser(passwordHash: BCrypt.Net.BCrypt.HashPassword(password));
+        user.FailedLoginAttempts = 99; // 远超任何阈值
+
+        _userRepository.GetByUsernameAsync(user.Username).Returns(user);
+        _userRepository.UpdateAsync(Arg.Any<User>()).Returns(Task.CompletedTask);
+
+        var request = new LoginRequest(user.Username, "WrongPass123");
+
+        // Act
+        var act = async () => await _authService.LoginAsync(request);
+
+        // Assert：抛无效凭据但不锁定
+        await act.Should().ThrowAsync<InvalidCredentialsException>();
+        await _userRepository.Received(1).UpdateAsync(Arg.Is<User>(u => u.LockoutEnd == null));
     }
 
     /// <summary>

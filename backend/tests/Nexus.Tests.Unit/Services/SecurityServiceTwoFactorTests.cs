@@ -1,6 +1,8 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Nexus.Core.DTOs;
+using Nexus.Core.Interfaces;
 using Nexus.Core.Services;
+using NSubstitute;
 using OtpNet;
 using Xunit;
 
@@ -15,7 +17,16 @@ namespace Nexus.Tests.Unit.Services;
 /// </summary>
 public class SecurityServiceTwoFactorTests
 {
-    private static SecurityService CreateService() => new(NullLogger<SecurityService>.Instance);
+    private static SecurityService CreateService()
+    {
+        // 2FA 路径不读系统设置，替身返回默认值即可
+        var settings = Substitute.For<ISettingsService>();
+        settings.GetSettingAsync(Arg.Any<string>(), Arg.Any<bool>())
+            .Returns(ci => ci.Arg<bool>());
+        settings.GetSettingAsync(Arg.Any<string>(), Arg.Any<int>())
+            .Returns(ci => ci.Arg<int>());
+        return new(NullLogger<SecurityService>.Instance, settings);
+    }
 
     private static Task<TwoFactorSetupResponse> EnableAsync(SecurityService service, string userId) =>
         service.EnableTwoFactorAsync(userId, new EnableTwoFactorRequest { Method = TwoFactorMethod.Authenticator });

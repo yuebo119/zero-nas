@@ -120,6 +120,11 @@ export function LoginProtectionPanel() {
     <div className="space-y-6">
       <p className="text-sm text-muted-foreground">{t('description')}</p>
 
+      {/* 生效范围说明：失败锁定已接入强制链路，其余两项仅保存配置 */}
+      <p className="text-xs text-muted-foreground rounded-md border bg-muted/40 px-3 py-2">
+        {t('enforcedNote')}
+      </p>
+
       {/* 总开关 */}
       <div className="flex items-center justify-between rounded-lg border p-4">
         <div className="space-y-0.5">
@@ -179,19 +184,22 @@ export function LoginProtectionPanel() {
               />
             </div>
             {form.captchaEnabled && (
-              <div className="space-y-2">
-                <Label htmlFor="captcha-threshold">{t('captchaThreshold')}</Label>
-                <Input
-                  id="captcha-threshold"
-                  type="number"
-                  inputMode="numeric"
-                  min={LIMITS.captchaThreshold.min}
-                  max={LIMITS.captchaThreshold.max}
-                  className="max-w-[160px]"
-                  value={form.captchaThreshold}
-                  onChange={(e) => patch({ captchaThreshold: e.target.value })}
-                />
-              </div>
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="captcha-threshold">{t('captchaThreshold')}</Label>
+                  <Input
+                    id="captcha-threshold"
+                    type="number"
+                    inputMode="numeric"
+                    min={LIMITS.captchaThreshold.min}
+                    max={LIMITS.captchaThreshold.max}
+                    className="max-w-[160px]"
+                    value={form.captchaThreshold}
+                    onChange={(e) => patch({ captchaThreshold: e.target.value })}
+                  />
+                </div>
+                <p className="text-xs text-amber-600 dark:text-amber-400">{t('captchaNotEnforced')}</p>
+              </>
             )}
           </div>
 
@@ -209,21 +217,24 @@ export function LoginProtectionPanel() {
               />
             </div>
             {form.ipWhitelistEnabled && (
-              <div className="space-y-2">
-                <Label htmlFor="whitelist-text">{t('ipWhitelistLabel')}</Label>
-                <textarea
-                  id="whitelist-text"
-                  rows={4}
-                  spellCheck={false}
-                  placeholder={'192.168.1.10\n192.168.1.20'}
-                  className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring font-mono"
-                  value={form.ipWhitelistText}
-                  onChange={(e) => patch({ ipWhitelistText: e.target.value })}
-                />
-                <p className="text-xs text-muted-foreground">
-                  {t('ipWhitelistCount', { count: whitelistCount })}
-                </p>
-              </div>
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="whitelist-text">{t('ipWhitelistLabel')}</Label>
+                  <textarea
+                    id="whitelist-text"
+                    rows={4}
+                    spellCheck={false}
+                    placeholder={'192.168.1.10\n192.168.1.20'}
+                    className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring font-mono"
+                    value={form.ipWhitelistText}
+                    onChange={(e) => patch({ ipWhitelistText: e.target.value })}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    {t('ipWhitelistCount', { count: whitelistCount })}
+                  </p>
+                </div>
+                <p className="text-xs text-amber-600 dark:text-amber-400">{t('ipWhitelistNotEnforced')}</p>
+              </>
             )}
           </div>
 

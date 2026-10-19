@@ -160,6 +160,11 @@ public static class SystemSettingKeys
     public const string MaxLoginAttempts = "security.max_login_attempts";
     public const string LockoutDuration = "security.lockout_duration";
     public const string SessionTimeout = "security.session_timeout";
+    public const string LoginProtectionEnabled = "security.login_protection_enabled";
+    public const string IpWhitelistEnabled = "security.ip_whitelist_enabled";
+    public const string IpWhitelist = "security.ip_whitelist";
+    public const string CaptchaEnabled = "security.captcha_enabled";
+    public const string CaptchaThreshold = "security.captcha_threshold";
     
     // 维护设置
     public const string MaintenanceMode = "system.maintenance_mode";

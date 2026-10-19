@@ -39,10 +39,17 @@ public class AuthServiceRefreshTokenTests
         var httpContext = new DefaultHttpContext();
         _httpContextAccessor.Setup(x => x.HttpContext).Returns(httpContext);
 
+        // 系统设置替身：未配置的键返回其默认值（等价于历史 appsettings Auth 节 5/15）
+        var settingsService = new Mock<ISettingsService>();
+        settingsService.Setup(s => s.GetSettingAsync(It.IsAny<string>(), It.IsAny<bool>()))
+            .Returns((string _, bool defaultValue) => Task.FromResult(defaultValue));
+        settingsService.Setup(s => s.GetSettingAsync(It.IsAny<string>(), It.IsAny<int>()))
+            .Returns((string _, int defaultValue) => Task.FromResult(defaultValue));
+
         _authService = new AuthService(
             _userRepo.Object,
             Options.Create(_jwtSettings),
-            Options.Create(new AuthSettings()),
+            settingsService.Object,
             new Mock<ILogger<AuthService>>().Object,
             _httpContextAccessor.Object,
             _refreshTokenRepo.Object);

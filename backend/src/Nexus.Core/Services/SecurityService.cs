@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.DTOs;
+using Nexus.Core.Entities;
 using Nexus.Core.Helpers;
 using Nexus.Core.Interfaces;
 using OtpNet;
@@ -11,35 +12,45 @@ namespace Nexus.Core.Services;
 
 /// <summary>
 /// 安全服务实现
+/// 登录保护策略以 SystemSettings（数据库）为单一事实源，重启不丢失；
+/// 防火墙规则、安全事件、2FA、会话等仍为进程内内存存储。
 /// </summary>
-public class SecurityService(ILogger<SecurityService> logger) : ISecurityService
+public class SecurityService(ILogger<SecurityService> logger, ISettingsService settingsService) : ISecurityService
 {
     private readonly ILogger<SecurityService> _logger = logger;
-    
+    private readonly ISettingsService _settingsService = settingsService;
+
     // 内存存储（生产环境应使用数据库）
     private static readonly ConcurrentDictionary<string, FirewallRuleDto> _firewallRules = new();
     private static readonly ConcurrentDictionary<string, SecurityEventDto> _securityEvents = new();
     private static readonly ConcurrentDictionary<string, TwoFactorData> _twoFactorData = new();
     private static readonly ConcurrentDictionary<string, List<FailedLoginAttempt>> _failedLogins = new();
     private static readonly ConcurrentDictionary<string, ActiveSessionDto> _activeSessions = new();
-    
-    private static LoginProtectionDto _loginProtection = new()
-    {
-        IsEnabled = true,
-        MaxFailedAttempts = 5,
-        LockoutDurationMinutes = 15,
-        IpWhitelistEnabled = false,
-        IpWhitelist = [],
-        CaptchaEnabled = false,
-        CaptchaThreshold = 3
-    };
 
-    public Task<SecurityStatusDto> GetSecurityStatusAsync(string userId, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// 从系统设置加载登录保护策略（默认值与历史内存默认一致）
+    /// </summary>
+    private async Task<LoginProtectionDto> LoadLoginProtectionAsync()
+    {
+        return new LoginProtectionDto
+        {
+            IsEnabled = await _settingsService.GetSettingAsync(SystemSettingKeys.LoginProtectionEnabled, true),
+            MaxFailedAttempts = await _settingsService.GetSettingAsync(SystemSettingKeys.MaxLoginAttempts, 5),
+            LockoutDurationMinutes = await _settingsService.GetSettingAsync(SystemSettingKeys.LockoutDuration, 15),
+            IpWhitelistEnabled = await _settingsService.GetSettingAsync(SystemSettingKeys.IpWhitelistEnabled, false),
+            IpWhitelist = await _settingsService.GetSettingAsync(SystemSettingKeys.IpWhitelist, new List<string>()),
+            CaptchaEnabled = await _settingsService.GetSettingAsync(SystemSettingKeys.CaptchaEnabled, false),
+            CaptchaThreshold = await _settingsService.GetSettingAsync(SystemSettingKeys.CaptchaThreshold, 3)
+        };
+    }
+
+    public async Task<SecurityStatusDto> GetSecurityStatusAsync(string userId, CancellationToken cancellationToken = default)
     {
         var twoFactorEnabled = _twoFactorData.TryGetValue(userId, out var tf) && tf.IsEnabled;
         var blockedIps = _firewallRules.Values.Count(r => r.Type == FirewallRuleType.Block && r.IsEnabled);
         var failedAttempts = _failedLogins.Values.Sum(l => l.Count);
         var activeSessions = _activeSessions.Values.Count(s => s.UserId == userId);
+        var loginProtection = await LoadLoginProtectionAsync();
 
         var recommendations = new List<SecurityRecommendation>();
         
@@ -55,7 +66,7 @@ public class SecurityService(ILogger<SecurityService> logger) : ISecurityService
             });
         }
 
-        if (!_loginProtection.IsEnabled)
+        if (!loginProtection.IsEnabled)
         {
             recommendations.Add(new SecurityRecommendation
             {
@@ -70,11 +81,11 @@ public class SecurityService(ILogger<SecurityService> logger) : ISecurityService
         // 计算安全评分
         var score = 100;
         if (!twoFactorEnabled) score -= 30;
-        if (!_loginProtection.IsEnabled) score -= 20;
+        if (!loginProtection.IsEnabled) score -= 20;
         if (blockedIps == 0) score -= 10;
         score = Math.Max(0, score);
 
-        return Task.FromResult(new SecurityStatusDto
+        return new SecurityStatusDto
         {
             SecurityScore = score,
             TwoFactorEnabled = twoFactorEnabled,
@@ -84,7 +95,7 @@ public class SecurityService(ILogger<SecurityService> logger) : ISecurityService
             FailedLoginAttempts = failedAttempts,
             LastSecurityScan = DateTime.UtcNow.AddHours(-1),
             Recommendations = recommendations
-        });
+        };
     }
 
     public Task<PagedResult<FirewallRuleDto>> GetFirewallRulesAsync(int page = 1, int pageSize = 20, CancellationToken cancellationToken = default)
@@ -186,29 +197,40 @@ public class SecurityService(ILogger<SecurityService> logger) : ISecurityService
         return false;
     }
 
-    public Task<LoginProtectionDto> GetLoginProtectionAsync(CancellationToken cancellationToken = default)
+    public async Task<LoginProtectionDto> GetLoginProtectionAsync(CancellationToken cancellationToken = default)
     {
-        return Task.FromResult(_loginProtection);
+        return await LoadLoginProtectionAsync();
     }
 
-    public Task<LoginProtectionDto> UpdateLoginProtectionAsync(UpdateLoginProtectionRequest request, CancellationToken cancellationToken = default)
+    public async Task<LoginProtectionDto> UpdateLoginProtectionAsync(UpdateLoginProtectionRequest request, CancellationToken cancellationToken = default)
     {
-        _loginProtection = _loginProtection with
+        var current = await LoadLoginProtectionAsync();
+
+        // 合并：请求里为 null 的字段保持原值
+        var merged = current with
         {
-            IsEnabled = request.IsEnabled ?? _loginProtection.IsEnabled,
-            MaxFailedAttempts = request.MaxFailedAttempts ?? _loginProtection.MaxFailedAttempts,
-            LockoutDurationMinutes = request.LockoutDurationMinutes ?? _loginProtection.LockoutDurationMinutes,
-            IpWhitelistEnabled = request.IpWhitelistEnabled ?? _loginProtection.IpWhitelistEnabled,
-            IpWhitelist = request.IpWhitelist ?? _loginProtection.IpWhitelist,
-            CaptchaEnabled = request.CaptchaEnabled ?? _loginProtection.CaptchaEnabled,
-            CaptchaThreshold = request.CaptchaThreshold ?? _loginProtection.CaptchaThreshold
+            IsEnabled = request.IsEnabled ?? current.IsEnabled,
+            MaxFailedAttempts = request.MaxFailedAttempts ?? current.MaxFailedAttempts,
+            LockoutDurationMinutes = request.LockoutDurationMinutes ?? current.LockoutDurationMinutes,
+            IpWhitelistEnabled = request.IpWhitelistEnabled ?? current.IpWhitelistEnabled,
+            IpWhitelist = request.IpWhitelist ?? current.IpWhitelist,
+            CaptchaEnabled = request.CaptchaEnabled ?? current.CaptchaEnabled,
+            CaptchaThreshold = request.CaptchaThreshold ?? current.CaptchaThreshold
         };
 
+        await _settingsService.SetSettingAsync(SystemSettingKeys.LoginProtectionEnabled, merged.IsEnabled);
+        await _settingsService.SetSettingAsync(SystemSettingKeys.MaxLoginAttempts, merged.MaxFailedAttempts);
+        await _settingsService.SetSettingAsync(SystemSettingKeys.LockoutDuration, merged.LockoutDurationMinutes);
+        await _settingsService.SetSettingAsync(SystemSettingKeys.IpWhitelistEnabled, merged.IpWhitelistEnabled);
+        await _settingsService.SetSettingAsync(SystemSettingKeys.IpWhitelist, merged.IpWhitelist);
+        await _settingsService.SetSettingAsync(SystemSettingKeys.CaptchaEnabled, merged.CaptchaEnabled);
+        await _settingsService.SetSettingAsync(SystemSettingKeys.CaptchaThreshold, merged.CaptchaThreshold);
+
         _logger.LogInformation("更新登录保护设置");
-        return Task.FromResult(_loginProtection);
+        return merged;
     }
 
-    public Task RecordFailedLoginAsync(string ipAddress, string? username, CancellationToken cancellationToken = default)
+    public async Task RecordFailedLoginAsync(string ipAddress, string? username, CancellationToken cancellationToken = default)
     {
         var attempts = _failedLogins.GetOrAdd(ipAddress, _ => []);
         attempts.Add(new FailedLoginAttempt
@@ -219,7 +241,8 @@ public class SecurityService(ILogger<SecurityService> logger) : ISecurityService
         });
 
         // 清理过期记录
-        var cutoff = DateTime.UtcNow.AddMinutes(-_loginProtection.LockoutDurationMinutes);
+        var loginProtection = await LoadLoginProtectionAsync();
+        var cutoff = DateTime.UtcNow.AddMinutes(-loginProtection.LockoutDurationMinutes);
         attempts.RemoveAll(a => a.Timestamp < cutoff);
 
         // 记录安全事件
@@ -228,35 +251,34 @@ public class SecurityService(ILogger<SecurityService> logger) : ISecurityService
             $"登录失败: {username ?? "未知用户"}",
             ipAddress,
             null,
-            attempts.Count >= _loginProtection.MaxFailedAttempts ? SecurityLevel.High : SecurityLevel.Low,
+            attempts.Count >= loginProtection.MaxFailedAttempts ? SecurityLevel.High : SecurityLevel.Low,
             cancellationToken), _logger, "RecordSecurityEvent:FailedLogin");
-
-        return Task.CompletedTask;
     }
 
-    public Task<bool> IsLoginAllowedAsync(string ipAddress, CancellationToken cancellationToken = default)
+    public async Task<bool> IsLoginAllowedAsync(string ipAddress, CancellationToken cancellationToken = default)
     {
-        if (!_loginProtection.IsEnabled) return Task.FromResult(true);
+        var loginProtection = await LoadLoginProtectionAsync();
+        if (!loginProtection.IsEnabled) return true;
 
         // 检查 IP 白名单
-        if (_loginProtection.IpWhitelistEnabled && _loginProtection.IpWhitelist.Contains(ipAddress))
+        if (loginProtection.IpWhitelistEnabled && loginProtection.IpWhitelist.Contains(ipAddress))
         {
-            return Task.FromResult(true);
+            return true;
         }
 
         // 检查失败次数
         if (_failedLogins.TryGetValue(ipAddress, out var attempts))
         {
-            var cutoff = DateTime.UtcNow.AddMinutes(-_loginProtection.LockoutDurationMinutes);
+            var cutoff = DateTime.UtcNow.AddMinutes(-loginProtection.LockoutDurationMinutes);
             var recentAttempts = attempts.Count(a => a.Timestamp >= cutoff);
             
-            if (recentAttempts >= _loginProtection.MaxFailedAttempts)
+            if (recentAttempts >= loginProtection.MaxFailedAttempts)
             {
-                return Task.FromResult(false);
+                return false;
             }
         }
 
-        return Task.FromResult(true);
+        return true;
     }
 
     public Task<TwoFactorSettingsDto> GetTwoFactorSettingsAsync(string userId, CancellationToken cancellationToken = default)

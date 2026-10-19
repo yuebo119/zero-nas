@@ -22,7 +22,7 @@ namespace Nexus.Core.Services;
 public class AuthService(
     IUserRepository userRepository,
     IOptions<JwtSettings> jwtSettings,
-    IOptions<AuthSettings> authSettings,
+    ISettingsService settingsService,
     ILogger<AuthService> logger,
     IHttpContextAccessor httpContextAccessor,
     IRefreshTokenRepository? refreshTokenRepository = null,
@@ -34,8 +34,8 @@ public class AuthService(
     private readonly IRefreshTokenRepository? _refreshTokenRepository = refreshTokenRepository;
     private readonly IPermissionService? _permissionService = permissionService;
     private readonly IQuotaService? _quotaService = quotaService;
+    private readonly ISettingsService _settingsService = settingsService;
     private readonly JwtSettings _jwtSettings = jwtSettings.Value;
-    private readonly AuthSettings _authSettings = authSettings.Value;
     private readonly ILogger<AuthService> _logger = logger;
     private readonly IHttpContextAccessor _httpContextAccessor = httpContextAccessor;
     private readonly IMetricsService? _metricsService = metricsService;
@@ -123,7 +123,7 @@ public class AuthService(
         }
 
         // 生成 Token（包含权限位标志）
-        var tokens = GenerateTokens(user, permissionBits);
+        var tokens = await GenerateTokens(user, permissionBits);
 
         // 记住我：refresh token 有效期用专用配置（默认 14 天，等价于原 7*2）
         var refreshTokenExpiry = DateTime.UtcNow.AddDays(
@@ -200,7 +200,7 @@ public class AuthService(
         };
 
         // 生成 Token
-        var tokens = GenerateTokens(user);
+        var tokens = await GenerateTokens(user);
         var refreshTokenExpiry = DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenExpirationDays);
 
         await _userRepository.CreateAsync(user);
@@ -323,7 +323,7 @@ public class AuthService(
         }
 
         // 生成新 Token
-        var tokens = GenerateTokens(user, permissionBits);
+        var tokens = await GenerateTokens(user, permissionBits);
         var newExpiry = DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenExpirationDays);
 
         // 撤销旧 Token，创建新 Token（同一家族）
@@ -453,7 +453,7 @@ public class AuthService(
             }
         }
 
-        return GenerateTokens(user, permissionBits);
+        return await GenerateTokens(user, permissionBits);
     }
 
 
@@ -498,20 +498,31 @@ public class AuthService(
 
     /// <summary>
     /// 生成 JWT Token 对
+    /// 访问令牌时长优先取系统设置 security.session_timeout（安全设置面板可配），
+    /// 未配置时回退到 appsettings 的 Jwt:AccessTokenExpirationMinutes
     /// </summary>
-    private TokenResult GenerateTokens(User user, long? featurePermissions = null)
+    private async Task<TokenResult> GenerateTokens(User user, long? featurePermissions = null)
     {
-        var accessToken = GenerateAccessToken(user, featurePermissions);
+        var accessToken = await GenerateAccessToken(user, featurePermissions);
         var refreshToken = GenerateRefreshToken();
-        var expiresIn = _jwtSettings.AccessTokenExpirationMinutes * 60; // 转换为秒
+        var expiresIn = await ResolveAccessTokenExpirationMinutesAsync() * 60; // 转换为秒
 
         return new TokenResult(accessToken, refreshToken, expiresIn);
     }
 
     /// <summary>
+    /// 解析访问令牌有效期（分钟）：系统设置优先，未设置时用配置文件值
+    /// </summary>
+    private async Task<int> ResolveAccessTokenExpirationMinutesAsync()
+    {
+        var configured = await _settingsService.GetSettingAsync<int?>(SystemSettingKeys.SessionTimeout, null);
+        return configured is > 0 ? configured.Value : _jwtSettings.AccessTokenExpirationMinutes;
+    }
+
+    /// <summary>
     /// 生成 Access Token (JWT)
     /// </summary>
-    private string GenerateAccessToken(User user, long? featurePermissions = null)
+    private async Task<string> GenerateAccessToken(User user, long? featurePermissions = null)
     {
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtSettings.Secret));
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
@@ -531,11 +542,12 @@ public class AuthService(
             claims.Add(new Claim("permissions", featurePermissions.Value.ToString()));
         }
 
+        var expiresAt = DateTime.UtcNow.AddMinutes(await ResolveAccessTokenExpirationMinutesAsync());
         var token = new JwtSecurityToken(
             issuer: _jwtSettings.Issuer,
             audience: _jwtSettings.Audience,
             claims: claims,
-            expires: DateTime.UtcNow.AddMinutes(_jwtSettings.AccessTokenExpirationMinutes),
+            expires: expiresAt,
             signingCredentials: credentials
         );
 
@@ -555,18 +567,28 @@ public class AuthService(
 
     /// <summary>
     /// 处理登录失败
+    /// 锁定策略以系统设置为单一事实源（安全中心「登录保护」面板配置），重启不丢失
     /// </summary>
     private async Task HandleFailedLoginAsync(User user)
     {
         user.FailedLoginAttempts++;
         user.UpdatedAt = DateTime.UtcNow;
 
-        // 检查是否需要锁定账号
-        if (user.FailedLoginAttempts >= _authSettings.MaxFailedAttempts)
+        // 登录保护关闭时不锁定账号（仅累计失败次数）
+        var protectionEnabled = await _settingsService.GetSettingAsync(
+            SystemSettingKeys.LoginProtectionEnabled, true);
+        if (protectionEnabled)
         {
-            user.LockoutEnd = DateTime.UtcNow.AddMinutes(_authSettings.LockoutDurationMinutes);
-            _logger.LogWarning("账号已锁定: {Username}, 锁定至 {LockoutEnd}", 
-                user.Username, user.LockoutEnd);
+            var maxFailedAttempts = await _settingsService.GetSettingAsync(
+                SystemSettingKeys.MaxLoginAttempts, 5);
+            if (user.FailedLoginAttempts >= maxFailedAttempts)
+            {
+                var lockoutMinutes = await _settingsService.GetSettingAsync(
+                    SystemSettingKeys.LockoutDuration, 15);
+                user.LockoutEnd = DateTime.UtcNow.AddMinutes(lockoutMinutes);
+                _logger.LogWarning("账号已锁定: {Username}, 锁定至 {LockoutEnd}",
+                    user.Username, user.LockoutEnd);
+            }
         }
 
         await _userRepository.UpdateAsync(user);

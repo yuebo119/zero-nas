@@ -116,17 +116,10 @@
   },
   "security": {
     "loadFailed": "Failed to load security settings, please ensure you have admin privileges",
-    "loginProtection": {
-      "title": "Login Protection",
-      "maxLoginAttempts": "Max Login Attempts",
-      "maxLoginAttemptsHint": "Account will be temporarily locked after exceeding this number of consecutive failed login attempts ({min}-{max})",
-      "lockoutDuration": "Lockout Duration (minutes)",
-      "lockoutDurationHint": "Time to wait after account is locked ({min}-{max} minutes, max 24 hours)"
-    },
     "sessionManagement": {
       "title": "Session Management",
-      "sessionTimeout": "Session Timeout (minutes)",
-      "sessionTimeoutHint": "User will need to re-login after being inactive for this duration ({min}-{max} minutes, max 7 days)"
+      "sessionTimeout": "Session lifetime (minutes)",
+      "sessionTimeoutHint": "Lifetime of the access token ({min}-{max} minutes). The frontend renews it automatically with the refresh token when it expires; re-login is only needed once the refresh token expires too."
     },
     "toast": {
       "saved": "Security settings saved",

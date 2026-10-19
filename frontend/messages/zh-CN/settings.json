@@ -116,17 +116,10 @@
   },
   "security": {
     "loadFailed": "加载安全设置失败，请确保您有管理员权限",
-    "loginProtection": {
-      "title": "登录保护",
-      "maxLoginAttempts": "最大登录尝试次数",
-      "maxLoginAttemptsHint": "连续登录失败超过此次数后，账号将被临时锁定（{min}-{max}）",
-      "lockoutDuration": "锁定时长（分钟）",
-      "lockoutDurationHint": "账号被锁定后需要等待的时间（{min}-{max} 分钟，最长 24 小时）"
-    },
     "sessionManagement": {
       "title": "会话管理",
-      "sessionTimeout": "会话超时时间（分钟）",
-      "sessionTimeoutHint": "用户无操作超过此时间后需要重新登录（{min}-{max} 分钟，最长 7 天）"
+      "sessionTimeout": "登录会话有效期（分钟）",
+      "sessionTimeoutHint": "访问令牌的有效时长（{min}-{max} 分钟）。到期时前端会凭刷新令牌自动续期，不影响使用；只有刷新令牌也过期后才需要重新登录。"
     },
     "toast": {
       "saved": "安全设置已保存",

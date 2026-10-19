@@ -190,6 +190,9 @@
     "ipWhitelistLabel": "Allowed addresses (one per line)",
     "ipWhitelistCount": "{count} address(es) in total",
     "selfLockWarning": "A very low failure count can lock you out easily. Keep it at 3 or above.",
-    "saved": "Login protection settings saved"
+    "saved": "Login protection settings saved",
+    "enforcedNote": "Failure limits and lockout duration take effect immediately; captcha and IP whitelist are stored but their enforcement is not yet wired into the login flow.",
+    "captchaNotEnforced": "Settings are saved, but the login flow does not yet present a captcha challenge.",
+    "ipWhitelistNotEnforced": "Settings are saved, but the login flow does not yet restrict logins by whitelist."
   }
 }

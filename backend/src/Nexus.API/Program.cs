@@ -364,7 +364,8 @@ try
         .Bind(builder.Configuration.GetSection(JwtSettings.SectionName))
         .ValidateDataAnnotations()
         .ValidateOnStart();
-    builder.Services.Configure<AuthSettings>(builder.Configuration.GetSection(AuthSettings.SectionName));
+    // 登录保护策略（失败锁定次数/锁定时长）已迁至系统设置（数据库）单一事实源，
+    // 由安全中心「登录保护」面板配置，不再读 appsettings 的 Auth 节
 
     builder.Services.AddAuthentication(options =>
     {

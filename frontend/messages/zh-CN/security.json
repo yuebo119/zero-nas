@@ -190,6 +190,9 @@
     "ipWhitelistLabel": "白名单地址（每行一个）",
     "ipWhitelistCount": "共 {count} 个地址",
     "selfLockWarning": "失败次数过低容易把自己锁在门外，建议保持 3 次以上。",
-    "saved": "登录保护设置已保存"
+    "saved": "登录保护设置已保存",
+    "enforcedNote": "失败次数与锁定时长保存后立即生效；验证码与 IP 白名单仅保存配置，强制链路尚未接入登录流程。",
+    "captchaNotEnforced": "配置会保存，但登录流程暂未接入验证码挑战，开启后不会实际弹出验证码。",
+    "ipWhitelistNotEnforced": "配置会保存，但登录流程暂未按白名单拦截请求，开启后不会实际限制登录 IP。"
   }
 }
