@@ -187,4 +187,10 @@ public static class SystemSettingKeys
     
     // 文件管理设置
     public const string RootDirectory = "files.root_directory";
+
+    // 各模块目录配置（设置页「目录配置」面板，原为前端 localStorage -only）
+    public const string StorageRootDirectory = "storage.root_directory";
+    public const string DownloadDirectory = "download.directory";
+    public const string BackupDirectory = "backup.directory";
+    public const string AiModelsDirectory = "ai.models_directory";
 }

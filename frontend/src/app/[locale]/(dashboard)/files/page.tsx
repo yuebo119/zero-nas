@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
@@ -8,7 +8,7 @@ import { useRouter } from '@/i18n/navigation';
 import { useFiles, GetFilesParams } from '@/hooks/useFiles';
 import { useUploadManager } from '@/hooks/useUploadManager';
 import { useFileStore } from '@/stores/fileStore';
-import { useRootDirectory } from '@/hooks/useSettings';
+import { useRootDirectory, useUserPreferences } from '@/hooks/useSettings';
 import {
   Breadcrumbs,
   FileList,
@@ -83,6 +83,9 @@ interface ContextMenuPosition {
 // 每页文件数，需与后端 GetFilesAsync 的 pageSize 行为一致
 const PAGE_SIZE = 20;
 
+// 合法排序字段（与后端 GetFilesAsync 的 validSortFields 一致）
+const SORT_FIELDS = ['name', 'size', 'createdAt', 'updatedAt'] as const;
+
 /**
  * 文件管理页面
  * 优化：对话框组件使用动态导入，减少首屏加载
@@ -127,6 +130,23 @@ export default function FilesPage() {
     cutToClipboard,
     clearClipboard,
   } = useFileStore();
+
+  // 首次加载时用服务端保存的默认排序初始化（store 不持久化，每轮会话都需应用；
+  // 只应用一次，之后用户的手动调整优先）
+  const { data: userPreferences } = useUserPreferences();
+  const sortPrefApplied = useRef(false);
+  useEffect(() => {
+    if (sortPrefApplied.current || !userPreferences) return;
+    sortPrefApplied.current = true;
+    const savedSortBy = userPreferences.fileView?.sortBy;
+    const validSortBy = savedSortBy && SORT_FIELDS.includes(savedSortBy as typeof SORT_FIELDS[number])
+      ? (savedSortBy as typeof SORT_FIELDS[number])
+      : 'name';
+    setSortOption({
+      field: validSortBy,
+      order: userPreferences.fileView?.sortOrder === 'desc' ? 'desc' : 'asc',
+    });
+  }, [userPreferences, setSortOption]);
 
   // 切换文件夹或搜索词时回到第一页（后端不钳位越界页码，会返回空列表）
   useEffect(() => {

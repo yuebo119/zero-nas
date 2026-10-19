@@ -137,7 +137,10 @@
       "siteNameRequired": "Site name cannot be empty",
       "siteDescription": "Site Description",
       "siteDescriptionPlaceholder": "Modern Personal Cloud Storage",
-      "saveButton": "Save Site Settings"
+      "saveButton": "Save Site Settings",
+      "logo": "Site logo",
+      "logoPlaceholder": "https://example.com/logo.png",
+      "logoHint": "Image URL shown at the top of the sidebar; save with an empty value to clear it."
     },
     "registration": {
       "title": "Registration Settings",
@@ -152,7 +155,10 @@
       "quotaRangeError": "Quota must be between {min}GB and {max}GB",
       "fileSizeRangeError": "File size limit must be between {min}GB and {max}GB",
       "currentValue": "Current: {value}",
-      "saveButton": "Save Storage Settings"
+      "saveButton": "Save Storage Settings",
+      "allowedFileTypes": "Allowed upload file types",
+      "allowedFileTypesHint": "Comma-separated list of extensions. Once saved, uploads are restricted to this list (both regular and chunked uploads); an empty list blocks all files with an extension.",
+      "allowedFileTypesCount": "{count} types currently"
     },
     "maintenance": {
       "title": "Maintenance Mode",
@@ -202,7 +208,15 @@
       "title": "File Browsing",
       "defaultView": "Default View",
       "listView": "List View",
-      "gridView": "Grid View"
+      "gridView": "Grid View",
+      "defaultSortBy": "Default sort field",
+      "defaultSortOrder": "Default sort direction",
+      "sortName": "Name",
+      "sortSize": "Size",
+      "sortCreatedAt": "Created",
+      "sortUpdatedAt": "Modified",
+      "sortAsc": "Ascending",
+      "sortDesc": "Descending"
     },
     "saveButton": "Save Preferences",
     "saving": "Saving...",

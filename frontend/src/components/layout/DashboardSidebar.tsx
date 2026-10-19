@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Link, usePathname } from '@/i18n/navigation';
 import { useAuthStore } from '@/stores/authStore';
 import { usePermissionStore } from '@/stores/permissionStore';
+import { usePublicSiteSettings } from '@/hooks/useSettings';
 import { ROUTES } from '@/lib/constants';
 import { FeaturePermission, UserRole } from '@/types/user';
 
@@ -341,6 +342,7 @@ export const DashboardSidebar = memo(function DashboardSidebar({
   const pathname = usePathname();
   const user = useAuthStore((state) => state.user);
   const { hasAnyPermission } = usePermissionStore();
+  const { data: siteSettings } = usePublicSiteSettings();
   const isAdmin = user?.role === 'admin';
   const userRole = user?.role || 'guest';
   const t = useTranslations('common.nav');
@@ -397,24 +399,34 @@ export const DashboardSidebar = memo(function DashboardSidebar({
       }`}
     >
       <div className="flex h-full flex-col">
-        {/* Logo */}
+        {/* Logo 与站点名（来自公开站点设置，未配置时回退默认） */}
         <div className="flex h-16 items-center gap-2 border-b border-sidebar-border px-6">
-          <div className="w-8 h-8 rounded-lg bg-sidebar-primary flex items-center justify-center">
-            <svg
-              className="w-5 h-5 text-sidebar-primary-foreground"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"
-              />
-            </svg>
-          </div>
-          <span className="font-semibold text-sidebar-foreground">Nexus NAS</span>
+          {siteSettings?.logo ? (
+            <img
+              src={siteSettings.logo}
+              alt={siteSettings.name || 'logo'}
+              className="w-8 h-8 rounded-lg object-cover"
+            />
+          ) : (
+            <div className="w-8 h-8 rounded-lg bg-sidebar-primary flex items-center justify-center">
+              <svg
+                className="w-5 h-5 text-sidebar-primary-foreground"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"
+                />
+              </svg>
+            </div>
+          )}
+          <span className="font-semibold text-sidebar-foreground truncate">
+            {siteSettings?.name || 'Nexus NAS'}
+          </span>
           {/* 移动端关闭按钮 */}
           <button
             className="ml-auto lg:hidden p-1 hover:bg-sidebar-accent rounded text-sidebar-foreground"

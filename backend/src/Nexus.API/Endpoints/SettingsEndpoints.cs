@@ -119,6 +119,23 @@ public static class SettingsEndpoints
             .Produces<ApiResponse<BrowseDirectoryResponse>>(StatusCodes.Status200OK)
             .Produces<ApiResponse<object>>(StatusCodes.Status401Unauthorized);
 
+        // GET /api/v1/settings/directories - 获取各模块目录配置
+        rootDirGroup.MapGet("/directories", GetDirectorySettingsAsync)
+            .WithName("GetDirectorySettings")
+            .WithSummary("获取各模块目录配置")
+            .WithDescription("获取存储/下载/备份/AI 模型的目录配置")
+            .Produces<ApiResponse<DirectorySettingsResponse>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<object>>(StatusCodes.Status401Unauthorized);
+
+        // PUT /api/v1/settings/directories - 更新各模块目录配置
+        rootDirGroup.MapPut("/directories", UpdateDirectorySettingsAsync)
+            .WithName("UpdateDirectorySettings")
+            .WithSummary("更新各模块目录配置")
+            .WithDescription("更新存储/下载/备份/AI 模型的目录配置，null 字段保持原值")
+            .Produces<ApiResponse<DirectorySettingsResponse>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
+            .Produces<ApiResponse<object>>(StatusCodes.Status401Unauthorized);
+
         return app;
     }
 
@@ -378,6 +395,52 @@ public static class SettingsEndpoints
 
         var response = await settingsService.ValidatePathAsync(request.Path);
         return Results.Ok(ApiResponse<ValidatePathResponse>.Ok(response, "路径验证完成"));
+    }
+
+    /// <summary>
+    /// 获取各模块目录配置
+    /// </summary>
+    private static async Task<IResult> GetDirectorySettingsAsync(
+        ISettingsService settingsService,
+        ClaimsPrincipal user)
+    {
+        var userId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Results.Json(
+                ApiResponse<object>.Fail("AUTH_REQUIRED", "需要登录"),
+                statusCode: StatusCodes.Status401Unauthorized);
+        }
+
+        var response = await settingsService.GetDirectorySettingsAsync();
+        return Results.Ok(ApiResponse<DirectorySettingsResponse>.Ok(response, "获取目录配置成功"));
+    }
+
+    /// <summary>
+    /// 更新各模块目录配置
+    /// </summary>
+    private static async Task<IResult> UpdateDirectorySettingsAsync(
+        UpdateDirectorySettingsRequest request,
+        ISettingsService settingsService,
+        ClaimsPrincipal user)
+    {
+        var userId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Results.Json(
+                ApiResponse<object>.Fail("AUTH_REQUIRED", "需要登录"),
+                statusCode: StatusCodes.Status401Unauthorized);
+        }
+
+        try
+        {
+            var response = await settingsService.UpdateDirectorySettingsAsync(request);
+            return Results.Ok(ApiResponse<DirectorySettingsResponse>.Ok(response, "目录配置已更新"));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(ApiResponse<object>.Fail("INVALID_PATH", ex.Message));
+        }
     }
 
     /// <summary>

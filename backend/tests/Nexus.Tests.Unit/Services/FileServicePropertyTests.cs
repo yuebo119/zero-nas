@@ -41,6 +41,11 @@ public class FileServicePropertyTests : IDisposable
         _mockSettingsService.GetRootDirectoryAsync()
             .Returns(Task.FromResult(new RootDirectoryResponse(Path: _testRoot, IsConfigured: true)));
 
+        // 上传白名单未配置（NSubstitute 对数组返回类型会自动给空数组，
+        // 显式配 null 对齐真实 SettingsService「键不存在返回 null」的语义）
+        _mockSettingsService.GetSettingAsync<string[]?>(SystemSettingKeys.AllowedFileTypes, null)
+            .Returns((string[]?)null);
+
         // 创建测试用户
         _testUser = new User
         {

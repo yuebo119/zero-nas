@@ -14,6 +14,8 @@ import type {
   MaintenanceStatusResponse,
   RootDirectoryResponse,
   SetRootDirectoryRequest,
+  DirectorySettingsResponse,
+  UpdateDirectorySettingsRequest,
   ValidatePathRequest,
   ValidatePathResponse,
   BrowseDirectoryRequest,
@@ -32,6 +34,7 @@ const QUERY_KEYS = {
   publicSiteSettings: ["public-site-settings"] as const,
   maintenanceStatus: ["maintenance-status"] as const,
   rootDirectory: ["root-directory"] as const,
+  directories: ["directories"] as const,
   databaseConfig: ["database-config"] as const,
 };
 
@@ -149,6 +152,32 @@ export function useValidatePath() {
   return useMutation({
     mutationFn: (request: ValidatePathRequest) =>
       post<ValidatePathResponse>("/settings/validate-path", request),
+  });
+}
+
+/**
+ * 获取各模块目录配置（存储/下载/备份/AI 模型）
+ */
+export function useDirectories() {
+  return useQuery({
+    queryKey: QUERY_KEYS.directories,
+    queryFn: () => get<DirectorySettingsResponse>("/settings/directories"),
+    staleTime: 5 * 60 * 1000, // 5 分钟
+  });
+}
+
+/**
+ * 更新各模块目录配置
+ */
+export function useUpdateDirectories() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (request: UpdateDirectorySettingsRequest) =>
+      put<DirectorySettingsResponse>("/settings/directories", request),
+    onSuccess: (data) => {
+      queryClient.setQueryData(QUERY_KEYS.directories, data);
+    },
   });
 }
 

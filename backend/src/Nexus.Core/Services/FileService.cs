@@ -122,6 +122,38 @@ public class FileService : IFileService
     #region 文件上传
 
     /// <summary>
+    /// 校验扩展名是否在系统设置的上传白名单内（storage.allowed_file_types）。
+    /// 语义为 opt-in：管理员从未在设置里保存过该列表时不限制（保持存量行为），
+    /// 保存后按列表强制；列表为空数组表示禁止所有带扩展名文件。
+    /// </summary>
+    private async Task ValidateAllowedExtensionAsync(string fileName)
+    {
+        var allowed = await _settingsService.GetSettingAsync<string[]?>(SystemSettingKeys.AllowedFileTypes, null);
+        if (allowed == null)
+        {
+            return;
+        }
+
+        var extension = Path.GetExtension(fileName).ToLowerInvariant();
+        if (string.IsNullOrEmpty(extension))
+        {
+            return;
+        }
+
+        var normalized = allowed
+            .Select(e => e.Trim().ToLowerInvariant())
+            .Where(e => e.Length > 0)
+            .Select(e => e.StartsWith('.') ? e : $".{e}")
+            .ToHashSet();
+
+        if (!normalized.Contains(extension))
+        {
+            throw new ArgumentException(
+                $"不允许上传该类型文件（{extension}）。允许的类型：{string.Join("、", normalized.OrderBy(e => e, StringComparer.Ordinal))}");
+        }
+    }
+
+    /// <summary>
     /// 上传文件（普通上传，适用于小文件）
     /// </summary>
     public async Task<FileItemDto> UploadAsync(Stream stream, string fileName, string? folderId)
@@ -137,6 +169,9 @@ public class FileService : IFileService
         {
             throw new ArgumentException("无效的文件名", nameof(fileName));
         }
+
+        // 校验扩展名白名单（系统设置 storage.allowed_file_types，未配置时不限制）
+        await ValidateAllowedExtensionAsync(sanitizedFileName);
 
         // 验证父文件夹
         await ValidateParentFolderAsync(folderId, currentUser.Id);
@@ -318,6 +353,9 @@ public class FileService : IFileService
     public async Task<FileItemDto> MergeChunksAsync(MergeChunksRequest request)
     {
         var currentUser = await GetCurrentUserOrThrowAsync();
+
+        // 校验扩展名白名单（与普通上传同一规则，分片上传不能在合并时才放行）
+        await ValidateAllowedExtensionAsync(request.FileName);
         
         _logger.LogDebug("开始合并分片: FileId={FileId}, FileName={FileName}", 
             request.FileId, request.FileName);

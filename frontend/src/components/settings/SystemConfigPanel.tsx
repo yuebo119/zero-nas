@@ -30,6 +30,19 @@ const QUOTA_RANGE = { min: 1, max: 10000 }; // 1GB - 10TB
 const FILE_SIZE_RANGE = { min: 0.01, max: 100 }; // 10MB - 100GB
 
 /**
+ * 解析扩展名列表输入（逗号/空格/换行分隔），统一为小写带点格式
+ */
+function parseExtensionList(text: string): string[] {
+  return [...new Set(
+    text
+      .split(/[,，\s]+/)
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean)
+      .map((e) => (e.startsWith('.') ? e : `.${e}`))
+  )];
+}
+
+/**
  * 系统配置面板组件
  */
 export function SystemConfigPanel() {
@@ -40,9 +53,11 @@ export function SystemConfigPanel() {
   // 表单状态
   const [siteName, setSiteName] = useState("");
   const [siteDescription, setSiteDescription] = useState("");
+  const [siteLogo, setSiteLogo] = useState("");
   const [allowRegistration, setAllowRegistration] = useState(true);
   const [defaultQuotaGB, setDefaultQuotaGB] = useState("10");
   const [maxFileSizeGB, setMaxFileSizeGB] = useState("2");
+  const [allowedFileTypesText, setAllowedFileTypesText] = useState("");
   const [maintenanceMode, setMaintenanceMode] = useState(false);
   const [maintenanceMessage, setMaintenanceMessage] = useState("");
 
@@ -54,6 +69,7 @@ export function SystemConfigPanel() {
     if (settings) {
       setSiteName(settings.site.name);
       setSiteDescription(settings.site.description || "");
+      setSiteLogo(settings.site.logo || "");
       setAllowRegistration(settings.registration.allowRegistration);
       setDefaultQuotaGB(
         (settings.storage.defaultQuota / (1024 * 1024 * 1024)).toString()
@@ -61,6 +77,7 @@ export function SystemConfigPanel() {
       setMaxFileSizeGB(
         (settings.storage.maxFileSize / (1024 * 1024 * 1024)).toString()
       );
+      setAllowedFileTypesText((settings.storage.allowedFileTypes ?? []).join(", "));
       setMaintenanceMode(settings.maintenance.isEnabled);
       setMaintenanceMessage(settings.maintenance.message || "");
     }
@@ -138,6 +155,7 @@ export function SystemConfigPanel() {
       site: {
         name: siteName.trim(),
         description: siteDescription.trim() || undefined,
+        logo: siteLogo.trim(),
       },
     };
 
@@ -147,7 +165,7 @@ export function SystemConfigPanel() {
     } catch {
       toast.error(t('system.toast.saveFailed'));
     }
-  }, [siteName, siteDescription, updateSettings, t]);
+  }, [siteName, siteDescription, siteLogo, updateSettings, t]);
 
   /**
    * 保存注册设置
@@ -187,6 +205,7 @@ export function SystemConfigPanel() {
       storage: {
         defaultQuota,
         maxFileSize,
+        allowedFileTypes: parseExtensionList(allowedFileTypesText),
       },
     };
 
@@ -196,7 +215,7 @@ export function SystemConfigPanel() {
     } catch {
       toast.error(t('system.toast.saveFailed'));
     }
-  }, [defaultQuotaGB, maxFileSizeGB, validateQuota, validateFileSize, updateSettings, t]);
+  }, [defaultQuotaGB, maxFileSizeGB, allowedFileTypesText, validateQuota, validateFileSize, updateSettings, t]);
 
   /**
    * 保存维护设置
@@ -263,6 +282,16 @@ export function SystemConfigPanel() {
                 placeholder={t('system.site.siteDescriptionPlaceholder')}
               />
             </div>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="siteLogo">{t('system.site.logo')}</Label>
+            <Input
+              id="siteLogo"
+              value={siteLogo}
+              onChange={(e) => setSiteLogo(e.target.value)}
+              placeholder={t('system.site.logoPlaceholder')}
+            />
+            <p className="text-xs text-muted-foreground">{t('system.site.logoHint')}</p>
           </div>
           <Button
             onClick={handleSaveSiteSettings}
@@ -355,6 +384,24 @@ export function SystemConfigPanel() {
                 </p>
               )}
             </div>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="allowedFileTypes">{t('system.storage.allowedFileTypes')}</Label>
+            <textarea
+              id="allowedFileTypes"
+              rows={3}
+              spellCheck={false}
+              placeholder=".jpg, .png, .mp4, .pdf"
+              className="flex w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring font-mono"
+              value={allowedFileTypesText}
+              onChange={(e) => setAllowedFileTypesText(e.target.value)}
+            />
+            <p className="text-xs sm:text-sm text-muted-foreground">
+              {t('system.storage.allowedFileTypesHint')}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {t('system.storage.allowedFileTypesCount', { count: parseExtensionList(allowedFileTypesText).length })}
+            </p>
           </div>
           <Button
             onClick={handleSaveStorageSettings}

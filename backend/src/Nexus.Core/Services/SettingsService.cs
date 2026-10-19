@@ -492,6 +492,38 @@ public class SettingsService(
     }
 
     /// <summary>
+    /// 获取各模块目录配置（存储/下载/备份/AI 模型）
+    /// </summary>
+    public async Task<DirectorySettingsResponse> GetDirectorySettingsAsync()
+    {
+        return new DirectorySettingsResponse(
+            StorageRoot: await GetSettingAsync<string?>(SystemSettingKeys.StorageRootDirectory, null),
+            DownloadDirectory: await GetSettingAsync<string?>(SystemSettingKeys.DownloadDirectory, null),
+            BackupDirectory: await GetSettingAsync<string?>(SystemSettingKeys.BackupDirectory, null),
+            AiModelsDirectory: await GetSettingAsync<string?>(SystemSettingKeys.AiModelsDirectory, null)
+        );
+    }
+
+    /// <summary>
+    /// 更新各模块目录配置（null 字段保持原值；空字符串清除该配置）
+    /// </summary>
+    public async Task<DirectorySettingsResponse> UpdateDirectorySettingsAsync(UpdateDirectorySettingsRequest request)
+    {
+        _logger.LogInformation("更新各模块目录配置");
+
+        if (request.StorageRoot != null)
+            await SetSettingAsync(SystemSettingKeys.StorageRootDirectory, request.StorageRoot);
+        if (request.DownloadDirectory != null)
+            await SetSettingAsync(SystemSettingKeys.DownloadDirectory, request.DownloadDirectory);
+        if (request.BackupDirectory != null)
+            await SetSettingAsync(SystemSettingKeys.BackupDirectory, request.BackupDirectory);
+        if (request.AiModelsDirectory != null)
+            await SetSettingAsync(SystemSettingKeys.AiModelsDirectory, request.AiModelsDirectory);
+
+        return await GetDirectorySettingsAsync();
+    }
+
+    /// <summary>
     /// 验证路径有效性和可访问性
     /// </summary>
     public Task<ValidatePathResponse> ValidatePathAsync(string path)

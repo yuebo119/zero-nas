@@ -284,6 +284,30 @@ export interface SetRootDirectoryRequest {
 }
 
 /**
+ * 各模块目录配置响应
+ */
+export interface DirectorySettingsResponse {
+  /** 存储管理根目录 */
+  storageRoot: string | null;
+  /** 下载中心目录 */
+  downloadDirectory: string | null;
+  /** 备份还原目录 */
+  backupDirectory: string | null;
+  /** AI 模型目录 */
+  aiModelsDirectory: string | null;
+}
+
+/**
+ * 更新各模块目录配置请求（null 字段保持原值）
+ */
+export interface UpdateDirectorySettingsRequest {
+  storageRoot?: string | null;
+  downloadDirectory?: string | null;
+  backupDirectory?: string | null;
+  aiModelsDirectory?: string | null;
+}
+
+/**
  * 验证路径请求
  */
 export interface ValidatePathRequest {

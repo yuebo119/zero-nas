@@ -137,7 +137,10 @@
       "siteNameRequired": "站点名称不能为空",
       "siteDescription": "站点描述",
       "siteDescriptionPlaceholder": "现代化个人云存储系统",
-      "saveButton": "保存站点设置"
+      "saveButton": "保存站点设置",
+      "logo": "站点 Logo",
+      "logoPlaceholder": "https://example.com/logo.png",
+      "logoHint": "图片 URL，显示在侧边栏顶部；留字保存可清除。"
     },
     "registration": {
       "title": "注册设置",
@@ -152,7 +155,10 @@
       "quotaRangeError": "配额必须在 {min}GB 到 {max}GB 之间",
       "fileSizeRangeError": "文件大小限制必须在 {min}GB 到 {max}GB 之间",
       "currentValue": "当前：{value}",
-      "saveButton": "保存存储设置"
+      "saveButton": "保存存储设置",
+      "allowedFileTypes": "允许上传的文件类型",
+      "allowedFileTypesHint": "逗号分隔的扩展名列表。保存后按此列表限制上传（普通上传与分片上传同时生效）；列表为空表示禁止所有带扩展名的文件。",
+      "allowedFileTypesCount": "当前 {count} 个类型"
     },
     "maintenance": {
       "title": "维护模式",
@@ -202,7 +208,15 @@
       "title": "文件浏览",
       "defaultView": "默认视图",
       "listView": "列表视图",
-      "gridView": "网格视图"
+      "gridView": "网格视图",
+      "defaultSortBy": "默认排序字段",
+      "defaultSortOrder": "默认排序方向",
+      "sortName": "名称",
+      "sortSize": "大小",
+      "sortCreatedAt": "创建时间",
+      "sortUpdatedAt": "修改时间",
+      "sortAsc": "升序",
+      "sortDesc": "降序"
     },
     "saveButton": "保存偏好设置",
     "saving": "保存中...",
