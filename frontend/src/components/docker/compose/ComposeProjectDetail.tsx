@@ -657,7 +657,8 @@ const ServiceRow = memo(function ServiceRow({ service, onScale, onViewLogs }: Se
   );
 });
 
-// ============================================\n// 主组件 Props 接口
+// ============================================
+// 主组件 Props 接口
 // ============================================
 
 export interface ComposeProjectDetailProps {

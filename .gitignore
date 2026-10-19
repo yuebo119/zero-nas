@@ -50,6 +50,8 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
+# 后端 dev 运行时的日志目录（run-dev.bat 输出）
+backend/src/Nexus.API/logs/
 
 # --- env files ---
 .env*

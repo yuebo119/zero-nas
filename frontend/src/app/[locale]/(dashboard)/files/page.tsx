@@ -429,11 +429,10 @@ export default function FilesPage() {
     closeContextMenu();
   }, [getSelectedFiles, closeContextMenu]);
 
-  // 处理查看详情
+  // 处理查看详情（当前仅关闭菜单，详情展示由各视图自身承载）
   const handleViewDetails = useCallback(() => {
-    console.log(t('openDetails'));
     closeContextMenu();
-  }, [closeContextMenu, t]);
+  }, [closeContextMenu]);
 
   // 键盘快捷键
   useEffect(() => {

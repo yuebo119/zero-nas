@@ -110,9 +110,13 @@ public static class MiddlewarePipelineExtensions
             });
         }
 
-        // 注册 Hangfire 定时任务（暂停状态与 cron 覆盖来自系统设置）
-        var settingsServiceForJobs = app.Services.GetRequiredService<ISettingsService>();
-        HangfireJobExtensions.RegisterHangfireJobs(settingsServiceForJobs);
+        // 注册 Hangfire 定时任务（暂停状态与 cron 覆盖来自系统设置；
+        // ISettingsService 是 Scoped，须从 scope 解析而非根容器）
+        using (var jobScope = app.Services.CreateScope())
+        {
+            var settingsServiceForJobs = jobScope.ServiceProvider.GetRequiredService<ISettingsService>();
+            HangfireJobExtensions.RegisterHangfireJobs(settingsServiceForJobs);
+        }
 
         return app;
     }

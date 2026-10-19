@@ -23,7 +23,6 @@ interface NetworkDetailDialogProps {
 
 /** 标签渲染：无标签时显示占位 */
 function Labels({ labels }: { labels: Record<string, string> }) {
-  const t = useTranslations('docker');
   const entries = Object.entries(labels);
   if (entries.length === 0) return <span className="text-muted-foreground">-</span>;
   return (

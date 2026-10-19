@@ -366,7 +366,8 @@ public static class SchedulerEndpoints
     }
 
     /// <summary>
-    /// 判定作业是否属于指定周期任务（JobDetails.Properties 里的 RecurringJobId）
+    /// 判定作业是否属于指定周期任务（JobDetails.Properties 里的 RecurringJobId）。
+    /// 注意：SQLite 存储的参数值是 JSON 序列化形态（字符串带引号），比较前需剥离去处。
     /// </summary>
     private static bool BelongsToRecurringJob(
         Hangfire.Storage.IMonitoringApi api, string hangfireJobId, string recurringJobId)
@@ -374,9 +375,18 @@ public static class SchedulerEndpoints
         try
         {
             var details = api.JobDetails(hangfireJobId);
-            return details?.Properties != null
-                && details.Properties.TryGetValue("RecurringJobId", out var rid)
-                && rid == recurringJobId;
+            if (details?.Properties == null)
+            {
+                return false;
+            }
+
+            if (!details.Properties.TryGetValue("RecurringJobId", out var rid) || string.IsNullOrEmpty(rid))
+            {
+                return false;
+            }
+
+            // 兼容 "job-id"（JSON 字符串）与 job-id（裸值）两种存储形态
+            return rid.Trim().Trim('"') == recurringJobId;
         }
         catch
         {

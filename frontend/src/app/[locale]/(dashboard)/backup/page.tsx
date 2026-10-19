@@ -99,7 +99,7 @@ export default function BackupPage() {
 
       {/* 运行中任务面板 */}
       {runningTasks.length > 0 && (
-        <RunningTasksPanel tasks={runningTasks} onCancel={handleCancelTask} onViewDetails={(taskId) => { console.log('查看任务详情:', taskId); }} />
+        <RunningTasksPanel tasks={runningTasks} onCancel={handleCancelTask} onViewDetails={() => { /* 任务详情视图未实现，暂为无操作 */ }} />
       )}
 
       {/* 健康状态详情 */}
