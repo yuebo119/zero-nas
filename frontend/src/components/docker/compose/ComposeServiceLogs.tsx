@@ -610,14 +610,15 @@ function useAggregatedLogs(
   // 组件卸载时清理所有订阅
   useEffect(() => {
     return () => {
+      // 卸载时退订"此刻"已订阅的集合即可，后续重新订阅由上面的 effect 负责
+      // eslint-disable-next-line react-hooks/exhaustive-deps
       const currentSubscribed = subscribedRef.current;
       currentSubscribed.forEach((name) => {
         hub.unsubscribeFromServiceLogs(projectId, name).catch(console.error);
       });
       currentSubscribed.clear();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [hub, projectId]);
 
   /** 清空聚合日志 */
   const clearLogs = useCallback(() => {

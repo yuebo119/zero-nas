@@ -82,13 +82,16 @@ export function GlobalSearch({ className, isOpen: externalIsOpen, onClose: exter
 
   // 使用外部控制或内部状态
   const isOpen = externalIsOpen !== undefined ? externalIsOpen : internalIsOpen;
-  const setIsOpen = (value: boolean) => {
-    if (externalOnClose && !value) {
-      externalOnClose();
-    } else {
-      setInternalIsOpen(value);
-    }
-  };
+  const setIsOpen = useCallback(
+    (value: boolean) => {
+      if (externalOnClose && !value) {
+        externalOnClose();
+      } else {
+        setInternalIsOpen(value);
+      }
+    },
+    [externalOnClose]
+  );
 
   // 搜索查询
   const { data: searchResult, isLoading: isSearching } = useSearch(debouncedQuery, {
@@ -152,7 +155,7 @@ export function GlobalSearch({ className, isOpen: externalIsOpen, onClose: exter
 
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, externalOnClose]);
+  }, [isOpen, externalOnClose, setIsOpen]);
 
   // 重置选中索引
   useEffect(() => {
@@ -194,25 +197,6 @@ export function GlobalSearch({ className, isOpen: externalIsOpen, onClose: exter
     return groups;
   }, [displayItems]);
 
-  // 键盘导航
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      const totalItems = displayItems.length;
-      
-      if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        setSelectedIndex((prev) => Math.min(prev + 1, totalItems - 1));
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        setSelectedIndex((prev) => Math.max(prev - 1, 0));
-      } else if (e.key === 'Enter' && displayItems[selectedIndex]) {
-        e.preventDefault();
-        handleSelect(displayItems[selectedIndex]);
-      }
-    },
-    [displayItems, selectedIndex]
-  );
-
   // 选择结果
   const handleSelect = useCallback(
     (result: SearchResultItem) => {
@@ -230,8 +214,28 @@ export function GlobalSearch({ className, isOpen: externalIsOpen, onClose: exter
       setIsOpen(false);
       setQuery('');
     },
-    [router]
+    [router, setIsOpen]
   );
+
+  // 键盘导航
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      const totalItems = displayItems.length;
+
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setSelectedIndex((prev) => Math.min(prev + 1, totalItems - 1));
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setSelectedIndex((prev) => Math.max(prev, 0));
+      } else if (e.key === 'Enter' && displayItems[selectedIndex]) {
+        e.preventDefault();
+        handleSelect(displayItems[selectedIndex]);
+      }
+    },
+    [displayItems, selectedIndex, handleSelect]
+  );
+
 
   // 选择建议
   const handleSelectSuggestion = useCallback((text: string) => {
@@ -247,7 +251,7 @@ export function GlobalSearch({ className, isOpen: externalIsOpen, onClose: exter
   const handleClose = useCallback(() => {
     setIsOpen(false);
     setQuery('');
-  }, []);
+  }, [setIsOpen]);
 
   if (!isOpen) return null;
 

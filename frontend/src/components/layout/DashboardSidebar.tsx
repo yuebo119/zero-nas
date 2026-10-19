@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useMemo } from 'react';
+import { memo, useMemo, useCallback } from 'react';
 import { useTranslations } from 'next-intl';
 import { Link, usePathname } from '@/i18n/navigation';
 import { useAuthStore } from '@/stores/authStore';
@@ -348,43 +348,46 @@ export const DashboardSidebar = memo(function DashboardSidebar({
   /**
    * 检查导航项是否可见
    */
-  const isNavItemVisible = (item: NavItemConfig): boolean => {
-    // 管理员可以看到所有项
-    if (isAdmin) return true;
+  const isNavItemVisible = useCallback(
+    (item: NavItemConfig): boolean => {
+      // 管理员可以看到所有项
+      if (isAdmin) return true;
 
-    // 检查 adminOnly（向后兼容）
-    if (item.adminOnly && !isAdmin) return false;
+      // 检查 adminOnly（向后兼容）
+      if (item.adminOnly && !isAdmin) return false;
 
-    // 检查角色列表
-    if (item.roles && item.roles.length > 0) {
-      if (!item.roles.includes(userRole)) return false;
-    }
+      // 检查角色列表
+      if (item.roles && item.roles.length > 0) {
+        if (!item.roles.includes(userRole)) return false;
+      }
 
-    // 检查最低角色级别
-    if (item.minRole) {
-      const userLevel = ROLE_LEVEL[userRole];
-      const requiredLevel = ROLE_LEVEL[item.minRole];
-      if (userLevel > requiredLevel) return false;
-    }
+      // 检查最低角色级别
+      if (item.minRole) {
+        const userLevel = ROLE_LEVEL[userRole];
+        const requiredLevel = ROLE_LEVEL[item.minRole];
+        if (userLevel > requiredLevel) return false;
+      }
 
-    // 检查权限
-    if (item.permissions && item.permissions.length > 0) {
-      if (!hasAnyPermission(item.permissions)) return false;
-    }
+      // 检查权限
+      if (item.permissions && item.permissions.length > 0) {
+        if (!hasAnyPermission(item.permissions)) return false;
+      }
 
-    return true;
-  };
+      return true;
+    },
+    [isAdmin, userRole, hasAnyPermission]
+  );
 
   // 使用 useMemo 缓存过滤后的主导航项
   const filteredMainNavItems = useMemo(
     () => mainNavItems.filter(isNavItemVisible),
-    [isAdmin, userRole, hasAnyPermission]
+    [isNavItemVisible]
   );
 
   // 使用 useMemo 缓存过滤后的系统导航项
   const filteredSystemNavItems = useMemo(
     () => systemNavItems.filter(isNavItemVisible),
-    [isAdmin, userRole, hasAnyPermission]
+    [isNavItemVisible]
   );
 
   return (

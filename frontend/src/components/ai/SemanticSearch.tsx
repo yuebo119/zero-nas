@@ -210,7 +210,7 @@ export function SemanticSearch({
         error: errorMessage,
       });
     }
-  }, [onSearch, searchHistory, updateState]);
+  }, [onSearch, searchHistory, updateState, t]);
 
   /**
    * 处理表单提交

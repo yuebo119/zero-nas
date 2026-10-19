@@ -60,8 +60,9 @@ public class ApiResponse<T>
 
     /// <summary>
     /// 创建成功响应
+    /// data 允许为 null：删除、启停等只回消息不带数据的响应用 object 占位
     /// </summary>
-    public static ApiResponse<T> Ok(T data, string? message = null) => new()
+    public static ApiResponse<T> Ok(T? data, string? message = null) => new()
     {
         Success = true,
         Data = data,

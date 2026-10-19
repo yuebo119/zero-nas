@@ -33,8 +33,9 @@ public class WebAuthnService(
 
     private readonly IFido2 _fido2 = new Fido2(new Fido2Configuration
     {
-        ServerDomain = Environment.GetEnvironmentVariable("WEB_AUTHN_DOMAIN") ?? "localhost",
-        ServerName = "Nexus NAS",
+        // RPID/RPName 是 ServerDomain/ServerName 的现名（后者已标记过时）
+        RPID = Environment.GetEnvironmentVariable("WEB_AUTHN_DOMAIN") ?? "localhost",
+        RPName = "Nexus NAS",
         Origins = new HashSet<string> { Environment.GetEnvironmentVariable("WEB_AUTHN_ORIGIN") ?? "http://localhost:3200" }
     });
 

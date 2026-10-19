@@ -244,7 +244,7 @@ export default function UsersPage() {
         console.error('更新用户状态失败:', error);
       }
     }
-  }, [detailPanelUser, updateStatusMutation]);
+  }, [detailPanelUser, updateStatusMutation, t]);
 
   const handleDetailUnlock = useCallback(async () => {
     if (!detailPanelUser) return;
@@ -278,7 +278,7 @@ export default function UsersPage() {
         console.error('删除用户失败:', error);
       }
     }
-  }, [detailPanelUser, deleteUserMutation, closeDetailPanel]);
+  }, [detailPanelUser, deleteUserMutation, closeDetailPanel, t]);
 
   // 批量操作处理
   const handleBatchEnable = async () => {

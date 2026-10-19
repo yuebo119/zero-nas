@@ -59,4 +59,32 @@ export default tseslint.config(
       // 原 react/display-name 关闭项：flat config 未引入 eslint-plugin-react，该规则本就不激活
     },
   },
+  // 带 access token 的跨域 API 图片豁免 next/image 规则。
+  // 这些 URL 形如 http://localhost:5000/api/v1/files/{id}/thumbnail?token=xxx：
+  // next/image 的服务端优化器会把带 token 的 URL 整体缓存（token 泄漏风险），
+  // 且用户每次重新登录 token 变化都会导致缓存失效；这些图片本身已由
+  // LazyImage 或原生 loading="lazy" 做懒加载，优化收益有限。
+  // 新增 <img> 若不属于此类，应改回 <Image /> 并从这里移除对应文件。
+  {
+    files: [
+      // 方括号与圆括号在 glob 里是元字符，需转义才能匹配字面路径
+      "src/app/\\[locale\\]/\\(dashboard\\)/media/page.tsx",
+      "src/components/ai/PersonCard.tsx",
+      "src/components/ai/SemanticSearch.tsx",
+      "src/components/ai/TagsView.tsx",
+      "src/components/common/GlobalSearch.tsx",
+      "src/components/files/FileGridItem.tsx",
+      "src/components/files/FilePreview.tsx",
+      "src/components/layout/DashboardSidebar.tsx",
+      "src/components/media/PhotoGrid.tsx",
+      "src/components/media/PhotoViewer.tsx",
+      "src/components/media/VideoGrid.tsx",
+      "src/components/users/UserCard.tsx",
+      "src/components/users/UserProfileHeader.tsx",
+      "src/components/users/UserTableRow.tsx",
+    ],
+    rules: {
+      "@next/next/no-img-element": "off",
+    },
+  },
 );

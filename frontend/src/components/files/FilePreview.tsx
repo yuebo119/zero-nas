@@ -452,7 +452,7 @@ function ImagePreview({
               <AlertCircle className="h-8 w-8 text-red-400" />
             </div>
             <p className="text-white text-lg font-medium mb-2">{t('loadFailed')}</p>
-            <p className="text-zinc-400 text-sm mb-6 text-center">{t(errorMessage as any)}</p>
+            <p className="text-zinc-400 text-sm mb-6 text-center">{t(errorMessage)}</p>
             <div className="flex gap-3">
               <Button
                 variant="outline"
@@ -637,10 +637,10 @@ function VideoPreview({
     } else {
       video.play().catch(err => {
         console.error(t('videoPlayError'), err);
-        setErrorMessage(t('videoPlayError'));
+        setErrorMessage('videoPlayError');
       });
     }
-  }, [isPlaying]);
+  }, [isPlaying, t]);
 
   // 静音切换
   const toggleMute = useCallback(() => {
@@ -709,8 +709,8 @@ function VideoPreview({
   // 加载错误
   const handleError = useCallback(() => {
     setLoadingState('error');
-    setErrorMessage(t('videoLoadError'));
-  }, [t]);
+    setErrorMessage('videoLoadError');
+  }, []);
 
   // 重试加载
   const handleRetry = useCallback(() => {
@@ -789,7 +789,7 @@ function VideoPreview({
               <AlertCircle className="h-8 w-8 text-red-400" />
             </div>
             <p className="text-white text-lg font-medium mb-2">{t('loadFailed')}</p>
-            <p className="text-zinc-400 text-sm mb-6 text-center">{errorMessage}</p>
+            <p className="text-zinc-400 text-sm mb-6 text-center">{t(errorMessage)}</p>
             <div className="flex gap-3">
               <Button
                 variant="outline"

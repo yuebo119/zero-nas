@@ -32,9 +32,6 @@ export { ActivityTimeline } from './ActivityTimeline';
 export { PasswordStrengthIndicator } from './PasswordStrengthIndicator';
 export { StorageQuotaSlider } from './StorageQuotaSlider';
 
-// 权限管理组件
-export { PermissionManager } from './PermissionManager';
-
 // 页面头部和统计组件
 export { PageHeader } from './PageHeader';
 export { StatsCards } from './StatsCards';

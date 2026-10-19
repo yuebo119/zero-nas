@@ -71,6 +71,16 @@ export function NewFirewallRuleDialog({
   const [errors, setErrors] = useState<FormErrors>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
 
+  const resetForm = useCallback(() => {
+    setName('');
+    setType('Block');
+    setIpAddress('');
+    setIpRange('');
+    setDescription('');
+    setErrors({});
+    setTouched({});
+  }, []);
+
   useEffect(() => {
     if (editRule) {
       setName(editRule.name);
@@ -83,17 +93,7 @@ export function NewFirewallRuleDialog({
     }
     setErrors({});
     setTouched({});
-  }, [editRule, open]);
-
-  const resetForm = useCallback(() => {
-    setName('');
-    setType('Block');
-    setIpAddress('');
-    setIpRange('');
-    setDescription('');
-    setErrors({});
-    setTouched({});
-  }, []);
+  }, [editRule, open, resetForm]);
 
   const validateField = useCallback((field: string, value: string) => {
     const newErrors: FormErrors = { ...errors };

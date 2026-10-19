@@ -42,6 +42,18 @@ export function PhotoViewer({ photos, initialIndex, isOpen, onClose }: PhotoView
     }
   }, [isOpen, initialIndex]);
 
+  const goToPrevious = useCallback(() => {
+    setCurrentIndex((prev) => (prev > 0 ? prev - 1 : photos.length - 1));
+    setScale(1);
+    setRotation(0);
+  }, [photos.length]);
+
+  const goToNext = useCallback(() => {
+    setCurrentIndex((prev) => (prev < photos.length - 1 ? prev + 1 : 0));
+    setScale(1);
+    setRotation(0);
+  }, [photos.length]);
+
   // 键盘导航
   useEffect(() => {
     if (!isOpen) return;
@@ -69,19 +81,7 @@ export function PhotoViewer({ photos, initialIndex, isOpen, onClose }: PhotoView
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, currentIndex]);
-
-  const goToPrevious = useCallback(() => {
-    setCurrentIndex((prev) => (prev > 0 ? prev - 1 : photos.length - 1));
-    setScale(1);
-    setRotation(0);
-  }, [photos.length]);
-
-  const goToNext = useCallback(() => {
-    setCurrentIndex((prev) => (prev < photos.length - 1 ? prev + 1 : 0));
-    setScale(1);
-    setRotation(0);
-  }, [photos.length]);
+  }, [isOpen, onClose, goToPrevious, goToNext]);
 
   const zoomIn = () => setScale((prev) => Math.min(prev + 0.25, 3));
   const zoomOut = () => setScale((prev) => Math.max(prev - 0.25, 0.5));

@@ -236,7 +236,7 @@ export default function AIAlbumPage() {
   // 视图副标题
   const viewSubtitle = useMemo(() => {
     return getViewSubtitle(viewMode, personPhotosData?.person?.name, t);
-  }, [viewMode, personPhotosData?.person?.name]);
+  }, [viewMode, personPhotosData?.person?.name, t]);
 
   // 人物详情照片列表
   const personDetailPhotos = useMemo(() => {
@@ -279,7 +279,7 @@ export default function AIAlbumPage() {
       setError(errorMessage);
       toast.error(t('messages.nameFailed'));
     }
-  }, [namePerson]);
+  }, [namePerson, t]);
 
   const handleMerge = useCallback(async (personIds: string[], name?: string) => {
     try {
@@ -297,7 +297,7 @@ export default function AIAlbumPage() {
       setError(errorMessage);
       toast.error(t('messages.mergeFailed'));
     }
-  }, [mergePersons]);
+  }, [mergePersons, t]);
 
   const handleSemanticSearch = useCallback(async (query: string) => {
     try {
@@ -314,7 +314,7 @@ export default function AIAlbumPage() {
       toast.error(t('messages.searchFailed'));
       return [];
     }
-  }, [semanticSearch]);
+  }, [semanticSearch, t]);
 
   const handleProcessBatch = useCallback(async () => {
     try {
@@ -326,7 +326,7 @@ export default function AIAlbumPage() {
       setError(errorMessage);
       toast.error(t('messages.processFailed'));
     }
-  }, [processBatch]);
+  }, [processBatch, t]);
 
   const handleRecluster = useCallback(async () => {
     try {
@@ -338,7 +338,7 @@ export default function AIAlbumPage() {
       setError(errorMessage);
       toast.error(t('messages.reclusterFailed'));
     }
-  }, [reclusterFaces]);
+  }, [reclusterFaces, t]);
 
   const handleBack = useCallback(() => {
     setSelectedPersonId(null);
