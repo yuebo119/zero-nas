@@ -262,6 +262,9 @@
     "number": "Contains number",
     "special": "Contains special character"
   },
+  "rolePermission": {
+    "count": "{granted} of {total} granted"
+  },
   "permission": {
     "selectRole": "Select Role",
     "permissionList": "Permissions",

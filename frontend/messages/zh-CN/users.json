@@ -262,6 +262,9 @@
     "number": "包含数字",
     "special": "包含特殊字符"
   },
+  "rolePermission": {
+    "count": "已授权 {granted} / {total} 项"
+  },
   "permission": {
     "selectRole": "选择角色",
     "permissionList": "权限列表",

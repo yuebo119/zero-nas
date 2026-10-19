@@ -14,12 +14,14 @@ import { api, ApiResponse } from '@/lib/api';
 import {
   UserRole,
   FeaturePermission,
+  ResourcePermission,
   UserPermissionInfo,
 } from '@/types/user';
 import {
   FolderPermission,
   RoleDefinition,
   PermissionCheckResult,
+  SetFolderPermissionRequest,
 } from '@/types/permission';
 
 // ============================================================================
@@ -41,7 +43,7 @@ async function fetchMyPermissions(): Promise<UserPermissionInfo> {
  * 获取所有角色定义
  */
 async function fetchRoles(): Promise<RoleDefinition[]> {
-  const response = await api.get<ApiResponse<RoleDefinition[]>>('/roles');
+  const response = await api.get<ApiResponse<RoleDefinition[]>>('/permissions/roles');
   if (response.data.success && response.data.data) {
     return response.data.data;
   }
@@ -49,16 +51,105 @@ async function fetchRoles(): Promise<RoleDefinition[]> {
 }
 
 /**
+ * 获取指定角色的默认权限与配额配置
+ */
+async function fetchRoleDefaults(role: string): Promise<RoleDefinition> {
+  const response = await api.get<ApiResponse<RoleDefinition>>(`/permissions/roles/${role}`);
+  if (response.data.success && response.data.data) {
+    return response.data.data;
+  }
+  throw response.data.error || new Error('获取角色配置失败');
+}
+
+/**
  * 检查功能权限
  */
 async function checkFeaturePermission(permission: string): Promise<PermissionCheckResult> {
   const response = await api.get<ApiResponse<PermissionCheckResult>>(
-    `/permissions/check/feature/${permission}`
+    '/permissions/check/feature',
+    { params: { permission } }
   );
   if (response.data.success && response.data.data) {
     return response.data.data;
   }
   throw response.data.error || new Error('权限检查失败');
+}
+
+/**
+ * 检查资源权限（文件夹/文件级别）
+ */
+async function _checkResourcePermission(
+  resourceId: string,
+  permission: string
+): Promise<PermissionCheckResult> {
+  const response = await api.get<ApiResponse<PermissionCheckResult>>(
+    '/permissions/check/resource',
+    { params: { resourceId, permission } }
+  );
+  if (response.data.success && response.data.data) {
+    return response.data.data;
+  }
+  throw response.data.error || new Error('权限检查失败');
+}
+
+/**
+ * 把后端返回的权限值归一成数值枚举
+ * 后端用 JsonStringEnumConverter 序列化（"ReadWrite"），也可能给数字或自定义位掩码
+ */
+function toPermissionValue(raw: unknown): ResourcePermission {
+  if (typeof raw === 'number' && Number.isFinite(raw)) return raw as ResourcePermission;
+  if (typeof raw === 'string') {
+    const byName = (ResourcePermission as unknown as Record<string, unknown>)[raw];
+    if (typeof byName === 'number') return byName as ResourcePermission;
+    const asNumber = Number(raw);
+    if (Number.isFinite(asNumber)) return asNumber as ResourcePermission;
+  }
+  return ResourcePermission.None;
+}
+
+/**
+ * 获取文件夹的权限设置列表
+ */
+async function fetchFolderPermissions(folderId: string): Promise<FolderPermission[]> {
+  const response = await api.get<ApiResponse<FolderPermission[]>>(
+    `/permissions/folders/${folderId}`
+  );
+  if (response.data.success && response.data.data) {
+    return response.data.data.map((item) => ({
+      ...item,
+      permission: toPermissionValue(item.permission),
+    }));
+  }
+  throw response.data.error || new Error('获取文件夹权限失败');
+}
+
+/**
+ * 为单个用户设置文件夹权限
+ * 注意：该端点只返回 success + message，不返回实体，因此不能要求 data 非空
+ */
+async function setFolderPermission(
+  folderId: string,
+  request: SetFolderPermissionRequest
+): Promise<void> {
+  const response = await api.post<ApiResponse<FolderPermission>>(
+    `/permissions/folders/${folderId}`,
+    request
+  );
+  if (!response.data.success) {
+    throw response.data.error || new Error('设置文件夹权限失败');
+  }
+}
+
+/**
+ * 移除用户对文件夹的访问权限
+ */
+async function removeFolderPermission(folderId: string, userId: string): Promise<void> {
+  const response = await api.delete<ApiResponse<null>>(
+    `/permissions/folders/${folderId}/${userId}`
+  );
+  if (!response.data.success) {
+    throw response.data.error || new Error('移除文件夹权限失败');
+  }
 }
 
 // ============================================================================
@@ -69,6 +160,8 @@ export const permissionKeys = {
   all: ['permissions'] as const,
   me: () => [...permissionKeys.all, 'me'] as const,
   roles: () => [...permissionKeys.all, 'roles'] as const,
+  role: (role: string) => [...permissionKeys.roles(), role] as const,
+  folder: (folderId: string) => [...permissionKeys.all, 'folder', folderId] as const,
   check: (permission: string) => [...permissionKeys.all, 'check', permission] as const,
 };
 
@@ -189,6 +282,64 @@ export function useRoles() {
     queryFn: fetchRoles,
     staleTime: 30 * 60 * 1000, // 30 分钟
     gcTime: 60 * 60 * 1000, // 1 小时
+  });
+}
+
+/**
+ * 获取指定角色默认配置 Hook
+ */
+export function useRoleDefaults(role: string | null) {
+  return useQuery({
+    queryKey: permissionKeys.role(role ?? ''),
+    queryFn: () => fetchRoleDefaults(role as string),
+    enabled: !!role,
+    staleTime: 30 * 60 * 1000, // 30 分钟
+  });
+}
+
+/**
+ * 文件夹权限列表 Hook
+ */
+export function useFolderPermissions(folderId: string | null) {
+  return useQuery({
+    queryKey: permissionKeys.folder(folderId ?? ''),
+    queryFn: () => fetchFolderPermissions(folderId as string),
+    enabled: !!folderId,
+  });
+}
+
+/**
+ * 设置文件夹权限 Hook
+ */
+export function useSetFolderPermission() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      folderId,
+      request,
+    }: {
+      folderId: string;
+      request: SetFolderPermissionRequest;
+    }) => setFolderPermission(folderId, request),
+    onSuccess: (_, { folderId }) => {
+      queryClient.invalidateQueries({ queryKey: permissionKeys.folder(folderId) });
+    },
+  });
+}
+
+/**
+ * 移除文件夹权限 Hook
+ */
+export function useRemoveFolderPermission() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ folderId, userId }: { folderId: string; userId: string }) =>
+      removeFolderPermission(folderId, userId),
+    onSuccess: (_, { folderId }) => {
+      queryClient.invalidateQueries({ queryKey: permissionKeys.folder(folderId) });
+    },
   });
 }
 

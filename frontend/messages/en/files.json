@@ -191,7 +191,8 @@
     "delete": "Delete",
     "deleteCount": "Delete {count} items",
     "share": "Share",
-    "viewDetails": "Details"
+    "viewDetails": "Details",
+    "managePermission": "Access permissions"
   },
   "errors": {
     "createFolderFailed": "Failed to create folder",
@@ -323,7 +324,14 @@
     "deleteDescription": "Are you sure you want to remove {username}'s access to this folder? This action cannot be undone.",
     "deleteFailed": "Failed to delete permission",
     "deleting": "Deleting...",
-    "unknown": "Unknown"
+    "unknown": "Unknown",
+    "description": "Manage access to \"{name}\"",
+    "descriptionFallback": "Manage access to this folder",
+    "note": "Only users granted access individually are listed here; everyone else follows their role's default permissions. Administrators can always access every folder.",
+    "custom": "Custom",
+    "levelHint": "Permissions can be adjusted at any time and take effect on the next access.",
+    "added": "Permission granted",
+    "deleted": "Permission removed"
   },
   "openDetails": "Open details panel"
 }

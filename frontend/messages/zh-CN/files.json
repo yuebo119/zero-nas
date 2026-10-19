@@ -191,7 +191,8 @@
     "delete": "删除",
     "deleteCount": "删除 {count} 项",
     "share": "分享",
-    "viewDetails": "详情"
+    "viewDetails": "详情",
+    "managePermission": "访问权限"
   },
   "errors": {
     "createFolderFailed": "创建文件夹失败",
@@ -323,7 +324,14 @@
     "deleteDescription": "确定要移除 {username} 对此文件夹的访问权限吗？此操作无法撤销。",
     "deleteFailed": "删除权限失败",
     "deleting": "删除中...",
-    "unknown": "未知"
+    "unknown": "未知",
+    "description": "管理「{name}」的访问权限",
+    "descriptionFallback": "管理该文件夹的访问权限",
+    "note": "这里只列出被单独授权的用户；其他用户按各自角色的默认权限访问。管理员始终可访问全部文件夹。",
+    "custom": "自定义",
+    "levelHint": "权限可随时调整，改动对下次访问立即生效。",
+    "added": "权限已授予",
+    "deleted": "权限已移除"
   },
   "openDetails": "打开详情面板"
 }

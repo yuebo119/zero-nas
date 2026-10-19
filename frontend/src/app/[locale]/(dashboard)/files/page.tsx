@@ -69,6 +69,11 @@ const ShareDialog = dynamic(
   { ssr: false }
 );
 
+const FolderPermissionDialog = dynamic(
+  () => import('@/components/files').then(mod => ({ default: mod.FolderPermissionDialog })),
+  { ssr: false }
+);
+
 // 类型定义
 interface ContextMenuPosition {
   x: number;
@@ -193,6 +198,9 @@ export default function FilesPage() {
 
   // 分享状态
   const [shareFiles, setShareFiles] = useState<FileItem[]>([]);
+
+  // 文件夹访问权限
+  const [permissionFolder, setPermissionFolder] = useState<FileItem | null>(null);
 
   // 上传管理器
   useUploadManager();
@@ -599,6 +607,10 @@ export default function FilesPage() {
             closeContextMenu();
           }}
           onShare={handleShare}
+          onManagePermission={() => {
+            if (contextMenu.file) setPermissionFolder(contextMenu.file);
+            closeContextMenu();
+          }}
           onViewDetails={handleViewDetails}
         />
       )}
@@ -685,6 +697,12 @@ export default function FilesPage() {
           onClose={() => setShareFiles([])}
         />
       )}
+
+      <FolderPermissionDialog
+        open={!!permissionFolder}
+        onOpenChange={(open) => !open && setPermissionFolder(null)}
+        folder={permissionFolder}
+      />
     </div>
   );
 }

@@ -19,6 +19,7 @@ export { UploadPanel } from './UploadPanel';
 export { UploadDialog } from './UploadDialog';
 export { FilePreview, isPreviewable, getPreviewType } from './FilePreview';
 export { ShareDialog } from './ShareDialog';
+export { FolderPermissionDialog } from './FolderPermissionDialog';
 export { RootDirectorySetup } from './RootDirectorySetup';
 export { SyncProgressDialog } from './SyncProgressDialog';
 // BatchToolbar 已集成到 FileList 表头中，不再单独导出

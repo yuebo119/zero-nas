@@ -13,6 +13,7 @@ import {
   Share2,
   FolderOpen,
   Info,
+  ShieldCheck,
 } from 'lucide-react';
 import type { FileItem } from '@/types/file';
 
@@ -53,6 +54,8 @@ interface FileContextMenuProps {
   onDelete: () => void;
   /** 分享 */
   onShare: () => void;
+  /** 设置文件夹访问权限 */
+  onManagePermission?: () => void;
   /** 查看详情 */
   onViewDetails: () => void;
 }
@@ -112,6 +115,7 @@ export function FileContextMenu({
   onPaste,
   onDelete,
   onShare,
+  onManagePermission,
   onViewDetails,
 }: FileContextMenuProps) {
   const t = useTranslations('files.contextMenu');
@@ -245,6 +249,15 @@ export function FileContextMenu({
       {/* 分享 */}
       {isSingleSelection && !isFolder && (
         <MenuItem icon={Share2} label={t('share')} onClick={onShare} />
+      )}
+
+      {/* 文件夹访问权限 */}
+      {isSingleSelection && isFolder && onManagePermission && (
+        <MenuItem
+          icon={ShieldCheck}
+          label={t('managePermission')}
+          onClick={onManagePermission}
+        />
       )}
 
       {/* 查看详情 */}
