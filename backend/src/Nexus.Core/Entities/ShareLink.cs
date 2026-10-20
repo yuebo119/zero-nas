@@ -83,8 +83,11 @@ public partial class ShareLink
 }
 
 /// <summary>
-/// 分享链接文件关联实体（第一范式）
-/// 每个分享链接可关联多个文件，替代 ShareLink.FileId 的逗号分隔存储
+/// 分享链接文件关联实体（第一范式，预留未启用）。
+/// 本意是替代 ShareLink.FileId 的逗号分隔存储，但批量分享链路（创建/读取/打包下载）
+/// 目前仍走逗号分隔且工作正常——FileId 均为 GUID，不存在分隔符碰撞，
+/// 接线需改动约 5 处在线链路，收益仅规范化，按 YAGNI 暂不迁移。
+/// 表由 DbInitializerPalorm 创建、删用户/删分享时随主子表清理，非死数据。
 /// </summary>
 [Table("ShareLinkFiles")]
 public partial class ShareLinkFile
