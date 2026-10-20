@@ -15,20 +15,21 @@ public static class DbInitializerPalorm
 {
     /// <summary>
     /// PalORM 映射的实体类型。
-    /// AlbumPhoto 与 ShareLinkFile 是复合主键，PalORM 不支持（PALORM019），不在列；
-    /// 两表由 ExtraTablesDdl 显式 DDL 创建（含索引）。
+    /// AlbumPhoto 是复合主键，PalORM 不支持（PALORM019），不做映射也不在列；
+    /// 该表由 ExtraTablesDdl 显式 DDL 创建（含索引）。
+    /// 其余全部 [Table] 实体按程序集自动发现——手工清单曾漏过
+    /// Notification/Snapshot/WebAuthnCredential/ShareLinkFile 四个，
+    /// 漏一个实体，该表将来加列时存量库不会 ALTER 补齐（FileItems 列序漂移同款事故）。
     /// </summary>
-    private static readonly Type[] PalormEntityTypes =
-    [
-        typeof(User), typeof(FileItem), typeof(MediaMetadata), typeof(ShareLink),
-        typeof(AuditLog), typeof(SearchHistory), typeof(Person), typeof(Face),
-        typeof(ImageEmbedding), typeof(SystemSetting), typeof(UserPreference),
-        typeof(BackupPlan), typeof(BackupHistory), typeof(MediaDirectory),
-        typeof(DownloadTask), typeof(Role), typeof(UserQuota),
-        typeof(FolderPermission), typeof(StorageUsageHistory), typeof(ComposeProject),
-        typeof(ComposeVersion), typeof(ComposeEnvironment), typeof(ComposeTemplate),
-        typeof(RefreshToken), typeof(Album)
-    ];
+    private static readonly Type[] PalormEntityTypes = DiscoverTableEntities();
+
+    private static Type[] DiscoverTableEntities()
+    {
+        var coreAssembly = typeof(User).Assembly;
+        return [.. coreAssembly.GetTypes()
+            .Where(t => t.IsClass && !t.IsAbstract && t.GetCustomAttribute<TableAttribute>() != null)
+            .OrderBy(t => t.Name, StringComparer.Ordinal)];
+    }
 
     /// <summary>
     /// 初始化数据库：建表 + 缺列补齐 + 种子数据
@@ -54,7 +55,10 @@ public static class DbInitializerPalorm
     }
 
     /// <summary>
-    /// PalORM 实体映射之外的表的 DDL（复合主键或未映射表）
+    /// PalORM 实体映射之外的表的 DDL。
+    /// AlbumPhotos：AlbumPhoto 复合主键不映射（PALORM019），历史上从未被任何初始化
+    /// 路径创建，必须显式建。ShareLinkFiles：ShareLinkFile 单键可映射、MigrateAsync
+    /// 会建，这里保留 IF NOT EXISTS 作兜底（列与实体一致）。
     /// </summary>
     private static readonly string[] ExtraTablesDdl =
     [

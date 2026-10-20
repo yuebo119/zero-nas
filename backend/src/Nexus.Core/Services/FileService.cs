@@ -981,27 +981,26 @@ public class FileService : IFileService
     /// </summary>
     private async Task PermanentDeleteAsync(FileItem file)
     {
+        // 收集本次要删的全部 ID（自身 + 文件夹后代），先级联清子表再删文件行——
+        // 顺序反了子表按 FileId 就找不到记录了
+        var ids = new List<string> { file.Id };
+        if (file.IsDirectory)
+        {
+            var children = await _fileRepository.GetAllChildrenAsync(file.Id);
+            ids.AddRange(children.Select(c => c.Id));
+        }
+        await _fileRepository.DeleteCascadeByFileIdsAsync(ids);
+
         // 如果文件还在磁盘上，删除它
         if (File.Exists(file.PhysicalPath) || Directory.Exists(file.PhysicalPath))
         {
             await _storageProvider.DeleteAsync(file.PhysicalPath);
         }
 
-        // 如果是文件夹，先删除所有子项
-        if (file.IsDirectory)
-        {
-            var children = await _fileRepository.GetAllChildrenAsync(file.Id);
-            var childIds = children.Select(c => c.Id).ToList();
-            if (childIds.Count > 0)
-            {
-                await _fileRepository.DeleteManyAsync(childIds);
-            }
-        }
+        // 删除数据库记录（自身 + 后代行）
+        await _fileRepository.DeleteManyAsync(ids);
 
-        // 删除数据库记录
-        await _fileRepository.DeleteAsync(file.Id);
-
-        _logger.LogInformation("文件已永久删除: FileId={FileId}", file.Id);
+        _logger.LogInformation("文件已永久删除: FileId={FileId}, 含子项={Count}", file.Id, ids.Count);
     }
 
     /// <summary>

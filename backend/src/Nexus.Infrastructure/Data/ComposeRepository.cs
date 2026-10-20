@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
 using PalORM;
@@ -58,6 +59,11 @@ public class ComposeRepository(DataSessionPool<SqliteProvider> pool) : IComposeR
     public async Task DeleteProjectAsync(ComposeProject project, CancellationToken ct = default)
     {
         await using var db = await _pool.RentAsync(ct);
+        // 连带删版本与环境变量（SQLite 无外键；环境变量含加密敏感值，不能留孤儿）
+        await db.ExecuteAsync(FormattableStringFactory.Create(
+            "DELETE FROM ComposeVersions WHERE ProjectId = {0}", project.Id), ct);
+        await db.ExecuteAsync(FormattableStringFactory.Create(
+            "DELETE FROM ComposeEnvironments WHERE ProjectId = {0}", project.Id), ct);
         await db.DeleteAsync<ComposeProject>(project.Id, ct);
     }
 

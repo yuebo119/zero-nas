@@ -18,12 +18,14 @@ public class UserService(
     IFileRepository fileRepository,
     IHttpContextAccessor httpContextAccessor,
     IAuditService auditService,
+    IUserDataCleaner userDataCleaner,
     ILogger<UserService> logger) : IUserService
 {
     private readonly IUserRepository _userRepository = userRepository;
     private readonly IFileRepository _fileRepository = fileRepository;
     private readonly IHttpContextAccessor _httpContextAccessor = httpContextAccessor;
     private readonly IAuditService _auditService = auditService;
+    private readonly IUserDataCleaner _userDataCleaner = userDataCleaner;
     private readonly ILogger<UserService> _logger = logger;
 
     // 密码强度正则：至少8字符，包含大小写字母和数字
@@ -272,10 +274,15 @@ public class UserService(
         }
 
         var user = await _userRepository.GetByIdAsync(userId, cancellationToken) ?? throw new UserNotFoundException();
+
+        // 先清该用户全部数据（单事务 DB + best-effort 物理文件）再删用户行——
+        // 顺序反过来的话清理 SQL 按 OwnerId/UserId 就找不到记录了。
+        // SQLite 除 UserPreferences 外无外键声明，级联全靠这一下。
+        var physicalDeleted = await _userDataCleaner.DeleteAllUserDataAsync(userId, cancellationToken);
         await _userRepository.DeleteAsync(userId, cancellationToken);
 
-        _logger.LogInformation("用户删除成功: UserId={UserId}, Username={Username}",
-            userId, user.Username);
+        _logger.LogInformation("用户删除成功: UserId={UserId}, Username={Username}, 物理文件删除={PhysicalDeleted}",
+            userId, user.Username, physicalDeleted);
     }
 
     #endregion

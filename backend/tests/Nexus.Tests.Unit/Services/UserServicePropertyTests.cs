@@ -474,11 +474,15 @@ public class UserServicePropertyTests
     private UserService CreateUserService()
     {
         var auditService = Substitute.For<IAuditService>();
+        var dataCleaner = Substitute.For<IUserDataCleaner>();
+        dataCleaner.DeleteAllUserDataAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(0));
         return new UserService(
             _userRepository,
             _fileRepository,
             _httpContextAccessor,
             auditService,
+            dataCleaner,
             _logger);
     }
 

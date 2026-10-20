@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.Entities;
@@ -96,6 +97,22 @@ public class QuotaRepository(
         InvalidateCache(userId);
         _logger.LogInformation("删除用户配额: UserId={UserId}", userId);
         return true;
+    }
+
+    public async Task<int> AdjustStorageUsedAsync(string userId, long deltaBytes, CancellationToken ct = default)
+    {
+        var now = DateTime.UtcNow;
+
+        // 单条原子 SQL：读-改-写拆成两条会被并发上传丢更新（配额可被超支）。
+        // SQLite 的 MAX(a, b) 两参数形式把负增量结果钳制在 0 以上。
+        await using var db = await _pool.RentAsync(ct);
+        var affected = await db.ExecuteAsync(FormattableStringFactory.Create(
+            "UPDATE UserQuotas SET StorageUsed = MAX(0, StorageUsed + {0}), " +
+            "LastCalculatedAt = {1}, UpdatedAt = {1} WHERE UserId = {2}",
+            deltaBytes, now, userId), ct);
+
+        InvalidateCache(userId);
+        return affected;
     }
 
     public async Task<bool> ExistsAsync(string userId, CancellationToken ct = default)

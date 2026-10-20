@@ -243,11 +243,13 @@ public partial class MediaRepository(DataSessionPool<SqliteProvider> pool) : IMe
     }
 
     /// <summary>
-    /// 删除相册（级联删除相册照片关联由外键/服务层保证）
+    /// 删除相册（连带删除相册照片关联；SQLite 无外键，必须显式清）
     /// </summary>
     public async Task DeleteAlbumAsync(string albumId, CancellationToken ct = default)
     {
         await using var db = await _pool.RentAsync(ct);
+        await db.ExecuteAsync(FormattableStringFactory.Create(
+            "DELETE FROM AlbumPhotos WHERE AlbumId = {0}", albumId), ct);
         await db.DeleteAsync<Album>(albumId, ct);
     }
 

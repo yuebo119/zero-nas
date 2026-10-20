@@ -314,16 +314,11 @@ public class QuotaService(
     {
         _logger.LogInformation("消费存储空间: UserId={UserId}, Bytes={Bytes}", userId, bytes);
 
-        var quota = await GetOrCreateUserQuotaAsync(userId);
-        quota.StorageUsed += bytes;
-        quota.UpdatedAt = DateTime.UtcNow;
+        // 先确保配额行存在，再走单条原子增量——读-改-写两条会被并发上传丢更新
+        await GetOrCreateUserQuotaAsync(userId);
+        await _quotaRepository.AdjustStorageUsedAsync(userId, bytes);
 
-        await _quotaRepository.UpdateAsync(quota);
-
-        // 清除缓存
-        InvalidateUserQuotaCache(userId);
-
-        _logger.LogDebug("存储空间消费完成: UserId={UserId}, NewUsed={NewUsed}", userId, quota.StorageUsed);
+        _logger.LogDebug("存储空间消费完成: UserId={UserId}, Delta={Bytes}", userId, bytes);
     }
 
     /// <summary>
@@ -333,16 +328,11 @@ public class QuotaService(
     {
         _logger.LogInformation("释放存储空间: UserId={UserId}, Bytes={Bytes}", userId, bytes);
 
-        var quota = await GetOrCreateUserQuotaAsync(userId);
-        quota.StorageUsed = Math.Max(0, quota.StorageUsed - bytes);
-        quota.UpdatedAt = DateTime.UtcNow;
+        await GetOrCreateUserQuotaAsync(userId);
+        // 负增量，仓储内钳制在 0 以上
+        await _quotaRepository.AdjustStorageUsedAsync(userId, -bytes);
 
-        await _quotaRepository.UpdateAsync(quota);
-
-        // 清除缓存
-        InvalidateUserQuotaCache(userId);
-
-        _logger.LogDebug("存储空间释放完成: UserId={UserId}, NewUsed={NewUsed}", userId, quota.StorageUsed);
+        _logger.LogDebug("存储空间释放完成: UserId={UserId}, Delta={Bytes}", userId, bytes);
     }
 
     /// <summary>

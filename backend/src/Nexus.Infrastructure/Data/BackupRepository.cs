@@ -56,6 +56,9 @@ public class BackupRepository(DataSessionPool<SqliteProvider> pool) : IBackupRep
     public async Task DeletePlanAsync(string id, CancellationToken cancellationToken = default)
     {
         await using var db = await _pool.RentAsync(cancellationToken);
+        // 连带删执行历史（SQLite 无外键；顺带避免运行中作业完成后给已删计划插新历史）
+        await db.ExecuteAsync(FormattableStringFactory.Create(
+            "DELETE FROM BackupHistories WHERE PlanId = {0}", id), cancellationToken);
         await db.DeleteAsync<BackupPlan>(id, cancellationToken);
     }
 

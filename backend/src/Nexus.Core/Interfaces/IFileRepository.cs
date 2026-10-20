@@ -127,6 +127,13 @@ public interface IFileRepository
     Task DeleteManyAsync(IEnumerable<string> ids);
 
     /// <summary>
+    /// 按文件 ID 级联删除全部子表记录（MediaMetadata/ShareLinks/AlbumPhotos/
+    /// Faces/ImageEmbeddings/FolderPermissions 等）。永久删文件前必须调用，
+    /// SQLite 无外键声明，不清即留孤儿。
+    /// </summary>
+    Task DeleteCascadeByFileIdsAsync(IEnumerable<string> ids, CancellationToken ct = default);
+
+    /// <summary>
     /// 获取回收站中的文件
     /// </summary>
     Task<(IEnumerable<FileItem> Items, int Total)> GetRecycledFilesAsync(

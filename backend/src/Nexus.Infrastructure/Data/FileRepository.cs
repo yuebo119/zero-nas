@@ -411,35 +411,72 @@ public class FileRepository(DataSessionPool<SqliteProvider> pool) : IFileReposit
     }
 
     /// <summary>
-    /// 删除用户的所有文件记录
+    /// 按文件 ID 级联删除全部子表记录。
+    /// SQLite 除 UserPreferences 外无外键声明，永久删文件必须显式清子表，
+    /// 否则相册幽灵照片、批量分享静默丢文件、AI 语义搜索命中失效向量。
+    /// FolderPermissions 按 FolderId 清（文件 Id 不会命中权限行，无害）。
+    /// </summary>
+    public async Task DeleteCascadeByFileIdsAsync(IEnumerable<string> ids, CancellationToken ct = default)
+    {
+        var idList = ids.Distinct().ToArray();
+        if (idList.Length == 0) return;
+
+        await using var db = await _pool.RentAsync(ct);
+        foreach (var chunk in idList.Chunk(FileIdChunkSize))
+        {
+            var placeholders = string.Join(",", chunk.Select((_, i) => $"{{{i}}}"));
+            var args = chunk.Cast<object>().ToArray();
+
+            await db.ExecuteAsync(FormattableStringFactory.Create(
+                $"DELETE FROM MediaMetadata WHERE FileId IN ({placeholders})", args));
+            await db.ExecuteAsync(FormattableStringFactory.Create(
+                $"DELETE FROM ShareLinkFiles WHERE FileId IN ({placeholders})", args));
+            await db.ExecuteAsync(FormattableStringFactory.Create(
+                $"DELETE FROM ShareLinks WHERE FileId IN ({placeholders})", args));
+            await db.ExecuteAsync(FormattableStringFactory.Create(
+                $"DELETE FROM AlbumPhotos WHERE PhotoId IN ({placeholders})", args));
+            await db.ExecuteAsync(FormattableStringFactory.Create(
+                $"DELETE FROM Faces WHERE PhotoId IN ({placeholders})", args));
+            await db.ExecuteAsync(FormattableStringFactory.Create(
+                $"DELETE FROM ImageEmbeddings WHERE FileId IN ({placeholders})", args));
+            await db.ExecuteAsync(FormattableStringFactory.Create(
+                $"DELETE FROM FolderPermissions WHERE FolderId IN ({placeholders})", args));
+        }
+    }
+
+    /// <summary>
+    /// 删除用户的所有文件记录（单事务：六条语句要么全生效要么全不生效，
+    /// 否则中途失败会留下子表已清、FileItems 还在的半途状态）
     /// </summary>
     public async Task DeleteAllByOwnerAsync(string ownerId)
     {
         await using var db = await _pool.RentAsync();
+        await db.WithTransaction(async _ =>
+        {
+            // 1. 删除 ImageEmbeddings
+            await db.ExecuteAsync(FormattableStringFactory.Create(
+                "DELETE FROM ImageEmbeddings WHERE FileId IN (SELECT Id FROM FileItems WHERE OwnerId = {0})", ownerId));
 
-        // 1. 删除 ImageEmbeddings
-        await db.ExecuteAsync(FormattableStringFactory.Create(
-            "DELETE FROM ImageEmbeddings WHERE FileId IN (SELECT Id FROM FileItems WHERE OwnerId = {0})", ownerId));
+            // 2. 删除 Faces
+            await db.ExecuteAsync(FormattableStringFactory.Create(
+                "DELETE FROM Faces WHERE PhotoId IN (SELECT Id FROM FileItems WHERE OwnerId = {0})", ownerId));
 
-        // 2. 删除 Faces
-        await db.ExecuteAsync(FormattableStringFactory.Create(
-            "DELETE FROM Faces WHERE PhotoId IN (SELECT Id FROM FileItems WHERE OwnerId = {0})", ownerId));
+            // 3. 删除 ShareLinks
+            await db.ExecuteAsync(FormattableStringFactory.Create(
+                "DELETE FROM ShareLinks WHERE FileId IN (SELECT Id FROM FileItems WHERE OwnerId = {0})", ownerId));
 
-        // 3. 删除 ShareLinks
-        await db.ExecuteAsync(FormattableStringFactory.Create(
-            "DELETE FROM ShareLinks WHERE FileId IN (SELECT Id FROM FileItems WHERE OwnerId = {0})", ownerId));
+            // 4. 删除 MediaMetadata
+            await db.ExecuteAsync(FormattableStringFactory.Create(
+                "DELETE FROM MediaMetadata WHERE FileId IN (SELECT Id FROM FileItems WHERE OwnerId = {0})", ownerId));
 
-        // 4. 删除 MediaMetadata
-        await db.ExecuteAsync(FormattableStringFactory.Create(
-            "DELETE FROM MediaMetadata WHERE FileId IN (SELECT Id FROM FileItems WHERE OwnerId = {0})", ownerId));
+            // 5. 解除自引用外键
+            await db.ExecuteAsync(FormattableStringFactory.Create(
+                "UPDATE FileItems SET ParentId = NULL WHERE OwnerId = {0}", ownerId));
 
-        // 5. 解除自引用外键
-        await db.ExecuteAsync(FormattableStringFactory.Create(
-            "UPDATE FileItems SET ParentId = NULL WHERE OwnerId = {0}", ownerId));
-
-        // 6. 删除 FileItems
-        await db.ExecuteAsync(FormattableStringFactory.Create(
-            "DELETE FROM FileItems WHERE OwnerId = {0}", ownerId));
+            // 6. 删除 FileItems
+            await db.ExecuteAsync(FormattableStringFactory.Create(
+                "DELETE FROM FileItems WHERE OwnerId = {0}", ownerId));
+        }, null);
     }
 
     /// <summary>
