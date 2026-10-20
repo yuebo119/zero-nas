@@ -27,6 +27,16 @@ public interface IFolderPermissionRepository
     /// <param name="userId">用户 ID</param>
     /// <returns>文件夹权限，不存在时返回 null</returns>
     Task<FolderPermission?> GetByFolderAndUserAsync(string folderId, string userId, CancellationToken ct = default);
+
+    /// <summary>
+    /// 批量按文件夹集合取权限记录（一次查询，供批量授权/撤销避免 N+1）
+    /// </summary>
+    Task<List<FolderPermission>> GetByFolderIdsAsync(IEnumerable<string> folderIds, CancellationToken ct = default);
+
+    /// <summary>
+    /// 批量按 (文件夹, 用户) 对删除权限记录（一次语句，返回删除行数）
+    /// </summary>
+    Task<int> DeleteByPairsAsync(IEnumerable<(string FolderId, string UserId)> pairs, CancellationToken ct = default);
     /// <summary>
     /// 获取用户的所有文件夹权限
     /// </summary>

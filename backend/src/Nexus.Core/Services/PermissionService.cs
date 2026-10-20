@@ -431,6 +431,10 @@ public class PermissionService(
         var newPermissions = new List<FolderPermission>();
         var updatedPermissions = new List<FolderPermission>();
 
+        // 一次批量取全部涉及文件夹的现有权限（原逐对 GetByFolderAndUserAsync 是 N+1）
+        var existingByKey = (await _folderPermissionRepository.GetByFolderIdsAsync(folderIds))
+            .ToDictionary(p => (p.FolderId, p.UserId));
+
         foreach (var request in requestList)
         {
             // 不能为自己设置权限
@@ -439,8 +443,7 @@ public class PermissionService(
                 continue;
             }
 
-            var existing = await _folderPermissionRepository.GetByFolderAndUserAsync(request.FolderId, request.UserId);
-            if (existing != null)
+            if (existingByKey.TryGetValue((request.FolderId, request.UserId), out var existing))
             {
                 // 更新现有权限
                 existing.Permission = request.Permission;
@@ -522,20 +525,17 @@ public class PermissionService(
             }
         }
 
-        // 逐个删除权限记录
-        var removedCount = 0;
-        foreach (var (FolderId, UserId) in requestList)
-        {
-            if (await _folderPermissionRepository.DeleteByFolderAndUserAsync(FolderId, UserId))
-            {
-                removedCount++;
-            }
-        }
+        // 一次语句批量删除（原逐对 DeleteByFolderAndUserAsync 是 N+1；
+        // 返回的删除行数即原本存在的配对数）
+        var removedCount = await _folderPermissionRepository.DeleteByPairsAsync(requestList);
 
-        // 清除相关缓存
+        // 清除相关缓存（去重后逐文件夹刷新）
+        foreach (var folderId in folderIds)
+        {
+            await RefreshFolderPermissionCacheAsync(folderId);
+        }
         foreach (var (FolderId, UserId) in requestList)
         {
-            await RefreshFolderPermissionCacheAsync(FolderId);
             InvalidateUserResourcePermissionCache(UserId, FolderId);
         }
 

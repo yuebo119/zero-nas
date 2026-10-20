@@ -622,12 +622,15 @@ public class UserService(
         // 排除当前用户
         var userIds = request.UserIds.Where(id => id != currentUserId).ToList();
 
+        // 一次批量取数（原逐人 GetByIdAsync 是 N+1）
+        var users = await _userRepository.GetByIdsAsync(userIds, cancellationToken);
+        var userMap = users.ToDictionary(u => u.Id, StringComparer.Ordinal);
+
         foreach (var userId in userIds)
         {
             try
             {
-                var user = await _userRepository.GetByIdAsync(userId, cancellationToken);
-                if (user == null)
+                if (!userMap.TryGetValue(userId, out var user))
                 {
                     errors.Add(new UserBatchOperationError(userId, "未知", "用户不存在"));
                     continue;
@@ -648,6 +651,9 @@ public class UserService(
                         break;
 
                     case "delete":
+                        // 与 DeleteUserAsync 同一链路：先清全部数据再删行，
+                        // 直删 Users 行会把 FileItems/ShareLinks 等十几个子表留孤儿
+                        await _userDataCleaner.DeleteAllUserDataAsync(userId, cancellationToken);
                         await _userRepository.DeleteAsync(userId, cancellationToken);
                         break;
 

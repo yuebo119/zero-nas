@@ -122,6 +122,46 @@ public class FolderPermissionRepository(
         InvalidateCache(permission.FolderId, permission.UserId);
     }
 
+    public async Task<List<FolderPermission>> GetByFolderIdsAsync(IEnumerable<string> folderIds, CancellationToken ct = default)
+    {
+        var ids = folderIds.Distinct().ToArray();
+        if (ids.Length == 0) return [];
+
+        await using var db = await _pool.RentAsync(ct);
+        var placeholders = string.Join(", ", ids.Select((_, i) => $"{{{i}}}"));
+        // 显式列清单按实体声明序（非 SELECT *），列序漂移会被 PalORM 响亮拒绝而非静默错位
+        return await db.QueryAsync<FolderPermission>(
+            FormattableStringFactory.Create(
+                $"SELECT Id, FolderId, UserId, Permission, GrantedBy, CreatedAt, UpdatedAt " +
+                $"FROM FolderPermissions WHERE FolderId IN ({placeholders})", ids.Cast<object>().ToArray()));
+    }
+
+    public async Task<int> DeleteByPairsAsync(IEnumerable<(string FolderId, string UserId)> pairs, CancellationToken ct = default)
+    {
+        var distinct = pairs.Distinct().ToArray();
+        if (distinct.Length == 0) return 0;
+
+        // SQLite 3.15+ 支持行值 IN：(a, b) IN (VALUES (?, ?), ...)
+        var values = string.Join(", ", distinct.Select(_ => "(?, ?)"));
+        var args = new List<object?>();
+        foreach (var (folderId, userId) in distinct)
+        {
+            args.Add(folderId);
+            args.Add(userId);
+        }
+
+        await using var db = await _pool.RentAsync(ct);
+        var count = await db.ExecuteAsync(
+            FormattableStringFactory.Create(
+                $"DELETE FROM FolderPermissions WHERE (FolderId, UserId) IN (VALUES {values})", [.. args]));
+
+        foreach (var (folderId, userId) in distinct)
+        {
+            InvalidateCache(folderId, userId);
+        }
+        return count;
+    }
+
     public async Task<bool> DeleteAsync(string id, CancellationToken ct = default)
     {
         await using var db = await _pool.RentAsync(ct);

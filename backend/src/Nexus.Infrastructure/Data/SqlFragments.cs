@@ -71,6 +71,50 @@ internal static class SqlFragments
         }
         return string.Join(", ", columns);
     }
+
+    /// <summary>
+    /// Face 属性声明序（与 Nexus.Core.Entities.Face 一一对应，改实体先改这里）
+    /// </summary>
+    private static readonly string[] FaceColumnNames =
+    [
+        "Id", "PhotoId", "PersonId", "X", "Y", "Width", "Height", "Confidence",
+        "Embedding", "CreatedAt"
+    ];
+
+    /// <summary>
+    /// 按实体声明序生成带表别名的 Face 列清单
+    /// </summary>
+    internal static string FaceColumns(string alias)
+    {
+        var columns = new string[FaceColumnNames.Length];
+        for (var i = 0; i < FaceColumnNames.Length; i++)
+        {
+            columns[i] = $"{alias}.{FaceColumnNames[i]}";
+        }
+        return string.Join(", ", columns);
+    }
+
+    /// <summary>
+    /// Person 属性声明序（与 Nexus.Core.Entities.Person 一一对应，改实体先改这里）
+    /// </summary>
+    private static readonly string[] PersonColumnNames =
+    [
+        "Id", "Name", "OwnerId", "CoverPhotoId", "RepresentativeEmbedding",
+        "CreatedAt", "UpdatedAt"
+    ];
+
+    /// <summary>
+    /// 按实体声明序生成带表别名的 Person 列清单
+    /// </summary>
+    internal static string PersonColumns(string alias)
+    {
+        var columns = new string[PersonColumnNames.Length];
+        for (var i = 0; i < PersonColumnNames.Length; i++)
+        {
+            columns[i] = $"{alias}.{PersonColumnNames[i]}";
+        }
+        return string.Join(", ", columns);
+    }
 }
 
 

@@ -343,9 +343,11 @@ public class AIRepository(DataSessionPool<SqliteProvider> pool) : IAIRepository
     public async Task<List<Face>> GetFacesByOwnerWithEmbeddingAsync(string userId, CancellationToken ct = default)
     {
         await using var db = await _pool.RentAsync(ct);
+        // 显式列清单（同实体声明序）：face.* 取物理列序，存量库补列即失配
         return await db.QueryAsync<Face>(
             FormattableStringFactory.Create(
-                "SELECT face.* FROM Faces face INNER JOIN FileItems fi ON face.PhotoId = fi.Id " +
+                "SELECT " + SqlFragments.FaceColumns("face") +
+                " FROM Faces face INNER JOIN FileItems fi ON face.PhotoId = fi.Id " +
                 "WHERE fi.OwnerId = {0} AND face.Embedding IS NOT NULL", userId));
     }
 
@@ -360,9 +362,11 @@ public class AIRepository(DataSessionPool<SqliteProvider> pool) : IAIRepository
     public async Task<List<Person>> GetOrphanedPersonsAsync(CancellationToken ct = default)
     {
         await using var db = await _pool.RentAsync(ct);
+        // 显式列清单（同实体声明序）：p.* 取物理列序，存量库补列即失配
         return await db.QueryAsync<Person>(
             FormattableStringFactory.Create(
-                "SELECT p.* FROM Persons p WHERE NOT EXISTS (SELECT 1 FROM Faces f WHERE f.PersonId = p.Id)"));
+                "SELECT " + SqlFragments.PersonColumns("p") +
+                " FROM Persons p WHERE NOT EXISTS (SELECT 1 FROM Faces f WHERE f.PersonId = p.Id)"));
     }
 
     /// <inheritdoc />
@@ -389,8 +393,9 @@ public class AIRepository(DataSessionPool<SqliteProvider> pool) : IAIRepository
         if (files.Count == 0) return;
 
         var fileIds = files.Select(f => f.Id).ToList();
-        // 列清单显式按实体声明序（SqlFragments）：From<MediaMetadata>() 走 SELECT *，
-        // 存量库 ALTER 补列后物理列序与实体声明序不符，PalORM 会拒绝映射
+        // 列清单显式按实体声明序（SqlFragments）：这是裸 SQL，PalORM 按结果集序号映射，
+        // 存量库 ALTER 补列后物理列序与实体声明序不符会拒绝映射。
+        // 注意 From<MediaMetadata>() 本身安全（编译期列清单），需要显式列清单的正是这种手写 SQL
         var metadataList = await db.QueryAsync<MediaMetadata>(
             FormattableStringFactory.Create(
                 "SELECT " + SqlFragments.MediaMetadataColumns("m") +

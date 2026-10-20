@@ -639,12 +639,15 @@ public class StorageAnalyzerService(
         var freedSpace = 0L;
         var errors = new List<string>();
 
+        // 一次批量取数（原逐個 GetByIdAsync 是 N+1）
+        var files = await _fileRepository.GetByIdsAsync(fileIds);
+        var fileMap = files.ToDictionary(f => f.Id, StringComparer.Ordinal);
+
         foreach (var fileId in fileIds)
         {
             try
             {
-                var file = await _fileRepository.GetByIdAsync(fileId);
-                if (file == null)
+                if (!fileMap.TryGetValue(fileId, out var file))
                 {
                     errors.Add($"文件不存在: {fileId}");
                     continue;
@@ -655,7 +658,8 @@ public class StorageAnalyzerService(
                 // 删除物理文件
                 await _storageProvider.DeleteAsync(file.PhysicalPath);
 
-                // 从数据库中删除记录
+                // 从数据库中删除记录（含子表层级联，与回收站彻底删同一语义）
+                await _fileRepository.DeleteCascadeByFileIdsAsync([fileId]);
                 await _fileRepository.DeleteAsync(fileId);
 
                 cleanedCount++;
