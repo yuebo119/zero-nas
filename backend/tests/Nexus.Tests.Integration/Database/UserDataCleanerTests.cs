@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
+using Nexus.Core.DTOs;
 using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
 using Nexus.Infrastructure.Data;
@@ -144,6 +145,31 @@ public class UserDataCleanerTests : RepositoryTestBase
                 StorageUsed = 100,
                 RecordedAt = DateTime.UtcNow,
             });
+
+            // 2FA 凭据（含 TOTP 密钥与未用备份码）与活跃会话：
+            // 都是用户私有敏感数据，删用户必须一并清除
+            await db.InsertAsync(new TwoFactorCredential
+            {
+                Id = Guid.NewGuid().ToString(),
+                UserId = userId,
+                IsEnabled = true,
+                Method = TwoFactorMethod.Authenticator,
+                Secret = "JBSWY3DPEHPK3PXP",
+                BackupCodes = "[\"11111111\"]",
+                CreatedAt = DateTime.UtcNow,
+            });
+
+            await db.InsertAsync(new ActiveSession
+            {
+                Id = Guid.NewGuid().ToString(),
+                UserId = userId,
+                Username = "cleaner-test",
+                IpAddress = "127.0.0.1",
+                UserAgent = "test",
+                LoginTime = DateTime.UtcNow,
+                LastActivityTime = DateTime.UtcNow,
+                ExpiresAt = DateTime.UtcNow.AddDays(7),
+            });
         }
 
         // 另一个用户的数据必须不受影响
@@ -180,6 +206,8 @@ public class UserDataCleanerTests : RepositoryTestBase
             Assert.Equal(0, await CountWhere(db, "MediaDirectories", "OwnerId", userId));
             Assert.Equal(0, await CountWhere(db, "SearchHistories", "UserId", userId));
             Assert.Equal(0, await CountWhere(db, "StorageUsageHistories", "UserId", userId));
+            Assert.Equal(0, await CountWhere(db, "TwoFactorCredentials", "UserId", userId));
+            Assert.Equal(0, await CountWhere(db, "ActiveSessions", "UserId", userId));
             Assert.Equal(0, await Count(db, "AlbumPhotos"));
 
             // 别人的数据原样还在

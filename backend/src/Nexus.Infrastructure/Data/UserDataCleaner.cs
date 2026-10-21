@@ -66,6 +66,10 @@ public class UserDataCleaner(
             await Exec(session, "DELETE FROM Notifications WHERE UserId = {0}", userId);
             await Exec(session, "DELETE FROM MediaDirectories WHERE OwnerId = {0}", userId);
             await Exec(session, "DELETE FROM DownloadTasks WHERE OwnerId = {0}", userId);
+            // 2FA 凭据与会话：前者含 TOTP 密钥与未用备份码，后者是登录态，
+            // 都属于用户私有敏感数据，删用户必须一并清除
+            await Exec(session, "DELETE FROM TwoFactorCredentials WHERE UserId = {0}", userId);
+            await Exec(session, "DELETE FROM ActiveSessions WHERE UserId = {0}", userId);
         }, null, ct);
 
         // 3. 事务提交后再删物理文件（先 DB 后磁盘：DB 失败则不碰磁盘；
