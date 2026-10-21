@@ -1264,9 +1264,8 @@ public class FileService : IFileService
         var normalized = virtualPath.TrimStart('/').TrimStart('\\');
         var fullPath = Path.GetFullPath(Path.Combine(rootDir, normalized));
 
-        // 确保路径在根目录内
-        var normalizedRoot = Path.GetFullPath(rootDir);
-        if (!fullPath.StartsWith(normalizedRoot, StringComparison.OrdinalIgnoreCase))
+        // 确保路径在根目录内（按「根 + 分隔符」比较，防 StorageEvil 同前缀逃逸）
+        if (!PathHelper.IsWithinRoot(fullPath, rootDir))
         {
             throw new System.Security.SecurityException("路径超出根目录范围");
         }

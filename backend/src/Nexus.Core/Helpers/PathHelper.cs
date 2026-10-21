@@ -135,6 +135,31 @@ public static class PathHelper
     }
 
     /// <summary>
+    /// 判断一个已归一化的完整路径是否位于指定根目录之内（含根目录本身）。
+    ///
+    /// 必须按「根 + 分隔符」比较前缀，不能只比根字符串：
+    /// 根为 C:\data\Storage 时，C:\data\StorageEvil\x 也会 StartsWith 通过。
+    /// 大小写规则随平台走：Windows 文件系统不区分大小写、Linux 区分，
+    /// 统一用 OrdinalIgnoreCase 会在 Linux 上把 /data/STORAGE 误判为同一目录。
+    /// </summary>
+    public static bool IsWithinRoot(string fullPath, string root)
+    {
+        var normalizedFull = Path.GetFullPath(fullPath);
+        var normalizedRoot = Path.GetFullPath(root)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+
+        var comparison = IsWindows ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+        if (string.Equals(normalizedFull, normalizedRoot, comparison))
+        {
+            return true;
+        }
+
+        return normalizedFull.StartsWith(
+            normalizedRoot + Path.DirectorySeparatorChar, comparison);
+    }
+
+    /// <summary>
     /// 将用户虚拟路径转换为物理路径
     /// 格式: {StorageRoot}/users/{userId}/{virtualPath}
     /// </summary>
@@ -155,7 +180,7 @@ public static class PathHelper
 
         // 确保路径在用户目录内
         var userRoot = Path.GetFullPath(Path.Combine(StorageRoot, "users", userId));
-        if (!fullPath.StartsWith(userRoot, StringComparison.OrdinalIgnoreCase))
+        if (!IsWithinRoot(fullPath, userRoot))
         {
             throw new SecurityException("路径超出用户目录范围");
         }
@@ -174,7 +199,7 @@ public static class PathHelper
         var userRoot = Path.GetFullPath(Path.Combine(StorageRoot, "users", userId));
         var fullPhysicalPath = Path.GetFullPath(physicalPath);
 
-        if (!fullPhysicalPath.StartsWith(userRoot, StringComparison.OrdinalIgnoreCase))
+        if (!IsWithinRoot(fullPhysicalPath, userRoot))
         {
             throw new SecurityException("路径超出用户目录范围");
         }

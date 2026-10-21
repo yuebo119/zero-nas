@@ -1,3 +1,4 @@
+using Nexus.Core.Helpers;
 using Nexus.Tests.Integration.Fixtures;
 
 namespace Nexus.Tests.Integration.Endpoints;
@@ -111,6 +112,42 @@ public class DownloadEndpointsTests(NexusWebApplicationFactory factory) : Integr
             var result = await response.Content.ReadFromJsonAsync<ApiResponse<object>>(JsonOptions);
             result.Should().NotBeNull();
             result!.Success.Should().BeTrue();
+        }
+        finally
+        {
+            ClearAuthHeader();
+        }
+    }
+
+    /// <summary>
+    /// 保存路径必须落在存储根目录内。
+    /// 缺陷背景：原校验用 StartsWith(根) 比较，没有带分隔符，
+    /// savePath="../NexusStorageEvil" 会归一化成与根同前缀的兄弟目录并通过校验，
+    /// 文件被写到存储根目录之外（实测 savePath=C:\Users\&lt;user&gt;\NexusStorageEvil\x.txt）。
+    /// </summary>
+    [Fact]
+    public async Task CreateTask_WithSiblingPrefixSavePath_ShouldBeRejected()
+    {
+        var token = await RegisterAndLoginAsync($"dl_trav_{Guid.NewGuid():N}");
+        SetAuthHeader(token);
+
+        try
+        {
+            var rootName = Path.GetFileName(
+                PathHelper.StorageRoot.TrimEnd(Path.DirectorySeparatorChar));
+            var escapeTo = $"../{rootName}Evil";
+
+            var response = await Client.PostAsJsonAsync("/api/v1/downloads", new
+            {
+                url = "https://example.com/testfile.zip",
+                fileName = "escape.txt",
+                savePath = escapeTo
+            });
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+            var result = await response.Content.ReadFromJsonAsync<ApiResponse<object>>(JsonOptions);
+            result!.Success.Should().BeFalse();
         }
         finally
         {

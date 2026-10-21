@@ -108,9 +108,11 @@ public class DownloadService(
             
             var savePath = Path.GetFullPath(Path.Combine(basePath, fileName));
             
-            // 路径遍历防护：确保保存路径在 StorageRoot 内
-            var normalizedRoot = Path.GetFullPath(PathHelper.StorageRoot);
-            if (!savePath.StartsWith(normalizedRoot, StringComparison.OrdinalIgnoreCase))
+            // 路径遍历防护：确保保存路径在 StorageRoot 内。
+            // 必须按「根 + 分隔符」比较：只比根字符串时，
+            // savePath="../NexusStorageEvil" 会归一化成根的同名前缀兄弟目录并通过校验
+            // （实测可把文件写到 StorageRoot 之外）。
+            if (!PathHelper.IsWithinRoot(savePath, PathHelper.StorageRoot))
             {
                 return new DownloadOperationResult(false, "保存路径不合法：超出存储根目录范围");
             }
