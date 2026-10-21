@@ -154,6 +154,8 @@ export interface TempFilesResponse {
   totalCount: number;
   /** 总大小（字节） */
   totalSize: number;
+  /** 是否因扫描预算（数量/耗时上限）被截断：系统临时目录可能有数十万文件 */
+  truncated?: boolean;
 }
 
 /**

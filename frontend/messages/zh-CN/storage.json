@@ -102,7 +102,9 @@
       "thumbnail": "缩略图"
     },
     "empty": "没有找到临时文件",
-    "emptyHint": "系统很干净"
+    "emptyHint": "系统很干净",
+    "truncated": "结果已截断",
+    "truncatedHint": "系统临时目录文件过多，已按数量与耗时上限扫描；展示的是部分结果"
   },
   "snapshots": {
     "description": "把目录以硬链接冻结一份，防误删与改名覆盖型勒索",

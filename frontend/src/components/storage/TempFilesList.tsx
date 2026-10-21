@@ -164,6 +164,11 @@ export function TempFilesList({ onDeleteFiles }: TempFilesListProps) {
           <div className="flex items-center gap-4 text-sm text-muted-foreground">
             <span>{t('totalCount', { count: data.totalCount })}</span>
             <span>{t('totalSize', { size: formatBytes(data.totalSize) })}</span>
+            {data.truncated && (
+              <span className="text-amber-600 dark:text-amber-400" title={t('truncatedHint')}>
+                {t('truncated')}
+              </span>
+            )}
             {selectedFiles.size > 0 && (
               <span className="text-primary">
                 {t('selected', { size: formatBytes(getSelectedSize()) })}

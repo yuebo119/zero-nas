@@ -102,7 +102,9 @@
       "thumbnail": "Thumbnail"
     },
     "empty": "No temporary files found",
-    "emptyHint": "System is clean"
+    "emptyHint": "System is clean",
+    "truncated": "Results truncated",
+    "truncatedHint": "System temp directory has too many files; results are capped by count and time budget"
   },
   "snapshots": {
     "description": "Freeze a directory as hard links to protect against accidental deletion and rename-overwrite ransomware",
