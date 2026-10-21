@@ -2,7 +2,8 @@
 
 // 卷详情对话框：展示挂载点、选项、标签、被哪些容器使用等 inspect 级信息
 
-import { useTranslations } from 'next-intl';
+import { useTranslations, useLocale } from 'next-intl';
+import { formatDateByLocale, formatDateTimeByLocale } from '@/lib/i18n-utils';
 import { Loader2, HardDrive } from 'lucide-react';
 import {
   Dialog,
@@ -32,6 +33,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 
 export function VolumeDetailDialog({ volumeName, open, onOpenChange }: VolumeDetailDialogProps) {
   const t = useTranslations('docker');
+  const locale = useLocale();
   const { data, isLoading, error } = useVolumeDetail(open && volumeName ? volumeName : '');
 
   return (
@@ -57,7 +59,7 @@ export function VolumeDetailDialog({ volumeName, open, onOpenChange }: VolumeDet
             <Row label={t('volume.driver')}>{data.driver || 'local'}</Row>
             <Row label={t('volume.mountpoint')}><span className="font-mono text-xs">{data.mountpoint || '-'}</span></Row>
             <Row label={t('network.scope')}><Badge variant="outline">{data.scope || 'local'}</Badge></Row>
-            <Row label={t('volume.createdAt')}>{new Date(data.created).toLocaleString('zh-CN')}</Row>
+            <Row label={t('volume.createdAt')}>{formatDateTimeByLocale(data.created, locale)}</Row>
 
             <Separator className="my-2" />
             <p className="text-sm font-medium">

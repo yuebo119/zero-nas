@@ -115,7 +115,8 @@
     "searchPhotos": "语义搜索照片",
     "browseTags": "按标签浏览",
     "albumSettings": "AI 相册设置",
-    "album": "AI 相册"
+    "album": "AI 相册",
+    "toggleSidebar": "收起或展开侧边栏"
   },
   "statusCard": {
     "title": "AI 处理状态",

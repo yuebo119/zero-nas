@@ -68,7 +68,10 @@
     "more": "更多",
     "goHome": "返回首页",
     "goBack": "返回上一页",
-    "switchAccount": "切换账号"
+    "switchAccount": "切换账号",
+    "expand": "展开",
+    "collapse": "收起",
+    "copySecret": "复制密钥"
   },
   "status": {
     "loading": "加载中...",
@@ -112,7 +115,8 @@
     "logout": "退出登录",
     "storageSpace": "存储空间",
     "currentUser": "当前登录用户",
-    "userRole": "用户角色"
+    "userRole": "用户角色",
+    "unlimited": "无限制"
   },
   "search": {
     "placeholder": "搜索文件、设置... (Ctrl+K)",

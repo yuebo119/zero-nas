@@ -1,6 +1,7 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useTranslations, useLocale } from 'next-intl';
+import { formatDateByLocale, formatDateTimeByLocale } from '@/lib/i18n-utils';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import {
@@ -96,6 +97,7 @@ export function ActivityFeed({
  */
 function ActivityItemComponent({ activity }: { activity: ActivityItem }) {
   const t = useTranslations('dashboard.activityFeed');
+  const locale = useLocale();
 
   const config = activityIconConfig[activity.type] || {
     icon: FileEdit,
@@ -125,7 +127,7 @@ function ActivityItemComponent({ activity }: { activity: ActivityItem }) {
         </p>
       </div>
       <span className="text-xs text-muted-foreground whitespace-nowrap">
-        {formatRelativeTime(activity.timestamp, t)}
+        {formatRelativeTime(activity.timestamp, t, locale)}
       </span>
     </div>
   );
@@ -138,7 +140,8 @@ function ActivityItemComponent({ activity }: { activity: ActivityItem }) {
  */
 function formatRelativeTime(
   dateString: string,
-  t: ReturnType<typeof useTranslations<'dashboard.activityFeed'>>
+  t: ReturnType<typeof useTranslations<'dashboard.activityFeed'>>,
+  locale: string
 ): string {
   const date = new Date(dateString);
   if (Number.isNaN(date.getTime())) return '--';
@@ -154,5 +157,5 @@ function formatRelativeTime(
   if (diffHours < 24) return t('time.hoursAgo', { count: diffHours });
   if (diffDays < 7) return t('time.daysAgo', { count: diffDays });
   
-  return date.toLocaleDateString('zh-CN');
+  return formatDateByLocale(date, locale);
 }

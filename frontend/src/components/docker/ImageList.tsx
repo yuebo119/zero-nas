@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
+import { formatStorageSize } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
@@ -25,13 +26,7 @@ interface ImageListProps {
 }
 
 // 格式化字节大小
-function formatBytes(bytes: number): string {
-  if (bytes === 0) return '0 B';
-  const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
-}
+
 
 // 格式化日期
 function formatDate(dateStr: string): string {
@@ -72,7 +67,7 @@ export function ImageList({ images, isLoading, onRemove }: ImageListProps) {
                 </div>
               </TableCell>
               <TableCell><code className="text-xs bg-muted px-1 py-0.5 rounded">{image.id}</code></TableCell>
-              <TableCell>{formatBytes(image.size)}</TableCell>
+              <TableCell>{formatStorageSize(image.size)}</TableCell>
               <TableCell>{formatDate(image.created)}</TableCell>
               <TableCell>{image.containers > 0 ? <Badge>{image.containers}</Badge> : <span className="text-muted-foreground">0</span>}</TableCell>
               <TableCell className="text-right">

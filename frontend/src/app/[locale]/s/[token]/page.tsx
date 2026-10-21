@@ -10,6 +10,7 @@
 import { useState, useCallback, useMemo } from "react";
 import { useParams } from "next/navigation";
 import { useTranslations, useLocale } from "next-intl";
+import { formatDateByLocale, formatDateTimeByLocale } from '@/lib/i18n-utils';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -333,7 +334,7 @@ export default function SharePage() {
             <CardTitle className="text-xl text-orange-600 dark:text-orange-400">{t('public.expired.title')}</CardTitle>
             <CardDescription className="text-base">
               {t('public.expired.description', {
-                date: shareInfo.expiresAt ? new Date(shareInfo.expiresAt).toLocaleString('zh-CN') : '',
+                date: shareInfo.expiresAt ? formatDateTimeByLocale(shareInfo.expiresAt, locale) : '',
               })}
             </CardDescription>
           </CardHeader>
@@ -506,7 +507,7 @@ export default function SharePage() {
                   {shareInfo.expiresAt && (
                     <div className="flex items-center gap-1.5">
                       <Calendar className="h-4 w-4" />
-                      <span>{t('public.validUntil', { date: new Date(shareInfo.expiresAt).toLocaleDateString('zh-CN') })}</span>
+                      <span>{t('public.validUntil', { date: formatDateByLocale(shareInfo.expiresAt, locale) })}</span>
                     </div>
                   )}
                   {shareInfo.requiresPassword && isPasswordVerified && (

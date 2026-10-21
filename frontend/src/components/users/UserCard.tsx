@@ -336,7 +336,10 @@ export function UserCard({
             <div className="flex items-center justify-between text-xs">
               <span className="text-muted-foreground">{t('card.storageUsage')}</span>
               <span className={cn('font-medium', quotaStatus.color)}>
-                {formatStorageSize(user.storageUsed)} / {formatStorageSize(user.storageQuota)}
+                {formatStorageSize(user.storageUsed)} /{' '}
+                {user.storageQuota < 0
+                  ? t('quota.unlimited')
+                  : formatStorageSize(user.storageQuota)}
               </span>
             </div>
             <Progress

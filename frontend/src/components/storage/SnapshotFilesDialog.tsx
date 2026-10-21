@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { formatStorageSize } from '@/lib/utils';
 import { Loader2, Folder, File, ChevronRight, ChevronDown, FolderOpen } from 'lucide-react';
 import { useSnapshotFiles, type SnapshotFile } from '@/hooks/useSnapshots';
 
@@ -27,13 +28,6 @@ function createNode(name: string): TreeNode {
   return { name, children: new Map(), size: 0, fileCount: 0, ownSize: 0, ownCount: 0 };
 }
 
-function formatBytes(bytes: number): string {
-  if (bytes <= 0) return '0 B';
-  const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
-}
 
 /** 把扁平文件列表按路径段组装成目录树 */
 function buildTree(files: SnapshotFile[]): TreeNode {
@@ -132,7 +126,7 @@ function TreeRow({ node, depth, expanded, onToggle }: TreeRowProps) {
               )}
               <span className="flex-1 truncate">{name}</span>
               <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                {formatBytes(child.size)}
+                {formatStorageSize(child.size)}
               </span>
             </button>
             {isDir && isOpen && (
@@ -226,7 +220,7 @@ export function SnapshotFilesDialog({
               <p className="text-xs text-muted-foreground">
                 {t('summary', {
                   count: files.length,
-                  size: formatBytes(files.reduce((sum, f) => sum + f.size, 0)),
+                  size: formatStorageSize(files.reduce((sum, f) => sum + f.size, 0)),
                 })}
               </p>
               <div className="max-h-[50vh] overflow-y-auto rounded-md border p-2">

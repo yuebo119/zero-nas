@@ -240,16 +240,10 @@ export function useStorageDistribution() {
 
 /**
  * 格式化字节大小
+ * 统一走 lib/utils 的 formatStorageSize，避免各页单位/小数位不一致
  */
-export function formatBytes(bytes: number, decimals: number = 2): string {
-  if (bytes === 0) return '0 B';
-  
-  const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(decimals)) + ' ' + sizes[i];
-}
+import { formatStorageSize } from '@/lib/utils';
+export const formatBytes = formatStorageSize;
 
 /**
  * 格式化运行时间

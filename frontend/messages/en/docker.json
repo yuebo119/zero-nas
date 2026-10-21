@@ -275,5 +275,6 @@
   "common": {
     "yes": "Yes",
     "no": "No"
-  }
+  },
+  "expand": "Expand details"
 }

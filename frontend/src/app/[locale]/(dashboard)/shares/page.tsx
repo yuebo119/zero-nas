@@ -10,7 +10,7 @@ import { useState, useCallback, useMemo, useEffect } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import { useShareList, useDeleteShare, useUpdateShare, copyShareLink } from '@/hooks/useShare';
-import { formatFileSize } from '@/lib/i18n-utils';
+import { formatFileSize, formatDateByLocale, formatDateTimeByLocale } from '@/lib/i18n-utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -85,10 +85,10 @@ import type { ShareLinkDto, UpdateShareRequest } from '@/types/file';
 
 
 /**
- * 格式化日期时间
+ * 格式化日期时间（按当前界面语言，避免英文界面出现中文日期）
  */
-function formatDateTime(dateString: string): string {
-  return new Date(dateString).toLocaleString('zh-CN', {
+function formatDateTime(dateString: string, locale: string): string {
+  return formatDateTimeByLocale(dateString, locale, {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -98,10 +98,14 @@ function formatDateTime(dateString: string): string {
 }
 
 /**
- * 格式化日期（仅日期）
+ * 格式化日期（仅日期，按当前界面语言）
  */
-function formatDate(dateString: string): string {
-  return new Date(dateString).toLocaleDateString('zh-CN');
+function formatDate(dateString: string, locale: string): string {
+  return formatDateByLocale(dateString, locale, {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
 }
 
 /**
@@ -501,17 +505,17 @@ export default function SharesPage() {
                         </TableCell>
                         <TableCell className="text-muted-foreground">
                           {share.expiresAt ? (
-                            <span className={expired ? 'text-destructive' : ''}>{formatDate(share.expiresAt)}</span>
+                            <span className={expired ? 'text-destructive' : ''}>{formatDate(share.expiresAt, locale)}</span>
                           ) : (
                             <span className="text-xs">{t('table.neverExpire')}</span>
                           )}
                         </TableCell>
-                        <TableCell className="text-muted-foreground text-sm">{formatDateTime(share.createdAt)}</TableCell>
+                        <TableCell className="text-muted-foreground text-sm">{formatDateTime(share.createdAt, locale)}</TableCell>
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-1">
                             <Tooltip>
                               <TooltipTrigger asChild>
-                                <Button variant="ghost" size="icon" onClick={() => handleCopy(share)}>
+                                <Button variant="ghost" size="icon" onClick={() => handleCopy(share)} aria-label={copiedId === share.id ? t('actions.copied') : t('actions.copyLink')}>
                                   <Copy className="h-4 w-4" />
                                 </Button>
                               </TooltipTrigger>
@@ -519,7 +523,7 @@ export default function SharesPage() {
                             </Tooltip>
                             <Tooltip>
                               <TooltipTrigger asChild>
-                                <Button variant="ghost" size="icon" onClick={() => handleOpenShare(share)}>
+                                <Button variant="ghost" size="icon" onClick={() => handleOpenShare(share)} aria-label={t('actions.openLink')}>
                                   <ExternalLink className="h-4 w-4" />
                                 </Button>
                               </TooltipTrigger>
@@ -527,7 +531,7 @@ export default function SharesPage() {
                             </Tooltip>
                             <Tooltip>
                               <TooltipTrigger asChild>
-                                <Button variant="ghost" size="icon" onClick={() => handleOpenEdit(share)}>
+                                <Button variant="ghost" size="icon" onClick={() => handleOpenEdit(share)} aria-label={t('actions.editSettings')}>
                                   <Edit className="h-4 w-4" />
                                 </Button>
                               </TooltipTrigger>
@@ -535,7 +539,7 @@ export default function SharesPage() {
                             </Tooltip>
                             <Tooltip>
                               <TooltipTrigger asChild>
-                                <Button variant="ghost" size="icon" onClick={() => setDeleteShareId(share.id)} className="text-destructive hover:text-destructive">
+                                <Button variant="ghost" size="icon" onClick={() => setDeleteShareId(share.id)} aria-label={t('actions.deleteShare')} className="text-destructive hover:text-destructive">
                                   <Trash2 className="h-4 w-4" />
                                 </Button>
                               </TooltipTrigger>

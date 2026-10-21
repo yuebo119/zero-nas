@@ -2,7 +2,8 @@
 
 // 网络详情对话框：展示 IPAM、接入容器、标签等 inspect 级信息
 
-import { useTranslations } from 'next-intl';
+import { useTranslations, useLocale } from 'next-intl';
+import { formatDateByLocale, formatDateTimeByLocale } from '@/lib/i18n-utils';
 import { Loader2, Network as NetworkIcon } from 'lucide-react';
 import {
   Dialog,
@@ -47,6 +48,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 
 export function NetworkDetailDialog({ networkId, open, onOpenChange }: NetworkDetailDialogProps) {
   const t = useTranslations('docker');
+  const locale = useLocale();
   const { data, isLoading, error } = useNetworkDetail(open && networkId ? networkId : '');
 
   return (
@@ -74,7 +76,7 @@ export function NetworkDetailDialog({ networkId, open, onOpenChange }: NetworkDe
             <Row label={t('network.scope')}><Badge variant="outline">{data.scope}</Badge></Row>
             <Row label={t('network.internal')}>{data.internal ? t('common.yes') : t('common.no')}</Row>
             <Row label={t('network.attachable')}>{data.attachable ? t('common.yes') : t('common.no')}</Row>
-            <Row label={t('network.createdAt')}>{new Date(data.created).toLocaleString('zh-CN')}</Row>
+            <Row label={t('network.createdAt')}>{formatDateTimeByLocale(data.created, locale)}</Row>
 
             <Separator className="my-2" />
             <p className="text-sm font-medium">{t('network.ipam')}</p>

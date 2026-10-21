@@ -12,6 +12,7 @@ import {
   type TorrentTask,
 } from '@/hooks/useTorrents';
 import { Button } from '@/components/ui/button';
+import { formatStorageSize } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
@@ -26,16 +27,9 @@ import {
 } from '@/components/ui/dialog';
 import { Download, Pause, Play, Plus, Trash2, Loader2, Magnet } from 'lucide-react';
 
-function formatBytes(bytes: number): string {
-  if (bytes <= 0) return '0 B';
-  const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
-}
 
 function formatSpeed(bytesPerSecond: number): string {
-  return `${formatBytes(bytesPerSecond)}/s`;
+  return `${formatStorageSize(bytesPerSecond)}/s`;
 }
 
 /**
@@ -119,7 +113,7 @@ export function TorrentTaskPanel() {
                       <Progress value={task.progress * 100} className="h-1.5" />
                       <div className="flex justify-between text-xs text-muted-foreground">
                         <span>
-                          {(task.progress * 100).toFixed(1)}% · {formatBytes(task.downloadedSize)} / {formatBytes(task.totalSize)}
+                          {(task.progress * 100).toFixed(1)}% · {formatStorageSize(task.downloadedSize)} / {formatStorageSize(task.totalSize)}
                         </span>
                         <span>
                           ↓ {formatSpeed(task.downloadSpeed)} ↑ {formatSpeed(task.uploadSpeed)}

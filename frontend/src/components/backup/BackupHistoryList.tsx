@@ -4,8 +4,10 @@
 
 import { useState, Fragment } from 'react';
 import { RotateCcw, Trash2, FileArchive, ChevronDown, ChevronRight } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useTranslations, useLocale } from 'next-intl';
+import { formatDateByLocale, formatDateTimeByLocale } from '@/lib/i18n-utils';
 import { Button } from '@/components/ui/button';
+import { formatStorageSize } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
@@ -23,22 +25,17 @@ interface BackupHistoryListProps {
 }
 
 // 格式化字节大小
-function formatBytes(bytes: number): string {
-  if (bytes === 0) return '0 B';
-  const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(2))} ${sizes[i]}`;
-}
+
 
 // 格式化日期
-function formatDate(dateStr: string | null): string {
+function formatDate(dateStr: string | null, locale: string): string {
   if (!dateStr) return '-';
-  return new Date(dateStr).toLocaleString('zh-CN');
+  return formatDateTimeByLocale(dateStr, locale);
 }
 
 export function BackupHistoryList({ history, isLoading, onRestore, onDelete }: BackupHistoryListProps) {
   const t = useTranslations('backup');
+  const locale = useLocale();
   const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; id: string; planName: string }>({ open: false, id: '', planName: '' });
   const [logsOf, setLogsOf] = useState<string | null>(null);
 
@@ -85,9 +82,9 @@ export function BackupHistoryList({ history, isLoading, onRestore, onDelete }: B
               <TableRow>
                 <TableCell className="font-medium">{item.planName}</TableCell>
                 <TableCell><Badge variant="outline">{item.type === 'Full' ? t('plan.full') : t('plan.incremental')}</Badge></TableCell>
-                <TableCell>{formatDate(item.startTime)}</TableCell>
+                <TableCell>{formatDate(item.startTime, locale)}</TableCell>
                 <TableCell>{formatDuration(item.startTime, item.endTime)}</TableCell>
-                <TableCell>{formatBytes(item.totalSize)}</TableCell>
+                <TableCell>{formatStorageSize(item.totalSize)}</TableCell>
                 <TableCell>{item.fileCount.toLocaleString()}</TableCell>
                 <TableCell>
                   {getStatusBadge(item.status)}

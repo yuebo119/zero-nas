@@ -4,7 +4,8 @@
 
 import { useState } from 'react';
 import { Plus, Trash2, Network, Loader2, Info } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useTranslations, useLocale } from 'next-intl';
+import { formatDateByLocale, formatDateTimeByLocale } from '@/lib/i18n-utils';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -35,13 +36,14 @@ function getDriverBadge(driver: string) {
 }
 
 // 格式化日期
-function formatDate(dateString: string): string {
+function formatDate(dateString: string, locale: string): string {
   const date = new Date(dateString);
-  return date.toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+  return formatDateTimeByLocale(date, locale);
 }
 
 export function NetworkList() {
   const t = useTranslations('docker');
+  const locale = useLocale();
   const { data: networks, isLoading, refetch } = useNetworks();
   const removeNetwork = useRemoveNetwork();
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
@@ -88,7 +90,7 @@ export function NetworkList() {
                 <TableCell>{getDriverBadge(network.driver)}</TableCell>
                 <TableCell><Badge variant="outline">{network.scope}</Badge></TableCell>
                 <TableCell><Badge variant={network.containerCount > 0 ? 'default' : 'secondary'}>{network.containerCount}</Badge></TableCell>
-                <TableCell className="text-sm text-muted-foreground">{formatDate(network.created)}</TableCell>
+                <TableCell className="text-sm text-muted-foreground">{formatDate(network.created, locale)}</TableCell>
                 <TableCell className="text-right">
                   <div className="flex items-center justify-end gap-1">
                     <Button variant="ghost" size="icon" onClick={() => setDetailId(network.id)} title={t('actions.detail')}>

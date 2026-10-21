@@ -518,6 +518,7 @@ function DirectoryItem({
   getTypeLabel,
 }: DirectoryItemProps) {
   const t = useTranslations('media.setup');
+  const tc = useTranslations('common.actions');
 
   return (
     <div className="flex items-center justify-between p-3 rounded-md bg-background hover:bg-muted/50 transition-colors">
@@ -546,6 +547,7 @@ function DirectoryItem({
           size="icon"
           className="h-8 w-8 text-muted-foreground"
           onClick={onEdit}
+          aria-label={tc('edit')}
         >
           <Pencil className="h-4 w-4" />
         </Button>
@@ -555,6 +557,7 @@ function DirectoryItem({
           className="h-8 w-8 text-muted-foreground hover:text-destructive"
           onClick={onDelete}
           disabled={isDeleting}
+          aria-label={t('deleteDirectory')}
         >
           {isDeleting ? (
             <Loader2 className="h-4 w-4 animate-spin" />

@@ -33,7 +33,7 @@ import {
   Timer,
   History,
 } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useTranslations, useLocale } from 'next-intl';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -212,11 +212,12 @@ export function formatScheduleDescription(schedule: BackupSchedule, t?: ReturnTy
  * @param dateStr - ISO 日期字符串或 null
  * @returns 格式化后的日期字符串
  */
-function formatDateTime(dateStr: string | null, t: ReturnType<typeof useTranslations>): string {
+function formatDateTime(dateStr: string | null, t: ReturnType<typeof useTranslations>, locale: string): string {
   if (!dateStr) return t('time.none');
   
   try {
     return formatDate(dateStr, {
+      locale,
       year: 'numeric',
       month: 'short',
       day: 'numeric',
@@ -301,6 +302,7 @@ export function BackupPlanDetailPanel({
   className,
 }: BackupPlanDetailPanelProps) {
   const t = useTranslations('backup');
+  const locale = useLocale();
   const backupTypeDisplay = getBackupTypeDisplay(plan.type);
   
   // 版本比较对话框状态
@@ -499,7 +501,7 @@ export function BackupPlanDetailPanel({
                 <ConfigItem
                   icon={CalendarPlus}
                   label={t('detail.createdAt')}
-                  value={formatDateTime(plan.createdAt, t)}
+                  value={formatDateTime(plan.createdAt, t, locale)}
                   iconColor="text-teal-500"
                 />
 
@@ -509,7 +511,7 @@ export function BackupPlanDetailPanel({
                   label={t('detail.lastRun')}
                   value={
                     plan.lastRunTime ? (
-                      <span>{formatDateTime(plan.lastRunTime, t)}</span>
+                      <span>{formatDateTime(plan.lastRunTime, t, locale)}</span>
                     ) : (
                       <span className="text-muted-foreground">{t('time.neverRun')}</span>
                     )
@@ -523,7 +525,7 @@ export function BackupPlanDetailPanel({
                   label={t('detail.nextRun')}
                   value={
                     plan.nextRunTime ? (
-                      <span>{formatDateTime(plan.nextRunTime, t)}</span>
+                      <span>{formatDateTime(plan.nextRunTime, t, locale)}</span>
                     ) : (
                       <span className="text-muted-foreground">
                         {plan.isEnabled ? t('time.calculating') : t('time.planDisabled')}

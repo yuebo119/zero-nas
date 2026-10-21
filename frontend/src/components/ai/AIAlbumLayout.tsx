@@ -252,6 +252,8 @@ export function AIAlbumLayout({
           variant="ghost"
           size="icon"
           onClick={toggleSidebar}
+          aria-label={t('layout.toggleSidebar')}
+          aria-expanded={!sidebarCollapsed}
           className="shrink-0"
         >
           {sidebarCollapsed ? (

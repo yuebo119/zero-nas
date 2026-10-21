@@ -24,7 +24,7 @@ import {
 import { FileIcon } from '@/components/files';
 import { Pagination } from '@/components/common';
 import { cn } from '@/lib/utils';
-import { formatFileSize } from '@/lib/i18n-utils';
+import { formatFileSize , formatDateByLocale, formatDateTimeByLocale} from '@/lib/i18n-utils';
 import type { FileItem } from '@/types/file';
 
 /**
@@ -421,7 +421,7 @@ function RecycleBinItem({
 
   // 计算删除时间
   const deletedAt = file.deletedAt ? new Date(file.deletedAt) : null;
-  const deletedTimeAgo = deletedAt ? formatTimeAgo(deletedAt, tc) : tc('status.unknown');
+  const deletedTimeAgo = deletedAt ? formatTimeAgo(deletedAt, tc, locale) : tc('status.unknown');
 
   // 处理点击
   const handleClick = (e: React.MouseEvent) => {
@@ -503,7 +503,7 @@ function RecycleBinItem({
  * 格式化时间为相对时间
  * 时间文案走 common.time 命名空间（t 由调用方传入，与 ActivityFeed/VersionManager 同模式）
  */
-function formatTimeAgo(date: Date, t: ReturnType<typeof useTranslations<'common'>>): string {
+function formatTimeAgo(date: Date, t: ReturnType<typeof useTranslations<'common'>>, locale: string): string {
   const now = new Date();
   const diffMs = now.getTime() - date.getTime();
   const diffSecs = Math.floor(diffMs / 1000);
@@ -512,7 +512,7 @@ function formatTimeAgo(date: Date, t: ReturnType<typeof useTranslations<'common'
   const diffDays = Math.floor(diffHours / 24);
 
   if (diffDays > 30) {
-    return date.toLocaleDateString('zh-CN');
+    return formatDateByLocale(date, locale);
   } else if (diffDays > 0) {
     return t('time.daysAgo', { count: diffDays });
   } else if (diffHours > 0) {

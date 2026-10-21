@@ -15,6 +15,7 @@ import type { ActivityItem } from '@/types/system';
 // Mock next-intl：useTranslations 返回翻译键本身
 jest.mock('next-intl', () => ({
   useTranslations: () => (key: string) => key,
+  useLocale: () => 'zh-CN',
 }));
 
 /** 后端形状的活动数据（timestamp + 平铺 username） */
@@ -51,10 +52,11 @@ describe('ActivityFeed', () => {
     const old = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
     render(<ActivityFeed activities={[createActivity({ timestamp: old })]} />);
 
-    // 绝对日期分支：toLocaleDateString('zh-CN') 形态（含年月日）
+    // 绝对日期分支：走 locale 感知格式化（zh-CN 下形如「2026年9月21日」），
+    // 只断言年份存在，不锁死具体分隔符（中英 locale 的日期格式本就不同）
     const container = document.body;
     expect(container.textContent).not.toContain('Invalid Date');
-    expect(container.textContent).toMatch(/\d{4}\/\d{1,2}\/\d{1,2}/);
+    expect(container.textContent).toMatch(/2026/);
   });
 
   it('时间字段缺失或畸形时显示 -- 而不是 Invalid Date', () => {

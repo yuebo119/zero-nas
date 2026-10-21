@@ -415,6 +415,7 @@ export default function SchedulerPage() {
                                   className="h-7 w-7"
                                   onClick={() => handleTrigger(job)}
                                   disabled={triggerJob.isPending || job.removed || job.isPaused}
+                                  aria-label={t('tooltips.trigger')}
                                 >
                                   <Play className="h-3.5 w-3.5" />
                                 </Button>
@@ -429,6 +430,7 @@ export default function SchedulerPage() {
                                   size="icon"
                                   className="h-7 w-7"
                                   onClick={() => setHistoryJobId(job.id)}
+                                  aria-label={t('tooltips.history')}
                                 >
                                   <History className="h-3.5 w-3.5" />
                                 </Button>
@@ -443,6 +445,7 @@ export default function SchedulerPage() {
                                   size="icon"
                                   className="h-7 w-7"
                                   onClick={() => handleOpenCronDialog(job)}
+                                  aria-label={t('tooltips.editCron')}
                                 >
                                   <Settings2 className="h-3.5 w-3.5" />
                                 </Button>
@@ -459,6 +462,7 @@ export default function SchedulerPage() {
                                     className="h-7 w-7 text-green-600 hover:text-green-600"
                                     onClick={() => handleResume(job)}
                                     disabled={resumeJob.isPending}
+                                    aria-label={t('tooltips.resume')}
                                   >
                                     <RotateCcw className="h-3.5 w-3.5" />
                                   </Button>
@@ -474,6 +478,7 @@ export default function SchedulerPage() {
                                     className="h-7 w-7"
                                     onClick={() => handlePause(job)}
                                     disabled={pauseJob.isPending || job.removed}
+                                    aria-label={t('tooltips.pause')}
                                   >
                                     <Pause className="h-3.5 w-3.5" />
                                   </Button>
@@ -491,6 +496,7 @@ export default function SchedulerPage() {
                                       size="icon"
                                       className="h-7 w-7 text-destructive hover:text-destructive"
                                       disabled={job.removed}
+                                      aria-label={t('tooltips.remove')}
                                     >
                                       <Trash2 className="h-3.5 w-3.5" />
                                     </Button>

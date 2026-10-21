@@ -6,7 +6,8 @@ import {
   Search, Sparkles, Image as ImageIcon, Loader2, X, Clock, AlertCircle,
   TrendingUp, Tag, Lightbulb, RefreshCw
 } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useTranslations, useLocale } from 'next-intl';
+import { formatDateByLocale, formatDateTimeByLocale } from '@/lib/i18n-utils';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -143,6 +144,7 @@ export function SemanticSearch({
   });
 
   const t = useTranslations('ai');
+  const locale = useLocale();
 
   const { query, results, isSearching, hasSearched, searchHistory, loadedImages, error, showSuggestions } = state;
 
@@ -590,7 +592,7 @@ export function SemanticSearch({
                       <p className="text-sm font-medium truncate">{result.name}</p>
                       {result.takenAt && (
                         <p className="text-xs opacity-75 mt-0.5">
-                          {new Date(result.takenAt).toLocaleDateString('zh-CN')}
+                          {formatDateByLocale(result.takenAt, locale)}
                         </p>
                       )}
                     </div>

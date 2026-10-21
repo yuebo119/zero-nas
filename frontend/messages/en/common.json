@@ -68,7 +68,10 @@
     "more": "More",
     "goHome": "Go Home",
     "goBack": "Go Back",
-    "switchAccount": "Switch Account"
+    "switchAccount": "Switch Account",
+    "expand": "Expand",
+    "collapse": "Collapse",
+    "copySecret": "Copy secret"
   },
   "status": {
     "loading": "Loading...",
@@ -112,7 +115,8 @@
     "logout": "Log Out",
     "storageSpace": "Storage",
     "currentUser": "Current user",
-    "userRole": "Role"
+    "userRole": "Role",
+    "unlimited": "Unlimited"
   },
   "search": {
     "placeholder": "Search files, settings... (Ctrl+K)",

@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { ChevronDown, ChevronUp, Network, HardDrive, Settings, Cpu, MemoryStick, Terminal } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Badge } from '@/components/ui/badge';
+import { formatStorageSize } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -23,13 +24,6 @@ interface ContainerDetailPanelProps {
 }
 
 // 格式化字节大小
-function formatBytes(bytes: number): string {
-  if (bytes === 0) return '0 B';
-  const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(2))} ${sizes[i]}`;
-}
 
 // 详情区块组件
 function DetailSection({ title, icon: Icon, children }: { title: string; icon: React.ElementType; children: React.ReactNode }) {
@@ -120,7 +114,7 @@ export function ContainerDetailPanel({ containerId, isExpanded, onToggle }: Cont
                   <div className="flex justify-between text-xs">
                     <span className="text-muted-foreground">{t('detail.memory')}</span>
                     <span>
-                      {formatBytes(stats.memoryUsage)} / {stats.memoryLimit > 0 ? formatBytes(stats.memoryLimit) : t('detail.unlimited')}
+                      {formatStorageSize(stats.memoryUsage)} / {stats.memoryLimit > 0 ? formatStorageSize(stats.memoryLimit) : t('detail.unlimited')}
                     </span>
                   </div>
                   <Progress value={Math.min(stats.memoryPercent, 100)} className="h-1.5" />
@@ -128,13 +122,13 @@ export function ContainerDetailPanel({ containerId, isExpanded, onToggle }: Cont
                 <div className="space-y-1">
                   <div className="flex justify-between text-xs">
                     <span className="text-muted-foreground">{t('detail.networkRx')}</span>
-                    <span>{formatBytes(stats.networkRx)}</span>
+                    <span>{formatStorageSize(stats.networkRx)}</span>
                   </div>
                 </div>
                 <div className="space-y-1">
                   <div className="flex justify-between text-xs">
                     <span className="text-muted-foreground">{t('detail.networkTx')}</span>
-                    <span>{formatBytes(stats.networkTx)}</span>
+                    <span>{formatStorageSize(stats.networkTx)}</span>
                   </div>
                 </div>
               </div>
@@ -171,8 +165,8 @@ export function ContainerDetailPanel({ containerId, isExpanded, onToggle }: Cont
           {/* 资源限制 */}
           <DetailSection title={t('detail.resources')} icon={Cpu}>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-              <KeyValue label={t('detail.memoryLimit')} value={detail.hostConfig.memory > 0 ? formatBytes(detail.hostConfig.memory) : t('detail.unlimited')} />
-              <KeyValue label={t('detail.memorySwap')} value={detail.hostConfig.memorySwap > 0 ? formatBytes(detail.hostConfig.memorySwap) : t('detail.unlimited')} />
+              <KeyValue label={t('detail.memoryLimit')} value={detail.hostConfig.memory > 0 ? formatStorageSize(detail.hostConfig.memory) : t('detail.unlimited')} />
+              <KeyValue label={t('detail.memorySwap')} value={detail.hostConfig.memorySwap > 0 ? formatStorageSize(detail.hostConfig.memorySwap) : t('detail.unlimited')} />
               <KeyValue label={t('detail.cpuQuota')} value={formatCpu(detail.hostConfig.nanoCpus)} />
               <KeyValue label={t('detail.cpuShares')} value={detail.hostConfig.cpuShares > 0 ? detail.hostConfig.cpuShares.toString() : t('detail.default')} />
             </div>

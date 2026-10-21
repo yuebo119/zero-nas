@@ -30,7 +30,7 @@ import {
   Calendar,
   TrendingUp,
 } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useTranslations, useLocale } from 'next-intl';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   Tooltip,
@@ -128,11 +128,12 @@ function StatsCardSkeleton() {
  * @param dateStr - ISO 日期字符串或 null
  * @returns 格式化后的日期字符串
  */
-function formatDateTime(dateStr: string | null, t: ReturnType<typeof useTranslations>): string {
+function formatDateTime(dateStr: string | null, t: ReturnType<typeof useTranslations>, locale: string): string {
   if (!dateStr) return t('time.none');
   
   try {
     return formatDate(dateStr, {
+      locale,
       month: 'short',
       day: 'numeric',
       hour: '2-digit',
@@ -149,11 +150,11 @@ function formatDateTime(dateStr: string | null, t: ReturnType<typeof useTranslat
  * @param dateStr - ISO 日期字符串或 null
  * @returns 相对时间字符串
  */
-function formatRelative(dateStr: string | null, t: ReturnType<typeof useTranslations>): string {
+function formatRelative(dateStr: string | null, t: ReturnType<typeof useTranslations>, locale: string): string {
   if (!dateStr) return t('time.noRecord');
   
   try {
-    return formatRelativeTime(dateStr);
+    return formatRelativeTime(dateStr, locale);
   } catch {
     return t('time.noRecord');
   }
@@ -245,6 +246,7 @@ export function EnhancedStatsCards({
   className,
 }: EnhancedStatsCardsProps) {
   const t = useTranslations('backup');
+  const locale = useLocale();
 
   // 如果正在加载，显示骨架屏
   if (isLoading) {
@@ -275,25 +277,25 @@ export function EnhancedStatsCards({
       title: t('statsCards.nextBackup'),
       value: null,
       displayValue: formatTimeUntil(stats?.nextScheduledBackup ?? null, t),
-      description: formatDateTime(stats?.nextScheduledBackup ?? null, t),
+      description: formatDateTime(stats?.nextScheduledBackup ?? null, t, locale),
       icon: Calendar,
       color: 'text-indigo-500',
       bgColor: 'bg-indigo-500/10',
       tooltip: stats?.nextScheduledBackup
-        ? t('stats.nextBackupTooltip', { time: formatDateTime(stats.nextScheduledBackup, t) })
+        ? t('stats.nextBackupTooltip', { time: formatDateTime(stats.nextScheduledBackup, t, locale) })
         : t('stats.nextBackupNone'),
     },
     {
       id: 'lastBackup',
       title: t('statsCards.lastBackup'),
       value: null,
-      displayValue: formatRelative(stats?.lastBackupTime ?? null, t),
-      description: formatDateTime(stats?.lastBackupTime ?? null, t),
+      displayValue: formatRelative(stats?.lastBackupTime ?? null, t, locale),
+      description: formatDateTime(stats?.lastBackupTime ?? null, t, locale),
       icon: Clock,
       color: 'text-cyan-500',
       bgColor: 'bg-cyan-500/10',
       tooltip: stats?.lastBackupTime
-        ? t('stats.lastBackupTooltip', { time: formatDateTime(stats.lastBackupTime, t) })
+        ? t('stats.lastBackupTooltip', { time: formatDateTime(stats.lastBackupTime, t, locale) })
         : t('stats.lastBackupNone'),
     },
     {

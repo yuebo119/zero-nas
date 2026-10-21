@@ -5,6 +5,7 @@
 // Requirements: 10.1, 10.2, 10.3, 10.4
 
 import { useState, useMemo, useCallback, useEffect } from 'react';
+import { useTranslations } from 'next-intl';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Search,
@@ -489,6 +490,8 @@ function ProjectRow({
   onDelete,
   isOperating,
 }: ProjectRowProps) {
+  const tc = useTranslations('common.actions');
+
   return (
     <>
       <TableRow
@@ -502,6 +505,8 @@ function ProjectRow({
               variant="ghost"
               size="icon"
               className="h-6 w-6 shrink-0"
+              aria-label={isExpanded ? tc('collapse') : tc('expand')}
+              aria-expanded={isExpanded}
               onClick={(e) => {
                 e.stopPropagation();
                 onToggleExpand();

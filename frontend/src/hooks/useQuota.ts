@@ -152,19 +152,6 @@ async function updateUserQuota(
   throw response.data.error || new Error('更新配额失败');
 }
 
-/**
- * 重新计算用户存储使用量
- */
-async function recalculateStorage(userId: string): Promise<UserQuota> {
-  const response = await api.post<ApiResponse<UserQuota>>(
-    `/users/${userId}/quota/recalculate`
-  );
-  if (response.data.success && response.data.data) {
-    return response.data.data;
-  }
-  throw response.data.error || new Error('重新计算存储失败');
-}
-
 // ============================================================================
 // Query Keys
 // ============================================================================
@@ -371,23 +358,6 @@ export function useUpdateUserQuota() {
       queryClient.setQueryData(quotaKeys.user(variables.userId), data);
       // 刷新系统统计
       queryClient.invalidateQueries({ queryKey: quotaKeys.stats() });
-    },
-  });
-}
-
-/**
- * 重新计算存储使用量 Hook
- */
-export function useRecalculateUserStorage() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: recalculateStorage,
-    onSuccess: (data, userId) => {
-      // 更新用户配额缓存
-      queryClient.setQueryData(quotaKeys.user(userId), data);
-      // 如果是当前用户，也更新 me 缓存
-      queryClient.invalidateQueries({ queryKey: quotaKeys.me() });
     },
   });
 }

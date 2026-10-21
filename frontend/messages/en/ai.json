@@ -115,7 +115,8 @@
     "searchPhotos": "Semantic photo search",
     "browseTags": "Browse by tags",
     "albumSettings": "AI Album Settings",
-    "album": "AI Album"
+    "album": "AI Album",
+    "toggleSidebar": "Collapse or expand sidebar"
   },
   "statusCard": {
     "title": "AI Processing Status",

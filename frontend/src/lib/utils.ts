@@ -41,31 +41,56 @@ export function formatFileSize(bytes: number, decimals: number = 2): string {
 
 /**
  * 格式化日期时间
- * 
+ *
  * @param date - 日期对象或日期字符串
- * @param options - Intl.DateTimeFormat 选项
+ * @param options - Intl.DateTimeFormat 选项；可额外传 `locale` 覆盖默认 zh-CN
  * @returns 格式化后的日期字符串
  */
 export function formatDate(
   date: Date | string,
-  options: Intl.DateTimeFormatOptions = {
+  options: Intl.DateTimeFormatOptions & { locale?: string } = {
     year: "numeric",
     month: "short",
     day: "numeric",
   }
 ): string {
   const d = typeof date === "string" ? new Date(date) : date;
-  return new Intl.DateTimeFormat("zh-CN", options).format(d);
+  if (Number.isNaN(d.getTime())) return "--";
+  const { locale = "zh-CN", ...intlOptions } = options;
+  return new Intl.DateTimeFormat(locale, intlOptions).format(d);
 }
 
 /**
  * 格式化相对时间
- * 
+ *
  * @param date - 日期对象或日期字符串
- * @returns 相对时间字符串（如 "3 分钟前"）
+ * @param locale - 语言区域；省略时按中文输出（保持既有调用方行为），
+ *                 传入 'en' 等值时输出对应语言的相对时间
+ * @returns 相对时间字符串（如 "3 分钟前" / "3 minutes ago"）
  */
-export function formatRelativeTime(date: Date | string): string {
+export function formatRelativeTime(date: Date | string, locale?: string): string {
   const d = typeof date === "string" ? new Date(date) : date;
+
+  // 畸形日期兜底，避免渲染 Invalid Date
+  if (Number.isNaN(d.getTime())) return "--";
+
+  // 传了 locale 就走 Intl 的相对时间格式，避免英文界面出现中文「X 小时前」
+  if (locale) {
+    const diffMs = d.getTime() - Date.now();
+    const absMs = Math.abs(diffMs);
+    const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+    const MINUTE = 60_000;
+    const HOUR = 60 * MINUTE;
+    const DAY = 24 * HOUR;
+
+    if (absMs < MINUTE) return rtf.format(Math.round(diffMs / 1000), "second");
+    if (absMs < HOUR) return rtf.format(Math.round(diffMs / MINUTE), "minute");
+    if (absMs < DAY) return rtf.format(Math.round(diffMs / HOUR), "hour");
+    if (absMs < 7 * DAY) return rtf.format(Math.round(diffMs / DAY), "day");
+
+    return formatDate(d, { locale });
+  }
+
   const now = new Date();
   const diff = now.getTime() - d.getTime();
 

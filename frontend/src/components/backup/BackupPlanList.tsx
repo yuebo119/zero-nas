@@ -7,7 +7,8 @@
 
 import { useState, useCallback } from 'react';
 import { Play, Trash2, Edit, MoreHorizontal, FolderSync, ChevronDown, ChevronRight } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useTranslations, useLocale } from 'next-intl';
+import { formatDateByLocale, formatDateTimeByLocale } from '@/lib/i18n-utils';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
@@ -45,13 +46,14 @@ interface PlanRowProps {
   onRestoreVersion?: (versionId: string) => void;
 }
 
-function formatDate(dateStr: string | null): string {
+function formatDate(dateStr: string | null, locale: string): string {
   if (!dateStr) return '-';
-  return new Date(dateStr).toLocaleString('zh-CN');
+  return formatDateTimeByLocale(dateStr, locale);
 }
 
 function PlanRow({ plan, isExpanded, onToggleExpand, onToggle, onRun, onEdit, onDelete, onRestoreVersion }: PlanRowProps) {
   const t = useTranslations('backup');
+  const locale = useLocale();
   const { data: historyData, isLoading: isHistoryLoading } = useBackupHistory(isExpanded ? plan.id : undefined, 1, 5);
   const planHistory: BackupHistory[] = historyData?.items.filter((h: BackupHistory) => h.planId === plan.id).slice(0, 5) ?? [];
 
@@ -114,7 +116,7 @@ function PlanRow({ plan, isExpanded, onToggleExpand, onToggle, onRun, onEdit, on
         </TableCell>
         <TableCell><Badge variant="outline">{plan.type === 'Full' ? t('plan.full') : t('plan.incremental')}</Badge></TableCell>
         <TableCell>{getFrequencyText(plan)}</TableCell>
-        <TableCell>{formatDate(plan.lastRunTime)}</TableCell>
+        <TableCell>{formatDate(plan.lastRunTime, locale)}</TableCell>
         <TableCell>{getStatusBadge(plan.lastStatus)}</TableCell>
         <TableCell onClick={(e) => e.stopPropagation()}>
           <Switch checked={plan.isEnabled} onCheckedChange={(checked) => onToggle(plan.id, checked)} />

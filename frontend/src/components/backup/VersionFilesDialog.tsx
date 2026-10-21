@@ -17,6 +17,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { formatStorageSize } from '@/lib/utils';
 import { Loader2, Folder, File, ChevronRight, ChevronDown, FolderOpen } from 'lucide-react';
 import { useVersionFiles } from '@/hooks/useBackup';
 import type { BackupFileTree } from '@/types/backup';
@@ -29,13 +30,6 @@ interface RenderNode {
   children: RenderNode[];
 }
 
-function formatBytes(bytes: number): string {
-  if (bytes <= 0) return '0 B';
-  const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
-}
 
 /** 把后端嵌套树转成渲染节点，目录 size 自底向上汇总 */
 function toRenderNode(node: BackupFileTree, parentPath: string): RenderNode {
@@ -107,7 +101,7 @@ function TreeRow({ node, depth, expanded, onToggle }: TreeRowProps) {
               )}
               <span className="flex-1 truncate">{child.name}</span>
               <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                {formatBytes(child.size)}
+                {formatStorageSize(child.size)}
               </span>
             </button>
             {isDir && isOpen && (
@@ -200,7 +194,7 @@ export function VersionFilesDialog({
           ) : (
             <>
               <p className="text-xs text-muted-foreground">
-                {t('summary', { size: formatBytes(root?.size ?? 0) })}
+                {t('summary', { size: formatStorageSize(root?.size ?? 0) })}
               </p>
               <div className="max-h-[50vh] overflow-y-auto rounded-md border p-2">
                 {visibleTree && visibleTree.children.length > 0 ? (

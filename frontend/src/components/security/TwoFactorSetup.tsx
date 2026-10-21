@@ -157,7 +157,7 @@ export function TwoFactorSetup({ settings, isLoading }: TwoFactorSetupProps) {
                 <Label>{t('secret')}</Label>
                 <div className="flex gap-2">
                   <Input value={setupData.secret} readOnly className="font-mono" />
-                  <Button variant="outline" size="icon" onClick={copySecret}>
+                  <Button variant="outline" size="icon" onClick={copySecret} aria-label={tCommon('copySecret')}>
                     {copiedSecret ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
                   </Button>
                 </div>

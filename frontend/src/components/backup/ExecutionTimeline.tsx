@@ -32,7 +32,7 @@ import {
   FileText,
   RefreshCw,
 } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useTranslations, useLocale } from 'next-intl';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -131,7 +131,7 @@ function getLogLevelConfig(level: ExecutionLogLevel): LogLevelConfig {
  * @param timestamp - ISO 8601 时间戳
  * @returns 格式化后的时间字符串
  */
-export function formatLogTimestamp(timestamp: string): string {
+export function formatLogTimestamp(timestamp: string, locale?: string): string {
   if (!timestamp || timestamp.trim() === '') {
     return timestamp;
   }
@@ -142,7 +142,7 @@ export function formatLogTimestamp(timestamp: string): string {
     if (isNaN(date.getTime())) {
       return timestamp;
     }
-    return date.toLocaleString('zh-CN', {
+    return date.toLocaleString(locale, {
       month: '2-digit',
       day: '2-digit',
       hour: '2-digit',
@@ -160,7 +160,7 @@ export function formatLogTimestamp(timestamp: string): string {
  * @param timestamp - ISO 8601 时间戳
  * @returns 格式化后的详细时间字符串
  */
-export function formatDetailedTimestamp(timestamp: string): string {
+export function formatDetailedTimestamp(timestamp: string, locale?: string): string {
   if (!timestamp || timestamp.trim() === '') {
     return timestamp;
   }
@@ -171,7 +171,7 @@ export function formatDetailedTimestamp(timestamp: string): string {
     if (isNaN(date.getTime())) {
       return timestamp;
     }
-    return date.toLocaleString('zh-CN', {
+    return date.toLocaleString(locale, {
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
@@ -252,6 +252,7 @@ interface LogEntryItemProps {
  */
 function LogEntryItem({ log, isLast, index }: LogEntryItemProps) {
   const t = useTranslations('backup');
+  const locale = useLocale();
   const [isExpanded, setIsExpanded] = useState(false);
   const config = getLogLevelConfig(log.level);
   const Icon = config.icon;
@@ -301,7 +302,7 @@ function LogEntryItem({ log, isLast, index }: LogEntryItemProps) {
         {/* 时间和级别 */}
         <div className="flex items-center gap-2 mb-1">
           <span className="text-xs text-muted-foreground font-mono">
-            {formatLogTimestamp(log.timestamp)}
+            {formatLogTimestamp(log.timestamp, locale)}
           </span>
           <Badge
             variant="outline"

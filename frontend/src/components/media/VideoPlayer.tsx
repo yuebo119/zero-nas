@@ -3,6 +3,7 @@
 import { useRef, useState, useEffect, useCallback } from 'react';
 import { X, Play, Pause, Volume2, VolumeX, Maximize, SkipBack, SkipForward } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
 
 /**
@@ -54,6 +55,7 @@ export function VideoPlayer({ video, isOpen, onClose }: VideoPlayerProps) {
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(1);
   const [isMuted, setIsMuted] = useState(false);
+  const t = useTranslations('media.player');
   const [showControls, setShowControls] = useState(true);
   const controlsTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -173,7 +175,12 @@ export function VideoPlayer({ video, isOpen, onClose }: VideoPlayerProps) {
   if (!isOpen || !video) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black flex flex-col">
+    <div
+      className="fixed inset-0 z-50 bg-black flex flex-col"
+      role="dialog"
+      aria-modal="true"
+      aria-label={t('videoLabel')}
+    >
       {/* 顶部栏 */}
       <div
         className={cn(
@@ -183,7 +190,7 @@ export function VideoPlayer({ video, isOpen, onClose }: VideoPlayerProps) {
       >
         <div className="flex items-center justify-between text-white">
           <span className="font-medium truncate max-w-md">{video.name}</span>
-          <Button variant="ghost" size="icon" onClick={onClose} className="text-white hover:bg-white/20">
+          <Button variant="ghost" size="icon" onClick={onClose} aria-label={t('close')} className="text-white hover:bg-white/20">
             <X className="h-5 w-5" />
           </Button>
         </div>
@@ -227,6 +234,7 @@ export function VideoPlayer({ video, isOpen, onClose }: VideoPlayerProps) {
             max={duration || 100}
             value={currentTime}
             onChange={handleSeek}
+            aria-label={t('seek')}
             className="w-full h-1 bg-white/30 rounded-full appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white"
           />
         </div>
@@ -234,13 +242,13 @@ export function VideoPlayer({ video, isOpen, onClose }: VideoPlayerProps) {
         {/* 控制按钮 */}
         <div className="flex items-center justify-between text-white">
           <div className="flex items-center gap-2">
-            <Button variant="ghost" size="icon" onClick={() => skip(-10)} className="text-white hover:bg-white/20">
+            <Button variant="ghost" size="icon" onClick={() => skip(-10)} aria-label={t('back10')} className="text-white hover:bg-white/20">
               <SkipBack className="h-5 w-5" />
             </Button>
-            <Button variant="ghost" size="icon" onClick={togglePlay} className="text-white hover:bg-white/20">
+            <Button variant="ghost" size="icon" onClick={togglePlay} aria-label={isPlaying ? t('pause') : t('play')} className="text-white hover:bg-white/20">
               {isPlaying ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
             </Button>
-            <Button variant="ghost" size="icon" onClick={() => skip(10)} className="text-white hover:bg-white/20">
+            <Button variant="ghost" size="icon" onClick={() => skip(10)} aria-label={t('forward10')} className="text-white hover:bg-white/20">
               <SkipForward className="h-5 w-5" />
             </Button>
             <span className="text-sm ml-2">
@@ -249,7 +257,7 @@ export function VideoPlayer({ video, isOpen, onClose }: VideoPlayerProps) {
           </div>
 
           <div className="flex items-center gap-2">
-            <Button variant="ghost" size="icon" onClick={toggleMute} className="text-white hover:bg-white/20">
+            <Button variant="ghost" size="icon" onClick={toggleMute} aria-label={isMuted ? t('unmute') : t('mute')} className="text-white hover:bg-white/20">
               {isMuted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
             </Button>
             <input
@@ -261,7 +269,7 @@ export function VideoPlayer({ video, isOpen, onClose }: VideoPlayerProps) {
               onChange={handleVolumeChange}
               className="w-20 h-1 bg-white/30 rounded-full appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white"
             />
-            <Button variant="ghost" size="icon" onClick={toggleFullscreen} className="text-white hover:bg-white/20">
+            <Button variant="ghost" size="icon" onClick={toggleFullscreen} aria-label={t('fullscreen')} className="text-white hover:bg-white/20">
               <Maximize className="h-5 w-5" />
             </Button>
           </div>

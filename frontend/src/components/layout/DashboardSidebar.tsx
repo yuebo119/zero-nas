@@ -290,12 +290,15 @@ const StorageUsage = memo(function StorageUsage() {
 
   if (!user) return null;
 
+  const unlimited = user.storageQuota < 0;
+
   return (
     <div className="mb-3 px-3">
       <div className="flex items-center justify-between text-xs text-sidebar-foreground/60 mb-1">
         <span>{t('user.storageSpace')}</span>
         <span>
-          {formatStorage(user.storageUsed)} / {formatStorage(user.storageQuota)}
+          {formatStorage(user.storageUsed)} /{' '}
+          {unlimited ? t('user.unlimited') : formatStorage(user.storageQuota)}
         </span>
       </div>
       <div className="h-1.5 bg-sidebar-accent rounded-full overflow-hidden">

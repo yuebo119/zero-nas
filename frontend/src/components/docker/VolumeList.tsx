@@ -4,8 +4,10 @@
 
 import { useState } from 'react';
 import { Plus, Trash2, HardDrive, Loader2, Info } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useTranslations, useLocale } from 'next-intl';
+import { formatDateByLocale, formatDateTimeByLocale } from '@/lib/i18n-utils';
 import { Button } from '@/components/ui/button';
+import { formatStorageSize } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
@@ -23,23 +25,18 @@ import type { DockerVolume } from '@/types/docker';
 const PAGE_SIZE = 20;
 
 // 格式化字节大小
-function formatBytes(bytes: number): string {
-  if (bytes === 0) return '-';
-  const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(2))} ${sizes[i]}`;
-}
+
 
 // 格式化日期
-function formatDate(dateString: string): string {
+function formatDate(dateString: string, locale: string): string {
   if (!dateString || dateString === '0001-01-01T00:00:00') return '-';
   const date = new Date(dateString);
-  return date.toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+  return formatDateTimeByLocale(date, locale);
 }
 
 export function VolumeList() {
   const t = useTranslations('docker');
+  const locale = useLocale();
   const { data: volumes, isLoading, refetch } = useVolumes();
   const removeVolume = useRemoveVolume();
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
@@ -86,9 +83,9 @@ export function VolumeList() {
                 <TableCell><div className="font-medium">{volume.name}</div></TableCell>
                 <TableCell><Badge variant="outline">{volume.driver}</Badge></TableCell>
                 <TableCell><div className="text-sm text-muted-foreground font-mono max-w-[200px] truncate" title={volume.mountpoint}>{volume.mountpoint || '-'}</div></TableCell>
-                <TableCell>{formatBytes(volume.size)}</TableCell>
+                <TableCell>{formatStorageSize(volume.size)}</TableCell>
                 <TableCell><Badge variant={volume.inUse ? 'default' : 'secondary'}>{volume.inUse ? t('volume.inUse') : t('volume.notInUse')}</Badge></TableCell>
-                <TableCell className="text-sm text-muted-foreground">{formatDate(volume.created)}</TableCell>
+                <TableCell className="text-sm text-muted-foreground">{formatDate(volume.created, locale)}</TableCell>
                 <TableCell className="text-right">
                   <div className="flex items-center justify-end gap-1">
                     <Button variant="ghost" size="icon" onClick={() => setDetailName(volume.name)} title={t('actions.detail')}>

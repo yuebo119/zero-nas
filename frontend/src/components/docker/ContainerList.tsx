@@ -6,6 +6,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { Play, Square, RotateCcw, Trash2, Terminal, ChevronDown, ChevronRight, Search, Filter, Loader2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
+import { formatStorageSize } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Input } from '@/components/ui/input';
@@ -40,13 +41,7 @@ interface ContainerListProps {
 }
 
 // 格式化字节大小
-function formatBytes(bytes: number): string {
-  if (bytes === 0) return '0 B';
-  const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
-}
+
 
 export function ContainerList({
   containers, isLoading, onStart, onStop, onRestart, onRemove, onViewLogs,
@@ -233,7 +228,14 @@ export function ContainerList({
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
-                      <Button variant="ghost" size="icon" className="h-6 w-6" onClick={(e) => { e.stopPropagation(); toggleExpanded(container.id); }}>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6"
+                        aria-label={t('expand')}
+                        aria-expanded={isExpanded}
+                        onClick={(e) => { e.stopPropagation(); toggleExpanded(container.id); }}
+                      >
                         {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
                       </Button>
                       <div>
@@ -266,7 +268,7 @@ export function ContainerList({
                         <div className="flex items-center gap-2">
                           <span className="text-xs w-8">MEM</span>
                           <Progress value={container.resourceUsage.memoryPercent} className="h-2" />
-                          <span className="text-xs w-12">{formatBytes(container.resourceUsage.memoryUsage)}</span>
+                          <span className="text-xs w-12">{formatStorageSize(container.resourceUsage.memoryUsage)}</span>
                         </div>
                       </div>
                     ) : (

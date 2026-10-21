@@ -99,7 +99,9 @@
     "editDir": "编辑目录",
     "saveEdit": "保存修改",
     "updateSuccess": "目录已更新",
-    "updateFailed": "更新目录失败"
+    "updateFailed": "更新目录失败",
+    "toggleSidebar": "收起或展开侧边栏",
+    "deleteDirectory": "删除媒体目录"
   },
   "photoGrid": {
     "noPhotos": "暂无照片",
@@ -125,7 +127,16 @@
     "ocrLoading": "加载中...",
     "ocrDone": "已识别 {count} 个字符，可被全局搜索搜到",
     "ocrNoText": "未在这张照片里识别到文字",
-    "ocrFailed": "文字识别失败"
+    "ocrFailed": "文字识别失败",
+    "zoomOut": "缩小",
+    "zoomIn": "放大",
+    "rotate": "旋转 90 度",
+    "download": "下载原图",
+    "toggleInfo": "切换信息面板",
+    "close": "关闭查看器",
+    "previous": "上一张",
+    "next": "下一张",
+    "viewerLabel": "照片查看器"
   },
   "loading": "加载中...",
   "scrape": {
@@ -150,5 +161,19 @@
     "apiKeyPlaceholder": "粘贴 TMDB API Key（v3）",
     "saveKey": "保存 Key",
     "apiKeyHint": "在 themoviedb.org 免费申请 API Key；保存后即可搜索并写入影片元数据。"
+  },
+  "player": {
+    "close": "关闭播放器",
+    "play": "播放",
+    "pause": "暂停",
+    "back10": "后退 10 秒",
+    "forward10": "前进 10 秒",
+    "mute": "静音",
+    "unmute": "取消静音",
+    "fullscreen": "全屏",
+    "exitFullscreen": "退出全屏",
+    "seek": "播放进度",
+    "volume": "音量",
+    "videoLabel": "视频播放器"
   }
 }
