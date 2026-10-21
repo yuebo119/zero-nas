@@ -92,5 +92,57 @@
     "durationMs": "{count} ms",
     "durationSec": "{count} s",
     "timeUnknown": "Unknown time"
+  },
+  "jobs": {
+    "auditCleanup": {
+      "name": "Audit log cleanup",
+      "desc": "Remove expired audit log records to keep the database compact"
+    },
+    "aiPhotoProcessing": {
+      "name": "AI photo processing",
+      "desc": "Detect and process unrecognized photos with face detection and classification"
+    },
+    "quotaRecalculation": {
+      "name": "Quota recalculation",
+      "desc": "Recalculate storage quota usage for all users"
+    },
+    "quotaWarning": {
+      "name": "Quota warning check",
+      "desc": "Check quota usage and send warnings when thresholds are exceeded"
+    },
+    "storageUsageHistory": {
+      "name": "Storage usage history",
+      "desc": "Record daily storage usage snapshots for trend analysis"
+    },
+    "chunkCleanup": {
+      "name": "Orphan chunk cleanup",
+      "desc": "Remove orphaned file chunks left by incomplete uploads"
+    },
+    "databaseBackup": {
+      "name": "SQLite database backup",
+      "desc": "Automatically back up the SQLite database to prevent data loss"
+    },
+    "refreshTokenCleanup": {
+      "name": "Refresh token cleanup",
+      "desc": "Remove refresh tokens expired or revoked more than 30 days ago"
+    },
+    "snapshotRetention": {
+      "name": "Expired snapshot cleanup",
+      "desc": "Remove directory snapshots past retention; WORM-locked ones are skipped"
+    },
+    "fulltextIndexRebuild": {
+      "name": "Full-text index rebuild",
+      "desc": "Clear and rebuild the full-text search index page by page"
+    }
+  },
+  "cronHuman": {
+    "everyMinute": "Every minute",
+    "everyNMinutes": "Every {n} minutes",
+    "everyNHours": "Every {n} hours (at minute {m})",
+    "hourlyAt": "Hourly at minute {m}",
+    "dailyAt": "Daily at {time}",
+    "weeklyAt": "Weekly on {day} at {time}",
+    "monthlyAt": "Monthly on day {day} at {time}",
+    "custom": "Custom ({cron})"
   }
 }

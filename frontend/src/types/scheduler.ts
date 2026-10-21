@@ -6,7 +6,11 @@
 export interface RecurringJobInfo {
   id: string;
   displayName: string;
+  /** 任务名的翻译 key；前端优先用它按当前语言解析，缺失时回退 displayName */
+  displayNameKey?: string | null;
   description: string;
+  /** 任务描述的翻译 key，语义同 displayNameKey */
+  descriptionKey?: string | null;
   category: string;
   cron: string;
   cronDescription: string;

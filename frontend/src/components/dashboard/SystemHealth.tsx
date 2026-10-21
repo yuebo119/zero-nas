@@ -155,7 +155,7 @@ export function SystemHealth({
             <div>
               <p className="font-medium">{t(healthInfo.labelKey as Parameters<typeof t>[0])}</p>
               <p className="text-xs text-muted-foreground">
-                {t('version', { version: status.version || t('unknown') })} · {t('uptime', { time: formatUptime(status.uptime || 0) })}
+                {t('version', { version: status.version || t('unknown') })} · {t('uptime', { time: formatUptime(status.uptime || 0, t) })}
               </p>
             </div>
           </div>

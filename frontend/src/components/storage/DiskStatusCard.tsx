@@ -22,10 +22,11 @@ interface DiskStatusCardProps {
  */
 export function DiskStatusCard({ disk }: DiskStatusCardProps) {
   const t = useTranslations('storage.overview');
+  const tStorage = useTranslations('storage');
 
   const healthColor = getHealthStatusColor(disk.healthStatus);
   const healthBgColor = getHealthStatusBgColor(disk.healthStatus);
-  const healthLabel = getHealthStatusLabel(disk.healthStatus);
+  const healthLabel = getHealthStatusLabel(disk.healthStatus, tStorage);
 
   return (
     <Card>
@@ -140,10 +141,11 @@ export function StorageOverviewCard({
   writeSpeed,
 }: StorageOverviewCardProps) {
   const t = useTranslations('storage.overview');
+  const tStorage = useTranslations('storage');
 
   const healthColor = getHealthStatusColor(healthStatus);
   const healthBgColor = getHealthStatusBgColor(healthStatus);
-  const healthLabel = getHealthStatusLabel(healthStatus);
+  const healthLabel = getHealthStatusLabel(healthStatus, tStorage);
 
   return (
     <Card className="col-span-full">

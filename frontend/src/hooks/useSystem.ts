@@ -247,18 +247,25 @@ export const formatBytes = formatStorageSize;
 
 /**
  * 格式化运行时间
+ *
+ * @param seconds - 运行秒数
+ * @param t - 可选翻译函数（dashboard 命名空间）；不传时保持中文，兼容既有调用方
  */
-export function formatUptime(seconds: number): string {
+export function formatUptime(
+  seconds: number,
+  t?: (key: string, values?: Record<string, number>) => string
+): string {
   const days = Math.floor(seconds / 86400);
   const hours = Math.floor((seconds % 86400) / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
-  
+
   const parts: string[] = [];
-  if (days > 0) parts.push(`${days} 天`);
-  if (hours > 0) parts.push(`${hours} 小时`);
-  if (minutes > 0) parts.push(`${minutes} 分钟`);
-  
-  return parts.length > 0 ? parts.join(' ') : '刚刚启动';
+  if (days > 0) parts.push(t ? t('uptime.days', { n: days }) : `${days} 天`);
+  if (hours > 0) parts.push(t ? t('uptime.hours', { n: hours }) : `${hours} 小时`);
+  if (minutes > 0) parts.push(t ? t('uptime.minutes', { n: minutes }) : `${minutes} 分钟`);
+
+  if (parts.length > 0) return parts.join(' ');
+  return t ? t('uptime.justStarted') : '刚刚启动';
 }
 
 /**

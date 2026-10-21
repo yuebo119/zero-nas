@@ -159,5 +159,11 @@
     "coldHint": "90 天以上未访问",
     "empty": "暂无数据",
     "total": "文件总计 {size}"
+  },
+  "healthStatus": {
+    "Healthy": "健康",
+    "Warning": "警告",
+    "Critical": "危险",
+    "Unknown": "未知"
   }
 }

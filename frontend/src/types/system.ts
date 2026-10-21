@@ -136,6 +136,8 @@ export interface ActivityItem {
   username: string;
   /** 活动时间（ISO 字符串，无时区后缀按本地时间解析） */
   timestamp: string;
+  /** 涉及的文件/文件夹名，供按语言重组描述文案；缺失时回退 description */
+  fileName?: string | null;
 }
 
 /**

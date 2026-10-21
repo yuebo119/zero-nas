@@ -178,10 +178,12 @@ describe('HealthPage 健康检查仪表盘页面', () => {
     it('应显示组件的描述信息', async () => {
       getMockApi().get.mockResolvedValueOnce({ data: healthyData });
       renderPage();
+      // 组件描述走 i18n（health.componentDescriptions），按组件 key 解析，
+      // 不再直接透传后端返回的中文描述
       await waitFor(() => {
         expect(screen.getByText('SQLite 数据库连接正常')).toBeInTheDocument();
       });
-      expect(screen.getByText('Hangfire 后台任务服务正常')).toBeInTheDocument();
+      expect(screen.getByText('Hangfire 后台任务服务运行正常')).toBeInTheDocument();
     });
 
     it('Degraded 状态应正确显示', async () => {

@@ -558,13 +558,22 @@ public class SystemService(
         {
             // 获取最近的文件操作
             var recentFiles = await _fileRepository.GetRecentFilesAsync(limit);
-            
+
+            // 一次批量取所有者用户名，避免逐个查询（也避免把「用户」硬编码进数据）
+            var ownerIds = recentFiles
+                .Select(f => f.OwnerId)
+                .Where(id => !string.IsNullOrEmpty(id))
+                .Distinct();
+            var owners = await _userRepository.GetByIdsAsync(ownerIds);
+            var ownerNames = owners.ToDictionary(u => u.Id, u => u.Username, StringComparer.Ordinal);
+
             return [.. recentFiles.Select(f => new RecentActivity(
                 f.Id,
                 f.IsDirectory ? "folder_created" : "file_uploaded",
                 f.IsDirectory ? $"创建文件夹 {f.Name}" : $"上传文件 {f.Name}",
-                "用户", // 简化处理
-                f.CreatedAt
+                ownerNames.GetValueOrDefault(f.OwnerId, ""),
+                f.CreatedAt,
+                f.Name
             ))];
         }
         catch (Exception ex)

@@ -33,8 +33,14 @@
     }
   },
   "recommendations": {
-    "title": "Security Recommendations",
-    "noRecommendations": "Great! No security recommendations"
+    "2fa": {
+      "title": "Enable two-factor authentication",
+      "desc": "Two-factor authentication greatly improves account security"
+    },
+    "login-protection": {
+      "title": "Enable login protection",
+      "desc": "Login protection prevents brute-force attacks"
+    }
   },
   "recentEvents": {
     "title": "Recent Security Events"
@@ -194,5 +200,11 @@
     "enforcedNote": "Failure limits and lockout duration take effect immediately; captcha and IP whitelist are stored but their enforcement is not yet wired into the login flow.",
     "captchaNotEnforced": "Settings are saved, but the login flow does not yet present a captcha challenge.",
     "ipWhitelistNotEnforced": "Settings are saved, but the login flow does not yet restrict logins by whitelist."
+  },
+  "scoreLevels": {
+    "safe": "Safe",
+    "good": "Good",
+    "fair": "Fair",
+    "danger": "Danger"
   }
 }

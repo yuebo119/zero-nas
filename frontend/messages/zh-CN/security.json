@@ -33,8 +33,14 @@
     }
   },
   "recommendations": {
-    "title": "安全建议",
-    "noRecommendations": "太棒了！没有安全建议"
+    "2fa": {
+      "title": "启用两步验证",
+      "desc": "两步验证可以大大提高账户安全性"
+    },
+    "login-protection": {
+      "title": "启用登录保护",
+      "desc": "登录保护可以防止暴力破解攻击"
+    }
   },
   "recentEvents": {
     "title": "最近安全事件"
@@ -194,5 +200,11 @@
     "enforcedNote": "失败次数与锁定时长保存后立即生效；验证码与 IP 白名单仅保存配置，强制链路尚未接入登录流程。",
     "captchaNotEnforced": "配置会保存，但登录流程暂未接入验证码挑战，开启后不会实际弹出验证码。",
     "ipWhitelistNotEnforced": "配置会保存，但登录流程暂未按白名单拦截请求，开启后不会实际限制登录 IP。"
+  },
+  "scoreLevels": {
+    "safe": "安全",
+    "good": "良好",
+    "fair": "一般",
+    "danger": "危险"
   }
 }

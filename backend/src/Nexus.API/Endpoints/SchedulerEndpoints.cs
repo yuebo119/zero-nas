@@ -21,20 +21,22 @@ public static class SchedulerEndpoints
     private const int HistoryScanPageSize = 100;
 
     /// <summary>
-    /// 任务元数据（补充 Hangfire 不存储的中文描述和分类）
+    /// 任务元数据（Hangfire 不存储的展示信息与分类）。
+    /// 中文文案作为兜底保留；NameKey/DescKey 供前端按语言解析，
+    /// 英文界面据此显示英文，而不是整片中文。
     /// </summary>
-    private static readonly Dictionary<string, (string DisplayName, string Description, string Category)> JobMeta = new()
+    private static readonly Dictionary<string, (string DisplayName, string Description, string Category, string NameKey, string DescKey)> JobMeta = new()
     {
-        ["audit-cleanup"]         = ("审计日志清理",       "清理过期的审计日志记录，保持数据库体积可控",       "security"),
-        ["ai-photo-processing"]   = ("AI 照片处理",       "检查并处理未识别的照片，进行人脸检测与分类",       "ai"),
-        ["quota-recalculation"]   = ("配额重新计算",       "重新计算所有用户的存储配额使用量",               "storage"),
-        ["quota-warning"]         = ("配额警告检查",       "检查用户配额使用情况，超过阈值时发送警告通知",     "storage"),
-        ["storage-usage-history"] = ("存储使用历史",       "记录当天的存储使用快照，用于趋势分析",           "storage"),
-        ["chunk-cleanup"]         = ("分片孤儿清理",       "清理未完成上传留下的孤立文件分片",               "system"),
-        ["database-backup"]       = ("SQLite 数据库备份",  "自动备份 SQLite 数据库文件，防止数据丢失",       "system"),
-        ["refresh-token-cleanup"] = ("RefreshToken 清理", "清理 30 天前过期或已撤销的 Refresh Token",       "security"),
-        ["snapshot-retention-cleanup"] = ("过期快照清理",  "清理超过保留期的目录快照，WORM 锁定中的跳过",     "storage"),
-        ["fulltext-index-rebuild"] = ("全文索引重建",      "清空并分页重建全文检索索引，上传增量之外的兜底",   "system"),
+        ["audit-cleanup"]         = ("审计日志清理",       "清理过期的审计日志记录，保持数据库体积可控",       "security", "jobs.auditCleanup.name",       "jobs.auditCleanup.desc"),
+        ["ai-photo-processing"]   = ("AI 照片处理",       "检查并处理未识别的照片，进行人脸检测与分类",       "ai",       "jobs.aiPhotoProcessing.name",  "jobs.aiPhotoProcessing.desc"),
+        ["quota-recalculation"]   = ("配额重新计算",       "重新计算所有用户的存储配额使用量",               "storage",  "jobs.quotaRecalculation.name", "jobs.quotaRecalculation.desc"),
+        ["quota-warning"]         = ("配额警告检查",       "检查用户配额使用情况，超过阈值时发送警告通知",     "storage",  "jobs.quotaWarning.name",       "jobs.quotaWarning.desc"),
+        ["storage-usage-history"] = ("存储使用历史",       "记录当天的存储使用快照，用于趋势分析",           "storage",  "jobs.storageUsageHistory.name","jobs.storageUsageHistory.desc"),
+        ["chunk-cleanup"]         = ("分片孤儿清理",       "清理未完成上传留下的孤立文件分片",               "system",   "jobs.chunkCleanup.name",       "jobs.chunkCleanup.desc"),
+        ["database-backup"]       = ("SQLite 数据库备份",  "自动备份 SQLite 数据库文件，防止数据丢失",       "system",   "jobs.databaseBackup.name",     "jobs.databaseBackup.desc"),
+        ["refresh-token-cleanup"] = ("RefreshToken 清理", "清理 30 天前过期或已撤销的 Refresh Token",       "security", "jobs.refreshTokenCleanup.name","jobs.refreshTokenCleanup.desc"),
+        ["snapshot-retention-cleanup"] = ("过期快照清理",  "清理超过保留期的目录快照，WORM 锁定中的跳过",     "storage",  "jobs.snapshotRetention.name",  "jobs.snapshotRetention.desc"),
+        ["fulltext-index-rebuild"] = ("全文索引重建",      "清空并分页重建全文检索索引，上传增量之外的兜底",   "system",   "jobs.fulltextIndexRebuild.name","jobs.fulltextIndexRebuild.desc"),
     };
 
     public static IEndpointRouteBuilder MapSchedulerEndpoints(this IEndpointRouteBuilder app)
@@ -111,7 +113,7 @@ public static class SchedulerEndpoints
 
         var result = hangfireJobs.Select(j =>
         {
-            var (DisplayName, Description, Category) = JobMeta.GetValueOrDefault(j.Id);
+            var (DisplayName, Description, Category, NameKey, DescKey) = JobMeta.GetValueOrDefault(j.Id);
             var definition = HangfireJobCatalog.Find(j.Id);
             // 生效 cron：Hangfire 里的是当前注册值；暂停任务 Hangfire 已无线索，用覆盖值或默认值
             var effectiveCron = j.Cron;
@@ -124,7 +126,9 @@ public static class SchedulerEndpoints
             {
                 Id = j.Id,
                 DisplayName = DisplayName ?? j.Id,
+                DisplayNameKey = NameKey,
                 Description = Description ?? "",
+                DescriptionKey = DescKey,
                 Category = Category ?? "system",
                 Cron = effectiveCron,
                 CronDescription = CronToHuman(effectiveCron),
@@ -145,13 +149,15 @@ public static class SchedulerEndpoints
             .Where(d => hangfireJobs.All(j => j.Id != d.Id))
             .Select(d =>
             {
-                var (DisplayName, Description, Category) = JobMeta.GetValueOrDefault(d.Id);
+                var (DisplayName, Description, Category, NameKey, DescKey) = JobMeta.GetValueOrDefault(d.Id);
                 var cron = HangfireJobCatalog.ResolveCron(d, overrides);
                 return new RecurringJobResponse
                 {
                     Id = d.Id,
                     DisplayName = DisplayName ?? d.Id,
+                    DisplayNameKey = NameKey,
                     Description = Description ?? "",
+                    DescriptionKey = DescKey,
                     Category = Category ?? "system",
                     Cron = cron,
                     CronDescription = CronToHuman(cron),
@@ -462,7 +468,14 @@ public class RecurringJobResponse
 {
     public string Id { get; set; } = "";
     public string DisplayName { get; set; } = "";
+    /// <summary>
+    /// 任务名的翻译 key（如 composeList.xxx 风格，见前端 scheduler.json jobs 组）。
+    /// 前端按当前语言解析；key 缺失或解析失败时回退到 DisplayName。
+    /// </summary>
+    public string? DisplayNameKey { get; set; }
     public string Description { get; set; } = "";
+    /// <summary>任务描述的翻译 key，语义同 DisplayNameKey。</summary>
+    public string? DescriptionKey { get; set; }
     public string Category { get; set; } = "";
     public string Cron { get; set; } = "";
     public string CronDescription { get; set; } = "";

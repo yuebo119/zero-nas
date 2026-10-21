@@ -51,6 +51,10 @@
       "minutesAgo": "{count} 分钟前",
       "hoursAgo": "{count} 小时前",
       "daysAgo": "{count} 天前"
+    },
+    "activityText": {
+      "folder_created": "创建文件夹 {name}",
+      "file_uploaded": "上传文件 {name}"
     }
   },
   "systemHealth": {
@@ -82,7 +86,13 @@
     "used": "已使用",
     "loadFailed": "加载失败",
     "cannotGetData": "无法获取存储分布数据",
-    "noDistribution": "暂无文件类型分布数据"
+    "noDistribution": "暂无文件类型分布数据",
+    "categories": {
+      "images": "图片",
+      "videos": "视频",
+      "documents": "文档",
+      "others": "其他"
+    }
   },
   "resourceAlerts": {
     "cpu": "CPU",
@@ -97,5 +107,17 @@
     "memoryWarning": "内存使用率较高 ({value}%)，建议清理内存",
     "diskDanger": "磁盘空间严重不足 ({value}%)，请立即清理",
     "diskWarning": "磁盘空间不足 ({value}%)，建议清理文件"
+  },
+  "storageCategories": {
+    "images": "图片",
+    "videos": "视频",
+    "documents": "文档",
+    "others": "其他"
+  },
+  "uptime": {
+    "days": "{n} 天",
+    "hours": "{n} 小时",
+    "minutes": "{n} 分钟",
+    "justStarted": "刚刚启动"
   }
 }

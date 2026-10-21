@@ -18,9 +18,9 @@ await ctx.addCookies([{ name: 'NEXT_LOCALE', value: 'en', domain: 'localhost', p
 
 for (const p of PAGES) {
   await page.goto('http://localhost:3200/en' + p, { waitUntil: 'networkidle', timeout: 45000 }).catch(() => {});
-  await page.waitForTimeout(900);
+  await page.waitForTimeout(2500);
   const frags = await page.evaluate(() => {
-    const root = document.querySelector('main');
+    const root = document.querySelector('main') || document.body;
     if (!root) return [];
     const out = [];
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);

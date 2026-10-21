@@ -47,6 +47,7 @@ function getScoreIcon(score: number) {
  */
 export function SecurityScoreCard({ status, isLoading }: SecurityScoreCardProps) {
   const t = useTranslations('security.scoreCard');
+  const tSecurity = useTranslations('security');
 
   // 使用工具函数计算安全等级信息
   const score = status?.securityScore ?? 0;
@@ -112,7 +113,7 @@ export function SecurityScoreCard({ status, isLoading }: SecurityScoreCardProps)
             {/* 安全等级标签 - 需求 5.3 */}
             <div className="text-center">
               <span className={`text-lg font-medium ${levelInfo.color}`}>
-                {levelInfo.label}
+                {resolveLevelLabel(levelInfo.level, levelInfo.label, tSecurity)}
               </span>
             </div>
 
@@ -163,4 +164,17 @@ export function SecurityScoreCard({ status, isLoading }: SecurityScoreCardProps)
       </CardContent>
     </Card>
   );
+}
+
+/**
+ * 安全等级标签本地化（按 level 字段：safe/good/fair/danger）。
+ */
+function resolveLevelLabel(
+  level: string,
+  fallback: string,
+  t: ReturnType<typeof useTranslations>
+): string {
+  const key = `scoreLevels.${level}`;
+  const resolved = t(key as Parameters<typeof t>[0]);
+  return resolved === key ? fallback : resolved;
 }

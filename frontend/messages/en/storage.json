@@ -159,5 +159,11 @@
     "coldHint": "Not accessed for 90+ days",
     "empty": "No data",
     "total": "Total {size}"
+  },
+  "healthStatus": {
+    "Healthy": "Healthy",
+    "Warning": "Warning",
+    "Critical": "Critical",
+    "Unknown": "Unknown"
   }
 }

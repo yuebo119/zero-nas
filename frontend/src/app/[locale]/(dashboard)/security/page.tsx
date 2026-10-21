@@ -75,6 +75,7 @@ const TAB_KEYS: Record<TabValue, string> = {
  */
 export default function SecurityPage() {
   const t = useTranslations('security');
+  const tRec = useTranslations('security.recommendations');
 
   // 状态管理
   const [activeTab, setActiveTab] = useState<TabValue>('overview');
@@ -164,7 +165,7 @@ export default function SecurityPage() {
             <p className="text-sm text-muted-foreground">
               {t('currentLevel')}
               <span className={`font-medium ${securityLevelInfo.color}`}>
-                {securityLevelInfo.label}
+                {resolveLevelLabel(securityLevelInfo.level, securityLevelInfo.label, t)}
               </span>
             </p>
           </div>
@@ -234,8 +235,8 @@ export default function SecurityPage() {
                             : 'border-yellow-200 bg-yellow-50 dark:border-yellow-900 dark:bg-yellow-950'
                         }`}
                       >
-                        <p className="font-medium">{rec.title}</p>
-                        <p className="text-sm text-muted-foreground">{rec.description}</p>
+                        <p className="font-medium">{resolveRecText(rec.id, 'title', rec.title, tRec)}</p>
+                        <p className="text-sm text-muted-foreground">{resolveRecText(rec.id, 'desc', rec.description, tRec)}</p>
                       </div>
                     ))}
                   </div>
@@ -343,4 +344,31 @@ export default function SecurityPage() {
       />
     </div>
   );
+}
+
+/**
+ * 安全等级标签本地化（按 level 字段，如 safe/good/fair/danger）。
+ */
+function resolveLevelLabel(
+  level: string,
+  fallback: string,
+  t: ReturnType<typeof useTranslations>
+): string {
+  const key = `scoreLevels.${level}`;
+  const resolved = t(key as Parameters<typeof t>[0]);
+  return resolved === key ? fallback : resolved;
+}
+
+/**
+ * 安全建议文案本地化（按建议 id，如 2fa / login-protection）。
+ */
+function resolveRecText(
+  id: string,
+  field: 'title' | 'desc',
+  fallback: string,
+  t: ReturnType<typeof useTranslations>
+): string {
+  const key = `${id}.${field}`;
+  const resolved = t(key as Parameters<typeof t>[0]);
+  return resolved === key ? fallback : resolved;
 }

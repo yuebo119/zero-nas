@@ -167,17 +167,20 @@ export function getHealthStatusBgColor(status: string): string {
 }
 
 /**
- * 获取健康状态中文名称
+ * 获取健康状态名称
+ *
+ * 传入 t（useTranslations('storage')）时按当前语言输出；
+ * 不传则保持中文，兼容既有调用方。
  */
-export function getHealthStatusLabel(status: string): string {
+export function getHealthStatusLabel(status: string, t?: (key: string) => string): string {
   switch (status) {
     case 'Healthy':
-      return '健康';
+      return t ? t('healthStatus.Healthy') : '健康';
     case 'Warning':
-      return '警告';
+      return t ? t('healthStatus.Warning') : '警告';
     case 'Critical':
-      return '危险';
+      return t ? t('healthStatus.Critical') : '危险';
     default:
-      return '未知';
+      return t ? t('healthStatus.Unknown') : '未知';
   }
 }

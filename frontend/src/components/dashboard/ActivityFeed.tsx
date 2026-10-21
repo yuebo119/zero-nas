@@ -123,7 +123,7 @@ function ActivityItemComponent({ activity }: { activity: ActivityItem }) {
         <p className="text-sm font-medium">{label}</p>
         <p className="text-xs text-muted-foreground truncate">
           {activity.username ? `${activity.username} · ` : ''}
-          {activity.description}
+          {resolveActivityText(activity, t)}
         </p>
       </div>
       <span className="text-xs text-muted-foreground whitespace-nowrap">
@@ -158,4 +158,19 @@ function formatRelativeTime(
   if (diffDays < 7) return t('time.daysAgo', { count: diffDays });
   
   return formatDateByLocale(date, locale);
+}
+
+/**
+ * 活动描述本地化：后端返回中文整句 + 结构化的 fileName。
+ * 已知类型用 fileName 按当前语言重组，未知类型回退后端原文。
+ */
+function resolveActivityText(
+  activity: { type: string; description: string; fileName?: string | null },
+  t: ReturnType<typeof useTranslations>
+): string {
+  if (!activity.fileName) return activity.description;
+
+  const key = `activityFeed.activityText.${activity.type}`;
+  const template = t(key as Parameters<typeof t>[0], { name: activity.fileName });
+  return template === key ? activity.description : template;
 }

@@ -92,5 +92,57 @@
     "durationMs": "耗时 {count} ms",
     "durationSec": "耗时 {count} s",
     "timeUnknown": "时间未知"
+  },
+  "jobs": {
+    "auditCleanup": {
+      "name": "审计日志清理",
+      "desc": "清理过期的审计日志记录，保持数据库体积可控"
+    },
+    "aiPhotoProcessing": {
+      "name": "AI 照片处理",
+      "desc": "检查并处理未识别的照片，进行人脸检测与分类"
+    },
+    "quotaRecalculation": {
+      "name": "配额重新计算",
+      "desc": "重新计算所有用户的存储配额使用量"
+    },
+    "quotaWarning": {
+      "name": "配额警告检查",
+      "desc": "检查用户配额使用情况，超过阈值时发送警告通知"
+    },
+    "storageUsageHistory": {
+      "name": "存储使用历史",
+      "desc": "记录当天的存储使用快照，用于趋势分析"
+    },
+    "chunkCleanup": {
+      "name": "分片孤儿清理",
+      "desc": "清理未完成上传留下的孤立文件分片"
+    },
+    "databaseBackup": {
+      "name": "SQLite 数据库备份",
+      "desc": "自动备份 SQLite 数据库文件，防止数据丢失"
+    },
+    "refreshTokenCleanup": {
+      "name": "RefreshToken 清理",
+      "desc": "清理 30 天前过期或已撤销的 Refresh Token"
+    },
+    "snapshotRetention": {
+      "name": "过期快照清理",
+      "desc": "清理超过保留期的目录快照，WORM 锁定中的跳过"
+    },
+    "fulltextIndexRebuild": {
+      "name": "全文索引重建",
+      "desc": "清空并分页重建全文检索索引，上传增量之外的兜底"
+    }
+  },
+  "cronHuman": {
+    "everyMinute": "每分钟",
+    "everyNMinutes": "每 {n} 分钟",
+    "everyNHours": "每 {n} 小时（第 {m} 分钟）",
+    "hourlyAt": "每小时第 {m} 分钟",
+    "dailyAt": "每天 {time}",
+    "weeklyAt": "每周 {day} {time}",
+    "monthlyAt": "每月 {day} 日 {time}",
+    "custom": "自定义（{cron}）"
   }
 }

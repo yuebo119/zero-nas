@@ -42,5 +42,13 @@
   "actions": {
     "refresh": "刷新",
     "retry": "重试"
+  },
+  "componentDescriptions": {
+    "sqlite": "SQLite 数据库连接正常",
+    "hangfire": "Hangfire 后台任务服务运行正常",
+    "signalr": "SignalR Hub 服务运行正常",
+    "disk_space": "磁盘空间充足",
+    "ai_model": "AI 模型服务运行正常",
+    "liveness": "进程存活"
   }
 }

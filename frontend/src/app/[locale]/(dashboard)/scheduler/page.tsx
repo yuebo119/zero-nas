@@ -5,7 +5,8 @@
  * 统一管理所有 Hangfire 定时任务，提供查看状态、手动触发、移除等功能
  */
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useCallback } from 'react';
+import { formatCronHuman } from '@/lib/cron-human';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import {
@@ -102,9 +103,36 @@ function formatTime(iso: string | null, t: ReturnType<typeof useTranslations<'sc
   return d.toLocaleString();
 }
 
+/**
+ * 解析后端返回的「翻译 key + 中文兜底」字段。
+ * next-intl 对缺失的 key 会返回 key 本身，因此检测解析结果是否仍等于 key
+ * 来判断是否需要回退到后端原文。
+ */
+function translateJobField(
+  t: ReturnType<typeof useTranslations>,
+  key: string | null | undefined,
+  fallback: string
+): string {
+  if (!key) return fallback;
+  const resolved = t(key as Parameters<typeof t>[0]);
+  return resolved === key ? fallback : resolved;
+}
+
 export default function SchedulerPage() {
   const t = useTranslations('scheduler');
   const tc = useTranslations('common.actions');
+
+  // 后端把任务名/描述的翻译 key 一并返回，按当前语言解析；
+  // key 缺失或解析失败时回退到后端给的中文原文（英文界面不会整片露中文）。
+  const jobName = useCallback(
+    (job: RecurringJobInfo) => translateJobField(t, job.displayNameKey, job.displayName),
+    [t]
+  );
+  const jobDesc = useCallback(
+    (job: RecurringJobInfo) => translateJobField(t, job.descriptionKey, job.description),
+    [t]
+  );
+
   const [activeCategory, setActiveCategory] = useState<JobCategory>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -130,13 +158,13 @@ export default function SchedulerPage() {
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       list = list.filter((j) =>
-        j.displayName.toLowerCase().includes(q) ||
-        j.description.toLowerCase().includes(q) ||
+        jobName(j).toLowerCase().includes(q) ||
+        jobDesc(j).toLowerCase().includes(q) ||
         j.id.toLowerCase().includes(q)
       );
     }
     return list;
-  }, [jobs, activeCategory, searchQuery]);
+  }, [jobs, activeCategory, searchQuery, jobName, jobDesc]);
 
   const categoryStats = useMemo(() => {
     const all = jobs ?? [];
@@ -151,36 +179,36 @@ export default function SchedulerPage() {
   const handleTrigger = async (job: RecurringJobInfo) => {
     try {
       await triggerJob.mutateAsync(job.id);
-      toast.success(t('toast.triggered', { name: job.displayName }));
+      toast.success(t('toast.triggered', { name: jobName(job) }));
     } catch {
-      toast.error(t('toast.triggerFailed', { name: job.displayName }));
+      toast.error(t('toast.triggerFailed', { name: jobName(job) }));
     }
   };
 
   const handleRemove = async (job: RecurringJobInfo) => {
     try {
       await removeJob.mutateAsync(job.id);
-      toast.success(t('toast.removed', { name: job.displayName }));
+      toast.success(t('toast.removed', { name: jobName(job) }));
     } catch {
-      toast.error(t('toast.removeFailed', { name: job.displayName }));
+      toast.error(t('toast.removeFailed', { name: jobName(job) }));
     }
   };
 
   const handlePause = async (job: RecurringJobInfo) => {
     try {
       await pauseJob.mutateAsync(job.id);
-      toast.success(t('toast.paused', { name: job.displayName }));
+      toast.success(t('toast.paused', { name: jobName(job) }));
     } catch {
-      toast.error(t('toast.pauseFailed', { name: job.displayName }));
+      toast.error(t('toast.pauseFailed', { name: jobName(job) }));
     }
   };
 
   const handleResume = async (job: RecurringJobInfo) => {
     try {
       await resumeJob.mutateAsync(job.id);
-      toast.success(t('toast.resumed', { name: job.displayName }));
+      toast.success(t('toast.resumed', { name: jobName(job) }));
     } catch {
-      toast.error(t('toast.resumeFailed', { name: job.displayName }));
+      toast.error(t('toast.resumeFailed', { name: jobName(job) }));
     }
   };
 
@@ -193,7 +221,7 @@ export default function SchedulerPage() {
     if (!cronJob) return;
     try {
       await updateCron.mutateAsync({ jobId: cronJob.id, cron: cronValue.trim() });
-      toast.success(t('toast.cronUpdated', { name: cronJob.displayName }));
+      toast.success(t('toast.cronUpdated', { name: jobName(cronJob) }));
       setCronJob(null);
     } catch {
       toast.error(t('toast.cronUpdateFailed'));
@@ -353,14 +381,14 @@ export default function SchedulerPage() {
                             </div>
                             <div className="min-w-0">
                               <div className="flex items-center gap-2">
-                                <span className="font-medium text-sm truncate">{job.displayName}</span>
+                                <span className="font-medium text-sm truncate">{jobName(job)}</span>
                                 {catMeta && (
                                   <Badge variant="outline" className="text-[10px] px-1.5 h-4 shrink-0">
                                     {t(catMeta.labelKey as 'categories.system' | 'categories.ai' | 'categories.storage' | 'categories.security')}
                                   </Badge>
                                 )}
                               </div>
-                              <p className="text-xs text-muted-foreground truncate max-w-55">{job.description}</p>
+                              <p className="text-xs text-muted-foreground truncate max-w-55">{jobDesc(job)}</p>
                             </div>
                           </div>
                         </TableCell>
@@ -369,7 +397,7 @@ export default function SchedulerPage() {
                             <TooltipTrigger asChild>
                               <div className="flex items-center gap-1.5">
                                 <Clock className="h-3.5 w-3.5 text-muted-foreground" />
-                                <span className="text-sm">{job.cronDescription || job.cron}</span>
+                                <span className="text-sm">{formatCronHuman(job.cron, job.cronDescription || job.cron, t)}</span>
                               </div>
                             </TooltipTrigger>
                             <TooltipContent>
@@ -508,7 +536,7 @@ export default function SchedulerPage() {
                                 <AlertDialogHeader>
                                   <AlertDialogTitle>{t('removeConfirm.title')}</AlertDialogTitle>
                                   <AlertDialogDescription>
-                                    {t('removeConfirm.description', { name: job.displayName })}
+                                    {t('removeConfirm.description', { name: jobName(job) })}
                                   </AlertDialogDescription>
                                 </AlertDialogHeader>
                                 <AlertDialogFooter>
@@ -540,7 +568,7 @@ export default function SchedulerPage() {
           <DialogHeader>
             <DialogTitle>{t('cronDialog.title')}</DialogTitle>
             <DialogDescription>
-              {t('cronDialog.description', { name: cronJob?.displayName ?? '', id: cronJob?.id ?? '' })}
+              {t('cronDialog.description', { name: (cronJob ? jobName(cronJob) : ''), id: cronJob?.id ?? '' })}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 py-2">
@@ -569,7 +597,7 @@ export default function SchedulerPage() {
           <DialogHeader>
             <DialogTitle>{t('historyDialog.title')}</DialogTitle>
             <DialogDescription>
-              {t('historyDialog.description', { name: jobs?.find((j) => j.id === historyJobId)?.displayName ?? historyJobId ?? '' })}
+              {t('historyDialog.description', { name: (jobs?.find((j) => j.id === historyJobId) ? jobName(jobs.find((j) => j.id === historyJobId)!) : historyJobId ?? '') })}
             </DialogDescription>
           </DialogHeader>
           {historyLoading ? (
