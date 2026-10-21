@@ -26,6 +26,10 @@ public static class MiddlewarePipelineExtensions
         // 全局异常处理中间件
         app.UseErrorHandling();
 
+        // IP 防火墙：必须在认证之前，被阻断的来源不应进入认证流程。
+        // 放在并发闸门之前，避免被封 IP 也去占用闸门槽位。
+        app.UseIpFirewall();
+
         // 请求并发闸门：SQLite 并发天花板的缓解（见 Program.cs 注册处注释）。
         // 放在异常处理之后、业务管道之前：等待期间被取消的请求也能走统一错误响应。
         var gate = app.Services.GetService<SemaphoreSlim>();

@@ -13,7 +13,7 @@ namespace Nexus.Tests.Unit.Services;
 /// 锁定真 TOTP 实现的行为：标准 Base32 密钥、密钥参与计算、时间窗容忍、异用户拒绝。
 /// 背景：改造前 GenerateTotpCode 只由时钟推导（counter % 1000000），与用户密钥无关，
 /// 同一 30 秒窗口内所有用户的验证码相同，等于 2FA 可被绕过。
-/// 注意：SecurityService 的 2FA 状态为进程内静态字典，各测试用唯一 userId 隔离。
+/// 2FA 状态现已落库（ISecurityRepository），测试用内存替身隔离。
 /// </summary>
 public class SecurityServiceTwoFactorTests
 {
@@ -25,7 +25,7 @@ public class SecurityServiceTwoFactorTests
             .Returns(ci => ci.Arg<bool>());
         settings.GetSettingAsync(Arg.Any<string>(), Arg.Any<int>())
             .Returns(ci => ci.Arg<int>());
-        return new(NullLogger<SecurityService>.Instance, settings);
+        return new(NullLogger<SecurityService>.Instance, settings, new InMemorySecurityRepository());
     }
 
     private static Task<TwoFactorSetupResponse> EnableAsync(SecurityService service, string userId) =>

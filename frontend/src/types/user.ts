@@ -352,6 +352,11 @@ export interface LoginRequest {
   password: string;
   /** 记住我 */
   rememberMe?: boolean;
+  /**
+   * 两步验证码。账号启用 2FA 时必填：
+   * 首次请求不带，服务端返回 AUTH_2FA_REQUIRED，前端补传后重新提交。
+   */
+  twoFactorCode?: string;
 }
 
 /**

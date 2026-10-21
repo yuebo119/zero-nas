@@ -57,3 +57,21 @@ public class WeakPasswordException(string message = "密码强度不足，需要
 public class UnauthorizedException(string message = "未授权访问") : AuthException(ErrorCodes.AuthUnauthorized, message, 401)
 {
 }
+
+/// <summary>
+/// 需要两步验证异常。
+/// 密码校验已通过，但不签发任何令牌：客户端必须带上 twoFactorCode 重新登录。
+/// </summary>
+public class TwoFactorRequiredException(string message = "该账号已启用两步验证，请输入验证码")
+    : AuthException(ErrorCodes.AuthTwoFactorRequired, message, 401,
+        new { twoFactorRequired = true })
+{
+}
+
+/// <summary>
+/// 两步验证码无效异常
+/// </summary>
+public class TwoFactorInvalidException(string message = "两步验证码无效")
+    : AuthException(ErrorCodes.AuthTwoFactorInvalid, message, 401)
+{
+}

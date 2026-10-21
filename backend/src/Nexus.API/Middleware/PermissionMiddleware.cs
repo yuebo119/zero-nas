@@ -91,12 +91,17 @@ public class PermissionMiddleware(RequestDelegate next, ILogger<PermissionMiddle
 
     /// <summary>
     /// 当前用户信息端点（只需要认证，不需要特定权限）
+    /// 安全中心里 2FA / 会话 / 自身安全状态是每用户功能，普通用户必须能用；
+    /// 防火墙规则、登录保护、安全事件是全局配置，仍走 SettingsView。
     /// </summary>
     private static readonly string[] SelfAccessPaths =
     [
         "/api/v1/users/me",
         "/api/v1/quota/me",
-        "/api/v1/permissions/me"
+        "/api/v1/permissions/me",
+        "/api/v1/security/2fa",
+        "/api/v1/security/sessions",
+        "/api/v1/security/status"
     ];
 
     public async Task InvokeAsync(

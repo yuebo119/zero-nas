@@ -237,11 +237,15 @@ api.interceptors.response.use(
 
     const status = error.response?.status;
 
-    // 如果是 401 错误且不是刷新 Token 的请求
+    // 如果是 401 错误，且不是「认证入口」请求
+    // /auth/login、/auth/register 的 401 是业务结果（密码错误、需要 2FA 验证码），
+    // 不是 token 过期：绝不能触发刷新流程，否则会被 refresh 失败覆盖成通用错误，
+    // 登录页拿不到 AUTH_2FA_REQUIRED / AUTH_INVALID_CREDENTIALS。
+    const isAuthEntry = /\/auth\/(login|register|refresh)(?:$|\?)/.test(originalRequest.url ?? "");
     if (
       status === 401 &&
       !originalRequest._retry &&
-      !originalRequest.url?.includes("/auth/refresh")
+      !isAuthEntry
     ) {
       // 如果正在刷新 Token，将请求加入队列等待
       if (isRefreshing) {

@@ -80,6 +80,14 @@
     <value>账号已被锁定，请联系管理员</value>
     <comment>认证失败：账号被锁定</comment>
   </data>
+  <data name="AUTH_2FA_REQUIRED" xml:space="preserve">
+    <value>该账号已启用两步验证，请输入验证码</value>
+    <comment>认证流程：密码正确但需要第二步验证</comment>
+  </data>
+  <data name="AUTH_2FA_INVALID" xml:space="preserve">
+    <value>两步验证码无效</value>
+    <comment>认证失败：验证码错误或备份码已使用</comment>
+  </data>
   <data name="AUTH_USERNAME_EXISTS" xml:space="preserve">
     <value>用户名已存在</value>
     <comment>注册失败：用户名重复</comment>

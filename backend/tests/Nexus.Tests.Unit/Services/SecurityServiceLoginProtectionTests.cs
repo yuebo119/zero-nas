@@ -28,7 +28,10 @@ public class SecurityServiceLoginProtectionTests
             .Returns(ci => ci.Arg<int>());
         _settingsService.GetSettingAsync(Arg.Any<string>(), Arg.Any<List<string>>())
             .Returns(ci => ci.Arg<List<string>>());
-        _service = new SecurityService(NullLogger<SecurityService>.Instance, _settingsService);
+        _service = new SecurityService(
+            NullLogger<SecurityService>.Instance,
+            _settingsService,
+            new InMemorySecurityRepository());
     }
 
     /// <summary>未配置任何键时返回历史默认值（与改造前的静态默认一致）</summary>

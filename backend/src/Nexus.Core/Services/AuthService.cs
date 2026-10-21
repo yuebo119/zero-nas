@@ -28,13 +28,15 @@ public class AuthService(
     IRefreshTokenRepository? refreshTokenRepository = null,
     IPermissionService? permissionService = null,
     IQuotaService? quotaService = null,
-    IMetricsService? metricsService = null) : IAuthService
+    IMetricsService? metricsService = null,
+    ISecurityService? securityService = null) : IAuthService
 {
     private readonly IUserRepository _userRepository = userRepository;
     private readonly IRefreshTokenRepository? _refreshTokenRepository = refreshTokenRepository;
     private readonly IPermissionService? _permissionService = permissionService;
     private readonly IQuotaService? _quotaService = quotaService;
     private readonly ISettingsService _settingsService = settingsService;
+    private readonly ISecurityService? _securityService = securityService;
     private readonly JwtSettings _jwtSettings = jwtSettings.Value;
     private readonly ILogger<AuthService> _logger = logger;
     private readonly IHttpContextAccessor _httpContextAccessor = httpContextAccessor;
@@ -87,6 +89,27 @@ public class AuthService(
             throw new InvalidCredentialsException();
         }
 
+        // 两步验证：启用后密码只算第一因素，未通过校验一律不签发令牌。
+        // 缺字段时返回 AUTH_2FA_REQUIRED（不消耗失败次数，用户只是还没填）；
+        // 填了但不对才计一次失败，防止暴力猜 6 位码。
+        if (_securityService != null && await _securityService.IsTwoFactorEnabledAsync(user.Id))
+        {
+            if (string.IsNullOrWhiteSpace(request.TwoFactorCode))
+            {
+                _logger.LogInformation("登录需要两步验证: {Username}", request.Username);
+                throw new TwoFactorRequiredException();
+            }
+
+            var verified = await _securityService.VerifyTwoFactorCodeAsync(user.Id, request.TwoFactorCode);
+            if (!verified)
+            {
+                await HandleFailedLoginAsync(user);
+                _logger.LogWarning("登录失败: 两步验证码无效 - {Username}, 失败次数: {Count}",
+                    request.Username, user.FailedLoginAttempts);
+                throw new TwoFactorInvalidException();
+            }
+        }
+
         // 登录成功，重置失败计数
         await HandleSuccessfulLoginAsync(user);
 
@@ -122,24 +145,49 @@ public class AuthService(
             }
         }
 
-        // 生成 Token（包含权限位标志）
-        var tokens = await GenerateTokens(user, permissionBits);
-
         // 记住我：refresh token 有效期用专用配置（默认 14 天，等价于原 7*2）
         var refreshTokenExpiry = DateTime.UtcNow.AddDays(
             request.RememberMe
                 ? _jwtSettings.RememberMeRefreshTokenExpirationDays
                 : _jwtSettings.RefreshTokenExpirationDays);
 
+        var httpContext = _httpContextAccessor.HttpContext;
+        var tokenFamilyId = Guid.NewGuid().ToString();
+
+        // 先登记会话，把 sessionId 编进 access token 的 sid claim，
+        // 登出与「踢下线」才能精确定位这一个会话，而不是影响该用户全部设备。
+        string? sessionId = null;
+        if (_securityService != null)
+        {
+            try
+            {
+                var session = await _securityService.RegisterSessionAsync(
+                    user.Id,
+                    user.Username,
+                    httpContext?.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    httpContext?.Request.Headers.UserAgent.ToString() ?? "unknown",
+                    refreshTokenExpiry,
+                    tokenFamilyId);
+                sessionId = session.Id;
+            }
+            catch (Exception ex)
+            {
+                // 会话登记失败不应阻断登录本身
+                _logger.LogWarning(ex, "登记活跃会话失败: {UserId}", user.Id);
+            }
+        }
+
+        // 生成 Token（包含权限位标志与会话 ID）
+        var tokens = await GenerateTokens(user, permissionBits, sessionId);
+
         // 保存 Refresh Token 到独立表
         if (_refreshTokenRepository != null)
         {
-            var httpContext = _httpContextAccessor.HttpContext;
             await _refreshTokenRepository.CreateAsync(new Entities.RefreshToken
             {
                 UserId = user.Id,
                 TokenHash = HashToken(tokens.RefreshToken),
-                FamilyId = Guid.NewGuid().ToString(),
+                FamilyId = tokenFamilyId,
                 ExpiresAt = refreshTokenExpiry,
                 DeviceInfo = httpContext?.Request.Headers.UserAgent.ToString(),
                 IpAddress = httpContext?.Connection.RemoteIpAddress?.ToString()
@@ -199,24 +247,47 @@ public class AuthService(
             UpdatedAt = DateTime.UtcNow
         };
 
-        // 生成 Token
-        var tokens = await GenerateTokens(user);
-        var refreshTokenExpiry = DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenExpirationDays);
-
         await _userRepository.CreateAsync(user);
+
+        // 注册即登录：与 LoginAsync 一致地登记会话，否则新用户的会话列表为空
+        var refreshTokenExpiry = DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenExpirationDays);
+        var registerHttpContext = _httpContextAccessor.HttpContext;
+        var registerFamilyId = Guid.NewGuid().ToString();
+        string? registerSessionId = null;
+        if (_securityService != null)
+        {
+            try
+            {
+                var session = await _securityService.RegisterSessionAsync(
+                    user.Id,
+                    user.Username,
+                    registerHttpContext?.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    registerHttpContext?.Request.Headers.UserAgent.ToString() ?? "unknown",
+                    refreshTokenExpiry,
+                    registerFamilyId);
+                registerSessionId = session.Id;
+            }
+            catch (Exception ex)
+            {
+                // 会话登记失败不应阻断登录本身
+                _logger.LogWarning(ex, "登记活跃会话失败: {UserId}", user.Id);
+            }
+        }
+
+        // 生成 Token
+        var tokens = await GenerateTokens(user, sessionId: registerSessionId);
 
         // 保存 Refresh Token 到独立表
         if (_refreshTokenRepository != null)
         {
-            var httpContext = _httpContextAccessor.HttpContext;
             await _refreshTokenRepository.CreateAsync(new Entities.RefreshToken
             {
                 UserId = user.Id,
                 TokenHash = HashToken(tokens.RefreshToken),
-                FamilyId = Guid.NewGuid().ToString(),
+                FamilyId = registerFamilyId,
                 ExpiresAt = refreshTokenExpiry,
-                DeviceInfo = httpContext?.Request.Headers.UserAgent.ToString(),
-                IpAddress = httpContext?.Connection.RemoteIpAddress?.ToString()
+                DeviceInfo = registerHttpContext?.Request.Headers.UserAgent.ToString(),
+                IpAddress = registerHttpContext?.Connection.RemoteIpAddress?.ToString()
             });
         }
 
@@ -357,6 +428,17 @@ public class AuthService(
         if (_refreshTokenRepository != null)
         {
             await _refreshTokenRepository.RevokeAllUserTokensAsync(userId);
+        }
+
+        // 只清理当前会话（access token 的 sid claim），其余设备的会话记录保留；
+        // 它们的 refresh token 已被上面撤销，过期后会话行由清理逻辑淘汰。
+        if (_securityService != null)
+        {
+            var sessionId = _httpContextAccessor.HttpContext?.User?.FindFirst("sid")?.Value;
+            if (!string.IsNullOrEmpty(sessionId))
+            {
+                await _securityService.TerminateSessionAsync(sessionId, userId);
+            }
         }
 
         // RefreshToken 已从 User 表移除，仅通过 RefreshTokens 独立表管理
@@ -501,9 +583,9 @@ public class AuthService(
     /// 访问令牌时长优先取系统设置 security.session_timeout（安全设置面板可配），
     /// 未配置时回退到 appsettings 的 Jwt:AccessTokenExpirationMinutes
     /// </summary>
-    private async Task<TokenResult> GenerateTokens(User user, long? featurePermissions = null)
+    private async Task<TokenResult> GenerateTokens(User user, long? featurePermissions = null, string? sessionId = null)
     {
-        var accessToken = await GenerateAccessToken(user, featurePermissions);
+        var accessToken = await GenerateAccessToken(user, featurePermissions, sessionId);
         var refreshToken = GenerateRefreshToken();
         var expiresIn = await ResolveAccessTokenExpirationMinutesAsync() * 60; // 转换为秒
 
@@ -522,7 +604,7 @@ public class AuthService(
     /// <summary>
     /// 生成 Access Token (JWT)
     /// </summary>
-    private async Task<string> GenerateAccessToken(User user, long? featurePermissions = null)
+    private async Task<string> GenerateAccessToken(User user, long? featurePermissions = null, string? sessionId = null)
     {
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtSettings.Secret));
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
@@ -535,6 +617,12 @@ public class AuthService(
             new(ClaimTypes.Role, user.Role.ToString()),
             new("jti", Guid.NewGuid().ToString()) // JWT ID，用于防止重放攻击
         };
+
+        // 会话 ID：登出时据此只清理当前会话
+        if (!string.IsNullOrEmpty(sessionId))
+        {
+            claims.Add(new Claim("sid", sessionId));
+        }
 
         // 将权限位标志写入 Claims，消除 PermissionMiddleware 每请求查库
         if (featurePermissions.HasValue)

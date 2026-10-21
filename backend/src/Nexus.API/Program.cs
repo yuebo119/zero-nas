@@ -362,7 +362,20 @@ try
     // ========================================
     // JWT 认证配置
     // ========================================
-    var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>()!;
+    var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>()
+        ?? throw new InvalidOperationException("缺少 Jwt 配置节，无法启动");
+
+    // 随仓库分发的示例密钥必须被覆盖：所有沿用默认值的部署会共享同一签名密钥，
+    // 任何拿到源码的人都能伪造任意用户的令牌。开发与测试环境放行以便本地启动。
+    var isNonDevEnvironment = !builder.Environment.IsDevelopment()
+        && !builder.Environment.IsEnvironment("Testing");
+    if (isNonDevEnvironment && jwtSettings.Secret == JwtSettings.InsecureDefaultSecret)
+    {
+        throw new InvalidOperationException(
+            "检测到使用仓库内置的默认 Jwt:Secret，拒绝启动。请通过环境变量 JWT__SECRET "
+            + "或配置文件覆盖为随机生成的 32 字节以上密钥。");
+    }
+
     builder.Services.AddOptions<JwtSettings>()
         .Bind(builder.Configuration.GetSection(JwtSettings.SectionName))
         .ValidateDataAnnotations()

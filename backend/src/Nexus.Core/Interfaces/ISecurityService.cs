@@ -26,6 +26,10 @@ public interface ISecurityService
     
     // 两步验证
     Task<TwoFactorSettingsDto> GetTwoFactorSettingsAsync(string userId, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// 用户是否已启用 2FA（登录流程据此决定是否要求第二步验证）
+    /// </summary>
+    Task<bool> IsTwoFactorEnabledAsync(string userId, CancellationToken cancellationToken = default);
     Task<TwoFactorSetupResponse> EnableTwoFactorAsync(string userId, EnableTwoFactorRequest request, CancellationToken cancellationToken = default);
     Task DisableTwoFactorAsync(string userId, CancellationToken cancellationToken = default);
     Task<bool> VerifyTwoFactorCodeAsync(string userId, string code, CancellationToken cancellationToken = default);
@@ -36,6 +40,17 @@ public interface ISecurityService
     
     // 会话管理
     Task<List<ActiveSessionDto>> GetActiveSessionsAsync(string userId, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// 登录成功后登记会话（会话列表与踢下线依赖此记录）
+    /// </summary>
+    Task<ActiveSessionDto> RegisterSessionAsync(
+        string userId,
+        string username,
+        string ipAddress,
+        string userAgent,
+        DateTime expiresAt,
+        string? tokenFamilyId = null,
+        CancellationToken cancellationToken = default);
     Task TerminateSessionAsync(string sessionId, string userId, CancellationToken cancellationToken = default);
     Task TerminateAllSessionsAsync(string userId, string? exceptSessionId = null, CancellationToken cancellationToken = default);
 }

@@ -35,6 +35,7 @@ public static class RepositoryServiceExtensions
         services.AddScoped<ISnapshotRepository, SnapshotRepository>();
         services.AddScoped<INotificationRepository, NotificationRepository>();
         services.AddScoped<IWebAuthnRepository, WebAuthnRepository>();
+        services.AddScoped<ISecurityRepository, SecurityRepository>();
         services.AddScoped<IUserDataCleaner, UserDataCleaner>();
 
         // 全文检索（Lucene.NET，单例：FSDirectory 与 IndexWriter 非多实例安全）
