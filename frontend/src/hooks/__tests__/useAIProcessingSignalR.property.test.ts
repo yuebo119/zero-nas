@@ -307,7 +307,9 @@ describe('Feature: ai-album-redesign, Property 10: 实时更新机制', () => {
   test('收到新人物通知后应正确更新人物列表', () => {
     fc.assert(
       fc.property(
-        fc.array(fc.string({ minLength: 1 }), { maxLength: 20 }),
+        // 人物列表的前置条件是 ID 唯一。用 fc.array 会生成重复 ID，
+        // 使「更新后不应有重复」这条断言在输入本身重复时随机失败（假阳性）。
+        fc.uniqueArray(fc.string({ minLength: 1 }), { maxLength: 20 }),
         fc.array(fc.string({ minLength: 1 }), { maxLength: 10 }),
         (currentPersons, newPersonIds) => {
           const updatedPersons = simulatePersonListUpdate(currentPersons, newPersonIds);
