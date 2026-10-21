@@ -15,23 +15,24 @@ Nexus NAS 是一个现代化个人云存储系统，核心差异化特性：
 
 ## 技术栈速查
 
-### 后端 (.NET 10)
+### 后端 (.NET 11)
 - **API**: ASP.NET Core Minimal API
-- **ORM**: EF Core 10 + Dapper（高性能查询）
+- **ORM**: PalORM 6.5（SQLite 方言 + SourceGenerator 映射）
 - **数据库**: SQLite
 - **实时通信**: SignalR
 - **后台任务**: Hangfire
 - **日志**: Serilog
 - **API文档**: Scalar
 
-### 前端 (Next.js 15)
-- **框架**: React 19 + TypeScript 5
+### 前端 (Next.js 16)
+- **框架**: React 19 + TypeScript 6
 - **组件库**: shadcn/ui
-- **样式**: Tailwind CSS 3
-- **状态管理**: Zustand 4
+- **样式**: Tailwind CSS 4
+- **状态管理**: Zustand 5
 - **数据获取**: TanStack Query 5
-- **动画**: Framer Motion 11
-- **图表**: Recharts 2
+- **动画**: Framer Motion 14
+- **图表**: Recharts 3
+- **国际化**: next-intl 4
 
 ### AI/ML
 - **推理引擎**: ONNX Runtime
