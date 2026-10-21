@@ -253,6 +253,9 @@ try
         {
             policy.WithOrigins(allowedOrigins)
                   .WithHeaders("Content-Type", "Accept", "Accept-Language", "Authorization", "X-CSRF-Token")
+                  // 前端下载要读响应头里的原文件名（RFC 5987 编码），
+                  // 跨域下不显式暴露该头，JS 侧只能拿到 null。
+                  .WithExposedHeaders("Content-Disposition")
                   .AllowAnyMethod()
                   .AllowCredentials();
         });

@@ -135,7 +135,8 @@
       "singleHint": "Click the button below to start downloading the file",
       "preparing": "Preparing...",
       "button": "Download File",
-      "zipButton": "Download as ZIP"
+      "zipButton": "Download as ZIP",
+      "failed": "Download failed, please try again"
     },
     "poweredBy": "Sharing service provided by <app>Nexus NAS</app>"
   }

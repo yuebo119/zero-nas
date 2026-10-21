@@ -1605,6 +1605,26 @@ with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/png", "imag
             throw new ArgumentException("请选择要下载的文件");
         }
 
+        // 只选了一个文件且不是文件夹：直接返回原文件，保留原始文件名与扩展名。
+        // 打包成 ZIP 会让用户下载到 nexus-download-<时间戳>.zip，
+        // 与文件列表里显示的文件名不一致，也丢掉了源文件的扩展名。
+        var selected = await _fileRepository.GetByIdsAsync(fileIds);
+        var owned = selected.Where(f => f.OwnerId == currentUser.Id && !f.IsDeleted).ToList();
+
+        if (owned.Count == 1 && !owned[0].IsDirectory)
+        {
+            var single = owned[0];
+            var singleStream = await _storageProvider.ReadAsync(single.PhysicalPath);
+
+            _logger.LogInformation("批量下载（单文件）直接返回: FileName={FileName}", single.Name);
+
+            return new BatchDownloadResult(
+                singleStream,
+                single.Name,
+                single.MimeType ?? "application/octet-stream",
+                single.Size);
+        }
+
         // 创建内存流用于 ZIP 文件
         var zipStream = new MemoryStream();
         
@@ -1612,8 +1632,7 @@ with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/png", "imag
         {
             var processedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             
-            // 批量预加载所有文件（消除 N+1）
-            var allFiles = await _fileRepository.GetByIdsAsync(fileIds);
+            var allFiles = selected;
             var fileMap = allFiles.ToDictionary(f => f.Id);
 
             foreach (var fileId in fileIds)
@@ -1651,9 +1670,12 @@ with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/png", "imag
         }
 
         zipStream.Position = 0;
-        
-        // 生成 ZIP 文件名
-        var zipFileName = $"nexus-download-{DateTime.UtcNow:yyyyMMdd-HHmmss}.zip";
+
+        // ZIP 外壳名：单文件夹用文件夹名；多项目用「首个项目名 + 等N项」，
+        // 比 nexus-download-<时间戳>.zip 更容易认出这批文件是什么。
+        var zipFileName = owned.Count == 1
+            ? $"{PathHelper.SanitizeFileName(owned[0].Name)}.zip"
+            : $"{PathHelper.SanitizeFileName(owned[0].Name)} 等{owned.Count}项.zip";
 
         _logger.LogInformation("批量下载 ZIP 创建成功: FileName={FileName}, Size={Size}", 
             zipFileName, zipStream.Length);

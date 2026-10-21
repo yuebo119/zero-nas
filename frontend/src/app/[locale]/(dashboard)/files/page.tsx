@@ -381,8 +381,10 @@ export default function FilesPage() {
       if (selectedFiles.length === 1 && selectedFiles[0].type === 'file') {
         await downloadFile(selectedFiles[0].id, selectedFiles[0].name);
       } else {
+        // 文件名由后端 Content-Disposition 决定（单文件夹用文件夹名，
+        // 多项目用「首个项目名 等N项.zip」），这里不再传死名。
         const fileIds = selectedFiles.map(f => f.id);
-        await batchDownload(fileIds, `files-${Date.now()}.zip`);
+        await batchDownload(fileIds);
       }
     } catch (error) {
       console.error(t('errors.downloadFailed'), error);

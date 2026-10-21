@@ -11,6 +11,8 @@ import { useState, useCallback, useMemo } from "react";
 import { useParams } from "next/navigation";
 import { useTranslations, useLocale } from "next-intl";
 import { formatDateByLocale, formatDateTimeByLocale } from '@/lib/i18n-utils';
+import { parseContentDispositionFileName } from '@/lib/content-disposition';
+import { toast } from 'sonner';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -266,25 +268,39 @@ export default function SharePage() {
   }, [token, password, verifyPassword, t]);
 
   // 下载文件
-  const handleDownload = useCallback(() => {
+  const handleDownload = useCallback(async () => {
     setIsDownloading(true);
     const downloadUrl = getShareDownloadUrl(
       token,
       shareInfo?.requiresPassword ? password : undefined
     );
-    
-    // 创建隐藏的 iframe 进行下载
-    const iframe = document.createElement('iframe');
-    iframe.style.display = 'none';
-    iframe.src = downloadUrl;
-    document.body.appendChild(iframe);
-    
-    // 3秒后移除 iframe 并重置状态
-    setTimeout(() => {
-      document.body.removeChild(iframe);
+
+    try {
+      // 用 fetch 取回内容再触发下载：直接 iframe 指向跨域 URL 时，
+      // 部分浏览器会忽略 Content-Disposition，退化成 URL 末段或随机名。
+      // 走 blob 才能可靠地用后端给的原文件名（含扩展名）。
+      const response = await fetch(downloadUrl, { credentials: 'include' });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+      const serverName = parseContentDispositionFileName(
+        response.headers.get('content-disposition')
+      );
+      const blob = await response.blob();
+
+      const objectUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.setAttribute('download', serverName || shareInfo?.fileName || 'download');
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(objectUrl);
+    } catch {
+      toast.error(t('public.download.failed'));
+    } finally {
       setIsDownloading(false);
-    }, 3000);
-  }, [token, password, shareInfo]);
+    }
+  }, [token, password, shareInfo, t]);
 
   // 加载中
   if (isLoading) {
