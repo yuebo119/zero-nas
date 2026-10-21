@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Nexus.Core.Entities;
+using Nexus.Core.Helpers;
 
 namespace Nexus.Core.Services;
 
@@ -283,7 +284,22 @@ public static class BackupArchive
 
                 if (shouldExtract != null && !shouldExtract(relativePath)) continue;
 
+                // Zip Slip 防护：归档条目名不可信。`../../x` 或绝对路径会把文件
+                // 写到目标目录之外；备份归档是磁盘上的历史文件，可能被替换或篡改。
+                if (Path.IsPathRooted(relativePath)
+                    || relativePath.Split('/').Any(s => s is ".." or "."))
+                {
+                    throw new InvalidDataException(
+                        $"归档条目含非法路径，疑似路径穿越: {entry.FullName}");
+                }
+
                 var destPath = Path.Combine(targetDirectory, relativePath);
+                if (!PathHelper.IsWithinRoot(destPath, targetDirectory))
+                {
+                    throw new InvalidDataException(
+                        $"归档条目超出目标目录，疑似路径穿越: {entry.FullName}");
+                }
+
                 var destDirectory = Path.GetDirectoryName(destPath);
                 if (!string.IsNullOrEmpty(destDirectory))
                 {
