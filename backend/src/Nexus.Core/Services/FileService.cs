@@ -1138,6 +1138,12 @@ public class FileService : IFileService
     /// </summary>
     private async Task CheckStorageQuotaAsync(User user, long additionalSize)
     {
+        // 负数配额表示无限存储（管理员与自定义无限配额用户），与 QuotaService 语义保持一致
+        if (user.StorageQuota < 0)
+        {
+            return;
+        }
+
         var currentUsed = await _fileRepository.CalculateStorageUsedAsync(user.Id);
         if (currentUsed + additionalSize > user.StorageQuota)
         {

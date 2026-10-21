@@ -436,6 +436,19 @@ public class UserService(
     public async Task<StorageQuotaCheckResult> CheckStorageQuotaAsync(string userId, CancellationToken cancellationToken = default)
     {
         var user = await _userRepository.GetByIdAsync(userId, cancellationToken) ?? throw new UserNotFoundException();
+
+        // 负数配额表示无限存储：没有剩余额度概念，HasQuota 恒为 true，可用空间按 long.MaxValue 表达
+        if (user.StorageQuota < 0)
+        {
+            return new StorageQuotaCheckResult(
+                HasQuota: true,
+                StorageQuota: user.StorageQuota,
+                StorageUsed: user.StorageUsed,
+                AvailableSpace: long.MaxValue,
+                UsagePercent: 0
+            );
+        }
+
         var availableSpace = user.StorageQuota - user.StorageUsed;
         var usagePercent = user.StorageQuota > 0
             ? (double)user.StorageUsed / user.StorageQuota * 100

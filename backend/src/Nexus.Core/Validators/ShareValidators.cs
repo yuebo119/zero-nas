@@ -38,7 +38,7 @@ public class CreateBatchShareRequestValidator : AbstractValidator<CreateBatchSha
     {
         RuleFor(x => x.FileIds)
             .NotEmpty().WithMessage("请选择要分享的文件")
-            .Must(ids => ids.Count <= 100).WithMessage("单次最多分享 100 个文件");
+            .Must(ids => ids is null || ids.Count <= 100).WithMessage("单次最多分享 100 个文件");
 
         RuleFor(x => x.ExpiresAt)
             .GreaterThan(DateTime.UtcNow).WithMessage("过期时间必须大于当前时间")

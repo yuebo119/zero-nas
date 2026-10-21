@@ -132,9 +132,11 @@ public class ShareRepository(DataSessionPool<SqliteProvider> pool) : IShareRepos
     public async Task IncrementAccessCountAsync(string id, CancellationToken ct = default)
     {
         await using var db = await _pool.RentAsync(ct);
+        // 必须直接传插值串：PalORM 只对 $"" 的插值洞参数化。
+        // 若先 FormattableStringFactory.Create($"...") 包装，GUID 已烘进格式串，无洞可参数化，
+        // 生成 "WHERE Id = 342506d1-fa70-..." 这种非法 token（分享下载必 500）。
         await db.ExecuteAsync(
-            FormattableStringFactory.Create(
-                $"UPDATE ShareLinks SET AccessCount = AccessCount + 1 WHERE Id = {id}"),
+            $"UPDATE ShareLinks SET AccessCount = AccessCount + 1 WHERE Id = {id}",
             ct);
     }
 }
