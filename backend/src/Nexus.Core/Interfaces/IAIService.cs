@@ -70,6 +70,13 @@ public interface IAIService
     Task ProcessNewPhotoAsync(string fileId);
 
     /// <summary>
+    /// 是否至少有一个可用于照片处理的模型（人脸检测或 CLIP 图像编码器）。
+    /// 后台作业据此决定是否开始取照片：模型全缺时取出来也只能跳过，
+    /// 而照片状态不会推进，会形成「每分钟重处理同一批」的空转。
+    /// </summary>
+    bool IsPhotoProcessingAvailable { get; }
+
+    /// <summary>
     /// 对已入库的照片单独执行 OCR 并写回元数据（手动触发）
     /// </summary>
     /// <returns>识别到的文字；文件不存在时抛异常，识别失败返回空串</returns>

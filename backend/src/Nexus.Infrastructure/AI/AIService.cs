@@ -698,6 +698,9 @@ public class AIService(
     /// 
     /// 注意：只有在人脸检测模型可用时才会将照片标记为已处理
     /// </summary>
+    public bool IsPhotoProcessingAvailable =>
+        _modelManager.IsFaceDetectionAvailable || _modelManager.ClipImageSession != null;
+
     public async Task ProcessNewPhotoAsync(string fileId)
     {
         try

@@ -41,6 +41,9 @@ public static class CoreServiceExtensions
         services.AddScoped<MediaMetadataExtractor>();
         services.AddScoped<IMediaService, MediaService>();
 
+        // 系统资源后台采样（单例：Timer 每 5 秒采一次，请求只读快照）
+        services.AddSingleton<ISystemMetricsSampler, SystemMetricsSampler>();
+
         // 系统服务（需要特殊工厂方法）
         services.AddScoped<ISystemService>(sp =>
         {
@@ -49,6 +52,7 @@ public static class CoreServiceExtensions
             var logger = sp.GetRequiredService<ILogger<SystemService>>();
             var pool = sp.GetRequiredService<DataSessionPool<PalSqliteProvider>>();
             var modelManager = sp.GetRequiredService<OnnxModelManager>();
+            var metricsSampler = sp.GetRequiredService<ISystemMetricsSampler>();
 
             async Task<bool> checkDatabaseConnection()
             {
@@ -62,7 +66,9 @@ public static class CoreServiceExtensions
             }
             bool checkAiServiceStatus() => modelManager.IsInitialized;
 
-            return new SystemService(fileRepository, userRepository, logger, checkDatabaseConnection, checkAiServiceStatus);
+            return new SystemService(
+                fileRepository, userRepository, logger, metricsSampler,
+                checkDatabaseConnection, checkAiServiceStatus);
         });
 
         // 搜索服务

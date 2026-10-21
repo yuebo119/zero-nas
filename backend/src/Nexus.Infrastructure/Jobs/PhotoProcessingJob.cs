@@ -46,6 +46,17 @@ public class PhotoProcessingJob(
     /// </summary>
     public async Task ProcessPendingPhotosAsync(int batchSize = 10)
     {
+        // 模型全缺时直接返回，不取照片。
+        // 取出来也只能逐张跳过，而 ProcessNewPhotoAsync 在跳过时不会把
+        // IsProcessed 置位，于是下一分钟又取到同一批，形成无限空转
+        // （实测：同一批 10 张照片被反复处理 4 轮以上）。
+        // 保持 pending 状态，模型装好后下一轮自然补处理。
+        if (!_aiService.IsPhotoProcessingAvailable)
+        {
+            _logger.LogDebug("AI 模型未就绪，跳过本轮照片处理（照片保持待处理状态）");
+            return;
+        }
+
         _logger.LogInformation("开始批量处理未处理的照片，批次大小: {BatchSize}", batchSize);
         
         try

@@ -15,12 +15,14 @@ public class SystemService(
     IFileRepository fileRepository,
     IUserRepository userRepository,
     ILogger<SystemService> logger,
+    ISystemMetricsSampler metricsSampler,
     Func<Task<bool>>? checkDatabaseConnection = null,
     Func<bool>? checkAiServiceStatus = null) : ISystemService
 {
     private readonly IFileRepository _fileRepository = fileRepository;
     private readonly IUserRepository _userRepository = userRepository;
     private readonly ILogger<SystemService> _logger = logger;
+    private readonly ISystemMetricsSampler _metricsSampler = metricsSampler;
     private readonly Func<Task<bool>> _checkDatabaseConnection = checkDatabaseConnection ?? (() => Task.FromResult(true));
     private readonly Func<bool> _checkAiServiceStatus = checkAiServiceStatus ?? (() => false);
     
@@ -31,11 +33,6 @@ public class SystemService(
     private const double CpuWarningThreshold = 80.0;
     private const double MemoryWarningThreshold = 85.0;
     private const double DiskWarningThreshold = 90.0;
-    
-    // 用于计算网络速度
-    private static long _lastBytesSent;
-    private static long _lastBytesReceived;
-    private static DateTime _lastNetworkCheck = DateTime.MinValue;
 
     /// <summary>
     /// 获取系统状态
@@ -193,22 +190,22 @@ public class SystemService(
     #region 系统状态获取
 
     /// <summary>
-    /// 获取 CPU 信息
+    /// 获取 CPU 信息（读后台采样快照，避免请求路径上同步采样）
     /// </summary>
-    private async Task<CpuInfo> GetCpuInfoAsync()
+    private Task<CpuInfo> GetCpuInfoAsync()
     {
         try
         {
-            var usagePercent = await GetCpuUsageAsync();
+            var usagePercent = _metricsSampler.Current?.CpuUsagePercent ?? 0;
             var coreCount = Environment.ProcessorCount;
             var model = GetCpuModel();
 
-            return new CpuInfo(usagePercent, coreCount, model);
+            return Task.FromResult(new CpuInfo(usagePercent, coreCount, model));
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "获取 CPU 信息失败");
-            return new CpuInfo(0, Environment.ProcessorCount, "Unknown");
+            return Task.FromResult(new CpuInfo(0, Environment.ProcessorCount, "Unknown"));
         }
     }
 
@@ -257,50 +254,10 @@ public class SystemService(
     }
 
     /// <summary>
-    /// 获取 CPU 使用率
+    /// 获取 CPU 使用率（已迁至 SystemMetricsSampler：原先此处的实现读的是
+    /// 进程 TotalProcessorTime，并靠 Task.Delay(100) 制造采样窗口，
+    /// 既不是系统 CPU，也让每次请求固定阻塞 100ms）
     /// </summary>
-    private async Task<double> GetCpuUsageAsync()
-    {
-        try
-        {
-            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-            {
-                return await GetWindowsCpuUsageAsync();
-            }
-            else
-            {
-                return await GetLinuxCpuUsageAsync();
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "获取 CPU 使用率失败");
-            return 0;
-        }
-    }
-
-    private async Task<double> GetWindowsCpuUsageAsync()
-    {
-        var startTime = DateTime.UtcNow;
-        var startCpuUsage = Process.GetCurrentProcess().TotalProcessorTime;
-        
-        await Task.Delay(100);
-        
-        var endTime = DateTime.UtcNow;
-        var endCpuUsage = Process.GetCurrentProcess().TotalProcessorTime;
-        
-        var cpuUsedMs = (endCpuUsage - startCpuUsage).TotalMilliseconds;
-        var totalMsPassed = (endTime - startTime).TotalMilliseconds;
-        var cpuUsageTotal = cpuUsedMs / (Environment.ProcessorCount * totalMsPassed);
-        
-        return Math.Round(cpuUsageTotal * 100, 2);
-    }
-
-    private async Task<double> GetLinuxCpuUsageAsync()
-    {
-        // 简化实现，返回进程 CPU 使用率
-        return await GetWindowsCpuUsageAsync();
-    }
 
     /// <summary>
     /// 获取内存信息
@@ -309,10 +266,13 @@ public class SystemService(
     {
         try
         {
-            var gcMemory = GC.GetGCMemoryInfo();
-            var totalMemory = gcMemory.TotalAvailableMemoryBytes;
-            var usedMemory = Process.GetCurrentProcess().WorkingSet64;
-            var availableMemory = totalMemory - usedMemory;
+            // 系统内存（GlobalMemoryStatusEx / /proc/meminfo）。
+            // 原实现用 GC.GetGCMemoryInfo().TotalAvailableMemoryBytes 与
+            // Process.WorkingSet64，报的是「进程视角」，不是机器内存使用率。
+            var snapshot = _metricsSampler.Current;
+            var totalMemory = snapshot?.TotalMemoryBytes ?? 0;
+            var usedMemory = snapshot?.UsedMemoryBytes ?? 0;
+            var availableMemory = Math.Max(0, totalMemory - usedMemory);
             var usagePercent = totalMemory > 0 ? (double)usedMemory / totalMemory * 100 : 0;
 
             return new MemoryInfo(
@@ -405,42 +365,21 @@ public class SystemService(
     {
         try
         {
-            var interfaces = System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()
-                .Where(n => n.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up)
-                .ToList();
-
-            long totalBytesSent = 0;
-            long totalBytesReceived = 0;
-
-            foreach (var ni in interfaces)
+            // 读后台采样快照。原实现每个请求都调
+            // NetworkInterface.GetAllNetworkInterfaces()（Windows 上阻塞明显，
+            // 实测把 /system/status p50 从约 15ms 拉到约 150ms），
+            // 并用 static 字段保存上次计数，并发请求互相污染速率。
+            var snapshot = _metricsSampler.Current;
+            if (snapshot == null)
             {
-                var stats = ni.GetIPv4Statistics();
-                totalBytesSent += stats.BytesSent;
-                totalBytesReceived += stats.BytesReceived;
+                return new NetworkInfo(0, 0, 0, 0);
             }
-
-            // 计算速度
-            var now = DateTime.UtcNow;
-            var elapsed = (now - _lastNetworkCheck).TotalSeconds;
-            
-            long uploadSpeed = 0;
-            long downloadSpeed = 0;
-
-            if (elapsed > 0 && _lastNetworkCheck != DateTime.MinValue)
-            {
-                uploadSpeed = (long)((totalBytesSent - _lastBytesSent) / elapsed);
-                downloadSpeed = (long)((totalBytesReceived - _lastBytesReceived) / elapsed);
-            }
-
-            _lastBytesSent = totalBytesSent;
-            _lastBytesReceived = totalBytesReceived;
-            _lastNetworkCheck = now;
 
             return new NetworkInfo(
-                totalBytesSent,
-                totalBytesReceived,
-                Math.Max(0, uploadSpeed),
-                Math.Max(0, downloadSpeed)
+                snapshot.BytesSent,
+                snapshot.BytesReceived,
+                snapshot.UploadBytesPerSecond,
+                snapshot.DownloadBytesPerSecond
             );
         }
         catch (Exception ex)
