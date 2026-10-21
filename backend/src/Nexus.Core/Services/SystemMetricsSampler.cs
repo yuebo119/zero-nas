@@ -71,6 +71,10 @@ public sealed class SystemMetricsSampler : ISystemMetricsSampler, IDisposable
 
     /// <summary>
     /// 执行一次采样并原子替换快照。
+    ///
+    /// 读取失败的项一律「保持上一次的值」而不是喂 0：
+    /// 这些指标都靠相邻两次采样的差值计算，把基线重置成 0 会让下一轮差值变成
+    /// 累计值（ulong 相减还会下溢），得到一个明显错误的瞬时峰值。
     /// </summary>
     internal void Sample()
     {
@@ -81,36 +85,58 @@ public sealed class SystemMetricsSampler : ISystemMetricsSampler, IDisposable
             var now = DateTime.UtcNow;
             var elapsed = _lastSampleAt == DateTime.MinValue ? 0 : (now - _lastSampleAt).TotalSeconds;
 
-            var (idle, kernel, user) = ReadCpuTimes();
-            double cpuPercent = 0;
-            if (_lastSampleAt != DateTime.MinValue)
-            {
-                var idleDelta = idle - _lastIdle;
-                var totalDelta = (kernel - _lastKernel) + (user - _lastUser);
-                // kernel 已包含 idle，因此总时间用 kernel + user
-                if (totalDelta > 0)
-                {
-                    var busy = totalDelta > idleDelta ? totalDelta - idleDelta : 0;
-                    cpuPercent = Math.Round(Math.Clamp((double)busy / totalDelta * 100, 0, 100), 2);
-                }
-            }
+            var previous = _current;
+            var cpuPercent = previous?.CpuUsagePercent ?? 0;
 
-            _lastIdle = idle;
-            _lastKernel = kernel;
-            _lastUser = user;
+            if (TryReadCpuTimes(out var idle, out var kernel, out var user))
+            {
+                if (_lastSampleAt != DateTime.MinValue)
+                {
+                    // DllImport/文件读取失败时基线不前进，差值只可能增大，不会下溢
+                    var idleDelta = idle - _lastIdle;
+                    var totalDelta = (kernel - _lastKernel) + (user - _lastUser);
+                    // kernel 已包含 idle，因此总时间用 kernel + user
+                    if (totalDelta > 0 && idleDelta <= totalDelta)
+                    {
+                        var busy = totalDelta - idleDelta;
+                        cpuPercent = Math.Round(Math.Clamp((double)busy / totalDelta * 100, 0, 100), 2);
+                    }
+                }
+
+                _lastIdle = idle;
+                _lastKernel = kernel;
+                _lastUser = user;
+            }
 
             var (totalMem, usedMem) = ReadMemory();
-            var (sent, received) = ReadNetworkTotals();
-
-            long upSpeed = 0, downSpeed = 0;
-            if (elapsed > 0 && _lastSampleAt != DateTime.MinValue)
+            if (totalMem <= 0 && previous != null)
             {
-                upSpeed = Math.Max(0, (long)((sent - _lastBytesSent) / elapsed));
-                downSpeed = Math.Max(0, (long)((received - _lastBytesReceived) / elapsed));
+                totalMem = previous.TotalMemoryBytes;
+                usedMem = previous.UsedMemoryBytes;
             }
 
-            _lastBytesSent = sent;
-            _lastBytesReceived = received;
+            long upSpeed = 0, downSpeed = 0;
+            long sent, received;
+            if (TryReadNetworkTotals(out var sentNow, out var receivedNow))
+            {
+                if (elapsed > 0 && _lastSampleAt != DateTime.MinValue)
+                {
+                    upSpeed = Math.Max(0, (long)((sentNow - _lastBytesSent) / elapsed));
+                    downSpeed = Math.Max(0, (long)((receivedNow - _lastBytesReceived) / elapsed));
+                }
+
+                _lastBytesSent = sentNow;
+                _lastBytesReceived = receivedNow;
+                sent = sentNow;
+                received = receivedNow;
+            }
+            else
+            {
+                // 网络计数读取失败：沿用上次总量，速度归零（未知不等于 0 字节）
+                sent = previous?.BytesSent ?? 0;
+                received = previous?.BytesReceived ?? 0;
+            }
+
             _lastSampleAt = now;
 
             _current = new SystemMetricsSnapshot(
@@ -120,17 +146,22 @@ public sealed class SystemMetricsSampler : ISystemMetricsSampler, IDisposable
 
     #region CPU
 
-    private static (ulong Idle, ulong Kernel, ulong User) ReadCpuTimes()
+    private static bool TryReadCpuTimes(out ulong idle, out ulong kernel, out ulong user)
     {
+        idle = kernel = user = 0;
         try
         {
             if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
             {
-                if (GetSystemTimes(out var idleTime, out var kernelTime, out var userTime))
+                if (!GetSystemTimes(out var idleTime, out var kernelTime, out var userTime))
                 {
-                    return (ToUInt64(idleTime), ToUInt64(kernelTime), ToUInt64(userTime));
+                    return false;
                 }
-                return (0, 0, 0);
+
+                idle = ToUInt64(idleTime);
+                kernel = ToUInt64(kernelTime);
+                user = ToUInt64(userTime);
+                return true;
             }
 
             // Linux: /proc/stat 第一行 "cpu  user nice system idle iowait irq softirq steal ..."
@@ -139,20 +170,23 @@ public sealed class SystemMetricsSampler : ISystemMetricsSampler, IDisposable
                 if (!line.StartsWith("cpu ", StringComparison.Ordinal)) continue;
 
                 var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                if (parts.Length < 5) return (0, 0, 0);
+                if (parts.Length < 5) return false;
 
-                ulong user = Parse(parts, 1) + Parse(parts, 2);
-                ulong idle = Parse(parts, 4) + Parse(parts, 5);
-                ulong system = Parse(parts, 3);
-                return (idle, idle + system, user);
+                ulong userTicks = Parse(parts, 1) + Parse(parts, 2);
+                ulong idleTicks = Parse(parts, 4) + Parse(parts, 5);
+                ulong systemTicks = Parse(parts, 3);
+                idle = idleTicks;
+                kernel = idleTicks + systemTicks;
+                user = userTicks;
+                return true;
             }
         }
         catch
         {
-            // 采样失败不影响服务，保留上一次的值
+            // 采样失败由调用方保留上一次的值
         }
 
-        return (0, 0, 0);
+        return false;
 
         static ulong Parse(string[] parts, int index) =>
             index < parts.Length && ulong.TryParse(parts[index], out var v) ? v : 0;
@@ -214,11 +248,12 @@ public sealed class SystemMetricsSampler : ISystemMetricsSampler, IDisposable
 
     #region 网络
 
-    private static (long Sent, long Received) ReadNetworkTotals()
+    private static bool TryReadNetworkTotals(out long sent, out long received)
     {
+        sent = 0;
+        received = 0;
         try
         {
-            long sent = 0, received = 0;
             foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
             {
                 if (ni.OperationalStatus != OperationalStatus.Up) continue;
@@ -230,11 +265,13 @@ public sealed class SystemMetricsSampler : ISystemMetricsSampler, IDisposable
                 sent += stats.BytesSent;
                 received += stats.BytesReceived;
             }
-            return (sent, received);
+            return true;
         }
         catch
         {
-            return (0, 0);
+            sent = 0;
+            received = 0;
+            return false;
         }
     }
 
