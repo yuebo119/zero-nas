@@ -507,8 +507,8 @@ public class SecurityService(
             UserAgent = s.UserAgent,
             LoginTime = s.LoginTime,
             LastActivityTime = s.LastActivityTime,
-            // 「当前会话」的判定需要请求上下文里的 sessionId，服务层拿不到，
-            // 恒为 false；前端按 Id 与本地保存的 sessionId 比对自行高亮。
+            // 「当前会话」需要 access token 的 sid claim，服务层拿不到请求上下文；
+            // 由 SecurityEndpoints.GetActiveSessions 在返回前用 with 补齐。
             IsCurrent = false
         }).ToList();
     }

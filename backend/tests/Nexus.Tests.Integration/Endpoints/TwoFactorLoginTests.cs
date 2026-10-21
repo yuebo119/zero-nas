@@ -149,8 +149,64 @@ public class TwoFactorLoginTests(NexusWebApplicationFactory factory) : Integrati
         // 测试 HttpClient 默认不带 User-Agent，只断言会话已被登记
         payload.Data!.Should().NotBeEmpty();
         payload.Data!.Should().OnlyContain(s => s.Username == username);
+    }
 
-        ClearAuthHeader();
+    /// <summary>
+    /// 当前会话必须被标记 IsCurrent，否则前端把当前会话也列成「其他会话」
+    /// 并给出踢出按钮（SessionManager 用 isCurrent 区分高亮与按钮）。
+    /// </summary>
+    [Fact]
+    public async Task 会话列表_当前会话应标记IsCurrent()
+    {
+        var username = $"tfa_cur_{Guid.NewGuid():N}";
+        var token = await RegisterAndLoginAsync(username);
+
+        SetAuthHeader(token);
+        var response = await Client.GetAsync("/api/v1/security/sessions");
+        var payload = await response.Content.ReadFromJsonAsync<ApiResponse<List<ActiveSessionDto>>>(JsonOptions);
+
+        payload!.Data.Should().ContainSingle(s => s.IsCurrent);
+    }
+
+    /// <summary>
+    /// 「终止其他会话」不能删掉当前会话：原实现读前端从不发送的 X-Session-Id 头，
+    /// currentSessionId 恒为空，结果把自己也删了（列表清空但仍在登录态）。
+    /// </summary>
+    [Fact]
+    public async Task 终止其他会话_当前会话应保留()
+    {
+        var username = $"tfa_kill_{Guid.NewGuid():N}";
+        var token = await RegisterAndLoginAsync(username);
+
+        SetAuthHeader(token);
+
+        var terminate = await Client.PostAsync("/api/v1/security/sessions/terminate-all", null);
+        terminate.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var listResponse = await Client.GetAsync("/api/v1/security/sessions");
+        var payload = await listResponse.Content.ReadFromJsonAsync<ApiResponse<List<ActiveSessionDto>>>(JsonOptions);
+
+        payload!.Data.Should().ContainSingle(s => s.IsCurrent);
+    }
+
+    /// <summary>
+    /// 登出时 Token 全撤销与会话清理必须同口径：否则其它设备在列表里显示为活跃，
+    /// 但实际已无法刷新令牌。
+    /// </summary>
+    [Fact]
+    public async Task 登出后_会话列表应为空()
+    {
+        var username = $"tfa_out_{Guid.NewGuid():N}";
+        var token = await RegisterAndLoginAsync(username);
+
+        SetAuthHeader(token);
+        var logout = await Client.PostAsync("/api/v1/auth/logout", null);
+        logout.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        // 用同一 token 仍可访问（JWT 无状态），但会话记录必须已清空
+        var listResponse = await Client.GetAsync("/api/v1/security/sessions");
+        var payload = await listResponse.Content.ReadFromJsonAsync<ApiResponse<List<ActiveSessionDto>>>(JsonOptions);
+        payload!.Data.Should().BeEmpty();
     }
 
     private sealed record ActiveSessionDto(

@@ -430,15 +430,12 @@ public class AuthService(
             await _refreshTokenRepository.RevokeAllUserTokensAsync(userId);
         }
 
-        // 只清理当前会话（access token 的 sid claim），其余设备的会话记录保留；
-        // 它们的 refresh token 已被上面撤销，过期后会话行由清理逻辑淘汰。
+        // 会话记录必须与 Token 撤销口径一致：上面撤的是该用户全部 Token，
+        // 只删当前会话会让其它设备在列表里显示为「活跃」但实际已无法刷新，
+        // 属于两份事实源漂移。
         if (_securityService != null)
         {
-            var sessionId = _httpContextAccessor.HttpContext?.User?.FindFirst("sid")?.Value;
-            if (!string.IsNullOrEmpty(sessionId))
-            {
-                await _securityService.TerminateSessionAsync(sessionId, userId);
-            }
+            await _securityService.TerminateAllSessionsAsync(userId);
         }
 
         // RefreshToken 已从 User 表移除，仅通过 RefreshTokens 独立表管理

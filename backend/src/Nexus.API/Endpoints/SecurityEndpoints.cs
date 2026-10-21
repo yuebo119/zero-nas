@@ -277,7 +277,15 @@ public static class SecurityEndpoints
     {
         var userId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
         var sessions = await securityService.GetActiveSessionsAsync(userId, cancellationToken);
-        return Results.Ok(ApiResponse<List<ActiveSessionDto>>.Ok(sessions));
+
+        // 「当前会话」由 access token 的 sid claim 判定：服务层拿不到请求上下文，
+        // 这里补齐。缺了这个标记，前端会把当前会话也列成「其他会话」并给出踢出按钮。
+        var currentSessionId = user.FindFirst("sid")?.Value;
+        var mapped = !string.IsNullOrEmpty(currentSessionId)
+            ? sessions.Select(s => s with { IsCurrent = s.Id == currentSessionId }).ToList()
+            : sessions;
+
+        return Results.Ok(ApiResponse<List<ActiveSessionDto>>.Ok(mapped));
     }
 
     private static async Task<IResult> TerminateSession(
@@ -294,11 +302,15 @@ public static class SecurityEndpoints
     private static async Task<IResult> TerminateAllSessions(
         ClaimsPrincipal user,
         ISecurityService securityService,
-        HttpContext httpContext,
         CancellationToken cancellationToken)
     {
         var userId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
-        var currentSessionId = httpContext.Request.Headers["X-Session-Id"].FirstOrDefault();
+
+        // 当前会话从 access token 的 sid claim 取。原先读 X-Session-Id 请求头，
+        // 但前端从不发这个头，导致「终止其他会话」把当前会话也删掉，
+        // 列表随即清空而用户仍处于登录态。
+        var currentSessionId = user.FindFirst("sid")?.Value;
+
         await securityService.TerminateAllSessionsAsync(userId, currentSessionId, cancellationToken);
         return Results.Ok(ApiResponse<object>.Ok(new { }, "所有其他会话已终止"));
     }
