@@ -8,7 +8,7 @@
  * - ComposeProjectList：项目列表（搜索、展开、操作）
  * - ComposeProjectDetail：项目详情（编辑器、服务、环境变量、版本历史）
  * - ComposeDeployDialog：部署确认对话框
- * - ComposeTemplateGallery：模板库画廊
+ * - ComposeTemplateGallery：{t('composeTab.templates')}画廊
  * - ComposeTemplateDeployDialog：模板部署对话框
  *
  * 遵循 SRP 原则，将 Compose Tab 的逻辑从 Docker 页面中分离，
@@ -18,6 +18,7 @@
  */
 
 import { useState, useCallback } from 'react';
+import { useTranslations } from 'next-intl';
 import { useComposeStore } from '@/stores/useComposeStore';
 import { useComposeProject } from '@/hooks/useCompose';
 import {
@@ -52,10 +53,11 @@ export interface ComposeTabProps {
  *
  * 同时管理以下对话框状态：
  * - 部署确认对话框
- * - 模板库画廊
+ * - {t('composeTab.templates')}画廊
  * - 模板部署对话框
  */
 export function ComposeTab({ className }: ComposeTabProps) {
+  const t = useTranslations('docker');
   // ---- Store 状态 ----
   const selectedProjectId = useComposeStore((s) => s.selectedProjectId);
   const selectProject = useComposeStore((s) => s.selectProject);
@@ -123,14 +125,14 @@ export function ComposeTab({ className }: ComposeTabProps) {
           onBack={handleBackToList}
         />
       ) : (
-        // 列表视图：显示项目列表 + 模板库
+        // 列表视图：显示项目列表 + {t('composeTab.templates')}
         <div className="space-y-6">
           {/* 项目列表 */}
           <ComposeProjectList />
 
-          {/* 模板库画廊 */}
+          {/* {t('composeTab.templates')}画廊 */}
           <div>
-            <h3 className="text-lg font-semibold mb-4">模板库</h3>
+            <h3 className="text-lg font-semibold mb-4">{t('composeTab.templates')}</h3>
             <ComposeTemplateGallery onDeploy={handleSelectTemplate} />
           </div>
         </div>

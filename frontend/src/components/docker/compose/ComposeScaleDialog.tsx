@@ -11,6 +11,7 @@
  */
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useTranslations } from 'next-intl';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Scaling,
@@ -83,15 +84,15 @@ export interface ComposeScaleDialogProps {
  * @param value - 待验证的副本数量
  * @returns 验证错误信息，null 表示验证通过
  */
-function validateReplicas(value: number): string | null {
+function validateReplicas(value: number, t: ReturnType<typeof useTranslations>): string | null {
   if (!Number.isInteger(value)) {
-    return '副本数量必须为整数';
+    return t('composeScale.mustInteger');
   }
   if (value < MIN_REPLICAS) {
-    return `副本数量不能小于 ${MIN_REPLICAS}`;
+    return t('composeScale.minError', { min: MIN_REPLICAS });
   }
   if (value > MAX_REPLICAS) {
-    return `副本数量不能大于 ${MAX_REPLICAS}`;
+    return t('composeScale.maxError', { max: MAX_REPLICAS });
   }
   return null;
 }
@@ -102,14 +103,14 @@ function validateReplicas(value: number): string | null {
  * @param target - 目标副本数量
  * @returns 操作描述文本
  */
-function getScaleDescription(current: number, target: number): string {
+function getScaleDescription(current: number, target: number, t: ReturnType<typeof useTranslations>): string {
   if (target > current) {
-    return `扩容：增加 ${target - current} 个副本`;
+    return t('composeScale.scaleUp', { count: target - current });
   }
   if (target < current) {
-    return `缩容：减少 ${current - target} 个副本`;
+    return t('composeScale.scaleDown', { count: current - target });
   }
-  return '副本数量未变化';
+  return t('composeScale.unchanged');
 }
 
 // ============================================
@@ -125,6 +126,7 @@ interface ReplicaChangeIndicatorProps {
 
 /** 显示当前值 → 目标值的变化指示 */
 function ReplicaChangeIndicator({ current, target }: ReplicaChangeIndicatorProps) {
+  const t = useTranslations('docker');
   const isIncrease = target > current;
   const isDecrease = target < current;
   const isUnchanged = target === current;
@@ -136,7 +138,7 @@ function ReplicaChangeIndicator({ current, target }: ReplicaChangeIndicatorProps
     >
       {/* 当前值 */}
       <div className="flex flex-col items-center gap-1">
-        <span className="text-xs text-muted-foreground">当前</span>
+        <span className="text-xs text-muted-foreground">{t('composeScale.current')}</span>
         <span className="text-2xl font-bold tabular-nums">{current}</span>
       </div>
 
@@ -154,7 +156,7 @@ function ReplicaChangeIndicator({ current, target }: ReplicaChangeIndicatorProps
 
       {/* 目标值 */}
       <div className="flex flex-col items-center gap-1">
-        <span className="text-xs text-muted-foreground">目标</span>
+        <span className="text-xs text-muted-foreground">{t('composeScale.target')}</span>
         <motion.span
           key={target}
           initial={{ scale: 0.8, opacity: 0 }}
@@ -220,6 +222,7 @@ export function ComposeScaleDialog({
   open,
   onOpenChange,
 }: ComposeScaleDialogProps) {
+  const t = useTranslations('docker');
   // ---- 状态管理 ----
 
   /** 目标副本数量 */
@@ -255,8 +258,8 @@ export function ComposeScaleDialog({
 
   /** 操作描述文本 */
   const scaleDescription = useMemo(() => {
-    return getScaleDescription(currentReplicas, targetReplicas);
-  }, [currentReplicas, targetReplicas]);
+    return getScaleDescription(currentReplicas, targetReplicas, t);
+  }, [currentReplicas, targetReplicas, t]);
 
   // ---- 事件处理 ----
 
@@ -271,7 +274,7 @@ export function ComposeScaleDialog({
 
       // 空输入时不更新目标值，仅显示错误
       if (raw.trim() === '') {
-        setValidationError('请输入副本数量');
+        setValidationError(t('composeScale.placeholder'));
         return;
       }
 
@@ -279,12 +282,12 @@ export function ComposeScaleDialog({
 
       // 非数字输入
       if (isNaN(parsed)) {
-        setValidationError('请输入有效的数字');
+        setValidationError(t('composeScale.invalidNumber'));
         return;
       }
 
       // 验证范围和整数
-      const error = validateReplicas(parsed);
+      const error = validateReplicas(parsed, t);
       setValidationError(error);
 
       // 仅在验证通过时更新目标值
@@ -292,7 +295,7 @@ export function ComposeScaleDialog({
         setTargetReplicas(parsed);
       }
     },
-    [],
+    [t],
   );
 
   /**

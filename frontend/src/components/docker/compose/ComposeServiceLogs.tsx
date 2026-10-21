@@ -22,6 +22,7 @@ import {
   memo,
 } from 'react';
 import AnsiToHtml from 'ansi-to-html';
+import { useTranslations } from 'next-intl';
 import { motion } from 'framer-motion';
 import {
   ScrollText,
@@ -200,16 +201,16 @@ function getServiceStatusStyle(status: ComposeService['status']): string {
 /**
  * 获取服务状态中文标签
  */
-function getServiceStatusLabel(status: ComposeService['status']): string {
+function getServiceStatusLabel(status: ComposeService['status'], t: ReturnType<typeof useTranslations>): string {
   switch (status) {
     case 'running':
-      return '运行中';
+      return t('composeStatus.running');
     case 'stopped':
-      return '已停止';
+      return t('composeStatus.stopped');
     case 'error':
-      return '错误';
+      return t('composeStatus.error');
     default:
-      return '未知';
+      return t('composeStatus.unknown');
   }
 }
 
@@ -250,6 +251,7 @@ const ServiceSelector = memo(function ServiceSelector({
   allServiceNames,
   onToggleService,
 }: ServiceSelectorProps) {
+  const t = useTranslations('docker');
   return (
     <div className="flex flex-wrap items-center gap-3">
       {services.map((service) => {
@@ -277,7 +279,7 @@ const ServiceSelector = memo(function ServiceSelector({
               variant="outline"
               className={cn('text-[10px] px-1.5 py-0', getServiceStatusStyle(service.status))}
             >
-              {getServiceStatusLabel(service.status)}
+              {getServiceStatusLabel(service.status, t)}
             </Badge>
             {isSelected && (
               <span
@@ -302,11 +304,11 @@ const ServiceSelector = memo(function ServiceSelector({
 // ============================================
 
 interface LogToolbarProps {
-  /** 已连接的服务数量 */
+  /** t('composeLogs.connected')的服务数量 */
   connectedCount: number;
   /** 是否自动滚动 */
   isAutoScroll: boolean;
-  /** 是否已连接 SignalR */
+  /** 是否t('composeLogs.connected') SignalR */
   isConnected: boolean;
   /** 日志总行数 */
   logCount: number;
@@ -325,6 +327,7 @@ const LogToolbar = memo(function LogToolbar({
   onClearLogs,
   onScrollToBottom,
 }: LogToolbarProps) {
+  const t = useTranslations('docker');
   return (
     <div className="flex items-center justify-between px-3 py-2 border-b bg-muted/30">
       {/* 左侧：连接状态和服务数量 */}
@@ -339,7 +342,7 @@ const LogToolbar = memo(function LogToolbar({
                   <WifiOff className="h-3.5 w-3.5 text-muted-foreground" />
                 )}
                 <span className="text-xs text-muted-foreground">
-                  {isConnected ? '已连接' : '未连接'}
+                  {isConnected ? t('composeLogs.connected') : t('composeLogs.disconnected')}
                 </span>
               </div>
             </TooltipTrigger>
@@ -379,8 +382,8 @@ const LogToolbar = memo(function LogToolbar({
             </TooltipTrigger>
             <TooltipContent>
               {isAutoScroll
-                ? '新日志到达时自动滚动到底部'
-                : '手动向上滚动已暂停自动滚动'}
+                ? t('composeLogs.autoScrollOn')
+                : t('composeLogs.autoScrollPaused')}
             </TooltipContent>
           </Tooltip>
         </TooltipProvider>
@@ -399,7 +402,7 @@ const LogToolbar = memo(function LogToolbar({
                   <ArrowDownToLine className="h-3.5 w-3.5" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>滚动到底部并恢复自动滚动</TooltipContent>
+              <TooltipContent>{t('composeLogs.scrollToBottom')}</TooltipContent>
             </Tooltip>
           </TooltipProvider>
         )}
@@ -418,7 +421,7 @@ const LogToolbar = memo(function LogToolbar({
                 <Trash2 className="h-3.5 w-3.5" />
               </Button>
             </TooltipTrigger>
-            <TooltipContent>清除所有日志</TooltipContent>
+            <TooltipContent>{t('composeLogs.clearLogs')}</TooltipContent>
           </Tooltip>
         </TooltipProvider>
       </div>
@@ -489,6 +492,7 @@ const LogLine = memo(function LogLine({
 
 /** 未选择任何服务时的空状态提示 */
 const EmptyState = memo(function EmptyState() {
+  const t = useTranslations('docker');
   return (
     <motion.div
       {...FADE_IN}
@@ -497,7 +501,7 @@ const EmptyState = memo(function EmptyState() {
       <div className="rounded-full bg-muted p-4 mb-4">
         <ScrollText className="h-8 w-8 text-muted-foreground" />
       </div>
-      <h3 className="text-sm font-medium mb-1">未选择服务</h3>
+      <h3 className="text-sm font-medium mb-1">{t('composeLogs.noServiceSelected')}</h3>
       <p className="text-xs text-muted-foreground max-w-xs">
         请在上方选择一个或多个服务以查看实时日志流。
         选中服务后将自动订阅该服务的日志推送。
@@ -643,7 +647,7 @@ function useAggregatedLogs(
  *
  * - 默认开启自动滚动
  * - 用户手动向上滚动时自动暂停
- * - 提供滚动到底部并恢复自动滚动的方法
+ * - 提供滚动到底部的方法
  */
 function useAutoScroll(logCount: number) {
   /** 日志容器 DOM 引用 */
@@ -675,7 +679,7 @@ function useAutoScroll(logCount: number) {
   }, []);
 
   /**
-   * 滚动到底部并恢复自动滚动
+   * 滚动到底部
    */
   const scrollToBottom = useCallback(() => {
     const container = containerRef.current;
@@ -730,6 +734,7 @@ export function ComposeServiceLogs({
   initialSelectedServices,
   className,
 }: ComposeServiceLogsProps) {
+  const t = useTranslations('docker');
   // ---- 状态管理 ----
 
   /** 当前选中的服务名称集合（初始选中由外部预选驱动） */
@@ -804,7 +809,7 @@ export function ComposeServiceLogs({
       <div className="px-4 py-3 border-b bg-muted/10">
         <div className="flex items-center gap-2 mb-2">
           <ScrollText className="h-4 w-4 text-muted-foreground" />
-          <span className="text-sm font-medium">选择服务</span>
+          <span className="text-sm font-medium">{t('composeLogs.selectService')}</span>
           <span className="text-xs text-muted-foreground">
             （选中服务后自动订阅实时日志流）
           </span>

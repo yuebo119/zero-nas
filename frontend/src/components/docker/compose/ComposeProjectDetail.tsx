@@ -6,6 +6,7 @@
 // Requirements: 4.1, 4.5
 
 import { useState, useMemo, useCallback, memo } from 'react';
+import { useTranslations } from 'next-intl';
 import { motion } from 'framer-motion';
 import {
   Play,
@@ -83,64 +84,64 @@ const FADE_IN = {
  * 获取项目状态对应的 Badge 样式和文本
  * running=绿色, stopped=灰色, partial=黄色, error=红色
  */
-function getStatusBadgeConfig(status: ComposeProjectStatus): {
+function getStatusBadgeConfig(status: ComposeProjectStatus, t: ReturnType<typeof useTranslations>): {
   label: string;
   className: string;
 } {
   switch (status) {
     case 'running':
       return {
-        label: '运行中',
+        label: t('composeDetail.running'),
         className: 'bg-green-500 hover:bg-green-500/80 text-white',
       };
     case 'stopped':
       return {
-        label: '已停止',
+        label: t('composeDetail.stopped'),
         className: 'bg-gray-500 hover:bg-gray-500/80 text-white',
       };
     case 'partial':
       return {
-        label: '部分运行',
+        label: t('composeDetail.partial'),
         className: 'bg-yellow-500 hover:bg-yellow-500/80 text-white',
       };
     case 'error':
       return {
-        label: '错误',
+        label: t('composeDetail.error'),
         className: 'bg-red-500 hover:bg-red-500/80 text-white',
       };
     default:
-      return { label: '未知', className: '' };
+      return { label: t('composeDetail.unknown'), className: '' };
   }
 }
 
 /**
  * 获取服务状态对应的 Badge 样式和文本
  */
-function getServiceStatusBadgeConfig(status: ComposeService['status']): {
+function getServiceStatusBadgeConfig(status: ComposeService['status'], t: ReturnType<typeof useTranslations>): {
   label: string;
   className: string;
 } {
   switch (status) {
     case 'running':
       return {
-        label: '运行中',
+        label: t('composeDetail.running'),
         className:
           'bg-green-500/15 text-green-700 dark:text-green-400 border-green-500/20',
       };
     case 'stopped':
       return {
-        label: '已停止',
+        label: t('composeDetail.stopped'),
         className:
           'bg-gray-500/15 text-gray-700 dark:text-gray-400 border-gray-500/20',
       };
     case 'error':
       return {
-        label: '错误',
+        label: t('composeDetail.error'),
         className:
           'bg-red-500/15 text-red-700 dark:text-red-400 border-red-500/20',
       };
     default:
-      return { label: '未知', className: '' };
+      return { label: t('composeDetail.unknown'), className: '' };
   }
 }
 
@@ -210,6 +211,7 @@ interface ProjectNotFoundProps {
 const ProjectNotFound = memo(function ProjectNotFound({
   onBack,
 }: ProjectNotFoundProps) {
+  const t = useTranslations('docker');
   return (
     <motion.div
       {...FADE_IN}
@@ -218,14 +220,14 @@ const ProjectNotFound = memo(function ProjectNotFound({
       <div className="rounded-full bg-muted p-4 mb-4">
         <AlertCircle className="h-8 w-8 text-muted-foreground" />
       </div>
-      <h3 className="text-lg font-medium mb-2">项目未找到</h3>
+      <h3 className="text-lg font-medium mb-2">{t('composeDetail.notFound')}</h3>
       <p className="text-sm text-muted-foreground max-w-md mb-4">
-        该 Compose 项目不存在或已被删除。
+        {t('composeDetail.notFoundDesc')}
       </p>
       {onBack && (
         <Button variant="outline" size="sm" onClick={onBack}>
           <ArrowLeft className="h-4 w-4 mr-2" />
-          返回项目列表
+          {t('composeDetail.backToList')}
         </Button>
       )}
     </motion.div>
@@ -260,7 +262,8 @@ const ProjectHeader = memo(function ProjectHeader({
   onRestart,
   onBack,
 }: ProjectHeaderProps) {
-  const statusConfig = getStatusBadgeConfig(project.status);
+  const t = useTranslations('docker');
+  const statusConfig = getStatusBadgeConfig(project.status, t);
   const canDeploy = project.status === 'stopped' || project.status === 'error';
   const canStop =
     project.status === 'running' || project.status === 'partial';
@@ -307,7 +310,7 @@ const ProjectHeader = memo(function ProjectHeader({
               >
                 {project.runningServiceCount}
               </span>
-              /{project.serviceCount} 个服务
+              /{t('composeDetail.serviceCount', { count: project.serviceCount })}
             </span>
           </div>
 
@@ -316,8 +319,8 @@ const ProjectHeader = memo(function ProjectHeader({
             <Clock className="h-3.5 w-3.5" />
             <span>
               {project.lastDeployedAt
-                ? `最后部署: ${formatRelativeTime(project.lastDeployedAt)}`
-                : '从未部署'}
+                ? t('composeDetail.lastDeployed', { time: formatRelativeTime(project.lastDeployedAt) })
+                : t('composeDetail.neverDeployed')}
             </span>
           </div>
 
@@ -350,7 +353,7 @@ const ProjectHeader = memo(function ProjectHeader({
                   部署
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>部署项目 (docker compose up -d)</TooltipContent>
+              <TooltipContent>{t('composeDetail.deploy')}</TooltipContent>
             </Tooltip>
           )}
 
@@ -372,7 +375,7 @@ const ProjectHeader = memo(function ProjectHeader({
                   停止
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>停止项目 (docker compose down)</TooltipContent>
+              <TooltipContent>{t('composeDetail.stop')}</TooltipContent>
             </Tooltip>
           )}
 
@@ -394,7 +397,7 @@ const ProjectHeader = memo(function ProjectHeader({
                   重启
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>重启项目</TooltipContent>
+              <TooltipContent>{t('composeDetail.restart')}</TooltipContent>
             </Tooltip>
           )}
         </div>
@@ -416,6 +419,7 @@ interface ServicesTabContentProps {
 const ServicesTabContent = memo(function ServicesTabContent({
   projectId,
 }: ServicesTabContentProps) {
+  const t = useTranslations('docker');
   const { data: services, isLoading, isError } = useComposeServices(projectId);
 
   // 扩缩容对话框目标服务
@@ -453,7 +457,7 @@ const ServicesTabContent = memo(function ServicesTabContent({
     return (
       <div className="flex items-center gap-2 p-6 text-destructive">
         <AlertCircle className="h-4 w-4 shrink-0" />
-        <span className="text-sm">加载服务信息失败，请稍后重试。</span>
+        <span className="text-sm">{t('composeDetail.loadServicesFailed')}</span>
       </div>
     );
   }
@@ -463,9 +467,9 @@ const ServicesTabContent = memo(function ServicesTabContent({
     return (
       <div className="flex flex-col items-center justify-center py-12 text-center">
         <Layers className="h-8 w-8 text-muted-foreground mb-3" />
-        <p className="text-sm text-muted-foreground">暂无服务信息</p>
+        <p className="text-sm text-muted-foreground">{t('composeDetail.noServices')}</p>
         <p className="text-xs text-muted-foreground mt-1">
-          部署项目后将在此显示服务状态
+          {t('composeDetail.noServicesHint')}
         </p>
       </div>
     );
@@ -482,7 +486,7 @@ const ServicesTabContent = memo(function ServicesTabContent({
           onClick={() => { setLogsInitialService(null); setLogsOpen((v) => !v); }}
         >
           <ScrollText className="h-3.5 w-3.5" />
-          {logsOpen ? '收起日志' : '服务日志'}
+          {logsOpen ? t('composeDetail.hideLogs') : t('composeDetail.showLogs')}
         </Button>
       </div>
 
@@ -490,14 +494,14 @@ const ServicesTabContent = memo(function ServicesTabContent({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-[160px]">服务名称</TableHead>
-              <TableHead className="w-[200px]">镜像</TableHead>
-              <TableHead className="w-[90px]">状态</TableHead>
-              <TableHead className="w-[80px]">副本</TableHead>
-              <TableHead className="w-[160px]">端口映射</TableHead>
+              <TableHead className="w-[160px]">{t('composeDetail.colService')}</TableHead>
+              <TableHead className="w-[200px]">{t('composeDetail.colImage')}</TableHead>
+              <TableHead className="w-[90px]">{t('composeDetail.colStatus')}</TableHead>
+              <TableHead className="w-[80px]">{t('composeDetail.colReplicas')}</TableHead>
+              <TableHead className="w-[160px]">{t('composeDetail.colPorts')}</TableHead>
               <TableHead className="w-[80px]">CPU</TableHead>
-              <TableHead className="w-[90px]">内存</TableHead>
-              <TableHead className="w-[120px] text-right">操作</TableHead>
+              <TableHead className="w-[90px]">{t('composeDetail.colMemory')}</TableHead>
+              <TableHead className="w-[120px] text-right">{t('composeDetail.colActions')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -553,7 +557,8 @@ interface ServiceRowProps {
 
 /** 服务列表中的单行 */
 const ServiceRow = memo(function ServiceRow({ service, onScale, onViewLogs }: ServiceRowProps) {
-  const statusConfig = getServiceStatusBadgeConfig(service.status);
+  const t = useTranslations('docker');
+  const statusConfig = getServiceStatusBadgeConfig(service.status, t);
 
   return (
     <TableRow className="hover:bg-muted/30">
@@ -635,7 +640,7 @@ const ServiceRow = memo(function ServiceRow({ service, onScale, onViewLogs }: Se
                   <ArrowUpDown className="h-3.5 w-3.5" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>扩缩容</TooltipContent>
+              <TooltipContent>{t('composeDetail.scale')}</TooltipContent>
             </Tooltip>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -648,7 +653,7 @@ const ServiceRow = memo(function ServiceRow({ service, onScale, onViewLogs }: Se
                   <FileCode2 className="h-3.5 w-3.5" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>查看日志</TooltipContent>
+              <TooltipContent>{t('composeDetail.viewLogs')}</TooltipContent>
             </Tooltip>
           </div>
         </TooltipProvider>
@@ -697,6 +702,7 @@ export function ComposeProjectDetail({
   onBack,
   className,
 }: ComposeProjectDetailProps) {
+  const t = useTranslations('docker');
   // ---- Store 状态 ----
   const activeTab = useComposeStore((s) => s.activeTab);
   const setActiveTab = useComposeStore((s) => s.setActiveTab);
@@ -736,63 +742,63 @@ export function ComposeProjectDetail({
     try {
       const result = await deployMutation.mutateAsync(projectId);
       if (result.success) {
-        toast.success('部署成功', {
-          description: result.message || '项目已成功部署',
+        toast.success(t('composeDetail.deploySuccess'), {
+          description: result.message || t('composeDetail.deploySuccessDesc'),
         });
       } else {
-        toast.error('部署失败', {
-          description: result.message || '部署过程中发生错误',
+        toast.error(t('composeDetail.deployFailed'), {
+          description: result.message || t('composeDetail.deployFailedDesc'),
         });
       }
     } catch (err) {
-      toast.error('部署失败', {
+      toast.error(t('composeDetail.deployFailed'), {
         description:
-          err instanceof Error ? err.message : '未知错误',
+          err instanceof Error ? err.message : t('composeDetail.unknownError'),
       });
     }
-  }, [projectId, deployMutation]);
+  }, [projectId, deployMutation, t]);
 
   /** 停止项目 */
   const handleStop = useCallback(async () => {
     try {
       const result = await stopMutation.mutateAsync(projectId);
       if (result.success) {
-        toast.success('停止成功', {
-          description: result.message || '项目已成功停止',
+        toast.success(t('composeDetail.stopSuccess'), {
+          description: result.message || t('composeDetail.stopSuccessDesc'),
         });
       } else {
-        toast.error('停止失败', {
-          description: result.message || '停止过程中发生错误',
+        toast.error(t('composeDetail.stopFailed'), {
+          description: result.message || t('composeDetail.stopFailedDesc'),
         });
       }
     } catch (err) {
-      toast.error('停止失败', {
+      toast.error(t('composeDetail.stopFailed'), {
         description:
-          err instanceof Error ? err.message : '未知错误',
+          err instanceof Error ? err.message : t('composeDetail.unknownError'),
       });
     }
-  }, [projectId, stopMutation]);
+  }, [projectId, stopMutation, t]);
 
   /** 重启项目 */
   const handleRestart = useCallback(async () => {
     try {
       const result = await restartMutation.mutateAsync(projectId);
       if (result.success) {
-        toast.success('重启成功', {
-          description: result.message || '项目已成功重启',
+        toast.success(t('composeDetail.restartSuccess'), {
+          description: result.message || t('composeDetail.restartSuccessDesc'),
         });
       } else {
-        toast.error('重启失败', {
-          description: result.message || '重启过程中发生错误',
+        toast.error(t('composeDetail.restartFailed'), {
+          description: result.message || t('composeDetail.restartFailedDesc'),
         });
       }
     } catch (err) {
-      toast.error('重启失败', {
+      toast.error(t('composeDetail.restartFailed'), {
         description:
-          err instanceof Error ? err.message : '未知错误',
+          err instanceof Error ? err.message : t('composeDetail.unknownError'),
       });
     }
-  }, [projectId, restartMutation]);
+  }, [projectId, restartMutation, t]);
 
   /** 返回列表（清除选中状态） */
   const handleBack = useCallback(() => {
@@ -841,11 +847,11 @@ export function ComposeProjectDetail({
         )}
       >
         <AlertCircle className="h-8 w-8 text-destructive mb-3" />
-        <h3 className="text-lg font-medium mb-1">加载失败</h3>
+        <h3 className="text-lg font-medium mb-1">{t('composeDetail.loadFailed')}</h3>
         <p className="text-sm text-muted-foreground">
           {error instanceof Error
             ? error.message
-            : '获取项目详情时发生错误'}
+            : t('composeDetail.loadFailedDesc')}
         </p>
       </div>
     );
@@ -878,11 +884,11 @@ export function ComposeProjectDetail({
         <TabsList className="grid w-full grid-cols-4 max-w-lg">
           <TabsTrigger value="editor" className="gap-1.5">
             <FileCode2 className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">编辑器</span>
+            <span className="hidden sm:inline">{t('composeDetail.tabEditor')}</span>
           </TabsTrigger>
           <TabsTrigger value="services" className="gap-1.5">
             <Layers className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">服务</span>
+            <span className="hidden sm:inline">{t('composeDetail.tabServices')}</span>
             {project.serviceCount > 0 && (
               <Badge
                 variant="secondary"
@@ -894,11 +900,11 @@ export function ComposeProjectDetail({
           </TabsTrigger>
           <TabsTrigger value="environment" className="gap-1.5">
             <KeyRound className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">环境变量</span>
+            <span className="hidden sm:inline">{t('composeDetail.tabEnv')}</span>
           </TabsTrigger>
           <TabsTrigger value="versions" className="gap-1.5">
             <History className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">版本</span>
+            <span className="hidden sm:inline">{t('composeDetail.tabVersions')}</span>
           </TabsTrigger>
         </TabsList>
 

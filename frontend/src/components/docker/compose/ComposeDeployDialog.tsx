@@ -14,6 +14,7 @@
  */
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useTranslations } from 'next-intl';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Rocket,
@@ -82,13 +83,13 @@ const FADE_IN = {
   transition: { duration: 0.2, ease: 'easeOut' },
 } as const;
 
-/** 部署阶段中文映射 */
-const STAGE_LABELS: Record<ComposeDeployStage, string> = {
-  pulling: '拉取镜像',
-  creating: '创建容器',
-  starting: '启动服务',
-  completed: '部署完成',
-  failed: '部署失败',
+/** 部署阶段的翻译 key（在组件内用 t() 解析，避免模块级硬编码中文） */
+const STAGE_LABEL_KEYS: Record<ComposeDeployStage, string> = {
+  pulling: 'composeStage.pulling',
+  creating: 'composeStage.creating',
+  starting: 'composeStage.starting',
+  completed: 'composeStage.completed',
+  failed: 'composeStage.failed',
 };
 
 /** 部署阶段图标颜色映射 */
@@ -216,6 +217,7 @@ function ConfirmingContent({
   isValidating,
   validationError,
 }: ConfirmingContentProps) {
+  const t = useTranslations('docker');
   return (
     <motion.div {...FADE_IN} className="space-y-4">
       {/* 项目信息 */}
@@ -236,7 +238,7 @@ function ConfirmingContent({
         >
           <AlertCircle className="h-4 w-4 text-destructive shrink-0 mt-0.5" />
           <div className="space-y-1">
-            <p className="text-sm font-medium text-destructive">验证失败</p>
+            <p className="text-sm font-medium text-destructive">{t('composeDeploy.invalid')}</p>
             <p className="text-xs text-destructive/80">{validationError}</p>
           </div>
         </motion.div>
@@ -288,9 +290,10 @@ interface DeployingContentProps {
 
 /** 部署进度阶段：显示进度条和阶段信息 */
 function DeployingContent({ progress, projectName }: DeployingContentProps) {
+  const t = useTranslations('docker');
   const stage = progress?.stage ?? 'pulling';
   const percent = progress?.progressPercent ?? 0;
-  const message = progress?.message ?? '正在准备部署...';
+  const message = progress?.message ?? t('composeDeployDialog.preparing');
 
   return (
     <motion.div {...FADE_IN} className="space-y-6">
@@ -326,7 +329,7 @@ function DeployingContent({ progress, projectName }: DeployingContentProps) {
       <div className="space-y-3">
         <div className="flex items-center justify-between text-sm">
           <span className={cn('font-medium', STAGE_COLORS[stage])}>
-            {STAGE_LABELS[stage]}
+            {t(STAGE_LABEL_KEYS[stage] as Parameters<typeof t>[0])}
           </span>
           <span className="text-muted-foreground font-mono text-xs">
             {percent}%
@@ -367,6 +370,7 @@ interface DeployStageIndicatorProps {
 
 /** 部署阶段步骤指示器（水平步骤条） */
 function DeployStageIndicator({ currentStage }: DeployStageIndicatorProps) {
+  const t = useTranslations('docker');
   const currentIndex = DEPLOY_STEPS.indexOf(currentStage);
 
   return (
@@ -402,7 +406,7 @@ function DeployStageIndicator({ currentStage }: DeployStageIndicatorProps) {
                   isCurrent ? 'text-foreground font-medium' : 'text-muted-foreground',
                 )}
               >
-                {STAGE_LABELS[step]}
+                {t(STAGE_LABEL_KEYS[step] as Parameters<typeof t>[0])}
               </span>
             </div>
 
@@ -423,7 +427,7 @@ function DeployStageIndicator({ currentStage }: DeployStageIndicatorProps) {
 }
 
 // ============================================
-// 子组件：部署完成内容
+// 子组件：t('composeStage.completed')内容
 // ============================================
 
 interface CompletedContentProps {
@@ -431,8 +435,9 @@ interface CompletedContentProps {
   projectName: string;
 }
 
-/** 部署成功阶段：显示成功图标和消息 */
+/** {t('composeDeploy.success')}阶段：显示成功图标和消息 */
 function CompletedContent({ projectName }: CompletedContentProps) {
+  const t = useTranslations('docker');
   return (
     <motion.div {...FADE_IN} className="flex flex-col items-center gap-4 py-6">
       {/* 成功图标动画 */}
@@ -447,7 +452,7 @@ function CompletedContent({ projectName }: CompletedContentProps) {
       </motion.div>
 
       <div className="text-center space-y-1.5">
-        <h3 className="text-base font-semibold">部署成功</h3>
+        <h3 className="text-base font-semibold">{t('composeDeploy.success')}</h3>
         <p className="text-sm text-muted-foreground">
           项目 &ldquo;{projectName}&rdquo; 已成功部署，所有服务已启动。
         </p>
@@ -457,7 +462,7 @@ function CompletedContent({ projectName }: CompletedContentProps) {
 }
 
 // ============================================
-// 子组件：部署失败内容
+// 子组件：{t('composeDeploy.failed')}内容
 // ============================================
 
 interface FailedContentProps {
@@ -467,8 +472,9 @@ interface FailedContentProps {
   errorMessage: string | null;
 }
 
-/** 部署失败阶段：显示错误图标和错误消息 */
+/** {t('composeDeploy.failed')}阶段：显示错误图标和错误消息 */
 function FailedContent({ projectName, errorMessage }: FailedContentProps) {
+  const t = useTranslations('docker');
   return (
     <motion.div {...FADE_IN} className="flex flex-col items-center gap-4 py-6">
       {/* 失败图标动画 */}
@@ -483,7 +489,7 @@ function FailedContent({ projectName, errorMessage }: FailedContentProps) {
       </motion.div>
 
       <div className="text-center space-y-1.5">
-        <h3 className="text-base font-semibold text-destructive">部署失败</h3>
+        <h3 className="text-base font-semibold text-destructive">{t('composeDeploy.failed')}</h3>
         <p className="text-sm text-muted-foreground">
           项目 &ldquo;{projectName}&rdquo; 部署过程中发生错误。
         </p>
@@ -509,18 +515,18 @@ function FailedContent({ projectName, errorMessage }: FailedContentProps) {
  * 功能：
  * - 打开时自动调用验证 API 获取服务预览
  * - 显示将要创建的服务列表（服务名、镜像、端口映射、卷挂载、依赖）
- * - 验证失败时显示错误信息，禁用部署按钮
+ * - {t('composeDeploy.invalid')}时显示错误信息，禁用部署按钮
  * - 点击确认后开始部署，通过 SignalR 监听实时部署进度
  * - 显示进度条、当前阶段、进度百分比和进度消息
- * - 部署成功显示成功图标和消息
- * - 部署失败显示错误图标和错误消息，提供重试按钮
+ * - {t('composeDeploy.success')}显示成功图标和消息
+ * - {t('composeDeploy.failed')}显示错误图标和错误消息，提供重试按钮
  * - 部署过程中禁止关闭对话框（防止误操作）
  *
  * 状态机：
  * idle → confirming（打开对话框，加载服务预览）
  * confirming → deploying（点击确认部署）
- * deploying → completed（部署成功）
- * deploying → failed（部署失败）
+ * deploying → completed（{t('composeDeploy.success')}）
+ * deploying → failed（{t('composeDeploy.failed')}）
  * completed/failed → idle（关闭对话框）
  *
  * Requirements: 3.1, 3.4
@@ -532,6 +538,7 @@ export function ComposeDeployDialog({
   onOpenChange,
   hub,
 }: ComposeDeployDialogProps) {
+  const t = useTranslations('docker');
   // ---- 状态管理 ----
 
   /** 当前对话框阶段 */
@@ -543,7 +550,7 @@ export function ComposeDeployDialog({
   /** 验证错误信息 */
   const [validationError, setValidationError] = useState<string | null>(null);
 
-  /** 部署失败错误信息 */
+  /** {t('composeDeploy.failed')}错误信息 */
   const [deployError, setDeployError] = useState<string | null>(null);
 
   /** 部署进度（来自 SignalR 或 mutation 回调） */
@@ -582,7 +589,7 @@ export function ComposeDeployDialog({
       },
       onFailed: (error) => {
         setStage('failed');
-        setDeployError(error.message || '部署过程中发生未知错误');
+        setDeployError(error.message || t('composeDeployDialog.unknownError'));
         setDeployProgress(null);
         isDeployingRef.current = false;
       },
@@ -600,11 +607,11 @@ export function ComposeDeployDialog({
         isDeployingRef.current = false;
       } else if (deployProgressHook.progress.stage === 'failed') {
         setStage('failed');
-        setDeployError(deployProgressHook.progress.message || '部署失败');
+        setDeployError(deployProgressHook.progress.message || t('composeStage.failed'));
         isDeployingRef.current = false;
       }
     }
-  }, [deployProgressHook.progress, stage]);
+  }, [deployProgressHook.progress, stage, t]);
 
   // ---- 对话框打开时触发验证 ----
   useEffect(() => {
@@ -624,7 +631,7 @@ export function ComposeDeployDialog({
             setServicePreviews(result.servicePreviews);
             setValidationError(null);
           } else {
-            // 验证失败，提取错误信息
+            // {t('composeDeploy.invalid')}，提取错误信息
             const errorMessages = result.errors
               .map((e) => `第 ${e.line} 行: ${e.message}`)
               .join('\n');
@@ -680,7 +687,7 @@ export function ComposeDeployDialog({
           setStage('completed');
         } else {
           setStage('failed');
-          setDeployError(result.message || '部署失败');
+          setDeployError(result.message || t('composeStage.failed'));
         }
         isDeployingRef.current = false;
       }
@@ -693,7 +700,7 @@ export function ComposeDeployDialog({
       );
       isDeployingRef.current = false;
     }
-  }, [projectId, deployMutation, hub?.isConnected]);
+  }, [projectId, deployMutation, hub?.isConnected, t]);
 
   /**
    * 重试部署：重置到确认阶段并重新验证
@@ -770,13 +777,13 @@ export function ComposeDeployDialog({
       case 'deploying':
         return '正在部署...';
       case 'completed':
-        return '部署完成';
+        return t('composeStage.completed');
       case 'failed':
-        return '部署失败';
+        return t('composeStage.failed');
       default:
         return '部署 Compose 项目';
     }
-  }, [stage]);
+  }, [stage, t]);
 
   /** 对话框描述 */
   const dialogDescription = useMemo(() => {

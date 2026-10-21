@@ -92,40 +92,40 @@ const EXPAND_ANIMATION = {
  * 获取项目状态对应的 Badge 样式和文本
  * running=绿色, stopped=灰色, partial=黄色, error=红色
  */
-function getStatusBadgeConfig(status: ComposeProjectStatus): {
+function getStatusBadgeConfig(status: ComposeProjectStatus, t: ReturnType<typeof useTranslations>): {
   label: string;
   className: string;
 } {
   switch (status) {
     case 'running':
-      return { label: '运行中', className: 'bg-green-500 hover:bg-green-500/80 text-white' };
+      return { label: t('composeStatus.running'), className: 'bg-green-500 hover:bg-green-500/80 text-white' };
     case 'stopped':
-      return { label: '已停止', className: 'bg-gray-500 hover:bg-gray-500/80 text-white' };
+      return { label: t('composeStatus.stopped'), className: 'bg-gray-500 hover:bg-gray-500/80 text-white' };
     case 'partial':
-      return { label: '部分运行', className: 'bg-yellow-500 hover:bg-yellow-500/80 text-white' };
+      return { label: t('composeStatus.partial'), className: 'bg-yellow-500 hover:bg-yellow-500/80 text-white' };
     case 'error':
-      return { label: '错误', className: 'bg-red-500 hover:bg-red-500/80 text-white' };
+      return { label: t('composeStatus.error'), className: 'bg-red-500 hover:bg-red-500/80 text-white' };
     default:
-      return { label: '未知', className: '' };
+      return { label: t('composeStatus.unknown'), className: '' };
   }
 }
 
 /**
  * 获取服务状态对应的 Badge 样式和文本
  */
-function getServiceStatusBadgeConfig(status: ComposeService['status']): {
+function getServiceStatusBadgeConfig(status: ComposeService['status'], t: ReturnType<typeof useTranslations>): {
   label: string;
   className: string;
 } {
   switch (status) {
     case 'running':
-      return { label: '运行中', className: 'bg-green-500/15 text-green-700 dark:text-green-400 border-green-500/20' };
+      return { label: t('composeStatus.running'), className: 'bg-green-500/15 text-green-700 dark:text-green-400 border-green-500/20' };
     case 'stopped':
-      return { label: '已停止', className: 'bg-gray-500/15 text-gray-700 dark:text-gray-400 border-gray-500/20' };
+      return { label: t('composeStatus.stopped'), className: 'bg-gray-500/15 text-gray-700 dark:text-gray-400 border-gray-500/20' };
     case 'error':
-      return { label: '错误', className: 'bg-red-500/15 text-red-700 dark:text-red-400 border-red-500/20' };
+      return { label: t('composeStatus.error'), className: 'bg-red-500/15 text-red-700 dark:text-red-400 border-red-500/20' };
     default:
-      return { label: '未知', className: '' };
+      return { label: t('composeStatus.unknown'), className: '' };
   }
 }
 
@@ -145,7 +145,8 @@ function formatMemory(bytes: number | null): string {
 
 /** 项目状态徽章 */
 function ProjectStatusBadge({ status }: { status: ComposeProjectStatus }) {
-  const config = getStatusBadgeConfig(status);
+  const t = useTranslations('docker');
+  const config = getStatusBadgeConfig(status, t);
   return <Badge className={config.className}>{config.label}</Badge>;
 }
 
@@ -160,6 +161,7 @@ interface ServiceDetailPanelProps {
 
 /** 展开后显示的服务详情面板 */
 function ServiceDetailPanel({ projectId }: ServiceDetailPanelProps) {
+  const t = useTranslations('docker');
   const { data: services, isLoading, isError } = useComposeServices(projectId);
 
   if (isLoading) {
@@ -181,7 +183,7 @@ function ServiceDetailPanel({ projectId }: ServiceDetailPanelProps) {
     return (
       <div className="p-4 flex items-center gap-2 text-destructive">
         <AlertCircle className="h-4 w-4" />
-        <span className="text-sm">加载服务信息失败</span>
+        <span className="text-sm">{t('composeList.loadServicesFailed')}</span>
       </div>
     );
   }
@@ -199,18 +201,18 @@ function ServiceDetailPanel({ projectId }: ServiceDetailPanelProps) {
       <Table>
         <TableHeader>
           <TableRow className="hover:bg-transparent">
-            <TableHead className="h-8 text-xs">服务名称</TableHead>
-            <TableHead className="h-8 text-xs">镜像</TableHead>
-            <TableHead className="h-8 text-xs">状态</TableHead>
-            <TableHead className="h-8 text-xs">副本</TableHead>
-            <TableHead className="h-8 text-xs">端口</TableHead>
+            <TableHead className="h-8 text-xs">{t('composeDetail.colService')}</TableHead>
+            <TableHead className="h-8 text-xs">{t('composeDetail.colImage')}</TableHead>
+            <TableHead className="h-8 text-xs">{t('composeDetail.colStatus')}</TableHead>
+            <TableHead className="h-8 text-xs">{t('composeDetail.colReplicas')}</TableHead>
+            <TableHead className="h-8 text-xs">{t('composeDetail.colPorts')}</TableHead>
             <TableHead className="h-8 text-xs">CPU</TableHead>
-            <TableHead className="h-8 text-xs">内存</TableHead>
+            <TableHead className="h-8 text-xs">{t('composeDetail.colMemory')}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {services.map((service) => {
-            const statusConfig = getServiceStatusBadgeConfig(service.status);
+            const statusConfig = getServiceStatusBadgeConfig(service.status, t);
             return (
               <TableRow key={service.name} className="hover:bg-muted/30">
                 <TableCell className="py-2">
@@ -284,6 +286,7 @@ function ProjectActions({
   onDelete,
   isOperating,
 }: ProjectActionsProps) {
+  const t = useTranslations('docker');
   const { status, id } = project;
 
   // 根据状态判断可用操作
@@ -313,7 +316,7 @@ function ProjectActions({
                 )}
               </Button>
             </TooltipTrigger>
-            <TooltipContent>部署</TooltipContent>
+            <TooltipContent>{t('composeList.deploy')}</TooltipContent>
           </Tooltip>
         )}
 
@@ -334,7 +337,7 @@ function ProjectActions({
                 )}
               </Button>
             </TooltipTrigger>
-            <TooltipContent>停止</TooltipContent>
+            <TooltipContent>{t('composeList.stop')}</TooltipContent>
           </Tooltip>
         )}
 
@@ -395,6 +398,7 @@ function ProjectActions({
 
 /** 无项目时的空状态提示 */
 function EmptyState() {
+  const t = useTranslations('docker');
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
@@ -405,7 +409,7 @@ function EmptyState() {
       <div className="rounded-full bg-muted p-4 mb-4">
         <Layers className="h-8 w-8 text-muted-foreground" />
       </div>
-      <h3 className="text-lg font-medium mb-2">暂无 Compose 项目</h3>
+      <h3 className="text-lg font-medium mb-2">{t('composeList.empty')}</h3>
       <p className="text-sm text-muted-foreground max-w-md">
         创建一个新的 Compose 项目或从模板库中选择一个应用模板开始部署。
       </p>
@@ -498,7 +502,7 @@ function ProjectRow({
         className="cursor-pointer hover:bg-muted/50 transition-colors"
         onClick={onToggleExpand}
       >
-        {/* 展开/折叠图标 + 项目名称 */}
+        {/* 展开/折叠图标 + {t('composeList.projectName')} */}
         <TableCell>
           <div className="flex items-center gap-2">
             <Button
@@ -610,7 +614,7 @@ function ProjectRow({
  *
  * 功能：
  * - 显示所有 Compose 项目的列表（名称、状态、服务数量、时间）
- * - 支持按项目名称搜索过滤
+ * - 支持按{t('composeList.projectName')}搜索过滤
  * - 点击项目行展开/折叠显示服务详情
  * - 操作按钮（部署、停止、重启、删除）
  * - 空状态引导提示
@@ -621,6 +625,7 @@ function ProjectRow({
  * Requirements: 10.1, 10.2, 10.3, 10.4
  */
 export function ComposeProjectList() {
+  const t = useTranslations('docker');
   // ---- 状态管理 ----
   const searchKeyword = useComposeStore((s) => s.searchKeyword);
   const setSearchKeyword = useComposeStore((s) => s.setSearchKeyword);
@@ -762,7 +767,7 @@ export function ComposeProjectList() {
     setDeleteDialog({ open: true, project });
   }, []);
 
-  /** 确认删除项目 */
+  /** {t('composeList.confirmDelete')} */
   const handleDeleteConfirm = useCallback(async () => {
     const project = deleteDialog.project;
     if (!project) return;
@@ -839,7 +844,7 @@ export function ComposeProjectList() {
     return (
       <div className="flex flex-col items-center justify-center py-12 text-center">
         <AlertCircle className="h-8 w-8 text-destructive mb-3" />
-        <h3 className="text-lg font-medium mb-1">加载失败</h3>
+        <h3 className="text-lg font-medium mb-1">{t('composeList.loadFailed')}</h3>
         <p className="text-sm text-muted-foreground">
           {error instanceof Error ? error.message : '获取 Compose 项目列表时发生错误'}
         </p>
@@ -888,12 +893,12 @@ export function ComposeProjectList() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="w-[280px]">项目名称</TableHead>
-                <TableHead className="w-[100px]">状态</TableHead>
-                <TableHead className="w-[90px]">服务</TableHead>
-                <TableHead className="w-[140px]">创建时间</TableHead>
-                <TableHead className="w-[140px]">最后部署</TableHead>
-                <TableHead className="w-[120px] text-right">操作</TableHead>
+                <TableHead className="w-[280px]">{t('composeList.projectName')}</TableHead>
+                <TableHead className="w-[100px]">{t('composeDetail.colStatus')}</TableHead>
+                <TableHead className="w-[90px]">{t('composeList.colServices')}</TableHead>
+                <TableHead className="w-[140px]">{t('composeList.colCreatedAt')}</TableHead>
+                <TableHead className="w-[140px]">{t('composeList.colLastDeployed')}</TableHead>
+                <TableHead className="w-[120px] text-right">{t('composeList.colActions2')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -938,22 +943,18 @@ export function ComposeProjectList() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>确认删除项目</AlertDialogTitle>
+            <AlertDialogTitle>{t('composeList.confirmDelete')}</AlertDialogTitle>
             <AlertDialogDescription>
-              确定要删除 Compose 项目{' '}
-              <span className="font-medium text-foreground">
-                &ldquo;{deleteDialog.project?.name}&rdquo;
-              </span>{' '}
-              吗？此操作将移除该项目的所有关联数据（文件内容、环境变量、部署历史），且不可恢复。
+              {t('composeList.deleteDesc', { name: deleteDialog.project?.name ?? '' })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogCancel>{t('composeList.cancel')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDeleteConfirm}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              确认删除
+              {t('composeList.deleteConfirm')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

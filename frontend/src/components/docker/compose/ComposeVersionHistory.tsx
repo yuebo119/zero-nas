@@ -1,12 +1,13 @@
 'use client';
 
 // ComposeVersionHistory 组件
-// 版本历史列表，显示版本号、创建时间（相对时间）、修改摘要
+// 版本历史列表，显示版本号、创建时间（相对时间）、{t('composeVersions.colSummary')}
 // 最新版本标记"最新" Badge，非最新版本提供回滚按钮
 // 回滚操作通过确认对话框确认后执行，成功/失败显示 toast 通知
 // Requirements: 8.2, 8.3
 
 import { useState, useCallback, memo } from 'react';
+import { useTranslations } from 'next-intl';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   History,
@@ -106,6 +107,8 @@ const VersionHistorySkeleton = memo(function VersionHistorySkeleton() {
 
 /** 无版本历史时的空状态提示 */
 const EmptyState = memo(function EmptyState() {
+  const t = useTranslations('docker');
+
   return (
     <motion.div
       {...FADE_IN}
@@ -114,9 +117,9 @@ const EmptyState = memo(function EmptyState() {
       <div className="rounded-full bg-muted p-4 mb-4">
         <History className="h-8 w-8 text-muted-foreground" />
       </div>
-      <h3 className="text-sm font-medium mb-1">暂无版本历史</h3>
+      <h3 className="text-sm font-medium mb-1">{t('composeVersions.empty')}</h3>
       <p className="text-xs text-muted-foreground max-w-sm">
-        每次部署都会自动保存版本记录。部署项目后，版本历史将在此显示。
+        {t('composeVersions.emptyHint')}
       </p>
     </motion.div>
   );
@@ -150,6 +153,7 @@ const VersionRow = memo(function VersionRow({
   onRollback,
   index,
 }: VersionRowProps) {
+  const t = useTranslations('docker');
   return (
     <motion.tr
       initial={ROW_ANIMATION.initial}
@@ -191,10 +195,10 @@ const VersionRow = memo(function VersionRow({
         </div>
       </TableCell>
 
-      {/* 修改摘要 */}
+      {/* {t('composeVersions.colSummary')} */}
       <TableCell className="py-3">
         <span className="text-sm text-muted-foreground line-clamp-1">
-          {version.changeSummary || '无摘要'}
+          {version.changeSummary || t('composeVersions.noSummary')}
         </span>
       </TableCell>
 
@@ -220,7 +224,7 @@ const VersionRow = memo(function VersionRow({
                   ) : (
                     <RotateCcw className="h-3.5 w-3.5" />
                   )}
-                  {isRollingBack ? '回滚中...' : '回滚'}
+                  {isRollingBack ? t('composeVersions.rollingBack') : t('composeVersions.rollback')}
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
@@ -256,6 +260,7 @@ const RollbackConfirmDialog = memo(function RollbackConfirmDialog({
   onConfirm,
   onCancel,
 }: RollbackConfirmDialogProps) {
+  const t = useTranslations('docker');
   return (
     <AlertDialog
       open={targetVersion !== null}
@@ -283,9 +288,9 @@ const RollbackConfirmDialog = memo(function RollbackConfirmDialog({
                   ⚠️ 注意事项
                 </p>
                 <ul className="text-xs text-yellow-700 dark:text-yellow-400 space-y-1 list-disc list-inside">
-                  <li>回滚将使用该版本的 Compose 文件和环境变量重新部署项目</li>
-                  <li>当前运行的服务将被停止并使用历史版本配置重新启动</li>
-                  <li>如果回滚失败，当前运行状态将保持不变</li>
+                  <li>{t('composeVersions.rollbackWarn1')}</li>
+                  <li>{t('composeVersions.rollbackWarn2')}</li>
+                  <li>{t('composeVersions.rollbackWarn3')}</li>
                 </ul>
               </div>
               {targetVersion?.changeSummary && (
@@ -308,7 +313,7 @@ const RollbackConfirmDialog = memo(function RollbackConfirmDialog({
             {isRollingBack ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                回滚中...
+                t('composeVersions.rollingBack')
               </>
             ) : (
               <>
@@ -344,12 +349,12 @@ export interface ComposeVersionHistoryProps {
  * Compose 版本历史组件
  *
  * 功能：
- * - 版本历史列表（版本号、创建时间（相对时间）、修改摘要）
+ * - 版本历史列表（版本号、创建时间（相对时间）、{t('composeVersions.colSummary')}）
  * - 最新版本标记"最新" Badge
  * - 非最新版本提供"回滚"按钮
  * - 点击回滚按钮打开确认对话框，显示目标版本号和警告信息
  * - 确认后调用 useRollbackComposeVersion mutation 执行回滚
- * - 回滚成功/失败显示 toast 通知
+ * - t('composeVersions.rollbackSuccess')/失败显示 toast 通知
  * - 回滚过程中显示 loading 状态，禁用其他回滚按钮
  * - 空状态提示（无版本历史时显示引导信息）
  * - 加载中显示骨架屏
@@ -362,6 +367,7 @@ export function ComposeVersionHistory({
   currentVersion,
   className,
 }: ComposeVersionHistoryProps) {
+  const t = useTranslations('docker');
   // ---- 数据获取 ----
   const {
     data: versions,
@@ -403,27 +409,23 @@ export function ComposeVersionHistory({
       });
 
       if (result.success) {
-        toast.success('回滚成功', {
-          description: `项目已成功回滚到 v${targetVersion.versionNumber} 版本`,
+        toast.success(t('composeVersions.rollbackSuccess'), {
+          description: t('composeVersions.rollbackSuccessDesc', { version: targetVersion.versionNumber }),
         });
       } else {
-        toast.error('回滚失败', {
-          description:
-            result.message || '回滚过程中发生错误，当前运行状态保持不变',
+        toast.error(t('composeVersions.rollbackFailed'), {
+          description: result.message || t('composeVersions.rollbackFailedDesc'),
         });
       }
     } catch (err) {
-      toast.error('回滚失败', {
-        description:
-          err instanceof Error
-            ? err.message
-            : '回滚操作发生未知错误，当前运行状态保持不变',
+      toast.error(t('composeVersions.rollbackFailed'), {
+        description: err instanceof Error ? err.message : t('composeVersions.rollbackUnknownError'),
       });
     } finally {
       setRollbackTarget(null);
       setRollingBackVersionId(null);
     }
-  }, [rollbackTarget, projectId, rollbackMutation]);
+  }, [rollbackTarget, projectId, rollbackMutation, t]);
 
   /** 取消回滚 */
   const handleRollbackCancel = useCallback(() => {
@@ -451,7 +453,7 @@ export function ComposeVersionHistory({
         )}
       >
         <AlertCircle className="h-4 w-4 shrink-0" />
-        <span className="text-sm">加载版本历史失败，请稍后重试。</span>
+        <span className="text-sm">{t('composeVersions.loadFailed')}</span>
       </div>
     );
   }
@@ -493,10 +495,10 @@ export function ComposeVersionHistory({
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="w-[120px]">版本</TableHead>
-                <TableHead className="w-[180px]">时间</TableHead>
-                <TableHead>修改摘要</TableHead>
-                <TableHead className="w-[100px] text-right">操作</TableHead>
+                <TableHead className="w-[120px]">{t('composeVersions.colVersion')}</TableHead>
+                <TableHead className="w-[180px]">{t('composeVersions.colTime')}</TableHead>
+                <TableHead>{t('composeVersions.colSummary')}</TableHead>
+                <TableHead className="w-[100px] text-right">{t('composeVersions.colActions')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
