@@ -70,6 +70,18 @@ public sealed class SystemMetricsSampler : ISystemMetricsSampler, IDisposable
     public SystemMetricsSnapshot? Current => _current;
 
     /// <summary>
+    /// 启动预热：CPU 与网络速率都靠两次采样的差值，首采只能给 0。
+    /// 在应用开始接收请求前先采两次（间隔 300ms），首页就不会显示 0%。
+    /// 只在启动路径调用，不要在请求路径调用（会阻塞 300ms）。
+    /// </summary>
+    public void Warmup()
+    {
+        Sample();
+        Thread.Sleep(300);
+        Sample();
+    }
+
+    /// <summary>
     /// 执行一次采样并原子替换快照。
     ///
     /// 读取失败的项一律「保持上一次的值」而不是喂 0：

@@ -495,6 +495,14 @@ try
 
     var app = builder.Build();
 
+    // 系统指标采样器预热：CPU 与网络速率依赖两次采样差值，
+    // 不预热则重启后的头 5 秒首页 CPU 显示 0%（每请求实时采样的旧实现不会这样）。
+    if (app.Services.GetService<Nexus.Core.Services.ISystemMetricsSampler>()
+        is Nexus.Core.Services.SystemMetricsSampler sampler)
+    {
+        sampler.Warmup();
+    }
+
     // ========================================
     // 数据库初始化（详见 DatabaseMigrationExtensions）
     // ========================================
