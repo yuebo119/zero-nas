@@ -127,17 +127,20 @@ public class ShareRepository(DataSessionPool<SqliteProvider> pool) : IShareRepos
     }
 
     /// <summary>
-    /// 增加访问计数
+    /// 原子占用一次下载配额。
+    /// 上限判断写进 UPDATE 的 WHERE，affected=0 即「已达上限或链接不存在」；
+    /// 先 SELECT 判断再 UPDATE 会让并发请求同时通过检查（TOCTOU）。
     /// </summary>
-    public async Task IncrementAccessCountAsync(string id, CancellationToken ct = default)
+    public async Task<bool> TryConsumeDownloadAsync(string id, CancellationToken ct = default)
     {
         await using var db = await _pool.RentAsync(ct);
         // 必须直接传插值串：PalORM 只对 $"" 的插值洞参数化。
         // 若先 FormattableStringFactory.Create($"...") 包装，GUID 已烘进格式串，无洞可参数化，
         // 生成 "WHERE Id = 342506d1-fa70-..." 这种非法 token（分享下载必 500）。
-        await db.ExecuteAsync(
-            $"UPDATE ShareLinks SET AccessCount = AccessCount + 1 WHERE Id = {id}",
+        var affected = await db.ExecuteAsync(
+            $"UPDATE ShareLinks SET AccessCount = AccessCount + 1 WHERE Id = {id} AND (MaxDownloads IS NULL OR AccessCount < MaxDownloads)",
             ct);
+        return affected > 0;
     }
 }
 

@@ -42,7 +42,9 @@ public interface IShareRepository
     /// </summary>
     Task DeleteAsync(string id, CancellationToken ct = default);
     /// <summary>
-    /// 增加访问计数
+    /// 原子地「占用一次下载配额」：计数自增并判断是否仍在上限内。
+    /// 返回 false 表示已达 MaxDownloads（或链接不存在），调用方应拒绝本次下载。
+    /// 必须在一条 SQL 里完成读-改-写，否则并发下载会突破上限。
     /// </summary>
-    Task IncrementAccessCountAsync(string id, CancellationToken ct = default);
+    Task<bool> TryConsumeDownloadAsync(string id, CancellationToken ct = default);
 }

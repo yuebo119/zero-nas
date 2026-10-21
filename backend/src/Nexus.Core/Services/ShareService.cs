@@ -320,7 +320,8 @@ public class ShareService(
             throw new ShareLinkExpiredException(token);
         }
 
-        // 检查下载次数
+        // 下载次数：这里只是快速失败，真正的上限判定在下面的原子占用里做。
+        // 先查后改存在 TOCTOU —— 并发请求会同时读到 AccessCount < MaxDownloads。
         if (shareLink.MaxDownloads.HasValue && shareLink.AccessCount >= shareLink.MaxDownloads.Value)
         {
             throw new ShareMaxDownloadsException(shareLink.MaxDownloads.Value);
@@ -340,8 +341,11 @@ public class ShareService(
             }
         }
 
-        // 增加访问计数
-        await _shareRepository.IncrementAccessCountAsync(shareLink.Id);
+        // 原子占用一次下载配额（单条条件 UPDATE）
+        if (!await _shareRepository.TryConsumeDownloadAsync(shareLink.Id))
+        {
+            throw new ShareMaxDownloadsException(shareLink.MaxDownloads ?? 0);
+        }
 
         // 批量分享：打包为 ZIP
         if (shareLink.IsBatch)

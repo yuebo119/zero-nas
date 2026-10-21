@@ -299,8 +299,8 @@ public class ShareServicePropertyTests
 
         _shareRepository.GetByTokenAsync(token).Returns(shareLink);
         _fileRepository.GetByIdAsync(fileId).Returns(file);
-        _shareRepository.IncrementAccessCountAsync(Arg.Any<string>())
-            .Returns(callInfo => { currentAccessCount++; return Task.CompletedTask; });
+        _shareRepository.TryConsumeDownloadAsync(Arg.Any<string>())
+            .Returns(_ => { currentAccessCount++; return true; });
         _storageProvider.ReadAsync(Arg.Any<string>())
             .Returns(new MemoryStream(new byte[100]));
 
@@ -403,7 +403,7 @@ public class ShareServicePropertyTests
         // 使用 GetByTokenAsync 而不是 GetByTokenWithFileAsync
         _shareRepository.GetByTokenAsync(token).Returns(shareLink);
         _fileRepository.GetByIdAsync(fileId).Returns(file);
-        _shareRepository.IncrementAccessCountAsync(Arg.Any<string>()).Returns(Task.CompletedTask);
+        _shareRepository.TryConsumeDownloadAsync(Arg.Any<string>()).Returns(true);
         _storageProvider.ReadAsync(Arg.Any<string>()).Returns(new MemoryStream(new byte[100]));
 
         // Act
@@ -507,7 +507,7 @@ public class ShareServicePropertyTests
         // 使用 GetByTokenAsync 而不是 GetByTokenWithFileAsync
         _shareRepository.GetByTokenAsync(token).Returns(shareLink);
         _fileRepository.GetByIdAsync(fileId).Returns(file);
-        _shareRepository.IncrementAccessCountAsync(Arg.Any<string>()).Returns(Task.CompletedTask);
+        _shareRepository.TryConsumeDownloadAsync(Arg.Any<string>()).Returns(true);
         _storageProvider.ReadAsync(Arg.Any<string>()).Returns(new MemoryStream(new byte[100]));
 
         // Act
@@ -556,7 +556,7 @@ public class ShareServicePropertyTests
         // 使用 GetByTokenAsync 而不是 GetByTokenWithFileAsync
         _shareRepository.GetByTokenAsync(token).Returns(shareLink);
         _fileRepository.GetByIdAsync(fileId).Returns(file);
-        _shareRepository.IncrementAccessCountAsync(Arg.Any<string>()).Returns(Task.CompletedTask);
+        _shareRepository.TryConsumeDownloadAsync(Arg.Any<string>()).Returns(true);
         _storageProvider.ReadAsync(Arg.Any<string>()).Returns(new MemoryStream(new byte[100]));
 
         // Act
@@ -609,7 +609,7 @@ public class ShareServicePropertyTests
 
         _shareRepository.GetByTokenAsync(token).Returns(shareLink);
         _fileRepository.GetByIdsAsync(Arg.Any<IEnumerable<string>>()).Returns(new List<FileItem> { file });
-        _shareRepository.IncrementAccessCountAsync(Arg.Any<string>()).Returns(Task.CompletedTask);
+        _shareRepository.TryConsumeDownloadAsync(Arg.Any<string>()).Returns(true);
         _storageProvider.ReadAsync(Arg.Any<string>()).Returns(new MemoryStream(new byte[4096]));
 
         // Act
@@ -665,7 +665,7 @@ public class ShareServicePropertyTests
 
         _shareRepository.GetByTokenAsync(token).Returns(shareLink);
         _fileRepository.GetByIdsAsync(Arg.Any<IEnumerable<string>>()).Returns(new List<FileItem> { f1, f2 });
-        _shareRepository.IncrementAccessCountAsync(Arg.Any<string>()).Returns(Task.CompletedTask);
+        _shareRepository.TryConsumeDownloadAsync(Arg.Any<string>()).Returns(true);
         _storageProvider.ReadAsync(Arg.Any<string>()).Returns(new MemoryStream(new byte[100]));
 
         // Act
