@@ -272,7 +272,9 @@ export default function SharePage() {
     setIsDownloading(true);
     const downloadUrl = getShareDownloadUrl(
       token,
-      shareInfo?.requiresPassword ? password : undefined
+      shareInfo?.requiresPassword ? password : undefined,
+      // 末段带文件名，兼容忽略 Content-Disposition 的客户端
+      shareInfo?.fileName
     );
 
     try {

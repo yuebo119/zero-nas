@@ -72,6 +72,17 @@ public static class ShareEndpoints
             .Produces(StatusCodes.Status200OK, contentType: "application/octet-stream")
             .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
 
+        // 带文件名的下载路由（兼容不认 Content-Disposition 的客户端）
+        // 有些下载管理器、旧浏览器、直接地址栏另存为会忽略响应头，
+        // 用 URL 末段作为文件名；末段若是 "download" 就会存成无扩展名的文件。
+        // 这条路由让 URL 自带真实文件名，响应头仍然照常返回。
+        group.MapGet("/{token}/download/{fileName}", DownloadByShare)
+            .WithName("DownloadByShareWithName")
+            .WithSummary("通过分享下载文件（URL 带文件名）")
+            .WithDescription("与 /{token}/download 等价，URL 末段携带文件名，供忽略 Content-Disposition 的客户端使用")
+            .Produces(StatusCodes.Status200OK, contentType: "application/octet-stream")
+            .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
+
         // 更新分享链接
         group.MapPut("/{shareId}", UpdateShare)
             .WithName("UpdateShare")
@@ -162,10 +173,17 @@ public static class ShareEndpoints
     /// <summary>
     /// 通过分享下载文件
     /// </summary>
+    /// <remarks>
+    /// 两条路由共用本方法：
+    /// - /{token}/download            → fileName 为 null
+    /// - /{token}/download/{fileName} → fileName 仅用于让 URL 末段带扩展名，
+    ///   响应里的文件名仍以实际文件记录为准（防止伪造路径或误导）。
+    /// </remarks>
     private static async Task<IResult> DownloadByShare(
         string token,
         [FromQuery] string? password,
-        IShareService shareService)
+        IShareService shareService,
+        string? fileName = null)
     {
         var result = await shareService.DownloadByShareAsync(token, password);
         

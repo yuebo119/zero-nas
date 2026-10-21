@@ -166,10 +166,21 @@ export function useDeleteShare() {
 
 /**
  * 获取分享下载 URL
+ *
+ * 传入 fileName 时把文件名拼进 URL 末段：忽略 Content-Disposition 的客户端
+ * （旧浏览器、部分下载管理器、地址栏另存为）会拿末段当文件名，
+ * 否则会存成无扩展名的 "download"。响应头仍然照常返回真实文件名。
  */
-export function getShareDownloadUrl(token: string, password?: string): string {
+export function getShareDownloadUrl(
+  token: string,
+  password?: string,
+  fileName?: string
+): string {
   const baseUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api/v1";
   let url = `${baseUrl}/share/${token}/download`;
+  if (fileName) {
+    url += `/${encodeURIComponent(fileName)}`;
+  }
   if (password) {
     url += `?password=${encodeURIComponent(password)}`;
   }
