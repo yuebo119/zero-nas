@@ -448,7 +448,10 @@ export default function SharePage() {
 
   // 判断是否有文件列表需要显示
   const hasFileList = shareInfo.files && shareInfo.files.length > 0;
-  const isMultipleItems = shareInfo.isBatch || shareInfo.fileType === "folder";
+  // 只有真正多于一个项目时才按 ZIP 打包下载并展示「多个项目」徽标；
+  // 单文件批量分享后端会直接返回原文件（保留原文件名与扩展名）。
+  const isMultipleItems =
+    shareInfo.fileType === "folder" || (shareInfo.files?.length ?? 0) > 1;
   const totalItems = shareInfo.files?.length || 1;
 
   // 显示文件信息和下载按钮

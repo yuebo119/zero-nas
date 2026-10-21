@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Nexus.Core.DTOs;
 using Nexus.Core.Entities;
 using Nexus.Core.Exceptions;
+using Nexus.Core.Helpers;
 using Nexus.Core.Interfaces;
 
 namespace Nexus.Core.Services;
@@ -408,6 +409,24 @@ public class ShareService(
             throw new FileNotFoundException("分享的文件已被删除");
         }
 
+        // 只有一个文件且不是文件夹：直接给原文件，保留原始文件名与扩展名。
+        // 打包成 ZIP 会让用户下载到 share-XXXXXXXX.zip，与分享页显示的文件名不一致，
+        // 也丢掉了源文件的扩展名（例如 .xlsx 变成 .zip）。
+        if (items.Count == 1 && !items[0].IsDirectory)
+        {
+            var single = items[0];
+            var singleStream = await _storageProvider.ReadAsync(single.PhysicalPath);
+
+            _logger.LogInformation("批量分享（单文件）直接下载: Token={Token}, FileName={FileName}",
+                shareLink.Token, single.Name);
+
+            return new FileDownloadResult(
+                singleStream,
+                single.Name,
+                single.MimeType ?? "application/octet-stream",
+                single.Size);
+        }
+
         // 创建 ZIP 流
         var memoryStream = new MemoryStream();
         var processedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -437,7 +456,13 @@ public class ShareService(
         }
 
         memoryStream.Position = 0;
-        var zipFileName = $"share-{shareLink.Token[..8]}.zip";
+
+        // ZIP 外壳名：单文件夹分享用文件夹名（与分享页显示一致）；
+        // 多项目分享用「首个项目名 + 等N项」，让用户能认出这批文件是什么，
+        // 比 share-<token 前 8 位>.zip 更有辨识度。
+        var zipFileName = items.Count == 1
+            ? $"{items[0].Name}.zip"
+            : $"{PathHelper.SanitizeFileName(items[0].Name)} 等{items.Count}项.zip";
 
         _logger.LogInformation("批量分享下载成功: Token={Token}, ItemCount={ItemCount}", 
             shareLink.Token, items.Count);
