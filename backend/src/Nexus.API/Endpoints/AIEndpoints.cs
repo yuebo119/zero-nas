@@ -496,7 +496,8 @@ public static class AIEndpoints
         string fileId,
         HttpContext context,
         IAIRepository aiRepo,
-        IAIService aiService)
+        IAIService aiService,
+        CancellationToken ct)
     {
         var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(userId))
@@ -511,7 +512,7 @@ public static class AIEndpoints
             return Results.NotFound(new { Success = false, Error = new { Code = "FILE_NOT_FOUND", Message = "文件不存在" } });
         }
 
-        await aiService.ProcessNewPhotoAsync(fileId);
+        await aiService.ProcessNewPhotoAsync(fileId, ct);
 
         return Results.Ok(new { Success = true, Message = "照片处理已触发" });
     }
@@ -523,7 +524,8 @@ public static class AIEndpoints
         string fileId,
         HttpContext context,
         IAIRepository aiRepo,
-        IAIService aiService)
+        IAIService aiService,
+        CancellationToken ct)
     {
         var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(userId))
@@ -541,7 +543,7 @@ public static class AIEndpoints
         string text;
         try
         {
-            text = await aiService.RunOcrForPhotoAsync(fileId);
+            text = await aiService.RunOcrForPhotoAsync(fileId, ct);
         }
         catch (InvalidOperationException ex)
         {
@@ -557,6 +559,7 @@ public static class AIEndpoints
     private static async Task<IResult> ProcessBatchAsync(
         HttpContext context,
         PhotoProcessingJob processingJob,
+        CancellationToken ct,
         [FromQuery] int batchSize = 10)
     {
         var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -565,7 +568,7 @@ public static class AIEndpoints
             return Results.Unauthorized();
         }
 
-        await processingJob.ProcessPendingPhotosAsync(batchSize);
+        await processingJob.ProcessPendingPhotosAsync(batchSize, ct);
 
         return Results.Ok(new { Success = true, Message = "批量处理已触发" });
     }
@@ -575,7 +578,8 @@ public static class AIEndpoints
     /// </summary>
     private static async Task<IResult> ReclusterFacesAsync(
         HttpContext context,
-        PhotoProcessingJob processingJob)
+        PhotoProcessingJob processingJob,
+        CancellationToken ct)
     {
         var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(userId))
@@ -583,7 +587,7 @@ public static class AIEndpoints
             return Results.Unauthorized();
         }
 
-        await processingJob.ReclusterFacesAsync(userId);
+        await processingJob.ReclusterFacesAsync(userId, ct);
 
         return Results.Ok(new { Success = true, Message = "人脸重新聚类已完成" });
     }

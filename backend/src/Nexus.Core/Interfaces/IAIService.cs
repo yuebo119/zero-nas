@@ -67,7 +67,7 @@ public interface IAIService
     /// <summary>
     /// 处理新上传的照片
     /// </summary>
-    Task ProcessNewPhotoAsync(string fileId);
+    Task ProcessNewPhotoAsync(string fileId, CancellationToken ct = default);
 
     /// <summary>
     /// 是否至少有一个可用于照片处理的模型（人脸检测或 CLIP 图像编码器）。
@@ -80,7 +80,7 @@ public interface IAIService
     /// 对已入库的照片单独执行 OCR 并写回元数据（手动触发）
     /// </summary>
     /// <returns>识别到的文字；文件不存在时抛异常，识别失败返回空串</returns>
-    Task<string> RunOcrForPhotoAsync(string fileId);
+    Task<string> RunOcrForPhotoAsync(string fileId, CancellationToken ct = default);
 }
 
 /// <summary>

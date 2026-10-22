@@ -23,13 +23,13 @@ public class PhotoProcessingJob(
     /// <summary>
     /// 处理单张照片
     /// </summary>
-    public async Task ProcessPhotoAsync(string fileId)
+    public async Task ProcessPhotoAsync(string fileId, CancellationToken ct = default)
     {
         _logger.LogInformation("开始处理照片: {FileId}", fileId);
 
         try
         {
-            await _aiService.ProcessNewPhotoAsync(fileId);
+            await _aiService.ProcessNewPhotoAsync(fileId, ct);
             _logger.LogInformation("照片处理完成: {FileId}", fileId);
         }
         catch (Exception ex)
@@ -44,7 +44,7 @@ public class PhotoProcessingJob(
     /// 支持 SignalR 实时通知处理进度
     /// Requirements: 8.1, 8.2, 8.3, 8.4, 8.5
     /// </summary>
-    public async Task ProcessPendingPhotosAsync(int batchSize = 10)
+    public async Task ProcessPendingPhotosAsync(int batchSize = 10, CancellationToken ct = default)
     {
         // 模型全缺时直接返回，不取照片。
         // 取出来也只能逐张跳过，而 ProcessNewPhotoAsync 在跳过时不会把
@@ -89,9 +89,12 @@ public class PhotoProcessingJob(
             
             foreach (var photo in pendingPhotos)
             {
+                // 批处理是逐张串行推理，取消要按张生效
+                ct.ThrowIfCancellationRequested();
+
                 try
                 {
-                    await _aiService.ProcessNewPhotoAsync(photo.Id);
+                    await _aiService.ProcessNewPhotoAsync(photo.Id, ct);
                     processedCount++;
                     
                     // 一次查询获取该照片的所有人脸信息（替代 3 次独立查询）
@@ -192,7 +195,7 @@ public class PhotoProcessingJob(
     /// <summary>
     /// 重新聚类所有人脸
     /// </summary>
-    public async Task ReclusterFacesAsync(string userId)
+    public async Task ReclusterFacesAsync(string userId, CancellationToken ct = default)
     {
         _logger.LogInformation("开始重新聚类用户 {UserId} 的人脸", userId);
         
@@ -217,6 +220,8 @@ public class PhotoProcessingJob(
                 .ToList();
             
             // 执行聚类
+            // 聚类是 CPU 密集的全量计算，取消要落在它之前
+            ct.ThrowIfCancellationRequested();
             var personIds = await _aiService.ClusterFacesAsync(faceEmbeddings);
             
             // 更新人脸的 PersonId
@@ -228,8 +233,10 @@ public class PhotoProcessingJob(
                 }
             }
             
+            // 写回前再确认一次：避免客户端已断开仍提交一次大批量更新
+            ct.ThrowIfCancellationRequested();
             await _aiRepository.SaveChangesAsync();
-            
+
             _logger.LogInformation("人脸聚类完成，共处理 {Count} 个人脸", faces.Count);
         }
         catch (Exception ex)

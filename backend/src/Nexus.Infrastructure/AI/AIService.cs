@@ -701,11 +701,15 @@ public class AIService(
     public bool IsPhotoProcessingAvailable =>
         _modelManager.IsFaceDetectionAvailable || _modelManager.ClipImageSession != null;
 
-    public async Task ProcessNewPhotoAsync(string fileId)
+    public async Task ProcessNewPhotoAsync(string fileId, CancellationToken ct = default)
     {
         try
         {
             _logger.LogInformation("========== 开始处理照片: {FileId} ==========", fileId);
+
+            // 单张照片要跑人脸检测 + CLIP 编码 + OCR 三步推理，客户端断开后
+            // 应在步骤边界停下，而不是把整条流水线跑完。
+            ct.ThrowIfCancellationRequested();
             
             // 检查模型可用性：人脸检测或 CLIP 图像编码器任一可用即继续处理
             // （仅装 CLIP 模型的部署也要能建语义索引，不能因无人脸模型整张跳过）
@@ -738,6 +742,8 @@ public class AIService(
             
             var imageData = await File.ReadAllBytesAsync(file.PhysicalPath);
             _logger.LogDebug("读取图像数据成功，大小: {Size} 字节", imageData.Length);
+
+            ct.ThrowIfCancellationRequested();
             
             // 1. 检测人脸
             _logger.LogInformation("开始检测人脸: {FileName}", file.Name);
@@ -866,6 +872,11 @@ public class AIService(
                 "照片处理完成: {FileId}, 检测到 {FaceCount} 个人脸, OCR 文字 {OcrLength} 字符",
                 fileId, faces.Length, ocrText?.Length ?? 0);
         }
+        catch (OperationCanceledException)
+        {
+            // 取消不是处理失败，必须向上抛，否则端点会把中止当成「处理完成」
+            throw;
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "处理照片失败: {FileId}", fileId);
@@ -893,8 +904,10 @@ public class AIService(
     /// 返回识别到的文字；文件不存在时抛异常，识别失败返回空串。
     /// 识别成功后同步刷新全文索引，使 OCR 文字立即可被检索。
     /// </summary>
-    public async Task<string> RunOcrForPhotoAsync(string fileId)
+    public async Task<string> RunOcrForPhotoAsync(string fileId, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
+
         var file = await _aiRepository.GetFileWithMetadataAsync(fileId)
             ?? throw new InvalidOperationException($"文件不存在: {fileId}");
 
@@ -903,8 +916,12 @@ public class AIService(
             throw new InvalidOperationException($"物理文件不存在: {file.PhysicalPath}");
         }
 
-        var imageData = await File.ReadAllBytesAsync(file.PhysicalPath);
+        var imageData = await File.ReadAllBytesAsync(file.PhysicalPath, ct);
+
+        // OCR 推理本身不可中断（单次推理秒级），在推理前后各检查一次
+        ct.ThrowIfCancellationRequested();
         var ocrText = await RecognizeTextSafelyAsync(imageData);
+        ct.ThrowIfCancellationRequested();
 
         if (file.MediaMetadata != null)
         {
