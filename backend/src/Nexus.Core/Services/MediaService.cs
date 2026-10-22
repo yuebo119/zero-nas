@@ -6,9 +6,6 @@ using Nexus.Core.Entities;
 using Nexus.Core.Exceptions;
 using Nexus.Core.Helpers;
 using Nexus.Core.Interfaces;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats.Jpeg;
-using SixLabors.ImageSharp.Processing;
 using System.Collections.Concurrent;
 
 namespace Nexus.Core.Services;
@@ -52,12 +49,6 @@ public class MediaService(
             _scanTasks.TryRemove(key, out MediaScanStatusResponse? _);
         }
     }, null, TimeSpan.FromMinutes(10), TimeSpan.FromMinutes(10));
-
-    // 支持的图片格式
-    private static readonly HashSet<string> SupportedImageTypes =
-    [
-with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/jpg", "image/png", "image/gif", "image/webp", "image/bmp", "image/tiff"
-    ];
 
     // 支持的视频格式
     private static readonly HashSet<string> SupportedVideoTypes =
@@ -228,43 +219,6 @@ with(StringComparer.OrdinalIgnoreCase),         "video/mp4", "video/webm", "vide
 
 
     /// <summary>
-    /// 获取缩略图
-    /// </summary>
-    public async Task<Stream> GetThumbnailAsync(string fileId, ThumbnailSize size)
-    {
-        var userId = GetCurrentUserId();
-        var file = await _fileRepository.GetByIdAsync(fileId) ?? throw new FileNotFoundException("文件不存在");
-        if (file.OwnerId != userId)
-        {
-            throw new UnauthorizedAccessException("无权访问此文件");
-        }
-
-        // 检查是否有缩略图
-        if (!string.IsNullOrEmpty(file.ThumbnailPath) && File.Exists(file.ThumbnailPath))
-        {
-            return new FileStream(file.ThumbnailPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-        }
-
-        // 如果没有缩略图，尝试生成
-        if (IsImageFile(file.MimeType))
-        {
-            var thumbnailPath = await GenerateThumbnailAsync(file, size);
-            if (!string.IsNullOrEmpty(thumbnailPath) && File.Exists(thumbnailPath))
-            {
-                return new FileStream(thumbnailPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-            }
-        }
-
-        // 返回原始文件流（如果是图片）
-        if (IsImageFile(file.MimeType))
-        {
-            return await _storageProvider.ReadAsync(file.PhysicalPath);
-        }
-
-        throw new FileNotFoundException("缩略图不存在");
-    }
-
-    /// <summary>
     /// 获取视频流（支持 Range 请求）
     /// </summary>
     public async Task<Stream> GetVideoStreamAsync(string fileId, long? rangeStart, long? rangeEnd, CancellationToken ct = default)
@@ -399,68 +353,6 @@ with(StringComparer.OrdinalIgnoreCase),         "video/mp4", "video/webm", "vide
 
     // 纯标签命中（无语义结果）时的保底分，低于语义阈值，保证语义结果优先
     private const float TagOnlyBaseScore = 0.05f;
-
-    /// <summary>
-    /// 生成缩略图
-    /// </summary>
-    private async Task<string?> GenerateThumbnailAsync(FileItem file, ThumbnailSize size)
-    {
-        try
-        {
-            // 缩略图存储目录
-            var thumbnailDir = Path.Combine(
-                Path.GetDirectoryName(file.PhysicalPath) ?? "",
-                ".thumbnails"
-            );
-            
-            Directory.CreateDirectory(thumbnailDir);
-            
-            var thumbnailFileName = $"{Path.GetFileNameWithoutExtension(file.Name)}_{(int)size}.jpg";
-            var thumbnailPath = Path.Combine(thumbnailDir, thumbnailFileName);
-
-            // 如果缩略图已存在，直接返回
-            if (File.Exists(thumbnailPath))
-            {
-                return thumbnailPath;
-            }
-
-            // 使用 ImageSharp 生成缩略图
-            using var inputStream = await _storageProvider.ReadAsync(file.PhysicalPath);
-            using var image = await SixLabors.ImageSharp.Image.LoadAsync(inputStream);
-            
-            // 计算缩放比例，保持宽高比
-            var targetSize = (int)size;
-            var ratio = Math.Min((double)targetSize / image.Width, (double)targetSize / image.Height);
-            var newWidth = (int)(image.Width * ratio);
-            var newHeight = (int)(image.Height * ratio);
-
-            // 调整大小
-            image.Mutate(x => x.Resize(newWidth, newHeight));
-
-            // 保存缩略图
-            await image.SaveAsJpegAsync(thumbnailPath);
-
-            // 更新文件记录
-            file.ThumbnailPath = thumbnailPath;
-            await _fileRepository.UpdateAsync(file);
-
-            _logger.LogInformation("生成缩略图成功: {FileId}, 尺寸: {Size}", file.Id, size);
-            return thumbnailPath;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "生成缩略图失败: {FileId}", file.Id);
-            return null;
-        }
-    }
-
-    /// <summary>
-    /// 检查是否为图片文件
-    /// </summary>
-    private static bool IsImageFile(string? mimeType)
-    {
-        return !string.IsNullOrEmpty(mimeType) && SupportedImageTypes.Contains(mimeType);
-    }
 
     /// <summary>
     /// 检查是否为视频文件
