@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
@@ -166,6 +167,15 @@ public class SecurityRepository(DataSessionPool<SqliteProvider> pool) : ISecurit
     {
         await using var db = await _pool.RentAsync(ct);
         await db.InsertAsync(securityEvent, ct);
+    }
+
+    public async Task<int> GetUserFailedLoginAttemptsAsync(string userId, CancellationToken ct = default)
+    {
+        await using var db = await _pool.RentAsync(ct);
+        return (int)await db.ScalarAsync<long>(
+            FormattableStringFactory.Create(
+                "SELECT COALESCE(FailedLoginAttempts, 0) FROM Users WHERE Id = {0}", userId),
+            false, ct);
     }
 
     #endregion

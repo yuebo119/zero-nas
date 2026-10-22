@@ -57,6 +57,7 @@ public class SecurityService(
         var blockedIps = rules.Count(r => r.Type == FirewallRuleType.Block);
         var firewallEnabled = rules.Count > 0;
         var activeSessions = await _repository.CountActiveSessionsAsync(userId, cancellationToken);
+        var failedAttempts = await _repository.GetUserFailedLoginAttemptsAsync(userId, cancellationToken);
         var loginProtection = await LoadLoginProtectionAsync(cancellationToken);
 
         var recommendations = new List<SecurityRecommendation>();
@@ -99,9 +100,9 @@ public class SecurityService(
             FirewallEnabled = firewallEnabled,
             ActiveSessions = activeSessions,
             BlockedIPs = blockedIps,
-            // 失败次数已由 Users 表的 FailedLoginAttempts 承载（登录锁定的实际实现），
-            // 此处不再维护一份内存计数，避免两个事实源漂移。
-            FailedLoginAttempts = 0,
+            // 取 Users 表的真实计数（AuthService 在登录失败时递增、
+            // 登录成功时清零），不再维护第二份内存计数
+            FailedLoginAttempts = failedAttempts,
             LastSecurityScan = DateTime.UtcNow.AddHours(-1),
             Recommendations = recommendations
         };

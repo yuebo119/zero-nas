@@ -39,6 +39,13 @@ public interface ISecurityRepository
     Task<(List<SecurityEvent> Items, int Total)> GetSecurityEventsPagedAsync(int page, int pageSize, CancellationToken ct = default);
     Task CreateSecurityEventAsync(SecurityEvent securityEvent, CancellationToken ct = default);
 
+    /// <summary>
+    /// 读取用户当前连续登录失败次数。
+    /// 失败计数与账号锁定的单一事实源在 Users 表（AuthService 维护），
+    /// 安全中心的状态面板从这里取值，避免再维护一份会漂移的内存计数。
+    /// </summary>
+    Task<int> GetUserFailedLoginAttemptsAsync(string userId, CancellationToken ct = default);
+
     #endregion
 
     #region 活跃会话

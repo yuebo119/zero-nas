@@ -171,6 +171,12 @@ internal sealed class InMemorySecurityRepository : ISecurityRepository
         return Task.CompletedTask;
     }
 
+    /// <summary>测试可直接设置，用于验证状态面板读取真实计数</summary>
+    public int FailedLoginAttempts { get; set; }
+
+    public Task<int> GetUserFailedLoginAttemptsAsync(string userId, CancellationToken ct = default)
+        => Task.FromResult(FailedLoginAttempts);
+
     #endregion
 
     #region 活跃会话
