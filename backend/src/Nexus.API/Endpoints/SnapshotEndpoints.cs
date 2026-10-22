@@ -79,7 +79,8 @@ public static class SnapshotEndpoints
     private static async Task<IResult> CreateSnapshotAsync(
         [FromBody] CreateSnapshotRequest request,
         HttpContext context,
-        ISnapshotService snapshotService)
+        ISnapshotService snapshotService,
+        CancellationToken ct)
     {
         var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(userId))
@@ -89,7 +90,7 @@ public static class SnapshotEndpoints
 
         try
         {
-            var snapshot = await snapshotService.CreateAsync(request, userId);
+            var snapshot = await snapshotService.CreateAsync(request, userId, ct);
             return Results.Ok(ApiResponse<SnapshotDto>.Ok(snapshot, "快照创建成功"));
         }
         catch (Exception ex) when (ex is ArgumentException or DirectoryNotFoundException or InvalidOperationException)
@@ -101,19 +102,21 @@ public static class SnapshotEndpoints
     private static async Task<IResult> GetSnapshotsAsync(
         [FromQuery] int? page,
         [FromQuery] int? pageSize,
-        ISnapshotService snapshotService)
+        ISnapshotService snapshotService,
+        CancellationToken ct)
     {
         var effectivePage = page is null or < 1 ? 1 : page.Value;
         var effectivePageSize = pageSize is null or < 1 or > 100 ? 20 : pageSize.Value;
-        var result = await snapshotService.GetListAsync(effectivePage, effectivePageSize);
+        var result = await snapshotService.GetListAsync(effectivePage, effectivePageSize, ct);
         return Results.Ok(ApiResponse<PagedResult<SnapshotDto>>.Ok(result));
     }
 
     private static async Task<IResult> GetSnapshotByIdAsync(
         string id,
-        ISnapshotService snapshotService)
+        ISnapshotService snapshotService,
+        CancellationToken ct)
     {
-        var snapshot = await snapshotService.GetByIdAsync(id);
+        var snapshot = await snapshotService.GetByIdAsync(id, ct);
         return snapshot == null
             ? Results.NotFound(ApiResponse<object>.Fail("SNAPSHOT_NOT_FOUND", "快照不存在"))
             : Results.Ok(ApiResponse<SnapshotDto>.Ok(snapshot));
@@ -121,11 +124,12 @@ public static class SnapshotEndpoints
 
     private static async Task<IResult> GetSnapshotFilesAsync(
         string id,
-        ISnapshotService snapshotService)
+        ISnapshotService snapshotService,
+        CancellationToken ct)
     {
         try
         {
-            var files = await snapshotService.GetFilesAsync(id);
+            var files = await snapshotService.GetFilesAsync(id, ct);
             return Results.Ok(ApiResponse<List<SnapshotFileDto>>.Ok(files));
         }
         catch (Exception ex) when (ex is InvalidOperationException or DirectoryNotFoundException)
@@ -137,11 +141,12 @@ public static class SnapshotEndpoints
     private static async Task<IResult> RestoreSnapshotAsync(
         string id,
         [FromBody] RestoreSnapshotRequest request,
-        ISnapshotService snapshotService)
+        ISnapshotService snapshotService,
+        CancellationToken ct)
     {
         try
         {
-            var result = await snapshotService.RestoreAsync(id, request);
+            var result = await snapshotService.RestoreAsync(id, request, ct);
             return Results.Ok(ApiResponse<SnapshotRestoreResultDto>.Ok(result, "恢复完成"));
         }
         catch (Exception ex) when (ex is InvalidOperationException or DirectoryNotFoundException)
@@ -153,11 +158,12 @@ public static class SnapshotEndpoints
     private static async Task<IResult> LockSnapshotAsync(
         string id,
         [FromQuery] int? lockDays,
-        ISnapshotService snapshotService)
+        ISnapshotService snapshotService,
+        CancellationToken ct)
     {
         try
         {
-            var snapshot = await snapshotService.LockAsync(id, lockDays);
+            var snapshot = await snapshotService.LockAsync(id, lockDays, ct);
             return Results.Ok(ApiResponse<SnapshotDto>.Ok(snapshot, "快照已锁定"));
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
@@ -168,11 +174,12 @@ public static class SnapshotEndpoints
 
     private static async Task<IResult> UnlockSnapshotAsync(
         string id,
-        ISnapshotService snapshotService)
+        ISnapshotService snapshotService,
+        CancellationToken ct)
     {
         try
         {
-            var snapshot = await snapshotService.UnlockAsync(id);
+            var snapshot = await snapshotService.UnlockAsync(id, ct);
             return Results.Ok(ApiResponse<SnapshotDto>.Ok(snapshot, "快照已解锁"));
         }
         catch (InvalidOperationException ex)
@@ -183,11 +190,12 @@ public static class SnapshotEndpoints
 
     private static async Task<IResult> DeleteSnapshotAsync(
         string id,
-        ISnapshotService snapshotService)
+        ISnapshotService snapshotService,
+        CancellationToken ct)
     {
         try
         {
-            await snapshotService.DeleteAsync(id);
+            await snapshotService.DeleteAsync(id, ct);
             return Results.Ok(ApiResponse<object>.Ok(null, "快照已删除"));
         }
         catch (InvalidOperationException ex)
