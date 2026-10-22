@@ -99,17 +99,17 @@ public static class SchedulerEndpoints
         return app;
     }
 
-    private static IResult GetRecurringJobs(ISettingsService settingsService)
+    private static async Task<IResult> GetRecurringJobs(ISettingsService settingsService)
     {
         using var connection = JobStorage.Current.GetConnection();
         var hangfireJobs = connection.GetRecurringJobs();
 
-        var disabled = settingsService
-            .GetSettingAsync(SystemSettingKeys.SchedulerDisabledJobs, Array.Empty<string>())
-            .GetAwaiter().GetResult();
-        var overrides = settingsService
-            .GetSettingAsync(SystemSettingKeys.SchedulerCronOverrides, new Dictionary<string, string>())
-            .GetAwaiter().GetResult();
+        // 异步读取设置：原实现用 GetAwaiter().GetResult() 在请求线程上同步等待
+        // 两次数据库往返，客户端断开或存储变慢时会一直占着线程。
+        var disabled = await settingsService
+            .GetSettingAsync(SystemSettingKeys.SchedulerDisabledJobs, Array.Empty<string>());
+        var overrides = await settingsService
+            .GetSettingAsync(SystemSettingKeys.SchedulerCronOverrides, new Dictionary<string, string>());
 
         var result = hangfireJobs.Select(j =>
         {
