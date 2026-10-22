@@ -308,9 +308,13 @@ public class ShareService(
     /// <summary>
     /// 通过分享链接下载文件
     /// </summary>
-    public async Task<FileDownloadResult> DownloadByShareAsync(string token, string? password = null)
+    public async Task<FileDownloadResult> DownloadByShareAsync(string token, string? password = null, CancellationToken ct = default)
     {
         _logger.LogDebug("通过分享下载: Token={Token}", token);
+
+        // 批量/文件夹分享会把全部命中文件打包进 ZIP，是这条路径上最重的一段；
+        // 已取消的请求不必先去查库与校验密码
+        ct.ThrowIfCancellationRequested();
 
         var shareLink = await _shareRepository.GetByTokenAsync(token) ?? throw new ShareNotFoundException(token);
 
@@ -350,7 +354,7 @@ public class ShareService(
         // 批量分享：打包为 ZIP
         if (shareLink.IsBatch)
         {
-            return await DownloadBatchAsZipAsync(shareLink);
+            return await DownloadBatchAsZipAsync(shareLink, ct);
         }
 
         // 单文件分享
@@ -402,7 +406,7 @@ public class ShareService(
     /// <summary>
     /// 批量下载为 ZIP
     /// </summary>
-    private async Task<FileDownloadResult> DownloadBatchAsZipAsync(ShareLink shareLink)
+    private async Task<FileDownloadResult> DownloadBatchAsZipAsync(ShareLink shareLink, CancellationToken ct = default)
     {
         // 批量查询所有文件（消除 N+1）
         var allFiles = await _fileRepository.GetByIdsAsync(shareLink.FileIds);
@@ -439,18 +443,25 @@ public class ShareService(
         {
             foreach (var item in items)
             {
+                ct.ThrowIfCancellationRequested();
+
                 try
                 {
                     if (item.IsDirectory)
                     {
                         // 递归添加文件夹内容
-                        await AddFolderToZipAsync(archive, item, item.Name, processedPaths);
+                        await AddFolderToZipAsync(archive, item, item.Name, processedPaths, ct);
                     }
                     else
                     {
                         // 添加单个文件
-                        await AddFileToZipAsync(archive, item, item.Name, processedPaths);
+                        await AddFileToZipAsync(archive, item, item.Name, processedPaths, ct);
                     }
+                }
+                catch (OperationCanceledException)
+                {
+                    // 取消不是「这个条目打包失败」，不能被逐项兜底吃掉后继续打包剩下的
+                    throw;
                 }
                 catch (Exception ex)
                 {
@@ -481,7 +492,8 @@ public class ShareService(
         System.IO.Compression.ZipArchive archive, 
         FileItem folder, 
         string basePath,
-        HashSet<string> processedPaths)
+        HashSet<string> processedPaths,
+        CancellationToken ct = default)
     {
         // 获取文件夹下的所有子项
         var children = await _fileRepository.GetChildrenAsync(folder.Id, folder.OwnerId);
@@ -495,12 +507,12 @@ public class ShareService(
             if (child.IsDirectory)
             {
                 // 递归处理子文件夹
-                await AddFolderToZipAsync(archive, child, entryPath, processedPaths);
+                await AddFolderToZipAsync(archive, child, entryPath, processedPaths, ct);
             }
             else
             {
                 // 添加文件
-                await AddFileToZipAsync(archive, child, entryPath, processedPaths);
+                await AddFileToZipAsync(archive, child, entryPath, processedPaths, ct);
             }
         }
     }
@@ -512,7 +524,8 @@ public class ShareService(
         System.IO.Compression.ZipArchive archive, 
         FileItem file, 
         string entryPath,
-        HashSet<string> processedPaths)
+        HashSet<string> processedPaths,
+        CancellationToken ct = default)
     {
         // 避免重复添加
         if (processedPaths.Contains(entryPath))
@@ -531,7 +544,7 @@ public class ShareService(
         var entry = archive.CreateEntry(entryPath, System.IO.Compression.CompressionLevel.Optimal);
         using var entryStream = entry.Open();
         using var fileStream = await _storageProvider.ReadAsync(file.PhysicalPath);
-        await fileStream.CopyToAsync(entryStream);
+        await fileStream.CopyToAsync(entryStream, ct);
     }
 
     /// <summary>

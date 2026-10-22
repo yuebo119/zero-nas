@@ -30,7 +30,7 @@ public interface IShareService
     /// <summary>
     /// 通过分享链接下载文件
     /// </summary>
-    Task<FileDownloadResult> DownloadByShareAsync(string token, string? password = null);
+    Task<FileDownloadResult> DownloadByShareAsync(string token, string? password = null, CancellationToken ct = default);
 
     /// <summary>
     /// 获取用户的分享列表

@@ -183,9 +183,10 @@ public static class ShareEndpoints
         string token,
         [FromQuery] string? password,
         IShareService shareService,
+        CancellationToken ct,
         string? fileName = null)
     {
-        var result = await shareService.DownloadByShareAsync(token, password);
+        var result = await shareService.DownloadByShareAsync(token, password, ct);
         
         return Results.File(
             result.Stream,
