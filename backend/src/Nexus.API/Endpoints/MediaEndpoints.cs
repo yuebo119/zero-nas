@@ -212,7 +212,8 @@ public static class MediaEndpoints
         string fileId,
         HttpContext httpContext,
         IMediaService mediaService,
-        IFileRepository fileRepository)
+        IFileRepository fileRepository,
+        CancellationToken ct)
     {
         // 解析 Range 请求头
         long? rangeStart = null;
@@ -233,7 +234,7 @@ public static class MediaEndpoints
             }
         }
 
-        var stream = await mediaService.GetVideoStreamAsync(fileId, rangeStart, rangeEnd);
+        var stream = await mediaService.GetVideoStreamAsync(fileId, rangeStart, rangeEnd, ct);
         
         // 获取文件信息以设置正确的响应头
         var file = await fileRepository.GetByIdAsync(fileId);
@@ -270,9 +271,10 @@ public static class MediaEndpoints
     /// </summary>
     private static async Task<IResult> SemanticSearch(
         [FromBody] SemanticSearchRequest request,
-        IMediaService mediaService)
+        IMediaService mediaService,
+        CancellationToken ct)
     {
-        var photos = await mediaService.SemanticSearchAsync(request.Query, request.Limit);
+        var photos = await mediaService.SemanticSearchAsync(request.Query, request.Limit, ct);
         return Results.Ok(ApiResponse<IEnumerable<PhotoDto>>.Ok(photos));
     }
 

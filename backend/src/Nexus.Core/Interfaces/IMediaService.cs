@@ -42,12 +42,12 @@ public interface IMediaService
     /// <summary>
     /// 获取视频流
     /// </summary>
-    Task<Stream> GetVideoStreamAsync(string fileId, long? rangeStart, long? rangeEnd);
+    Task<Stream> GetVideoStreamAsync(string fileId, long? rangeStart, long? rangeEnd, CancellationToken ct = default);
 
     /// <summary>
     /// 语义搜索照片
     /// </summary>
-    Task<IEnumerable<PhotoDto>> SemanticSearchAsync(string query, int limit = 20);
+    Task<IEnumerable<PhotoDto>> SemanticSearchAsync(string query, int limit = 20, CancellationToken ct = default);
 
     #endregion
 

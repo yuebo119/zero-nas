@@ -267,8 +267,10 @@ with(StringComparer.OrdinalIgnoreCase),         "video/mp4", "video/webm", "vide
     /// <summary>
     /// 获取视频流（支持 Range 请求）
     /// </summary>
-    public async Task<Stream> GetVideoStreamAsync(string fileId, long? rangeStart, long? rangeEnd)
+    public async Task<Stream> GetVideoStreamAsync(string fileId, long? rangeStart, long? rangeEnd, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
+
         var userId = GetCurrentUserId();
         var file = await _fileRepository.GetByIdAsync(fileId) ?? throw new FileNotFoundException("文件不存在");
         if (file.OwnerId != userId)
@@ -281,6 +283,8 @@ with(StringComparer.OrdinalIgnoreCase),         "video/mp4", "video/webm", "vide
             throw new InvalidOperationException("文件不是视频格式");
         }
 
+        // 返回给调用方的是流本身：后续传输由框架在客户端断开时中止，
+        // 这里只保证「还没开始读盘就已被取消」的请求不做无谓的打开
         var stream = await _storageProvider.ReadAsync(file.PhysicalPath);
         
         // 如果有 Range 请求，定位到指定位置
@@ -300,8 +304,10 @@ with(StringComparer.OrdinalIgnoreCase),         "video/mp4", "video/webm", "vide
     /// 2. 标签关键词匹配：按查询词匹配 AI 标签（中文查询的主要兜底）
     /// 3. 合并排序：语义相似度为主分，标签命中加分；纯标签命中给保底分，保证模型缺失时行为与原标签搜索一致
     /// </summary>
-    public async Task<IEnumerable<PhotoDto>> SemanticSearchAsync(string query, int limit = 20)
+    public async Task<IEnumerable<PhotoDto>> SemanticSearchAsync(string query, int limit = 20, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
+
         var userId = GetCurrentUserId();
         _logger.LogInformation("语义搜索请求: UserId={UserId}, Query={Query}, Limit={Limit}", userId, query, limit);
 
@@ -313,9 +319,15 @@ with(StringComparer.OrdinalIgnoreCase),         "video/mp4", "video/webm", "vide
             var aiService = scope.ServiceProvider.GetService<IAIService>();
             if (aiService != null)
             {
-                semanticHits = await aiService.RankPhotosBySemanticAsync(userId, query, limit);
+                // CLIP 文本编码 + 全量照片余弦排序是这条路径上最重的一段
+                semanticHits = await aiService.RankPhotosBySemanticAsync(userId, query, limit, ct);
                 _logger.LogInformation("CLIP 语义命中 {Count} 张照片", semanticHits.Count);
             }
+        }
+        catch (OperationCanceledException)
+        {
+            // 取消不能当成「CLIP 失败」降级到标签匹配后继续跑
+            throw;
         }
         catch (Exception ex)
         {
@@ -327,6 +339,9 @@ with(StringComparer.OrdinalIgnoreCase),         "video/mp4", "video/webm", "vide
         var tagHits = new Dictionary<string, int>();
         foreach (var keyword in keywords)
         {
+            // 每个关键词一次数据库查询，长查询串会放大成多次往返
+            ct.ThrowIfCancellationRequested();
+
             var photos = await _mediaRepository.GetPhotosWithTagAsync(userId, keyword, limit);
             foreach (var meta in photos)
             {
