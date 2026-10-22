@@ -365,6 +365,15 @@ try
     var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>()
         ?? throw new InvalidOperationException("缺少 Jwt 配置节，无法启动");
 
+    // 测试环境用进程内随机密钥兜底：仓库不再分发可用签名密钥，
+    // 集成测试宿主（WebApplicationFactory 走 Testing 环境）不应因此启动失败。
+    // 生产/预发没有这个兜底，缺 JWT__SECRET 时 [Required] 校验会让启动直接失败。
+    if (builder.Environment.IsEnvironment("Testing") && string.IsNullOrWhiteSpace(jwtSettings.Secret))
+    {
+        jwtSettings.Secret = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+        builder.Configuration[$"{JwtSettings.SectionName}:Secret"] = jwtSettings.Secret;
+    }
+
     // 随仓库分发的示例密钥必须被覆盖：所有沿用默认值的部署会共享同一签名密钥，
     // 任何拿到源码的人都能伪造任意用户的令牌。开发与测试环境放行以便本地启动。
     var isNonDevEnvironment = !builder.Environment.IsDevelopment()
