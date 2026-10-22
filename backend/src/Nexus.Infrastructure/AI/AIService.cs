@@ -57,11 +57,9 @@ public class AIService(
     
     // 人脸识别参数
     private const int FaceRecognitionInputSize = 112;
-    private const int FaceEmbeddingDimension = 512;
-    
+
     // CLIP 参数
     private const int ClipImageSize = 224;
-    private const int ClipEmbeddingDimension = 512;
     
     // 聚类参数
     private const float ClusteringEpsilon = 0.6f;

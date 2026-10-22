@@ -13,12 +13,10 @@ namespace Nexus.Infrastructure.Storage;
 public class BackupHealthService(
     ILogger<BackupHealthService> logger,
     IBackupRepository backupRepository,
-    IStorageProvider storageProvider,
     IMemoryCache cache) : IBackupHealthService
 {
     private readonly ILogger<BackupHealthService> _logger = logger;
     private readonly IBackupRepository _backupRepository = backupRepository;
-    private readonly IStorageProvider _storageProvider = storageProvider;
     private readonly IMemoryCache _cache = cache;
     
     /// <summary>

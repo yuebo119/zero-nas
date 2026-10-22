@@ -24,7 +24,6 @@ public class ShareService(
     private readonly IStorageProvider _storageProvider = storageProvider;
     private readonly IAuthService _authService = authService;
     private readonly ILogger<ShareService> _logger = logger;
-    private readonly FileExtensionContentTypeProvider _contentTypeProvider = new();
 
     /// <summary>
     /// 创建分享链接

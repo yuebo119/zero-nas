@@ -329,36 +329,6 @@ public class SystemService(
     }
 
     /// <summary>
-    /// 获取所有磁盘信息
-    /// </summary>
-    private DiskInfo[] GetAllDiskInfo()
-    {
-        try
-        {
-            var drives = DriveInfo.GetDrives()
-                .Where(d => d.IsReady && d.DriveType == DriveType.Fixed)
-                .Select(d => new DiskInfo(
-                    d.Name,
-                    d.TotalSize,
-                    d.TotalSize - d.AvailableFreeSpace,
-                    d.AvailableFreeSpace,
-                    d.TotalSize > 0 
-                        ? Math.Round((double)(d.TotalSize - d.AvailableFreeSpace) / d.TotalSize * 100, 2) 
-                        : 0,
-                    d.DriveFormat
-                ))
-                .ToArray();
-
-            return drives;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "获取磁盘信息失败");
-            return [];
-        }
-    }
-
-    /// <summary>
     /// 获取网络信息
     /// </summary>
     private NetworkInfo GetNetworkInfo()

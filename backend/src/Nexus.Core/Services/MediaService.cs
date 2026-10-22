@@ -921,16 +921,6 @@ with(StringComparer.OrdinalIgnoreCase),         "video/mp4", "video/webm", "vide
         return Task.FromResult(status);
     }
 
-    private static bool IsImageExtension(string ext)
-    {
-        return ext is ".jpg" or ".jpeg" or ".png" or ".gif" or ".webp" or ".bmp" or ".tiff";
-    }
-
-    private static bool IsVideoExtension(string ext)
-    {
-        return ext is ".mp4" or ".webm" or ".ogg" or ".mov" or ".avi" or ".mkv";
-    }
-
     #endregion
 
     /// <summary>

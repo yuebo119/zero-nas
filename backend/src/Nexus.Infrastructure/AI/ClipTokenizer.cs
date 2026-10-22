@@ -25,8 +25,6 @@ public sealed class ClipTokenizer
     /// <summary>句结束 token id</summary>
     public const int EosTokenId = 49407;
 
-    private const int PadTokenId = 0;
-
     // CLIP 官方预分词正则（先小写化再匹配）
     private static readonly Regex PretokenizePattern = new(
         @"'s|'t|'re|'ve|'m|'ll|'d| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+",

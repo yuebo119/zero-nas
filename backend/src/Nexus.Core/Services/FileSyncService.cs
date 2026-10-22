@@ -14,15 +14,11 @@ namespace Nexus.Core.Services;
 /// 负责将物理文件系统与数据库元数据进行同步
 /// </summary>
 public class FileSyncService(
-    IFileRepository fileRepository,
     IAuthService authService,
-    ISettingsService settingsService,
     IServiceScopeFactory serviceScopeFactory,
     ILogger<FileSyncService> logger) : IFileSyncService
 {
-    private readonly IFileRepository _fileRepository = fileRepository;
     private readonly IAuthService _authService = authService;
-    private readonly ISettingsService _settingsService = settingsService;
     private readonly IServiceScopeFactory _serviceScopeFactory = serviceScopeFactory;
     private readonly ILogger<FileSyncService> _logger = logger;
     private readonly FileExtensionContentTypeProvider _contentTypeProvider = new();
@@ -339,55 +335,6 @@ public class FileSyncService(
         }
     }
     
-
-    /// <summary>
-    /// 设置文件的 ParentId
-    /// </summary>
-    private async Task SetParentIdsAsync(List<FileItem> files, string userId, IFileRepository fileRepository)
-    {
-        // 创建路径到文件的映射
-        var pathToFile = files.ToDictionary(f => f.Path, f => f, StringComparer.OrdinalIgnoreCase);
-        
-        foreach (var file in files)
-        {
-            var parentPath = GetParentPath(file.Path);
-            if (string.IsNullOrEmpty(parentPath))
-            {
-                file.ParentId = null; // 根目录
-            }
-            else if (pathToFile.TryGetValue(parentPath, out var parentFile))
-            {
-                file.ParentId = parentFile.Id;
-            }
-            else
-            {
-                // 父目录可能已存在于数据库中
-                var existingParent = await fileRepository.GetByPathAsync(parentPath, userId);
-                file.ParentId = existingParent?.Id;
-            }
-        }
-    }
-
-    /// <summary>
-    /// 检查文件是否需要更新
-    /// </summary>
-    private static bool NeedsUpdate(PhysicalFileInfo physicalFile, FileItem dbFile)
-    {
-        // 检查大小是否变化
-        if (!physicalFile.IsDirectory && physicalFile.Size != dbFile.Size)
-        {
-            return true;
-        }
-
-        // 检查修改时间是否变化（允许 1 秒误差）
-        var timeDiff = Math.Abs((physicalFile.LastModified - dbFile.UpdatedAt).TotalSeconds);
-        if (timeDiff > 1)
-        {
-            return true;
-        }
-
-        return false;
-    }
 
     /// <summary>
     /// 创建文件实体
