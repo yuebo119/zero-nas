@@ -87,15 +87,7 @@ public class RemoteAccessService(
         System.IO.Directory.CreateDirectory(Path.GetDirectoryName(configPath)!);
         await File.WriteAllTextAsync(configPath, GenerateConfigToml(config), ct);
 
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = config.FrpcPath,
-            Arguments = $"-c \"{configPath}\"",
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true
-        };
+        var startInfo = CreateStartInfo(config.FrpcPath, configPath);
 
         try
         {
@@ -190,6 +182,26 @@ public class RemoteAccessService(
             Environment.GetEnvironmentVariable("NEXUS_DATA_PATH")
             ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "NexusData"),
             "frpc", "frpc.toml");
+
+    /// <summary>
+    /// 构造 frpc 启动信息。
+    /// 用 ArgumentList 而不是手拼 `-c "路径"`：手拼时路径里出现引号或空格就会破坏
+    /// 参数边界（数据目录来自环境变量，不能假定不含特殊字符）。
+    /// </summary>
+    internal static ProcessStartInfo CreateStartInfo(string frpcPath, string configPath)
+    {
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = frpcPath,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        startInfo.ArgumentList.Add("-c");
+        startInfo.ArgumentList.Add(configPath);
+        return startInfo;
+    }
 
     private static void ValidateConfig(RemoteAccessConfig config)
     {

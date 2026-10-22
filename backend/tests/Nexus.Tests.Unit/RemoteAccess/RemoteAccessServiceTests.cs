@@ -132,4 +132,20 @@ public class RemoteAccessServiceTests
 
         await act.Should().NotThrowAsync();
     }
+
+    /// <summary>
+    /// 配置路径必须是独立的 argv 元素。
+    /// 原实现手拼 `-c "路径"`：路径含引号或空格会破坏参数边界。
+    /// </summary>
+    [Fact]
+    public void CreateStartInfo_ShouldPassConfigPathAsSingleArgument()
+    {
+        var configPath = Path.Combine(Path.GetTempPath(), "data with space", "frpc.toml");
+
+        var psi = RemoteAccessService.CreateStartInfo("frpc", configPath);
+
+        psi.FileName.Should().Be("frpc");
+        psi.ArgumentList.Should().Equal(["-c", configPath]);
+        psi.Arguments.Should().BeEmpty();
+    }
 }
