@@ -20,10 +20,8 @@ public class MediaServiceTests
     private readonly Mock<IFileRepository> _fileRepoMock = new();
     private readonly Mock<IStorageProvider> _storageProviderMock = new();
     private readonly Mock<IHttpContextAccessor> _httpContextAccessorMock = new();
-    private readonly Mock<ISettingsRepository> _settingsRepoMock = new();
     private readonly Mock<IServiceScopeFactory> _scopeFactoryMock = new();
     private readonly Mock<ILogger<MediaService>> _loggerMock = new();
-    private readonly MediaMetadataExtractor _metadataExtractor = new(new Mock<ILogger<MediaMetadataExtractor>>().Object);
 
     private MediaService CreateService(string userId = "user1")
     {
@@ -38,10 +36,8 @@ public class MediaServiceTests
             _fileRepoMock.Object,
             _storageProviderMock.Object,
             _httpContextAccessorMock.Object,
-            _settingsRepoMock.Object,
             _scopeFactoryMock.Object,
-            _loggerMock.Object,
-            _metadataExtractor);
+            _loggerMock.Object);
     }
 
     [Fact]

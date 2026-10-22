@@ -26,30 +26,6 @@ public class HealthCheckEndpointTests(NexusWebApplicationFactory factory) : Inte
     #region 辅助方法
 
     /// <summary>
-    /// 使用种子管理员账号登录并返回 JWT Token
-    /// Program.cs 中种子数据：admin / admin123，角色为 Admin
-    /// </summary>
-    private async Task<string> LoginAsAdminAsync()
-    {
-        var loginResponse = await Client.PostAsJsonAsync("/api/v1/auth/login", new
-        {
-            username = "admin",
-            password = "admin123",
-            rememberMe = false
-        });
-
-        loginResponse.StatusCode.Should().Be(HttpStatusCode.OK,
-            "管理员登录应成功（种子数据：admin / admin123）");
-
-        var result = await loginResponse.Content.ReadFromJsonAsync<ApiResponse<AuthResult>>(JsonOptions);
-        result.Should().NotBeNull();
-        result!.Data.Should().NotBeNull();
-        result.Data!.Tokens.AccessToken.Should().NotBeNullOrEmpty();
-
-        return result.Data.Tokens.AccessToken;
-    }
-
-    /// <summary>
     /// 反序列化健康检查 UI 响应（HealthChecks.UI.Client 格式）
     /// </summary>
     private static async Task<JsonDocument> ParseHealthCheckResponseAsync(HttpResponseMessage response)

@@ -486,19 +486,5 @@ public class UserServicePropertyTests
             _logger);
     }
 
-    private void SetupCurrentUser(string userId, string role)
-    {
-        var claims = new List<Claim>
-        {
-            new(ClaimTypes.NameIdentifier, userId),
-            new(ClaimTypes.Role, role)
-        };
-        var identity = new ClaimsIdentity(claims, "Test");
-        var principal = new ClaimsPrincipal(identity);
-
-        var httpContext = new DefaultHttpContext { User = principal };
-        _httpContextAccessor.HttpContext.Returns(httpContext);
-    }
-
     #endregion
 }

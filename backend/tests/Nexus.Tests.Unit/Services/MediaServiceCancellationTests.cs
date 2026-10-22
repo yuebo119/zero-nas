@@ -23,10 +23,8 @@ public class MediaServiceCancellationTests
             Substitute.For<IFileRepository>(),
             Substitute.For<IStorageProvider>(),
             Substitute.For<IHttpContextAccessor>(),
-            Substitute.For<ISettingsRepository>(),
             Substitute.For<IServiceScopeFactory>(),
-            NullLogger<MediaService>.Instance,
-            Substitute.For<MediaMetadataExtractor>(NullLogger<MediaMetadataExtractor>.Instance));
+            NullLogger<MediaService>.Instance);
 
     [Fact]
     public async Task 已取消的令牌_语义搜索应拒绝()
@@ -90,10 +88,8 @@ public class MediaServiceCancellationTests
             Substitute.For<IFileRepository>(),
             Substitute.For<IStorageProvider>(),
             accessor,
-            Substitute.For<ISettingsRepository>(),
             services.BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(),
-            NullLogger<MediaService>.Instance,
-            Substitute.For<MediaMetadataExtractor>(NullLogger<MediaMetadataExtractor>.Instance));
+            NullLogger<MediaService>.Instance);
 
         using var cts = new CancellationTokenSource();
 

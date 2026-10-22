@@ -18,10 +18,7 @@ public class MediaServicePropertyTests : IDisposable
 {
     private readonly string _testRoot;
     private readonly IMediaRepository _mockMediaRepository;
-    private readonly IFileRepository _mockFileRepository;
-    private readonly IStorageProvider _mockStorageProvider;
     private readonly IHttpContextAccessor _mockHttpContextAccessor;
-    private readonly ILogger<MediaService> _mockLogger;
     private readonly User _testUser;
 
     public MediaServicePropertyTests()
@@ -32,10 +29,7 @@ public class MediaServicePropertyTests : IDisposable
 
         // 创建 Mock 依赖
         _mockMediaRepository = Substitute.For<IMediaRepository>();
-        _mockFileRepository = Substitute.For<IFileRepository>();
-        _mockStorageProvider = Substitute.For<IStorageProvider>();
         _mockHttpContextAccessor = Substitute.For<IHttpContextAccessor>();
-        _mockLogger = Substitute.For<ILogger<MediaService>>();
 
         // 创建测试用户
         _testUser = new User

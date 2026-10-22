@@ -12,10 +12,9 @@ namespace Nexus.Infrastructure.Data;
 /// 搜索仓储实现（PalORM）
 /// 提供全文搜索、搜索建议、搜索历史等数据访问功能
 /// </summary>
-public class SearchRepository(DataSessionPool<SqliteProvider> pool, ILogger<SearchRepository> logger) : ISearchRepository
+public class SearchRepository(DataSessionPool<SqliteProvider> pool) : ISearchRepository
 {
     private readonly DataSessionPool<SqliteProvider> _pool = pool;
-    private readonly ILogger<SearchRepository> _logger = logger;
 
     /// <summary>
     /// 全文搜索文件和文件夹

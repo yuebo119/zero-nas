@@ -19,24 +19,23 @@ public class MediaService(
     IFileRepository fileRepository,
     IStorageProvider storageProvider,
     IHttpContextAccessor httpContextAccessor,
-    ISettingsRepository settingsRepository,
     IServiceScopeFactory serviceScopeFactory,
-    ILogger<MediaService> logger,
-    MediaMetadataExtractor metadataExtractor) : IMediaService
+    ILogger<MediaService> logger) : IMediaService
 {
     private readonly IMediaRepository _mediaRepository = mediaRepository;
     private readonly IFileRepository _fileRepository = fileRepository;
     private readonly IStorageProvider _storageProvider = storageProvider;
     private readonly IHttpContextAccessor _httpContextAccessor = httpContextAccessor;
-    private readonly ISettingsRepository _settingsRepository = settingsRepository;
     private readonly IServiceScopeFactory _serviceScopeFactory = serviceScopeFactory;
     private readonly ILogger<MediaService> _logger = logger;
-    private readonly MediaMetadataExtractor _metadataExtractor = metadataExtractor;
 
     // 媒体扫描任务状态存储（使用线程安全的字典）
     private static readonly ConcurrentDictionary<string, MediaScanStatusResponse> _scanTasks = new();
 
-    // 定期清理已完成超过 1 小时的扫描状态（避免内存泄漏）
+    // 定期清理已完成超过 1 小时的扫描状态（避免内存泄漏）。
+    // 这个字段不会被「读取」，但必须保留引用：定时器靠它存活，
+    // 改成匿名 new Timer(...) 会被 GC 回收导致清理停摆。
+    // （IDE0052 会把它报成未读字段，属误报。）
     private static readonly Timer _scanTasksCleanupTimer = new(_ =>
     {
         var cutoff = DateTime.UtcNow.AddHours(-1);

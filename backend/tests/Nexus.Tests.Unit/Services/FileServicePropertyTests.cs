@@ -83,7 +83,6 @@ public class FileServicePropertyTests : IDisposable
         }
     }
 
-
     #region Property 1: 文件上传下载往返一致性
 
     /// <summary>
@@ -258,7 +257,6 @@ public class FileServicePropertyTests : IDisposable
     }
 
     #endregion
-
 
     #region Property 2: 分片上传合并一致性
 
@@ -455,7 +453,6 @@ public class FileServicePropertyTests : IDisposable
     }
 
     #endregion
-
 
     #region Property 6: 文件列表排序正确性
 
@@ -707,31 +704,4 @@ public class FileServicePropertyTests : IDisposable
 
     #endregion
 
-
-    #region 辅助方法
-
-    /// <summary>
-    /// 生成随机字节数组
-    /// </summary>
-    private static byte[] GenerateRandomBytes(int size, int seed = 42)
-    {
-        var random = new Random(seed);
-        var bytes = new byte[size];
-        random.NextBytes(bytes);
-        return bytes;
-    }
-
-    /// <summary>
-    /// 生成随机文件名
-    /// </summary>
-    private static string GenerateRandomFileName(Random random)
-    {
-        var extensions = new[] { ".txt", ".pdf", ".jpg", ".png", ".doc", ".zip", ".json", ".xml", ".mp4", ".mp3" };
-        var nameLength = random.Next(5, 20);
-        var chars = "abcdefghijklmnopqrstuvwxyz0123456789_-";
-        var name = new string([.. Enumerable.Range(0, nameLength).Select(_ => chars[random.Next(chars.Length)])]);
-        return name + extensions[random.Next(extensions.Length)];
-    }
-
-    #endregion
 }
