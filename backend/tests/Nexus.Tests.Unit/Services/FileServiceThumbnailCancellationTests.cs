@@ -3,6 +3,8 @@ using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
 using Nexus.Core.Services;
 using NSubstitute;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
 using Xunit;
 
 namespace Nexus.Tests.Unit.Services;
@@ -104,5 +106,98 @@ public class FileServiceThumbnailCancellationTests : IDisposable
         result.ContentType.Should().Be("image/jpeg");
         result.Size.Should().BeGreaterThan(0);
         result.Stream.Dispose();
+    }
+
+    /// <summary>
+    /// 真正验证缩放行为：用 100x50 的源图请求 80x80，产物应是 80x40。
+    /// 原先这条断言只存在于一组「自测自」的属性测试里（在测试内重算一遍宽高比
+    /// 再断言自己的结果），对产品代码零保护，已随死代码一起删除。
+    /// </summary>
+    [Fact]
+    public async Task 未取消时_缩略图应保持宽高比()
+    {
+        var widePath = Path.Combine(Path.GetTempPath(), $"nexus_wide_{Guid.NewGuid():N}.png");
+        try
+        {
+            using (var src = new Image<Rgba32>(100, 50))
+            {
+                await src.SaveAsPngAsync(widePath);
+            }
+
+            var file = new FileItem
+            {
+                Id = Guid.NewGuid().ToString(),
+                Name = "wide.png",
+                Path = "/wide.png",
+                PhysicalPath = widePath,
+                MimeType = "image/png",
+                IsDirectory = false,
+                IsDeleted = false,
+                OwnerId = _user.Id,
+                Size = 100,
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            };
+            _fileRepository.GetByIdAsync(file.Id, Arg.Any<CancellationToken>()).Returns(file);
+
+            var service = CreateService();
+            var result = await service.GetThumbnailAsync(file.Id, 80, 80, CancellationToken.None);
+
+            using var produced = await Image.LoadAsync(result.Stream);
+            produced.Width.Should().Be(80);
+            produced.Height.Should().Be(40);
+        }
+        finally
+        {
+            try { File.Delete(widePath); } catch { /* 清理失败不影响结论 */ }
+        }
+    }
+
+    /// <summary>
+    /// 不可解码的图片会走「返回原图」兜底。此时必须按文件真实 MIME 响应：
+    /// 若仍声明 image/jpeg，而响应又带 X-Content-Type-Options: nosniff，
+    /// 浏览器会拒绝渲染（实测：不可解码 PNG 被标为 image/jpeg，body 是 PNG 签名）。
+    /// </summary>
+    [Fact]
+    public async Task 解码失败走兜底时_应按真实MIME响应且不写缓存()
+    {
+        var brokenPath = Path.Combine(Path.GetTempPath(), $"nexus_broken_{Guid.NewGuid():N}.png");
+        File.WriteAllBytes(brokenPath, [0x89, 0x50, 0x4E, 0x47, 0x00, 0x01, 0x02, 0x03]);
+
+        var file = new FileItem
+        {
+            Id = Guid.NewGuid().ToString(),
+            Name = "broken.png",
+            Path = "/broken.png",
+            PhysicalPath = brokenPath,
+            MimeType = "image/png",
+            IsDirectory = false,
+            IsDeleted = false,
+            OwnerId = _user.Id,
+            Size = 8,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
+
+        try
+        {
+            _fileRepository.GetByIdAsync(file.Id, Arg.Any<CancellationToken>()).Returns(file);
+            var service = CreateService();
+
+            var result = await service.GetThumbnailAsync(file.Id, 64, 64, CancellationToken.None);
+
+            result.ContentType.Should().Be("image/png");
+            result.Size.Should().Be(8);
+
+            // 兜底结果不应进入缓存，否则缓存命中分支会重现同一个 MIME 错标
+            var cachePath = Path.Combine(
+                Path.GetTempPath(), "nexus-thumbnails", $"{file.Id}_64x64.jpg");
+            File.Exists(cachePath).Should().BeFalse();
+            result.Stream.Dispose();
+        }
+        finally
+        {
+            try { File.Delete(brokenPath); } catch { /* 清理失败不影响结论 */ }
+        }
     }
 }

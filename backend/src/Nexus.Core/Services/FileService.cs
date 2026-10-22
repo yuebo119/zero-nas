@@ -1477,16 +1477,29 @@ with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/png", "imag
         }
 
         // 生成缩略图（缓存未命中才会走到这里，解码大图可能耗时数百毫秒）
-        var thumbnailStream = await GenerateThumbnailAsync(file.PhysicalPath, width, height, ct);
-        
-        // 缓存缩略图
-        await CacheThumbnailAsync(thumbnailPath, thumbnailStream, ct);
+        var (thumbnailStream, isFallback) = await GenerateThumbnailAsync(file.PhysicalPath, width, height, ct);
+
+        // 兜底分支返回的是未经解码的原图字节：此时若仍声明 image/jpeg，
+        // 响应又带着 X-Content-Type-Options: nosniff，浏览器会拒绝渲染
+        // （实测：不可解码的 PNG 被标为 image/jpeg，body 却是 PNG 签名）。
+        var contentType = isFallback
+            ? (file.MimeType ?? "application/octet-stream")
+            : "image/jpeg";
+
+        // 缓存缩略图。
+        // 兜底结果不写缓存：缓存文件固定按 .jpg 命名、命中分支固定声明 image/jpeg，
+        // 把原图字节写进去会让「缓存命中」这条旁路重现同一个 MIME 错标问题。
+        if (!isFallback)
+        {
+            await CacheThumbnailAsync(thumbnailPath, thumbnailStream, ct);
+        }
+
         thumbnailStream.Position = 0;
 
-        _logger.LogInformation("缩略图生成成功: FileId={FileId}, Size={Width}x{Height}", 
-            fileId, width, height);
+        _logger.LogInformation("缩略图生成完成: FileId={FileId}, Size={Width}x{Height}, Fallback={Fallback}",
+            fileId, width, height, isFallback);
 
-        return new ThumbnailResult(thumbnailStream, "image/jpeg", thumbnailStream.Length);
+        return new ThumbnailResult(thumbnailStream, contentType, thumbnailStream.Length);
     }
 
     /// <summary>
@@ -1518,7 +1531,12 @@ with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/png", "imag
     /// <summary>
     /// 生成缩略图（使用 ImageSharp）
     /// </summary>
-    private async Task<MemoryStream> GenerateThumbnailAsync(string sourcePath, int width, int height, CancellationToken ct)
+    /// <returns>
+    /// 缩略图流与「是否走了兜底」。兜底返回的是原图字节，
+    /// 调用方需要据此改用文件真实 MIME，而不是一律声明 image/jpeg。
+    /// </returns>
+    private async Task<(MemoryStream Stream, bool IsFallback)> GenerateThumbnailAsync(
+        string sourcePath, int width, int height, CancellationToken ct)
     {
         // 取消检查放在 try 之外：下面的兜底分支会「失败就返回整张原图」，
         // 一旦把取消也当成失败，客户端断开反而会触发读入整张原图的更重操作。
@@ -1559,17 +1577,18 @@ with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/png", "imag
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "使用 ImageSharp 生成缩略图失败，返回原始图片");
-            
-            // 后备方案：直接返回原始图片流
+
+            // 后备方案：直接返回原始图片流（调用方按原图 MIME 响应）
             outputStream.Dispose();
             outputStream = new MemoryStream();
-            
+
             await using var fallbackStream = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read);
-            await fallbackStream.CopyToAsync(outputStream);
+            await fallbackStream.CopyToAsync(outputStream, ct);
             outputStream.Position = 0;
+            return (outputStream, true);
         }
 
-        return outputStream;
+        return (outputStream, false);
     }
 
     /// <summary>
