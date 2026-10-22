@@ -112,7 +112,8 @@ public static class AuditEndpoints
     private static async Task<IResult> GetAuditLogsAsync(
         [AsParameters] GetAuditLogsQueryParams queryParams,
         IAuditService auditService,
-        ClaimsPrincipal user)
+        ClaimsPrincipal user,
+        CancellationToken ct)
     {
         // 检查管理员权限
         var permissionResult = CheckAdminPermission(user);
@@ -132,7 +133,7 @@ public static class AuditEndpoints
             PageSize: queryParams.PageSize ?? 20
         );
 
-        var result = await auditService.GetLogsAsync(request);
+        var result = await auditService.GetLogsAsync(request, ct);
         return Results.Ok(ApiResponse<AuditLogListResponse>.Ok(result, "获取审计日志成功"));
     }
 
@@ -142,13 +143,14 @@ public static class AuditEndpoints
     private static async Task<IResult> GetAuditLogByIdAsync(
         string id,
         IAuditService auditService,
-        ClaimsPrincipal user)
+        ClaimsPrincipal user,
+        CancellationToken ct)
     {
         // 检查管理员权限
         var permissionResult = CheckAdminPermission(user);
         if (permissionResult != null) return permissionResult;
 
-        var log = await auditService.GetLogByIdAsync(id);
+        var log = await auditService.GetLogByIdAsync(id, ct);
         if (log == null)
         {
             return Results.Json(
@@ -169,7 +171,8 @@ public static class AuditEndpoints
     private static async Task<IResult> ExportAuditLogsAsync(
         [AsParameters] ExportAuditLogsQueryParams queryParams,
         IAuditService auditService,
-        ClaimsPrincipal user)
+        ClaimsPrincipal user,
+        CancellationToken ct)
     {
         // 检查管理员权限
         var permissionResult = CheckAdminPermission(user);
@@ -184,7 +187,7 @@ public static class AuditEndpoints
             Format: "csv"
         );
 
-        var csvStream = await auditService.ExportToCsvAsync(request);
+        var csvStream = await auditService.ExportToCsvAsync(request, ct);
 
         // 生成文件名
         var fileName = $"audit_logs_{DateTime.UtcNow:yyyyMMdd_HHmmss}.csv";
@@ -200,13 +203,14 @@ public static class AuditEndpoints
     /// </summary>
     private static async Task<IResult> GetAuditStatsAsync(
         IAuditService auditService,
-        ClaimsPrincipal user)
+        ClaimsPrincipal user,
+        CancellationToken ct)
     {
         // 检查管理员权限
         var permissionResult = CheckAdminPermission(user);
         if (permissionResult != null) return permissionResult;
 
-        var stats = await auditService.GetStatsAsync();
+        var stats = await auditService.GetStatsAsync(ct);
         return Results.Ok(ApiResponse<AuditLogStats>.Ok(stats, "获取统计信息成功"));
     }
 
@@ -215,13 +219,14 @@ public static class AuditEndpoints
     /// </summary>
     private static async Task<IResult> GetActionTypesAsync(
         IAuditService auditService,
-        ClaimsPrincipal user)
+        ClaimsPrincipal user,
+        CancellationToken ct)
     {
         // 检查管理员权限
         var permissionResult = CheckAdminPermission(user);
         if (permissionResult != null) return permissionResult;
 
-        var actionTypes = await auditService.GetActionTypesAsync();
+        var actionTypes = await auditService.GetActionTypesAsync(ct);
         return Results.Ok(ApiResponse<IEnumerable<ActionTypeInfo>>.Ok(actionTypes, "获取操作类型成功"));
     }
 
@@ -230,13 +235,14 @@ public static class AuditEndpoints
     /// </summary>
     private static async Task<IResult> GetEntityTypesAsync(
         IAuditService auditService,
-        ClaimsPrincipal user)
+        ClaimsPrincipal user,
+        CancellationToken ct)
     {
         // 检查管理员权限
         var permissionResult = CheckAdminPermission(user);
         if (permissionResult != null) return permissionResult;
 
-        var entityTypes = await auditService.GetEntityTypesAsync();
+        var entityTypes = await auditService.GetEntityTypesAsync(ct);
         return Results.Ok(ApiResponse<IEnumerable<string>>.Ok(entityTypes, "获取实体类型成功"));
     }
 
@@ -249,13 +255,14 @@ public static class AuditEndpoints
     /// </remarks>
     private static async Task<IResult> GetCleanupSettingsAsync(
         IAuditService auditService,
-        ClaimsPrincipal user)
+        ClaimsPrincipal user,
+        CancellationToken ct)
     {
         // 检查管理员权限
         var permissionResult = CheckAdminPermission(user);
         if (permissionResult != null) return permissionResult;
 
-        var settings = await auditService.GetCleanupSettingsAsync();
+        var settings = await auditService.GetCleanupSettingsAsync(ct);
         return Results.Ok(ApiResponse<AuditLogCleanupSettings>.Ok(settings, "获取清理设置成功"));
     }
 
@@ -265,7 +272,8 @@ public static class AuditEndpoints
     private static async Task<IResult> UpdateCleanupSettingsAsync(
         UpdateAuditCleanupSettingsRequest request,
         IAuditService auditService,
-        ClaimsPrincipal user)
+        ClaimsPrincipal user,
+        CancellationToken ct)
     {
         // 检查管理员权限
         var permissionResult = CheckAdminPermission(user);
@@ -279,7 +287,7 @@ public static class AuditEndpoints
                 statusCode: StatusCodes.Status400BadRequest);
         }
 
-        var settings = await auditService.UpdateCleanupSettingsAsync(request);
+        var settings = await auditService.UpdateCleanupSettingsAsync(request, ct);
         return Results.Ok(ApiResponse<AuditLogCleanupSettings>.Ok(settings, "更新清理设置成功"));
     }
 
@@ -289,7 +297,8 @@ public static class AuditEndpoints
     private static async Task<IResult> ExecuteCleanupAsync(
         [FromQuery] int? retentionDays,
         IAuditService auditService,
-        ClaimsPrincipal user)
+        ClaimsPrincipal user,
+        CancellationToken ct)
     {
         // 检查管理员权限
         var permissionResult = CheckAdminPermission(user);
@@ -303,7 +312,7 @@ public static class AuditEndpoints
                 statusCode: StatusCodes.Status400BadRequest);
         }
 
-        var deletedCount = await auditService.CleanupLogsAsync(retentionDays);
+        var deletedCount = await auditService.CleanupLogsAsync(retentionDays, ct);
 
         var response = new CleanupResultResponse(
             DeletedCount: deletedCount,

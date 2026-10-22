@@ -19,7 +19,8 @@ public class EndpointCancellationContractTests
     private static readonly Type[] EnforcedEndpointTypes =
     [
         typeof(Nexus.API.Endpoints.StorageEndpoints),
-        typeof(Nexus.API.Endpoints.SnapshotEndpoints)
+        typeof(Nexus.API.Endpoints.SnapshotEndpoints),
+        typeof(Nexus.API.Endpoints.AuditEndpoints)
     ];
 
     public static TheoryData<Type> Types()

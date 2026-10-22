@@ -8,6 +8,10 @@ namespace Nexus.Core.Interfaces;
 /// </summary>
 public interface IAuditService
 {
+    // 取消令牌约定：查询、导出、清理这类「用户主动发起且可能耗时」的操作接受
+    // CancellationToken（见下方查询/导出/清理区域）。Log* 写入方法刻意不接受：
+    // 审计记录不能因为客户端断开就被丢弃，那是审计完整性的底线。
+
     #region 日志记录
 
     /// <summary>
@@ -176,32 +180,32 @@ public interface IAuditService
     /// </summary>
     /// <param name="request">查询请求</param>
     /// <returns>日志列表响应</returns>
-    Task<AuditLogListResponse> GetLogsAsync(GetAuditLogsRequest request);
+    Task<AuditLogListResponse> GetLogsAsync(GetAuditLogsRequest request, CancellationToken ct = default);
 
     /// <summary>
     /// 获取单条审计日志
     /// </summary>
     /// <param name="id">日志 ID</param>
     /// <returns>日志详情</returns>
-    Task<AuditLogResponse?> GetLogByIdAsync(string id);
+    Task<AuditLogResponse?> GetLogByIdAsync(string id, CancellationToken ct = default);
 
     /// <summary>
     /// 获取审计日志统计信息
     /// </summary>
     /// <returns>统计信息</returns>
-    Task<AuditLogStats> GetStatsAsync();
+    Task<AuditLogStats> GetStatsAsync(CancellationToken ct = default);
 
     /// <summary>
     /// 获取可用的操作类型列表
     /// </summary>
     /// <returns>操作类型列表</returns>
-    Task<IEnumerable<ActionTypeInfo>> GetActionTypesAsync();
+    Task<IEnumerable<ActionTypeInfo>> GetActionTypesAsync(CancellationToken ct = default);
 
     /// <summary>
     /// 获取可用的实体类型列表
     /// </summary>
     /// <returns>实体类型列表</returns>
-    Task<IEnumerable<string>> GetEntityTypesAsync();
+    Task<IEnumerable<string>> GetEntityTypesAsync(CancellationToken ct = default);
 
     #endregion
 
@@ -212,7 +216,7 @@ public interface IAuditService
     /// </summary>
     /// <param name="request">导出请求</param>
     /// <returns>CSV 内容流</returns>
-    Task<Stream> ExportToCsvAsync(ExportAuditLogsRequest request);
+    Task<Stream> ExportToCsvAsync(ExportAuditLogsRequest request, CancellationToken ct = default);
 
     #endregion
 
@@ -222,21 +226,21 @@ public interface IAuditService
     /// 获取清理设置
     /// </summary>
     /// <returns>清理设置</returns>
-    Task<AuditLogCleanupSettings> GetCleanupSettingsAsync();
+    Task<AuditLogCleanupSettings> GetCleanupSettingsAsync(CancellationToken ct = default);
 
     /// <summary>
     /// 更新清理设置
     /// </summary>
     /// <param name="request">更新请求</param>
     /// <returns>更新后的设置</returns>
-    Task<AuditLogCleanupSettings> UpdateCleanupSettingsAsync(UpdateAuditCleanupSettingsRequest request);
+    Task<AuditLogCleanupSettings> UpdateCleanupSettingsAsync(UpdateAuditCleanupSettingsRequest request, CancellationToken ct = default);
 
     /// <summary>
     /// 执行日志清理
     /// </summary>
     /// <param name="retentionDays">保留天数（可选，不传则使用配置值）</param>
     /// <returns>清理的日志数量</returns>
-    Task<long> CleanupLogsAsync(int? retentionDays = null);
+    Task<long> CleanupLogsAsync(int? retentionDays = null, CancellationToken ct = default);
 
     #endregion
 }
