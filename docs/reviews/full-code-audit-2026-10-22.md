@@ -314,4 +314,29 @@ Hub（`[Authorize]`/`[Authorize(Policy="AdminOnly")]`）：Notification/Backup/A
 | AI/Compose `SaveChangesAsync` no-op（数据层切片新发现） | 跨模块持久化缺陷，需要逐个写路径改为显式 `UpdateAsync`，属独立修复批次 |
 | 分享密码改 POST、PDF 预览 XFO/CORP、Compose `success:false` 契约 | 均为 P2/契约类，未纳入本次安全批次 |
 
-**残余风险**：per-user 物理根已经把跨用户碰撞从"守卫拦截"变成"结构上不可能"（不同用户物理子树互不重叠），唯一索引再兜住同用户并发同名。仍需注意两点：一是历史库若本身存在同用户同名重复记录，唯一索引会创建失败（仅告警，不阻断启动，功能由应用层重试兜底），需要人工清理后重建索引；二是迁移在首次启动执行，超大文件库会延长启动时间（单条失败只跳过并保留旧路径，记录仍可正常访问）。所有修复均通过静态验证与 2490 条后端测试、2250 条前端测试覆盖，未在真实 NAS 多账号环境做运行期渗透复测。
+**残余风险**：per-user 物理根已经把跨用户碰撞从"守卫拦截"变成"结构上不可能"（不同用户物理子树互不重叠），唯一索引再兜住同用户并发同名。仍需注意两点：一是历史库若本身存在同用户同名重复记录，唯一索引会创建失败（仅告警，不阻断启动，功能由应用层重试兜底），需要人工清理后重建索引；二是迁移在首次启动执行，超大文件库会延长启动时间（单条失败只跳过并保留旧路径，记录仍可正常访问）。
+
+### 运行期实测（2026-10-22，本机 Debug DLL + 临时数据根，端口 5099）
+
+方法：以 Debug 产物启动后端（`ASPNETCORE_ENVIRONMENT=Development`，`NEXUS_DATA_PATH`/`NEXUS_STORAGE_PATH`/连接串全部指向 `tmp/runtime`），用 Node 脚本对真实 HTTP 端点发起请求；证据文件在 `tmp/runtime/`（未提交）。
+
+启动日志（`tmp/runtime/backend.log`）依次出现：`数据库初始化完成（PalORM MigrateAsync + 缺列补齐）`、`存储布局迁移完成: 迁移=0, 跳过=0`、`FileItems 活跃记录唯一索引已就绪`、`Nexus NAS API 启动成功`，并生成标记文件 `storage-layout-v2.done`。
+
+**17/17 运行期检查通过**，关键项：
+
+| 检查 | 结果 |
+|------|------|
+| 注册请求体带 `role=Admin` | 创建出的用户角色为 `user` |
+| 账号 A、B 各自上传同名 `collision.txt`（内容 A-CONTENT / B-CONTENT） | 两次均 200；各自列表可见；下载内容分别为 A-CONTENT 与 B-CONTENT（互不覆盖） |
+| 磁盘布局 | `storage/users/{A}/collision.txt` 与 `storage/users/{B}/collision.txt` 两棵独立子树 |
+| 同账号并发上传同名 `race.txt` | 两请求均 200，产生两条不同记录，磁盘为 `race.txt` 与 `race (1).txt`（唯一冲突回退到重命名） |
+| 普通用户 `GET /users` | 403 |
+| 管理员（admin/admin123，Development）登录 + `GET /users` | 200 |
+| 匿名 `/health` | `{"status":"Healthy","totalDurationMs":3.6}`，无 `entries` |
+| 管理员 `/health` | 含组件详情 `sqlite,hangfire,signalr,disk-space,ai-model,liveness` |
+| 非管理员对 `C:/Windows` 建快照 | 403 |
+| 非管理员对存储根外路径执行清理 | 返回该路径 `路径超出用户存储根`，目标数据库文件未被删除 |
+
+**存量迁移重放**：把一条记录物理路径改回 `storage/legacy-docs/collision.txt` 并删除标记后重启 → 标记写入 `migrated=1`，文件回到 `storage/users/{owner}/collision.txt`，legacy 目录清空；随后再次改回 legacy 但保留标记重启 → 文件留在原地、标记不变（`migrated=1`），用户根下仍只有 1 个 `collision.txt`，证明第二次运行是真正的 no-op。
+
+**本次运行期未覆盖**：超大文件库的迁移耗时（样本仅 4 条记录）、迁移中途被杀进程后的续跑（依赖幂等重跑，未实测中断点）、真实 NAS 上的长期多账号并发与前端交互。
