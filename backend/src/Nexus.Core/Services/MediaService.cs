@@ -56,6 +56,46 @@ with(StringComparer.OrdinalIgnoreCase),         "video/mp4", "video/webm", "vide
     ];
 
     /// <summary>
+    /// 当前调用者是否为管理员
+    /// </summary>
+    private bool IsCurrentUserAdmin() =>
+        _httpContextAccessor.HttpContext?.User.IsInRole("Admin") == true;
+
+    /// <summary>
+    /// 媒体目录路径是否允许：管理员不受限；普通用户必须位于
+    /// StorageRoot/users/{userId} 之内（与下载保存路径、批量移动同一约定）。
+    /// </summary>
+    private bool IsMediaPathAllowed(string fullPath)
+    {
+        if (IsCurrentUserAdmin())
+        {
+            return true;
+        }
+
+        var userId = GetCurrentUserId();
+        var userRoot = Path.Combine(PathHelper.StorageRoot, "users", userId);
+        return PathHelper.IsWithinRoot(fullPath, userRoot);
+    }
+
+    /// <summary>
+    /// 不允许时抛出（供写路径调用，错误语义比其他字段错误更明确）
+    /// </summary>
+    private void EnsureMediaPathAllowed(string path, string userId)
+    {
+        if (IsCurrentUserAdmin())
+        {
+            return;
+        }
+
+        var fullPath = Path.GetFullPath(path);
+        var userRoot = Path.Combine(PathHelper.StorageRoot, "users", userId);
+        if (!PathHelper.IsWithinRoot(fullPath, userRoot))
+        {
+            throw new ArgumentException("路径超出允许范围（需位于用户存储根内）");
+        }
+    }
+
+    /// <summary>
     /// 获取当前用户 ID
     /// </summary>
     private string GetCurrentUserId()
@@ -205,9 +245,11 @@ with(StringComparer.OrdinalIgnoreCase),         "video/mp4", "video/webm", "vide
     /// </summary>
     public async Task DeleteAlbumAsync(string albumId, CancellationToken ct = default)
     {
+        var userId = GetCurrentUserId();
         var album = await _mediaRepository.GetAlbumByIdAsync(albumId, ct);
-        if (album == null)
+        if (album == null || album.OwnerId != userId)
         {
+            // 不区分“不存在”与“他人的相册”，避免枚举
             throw new InvalidOperationException($"相册不存在: {albumId}");
         }
 
@@ -416,6 +458,8 @@ with(StringComparer.OrdinalIgnoreCase),         "video/mp4", "video/webm", "vide
             throw new ArgumentException(errorMessage ?? "无效的目录路径");
         }
 
+        EnsureMediaPathAllowed(request.Path, userId);
+
         // 检查是否已存在相同路径
         var existing = await _mediaRepository.GetMediaDirectoriesAsync(userId);
         if (existing.Any(d => d.Path.Equals(request.Path, StringComparison.OrdinalIgnoreCase)))
@@ -467,6 +511,7 @@ with(StringComparer.OrdinalIgnoreCase),         "video/mp4", "video/webm", "vide
             {
                 throw new ArgumentException(errorMessage ?? "无效的目录路径");
             }
+            EnsureMediaPathAllowed(request.Path, userId);
             directory.Path = request.Path;
         }
 
@@ -517,6 +562,13 @@ with(StringComparer.OrdinalIgnoreCase),         "video/mp4", "video/webm", "vide
         try
         {
             var fullPath = Path.GetFullPath(path);
+
+            // 非管理员只能把存储根内（自己的目录）加入媒体库：
+            // 否则可把 C:\Users\<他人>\Pictures 之类目录扫描进自己媒体库并流式读取。
+            if (!IsMediaPathAllowed(fullPath))
+            {
+                return Task.FromResult((false, (string?)"路径超出允许范围（需位于用户存储根内）"));
+            }
             
             if (!Directory.Exists(fullPath))
             {

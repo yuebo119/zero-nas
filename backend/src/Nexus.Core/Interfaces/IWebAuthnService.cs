@@ -32,8 +32,12 @@ public interface IWebAuthnService
     /// <summary>开始登录（返回 AssertionOptions JSON）</summary>
     Task<string> BeginLoginAsync(string username, CancellationToken ct = default);
 
-    /// <summary>完成登录：验证 assertion 并签发 JWT</summary>
-    Task<TokenResult> CompleteLoginAsync(string username, string clientResponseJson, CancellationToken ct = default);
+    /// <summary>
+    /// 完成登录：验证 assertion 并签发 JWT。
+    /// 被禁用/锁定账号拒绝；账号启用两步验证时必须携带 twoFactorCode。
+    /// </summary>
+    Task<TokenResult> CompleteLoginAsync(
+        string username, string clientResponseJson, string? twoFactorCode = null, CancellationToken ct = default);
 
     /// <summary>用户的 Passkey 列表</summary>
     Task<List<PasskeyCredentialDto>> ListCredentialsAsync(string userId, CancellationToken ct = default);

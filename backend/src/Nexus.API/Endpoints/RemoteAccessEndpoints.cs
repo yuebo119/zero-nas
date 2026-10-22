@@ -22,7 +22,10 @@ public static class RemoteAccessEndpoints
         group.MapGet("/status", GetStatusAsync)
             .WithName("GetRemoteAccessStatus")
             .WithSummary("外网访问状态")
-            .Produces<ApiResponse<RemoteAccessStatus>>(StatusCodes.Status200OK);
+            .Produces<ApiResponse<RemoteAccessStatus>>(StatusCodes.Status200OK)
+            // 状态里含 frps 服务器地址/端口/认证 Token：只对管理员开放，
+            // 否则任何登录用户都能读到可用于连接 frps 的凭据。
+            .RequireAuthorization("AdminOnly");
 
         group.MapPut("/config", SaveConfigAsync)
             .WithName("SaveRemoteAccessConfig")

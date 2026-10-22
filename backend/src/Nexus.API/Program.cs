@@ -160,6 +160,10 @@ try
         {
             // 生产环境：从配置读取受信任的代理 IP（如 Nginx/Caddy 的内网 IP）
             // 配置示例: "ForwardedHeaders:KnownProxies": ["172.17.0.1", "10.0.0.1"]
+            //
+            // 未配置时保持默认的"仅信任回环"，绝不清空信任列表：
+            // 清空 KnownProxies + KnownIPNetworks 等于信任任意来源的 X-Forwarded-*，
+            // 任何人都能伪造客户端 IP 绕过 IP 防火墙/限流分区/审计来源。
             var knownProxies = builder.Configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>();
             if (knownProxies is { Length: > 0 })
             {
@@ -174,9 +178,9 @@ try
             }
             else
             {
-                // 未配置时回退到 Docker 默认网络
-                options.KnownIPNetworks.Clear();
-                options.KnownProxies.Clear();
+                Console.WriteLine(
+                    "[警告] 未配置 ForwardedHeaders:KnownProxies，X-Forwarded-* 仅接受回环来源；"
+                    + "若部署在反向代理之后，请配置受信代理 IP，否则客户端 IP 相关功能（IP 防火墙、限流分区）将不生效。");
             }
         }
     });
@@ -193,20 +197,29 @@ try
     var globalQueueLimit = isTesting ? 0 : 10;
     builder.Services.AddRateLimiter(options =>
     {
-        // 认证端点限流：每 IP 每分钟最多 10 次（测试环境无限制）
-        options.AddFixedWindowLimiter("auth", limiterOptions =>
-        {
-            limiterOptions.PermitLimit = authPermitLimit;
-            limiterOptions.Window = TimeSpan.FromMinutes(1);
-            limiterOptions.QueueLimit = 0;
-        });
+        // 命名策略必须按调用者分区：AddFixedWindowLimiter 注册的是单个全局窗口，
+        // 所有客户端共享同一配额——攻击者每分钟 10 次请求即可让全站登录/注册/刷新 429。
+        options.AddPolicy("auth", context => isTesting
+            ? System.Threading.RateLimiting.RateLimitPartition.GetNoLimiter("test")
+            : System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+                ClientIpKey(context),
+                _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = authPermitLimit,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0
+                }));
         // 匿名端点限流：每 IP 每分钟最多 30 次（测试环境无限制）
-        options.AddFixedWindowLimiter("anonymous", limiterOptions =>
-        {
-            limiterOptions.PermitLimit = anonymousPermitLimit;
-            limiterOptions.Window = TimeSpan.FromMinutes(1);
-            limiterOptions.QueueLimit = 0;
-        });
+        options.AddPolicy("anonymous", context => isTesting
+            ? System.Threading.RateLimiting.RateLimitPartition.GetNoLimiter("test")
+            : System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+                ClientIpKey(context),
+                _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = anonymousPermitLimit,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0
+                }));
         // 全局默认限流：每 IP 每秒 50 次（测试环境无限制）
         options.GlobalLimiter = System.Threading.RateLimiting.PartitionedRateLimiter.Create<HttpContext, string>(
             context => isTesting
@@ -378,11 +391,15 @@ try
     // 任何拿到源码的人都能伪造任意用户的令牌。开发与测试环境放行以便本地启动。
     var isNonDevEnvironment = !builder.Environment.IsDevelopment()
         && !builder.Environment.IsEnvironment("Testing");
-    if (isNonDevEnvironment && jwtSettings.Secret == JwtSettings.InsecureDefaultSecret)
+    if (isNonDevEnvironment
+        && (jwtSettings.Secret == JwtSettings.InsecureDefaultSecret
+            || jwtSettings.Secret.Contains("CHANGE-ME", StringComparison.OrdinalIgnoreCase)))
     {
+        // 仓库内置示例密钥与 .env.example 的占位值都属公开已知值：
+        // 沿用它们等于所有部署共享同一签名密钥，任何拿到源码的人都能伪造 Admin 令牌。
         throw new InvalidOperationException(
-            "检测到使用仓库内置的默认 Jwt:Secret，拒绝启动。请通过环境变量 JWT__SECRET "
-            + "或配置文件覆盖为随机生成的 32 字节以上密钥。");
+            "检测到使用仓库内置/示例占位的 Jwt:Secret，拒绝启动。请通过环境变量 JWT__SECRET "
+            + "或配置文件覆盖为随机生成的 32 字节以上密钥（openssl rand -base64 48）。");
     }
 
     builder.Services.AddOptions<JwtSettings>()
@@ -426,16 +443,18 @@ try
                 {
                     context.Token = accessToken;
                 }
-                // 文件预览、缩略图和下载使用 token 参数
-                else if (!string.IsNullOrEmpty(token) && 
-                    (path.Value?.Contains("/preview") == true || 
-                     path.Value?.Contains("/thumbnail") == true ||
-                     path.Value?.Contains("/download") == true))
+                // 文件预览、缩略图和下载使用 token 参数。
+                // 只认明确的路由形状，不能用子串匹配（"含 /download" 会连带放行
+                // /api/v1/downloads 等无关端点，把查询令牌的可用面扩大到任意路径）。
+                else if (!string.IsNullOrEmpty(token) && IsTokenQueryAllowedPath(path.Value))
                 {
                     context.Token = token;
                 }
-                // 从 httpOnly Cookie 读取 Access Token（当 Authorization header 缺失时）
-                else if (string.IsNullOrEmpty(context.Token))
+                // 从 httpOnly Cookie 读取 Access Token（仅当既无 Authorization 头、也无查询令牌时）。
+                // 顺序很重要：Authorization 是显式凭据，必须优先于浏览器自动携带的 Cookie，
+                // 否则同一 HttpClient/浏览器同时持有两者时会以 Cookie 用户身份执行。
+                else if (string.IsNullOrEmpty(context.Token)
+                    && !context.Request.Headers.ContainsKey("Authorization"))
                 {
                     var cookieToken = context.Request.Cookies["nexus_access_token"];
                     if (!string.IsNullOrEmpty(cookieToken))
@@ -539,6 +558,31 @@ catch (Exception ex)
 finally
 {
     Log.CloseAndFlush();
+}
+
+// 限流分区键：按客户端 IP 分区（ForwardedHeaders 可信时已改写为真实来源 IP）
+static string ClientIpKey(HttpContext context) =>
+    context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+// 允许从查询串取令牌的路径：仅文件流式端点（preview/thumbnail/download）与分享下载。
+// 其余端点必须用 Authorization 头或 Cookie，避免令牌被塞进任意 URL。
+static bool IsTokenQueryAllowedPath(string? path)
+{
+    if (string.IsNullOrEmpty(path))
+    {
+        return false;
+    }
+
+    var fileStream = path.StartsWith("/api/v1/files/", StringComparison.OrdinalIgnoreCase)
+        && (path.EndsWith("/preview", StringComparison.OrdinalIgnoreCase)
+            || path.EndsWith("/thumbnail", StringComparison.OrdinalIgnoreCase)
+            || path.EndsWith("/download", StringComparison.OrdinalIgnoreCase));
+
+    // /api/v1/share/{token}/download[/{fileName}]
+    var shareDownload = path.StartsWith("/api/v1/share/", StringComparison.OrdinalIgnoreCase)
+        && path.Contains("/download", StringComparison.OrdinalIgnoreCase);
+
+    return fileStream || shareDownload;
 }
 
 // 供 WebApplicationFactory<Program> 集成测试使用

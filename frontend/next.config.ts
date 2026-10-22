@@ -96,13 +96,50 @@ const nextConfig: NextConfig = {
   // 页面扩展名
   pageExtensions: ['tsx', 'ts'],
 
-  // API 代理：将 /api/v1/* 请求转发到后端，解决 <img src> 等相对路径 404 问题
+  // API 代理：将 /api/v1/* 与 /hubs/* 请求转发到后端。
+  // 客户端默认使用相对路径，因此容器/LAN 部署不依赖把后端主机名烘进 bundle。
+  // BACKEND_URL 只在服务端求值（compose 构建参数设为 http://backend:5000）。
   async rewrites() {
-    const backendUrl = process.env.NEXT_PUBLIC_API_URL?.replace(/\/api\/v1\/?$/, '') || 'http://localhost:5000';
+    const backendUrl = (process.env.BACKEND_URL || 'http://localhost:5000')
+      .replace(/\/api\/v1\/?$/, '')
+      .replace(/\/$/, '');
     return [
       {
         source: '/api/v1/:path*',
         destination: `${backendUrl}/api/v1/:path*`,
+      },
+      {
+        source: '/hubs/:path*',
+        destination: `${backendUrl}/hubs/:path*`,
+      },
+    ];
+  },
+
+  // 基础安全响应头。CSP 先覆盖脚本/对象/框架，避免 XSS 后任意外联与点击劫持；
+  // Next 的内联脚本需要 'unsafe-inline'（未使用 nonce）。
+  async headers() {
+    const csp = [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline'",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: blob:",
+      "media-src 'self' blob:",
+      "connect-src 'self' ws: wss:",
+      "frame-src 'self' blob:",
+      "object-src 'none'",
+      "frame-ancestors 'self'",
+      "base-uri 'self'",
+    ].join('; ');
+
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          { key: 'Content-Security-Policy', value: csp },
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+        ],
       },
     ];
   },

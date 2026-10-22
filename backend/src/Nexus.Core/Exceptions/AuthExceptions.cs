@@ -75,3 +75,11 @@ public class TwoFactorInvalidException(string message = "两步验证码无效")
     : AuthException(ErrorCodes.AuthTwoFactorInvalid, message, 401)
 {
 }
+
+/// <summary>
+/// 管理员已关闭自助注册
+/// </summary>
+public class RegistrationDisabledException(string message = "系统已关闭用户注册")
+    : AuthException(ErrorCodes.AuthRegistrationDisabled, message, 403)
+{
+}

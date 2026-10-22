@@ -30,7 +30,9 @@ public static class FullTextSearchEndpoints
             .WithName("ReindexFullText")
             .WithSummary("重建全文索引")
             .WithDescription("清空索引并遍历全部文件重建（文件量大时耗时较久）")
-            .Produces<ApiResponse<object>>(StatusCodes.Status200OK);
+            .Produces<ApiResponse<object>>(StatusCodes.Status200OK)
+            // 全库重建会清空所有人的索引并遍历全部文件：只允许管理员触发。
+            .RequireAuthorization("AdminOnly");
 
         return app;
     }

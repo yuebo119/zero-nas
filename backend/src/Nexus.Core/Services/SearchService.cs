@@ -225,19 +225,21 @@ public class SearchService(
     /// </summary>
     private static string GenerateHighlight(string text, string query)
     {
+        // 前端用 dangerouslySetInnerHTML 渲染该字段：文件名/设置名必须 HTML 转义，
+        // 否则恶意文件名（Linux 允许 <、>）可形成存储型 XSS。
         if (string.IsNullOrEmpty(query))
-            return text;
+            return System.Net.WebUtility.HtmlEncode(text);
             
         var index = text.IndexOf(query, StringComparison.OrdinalIgnoreCase);
         if (index >= 0)
         {
-            var before = text[..index];
-            var match = text.Substring(index, query.Length);
-            var after = text[(index + query.Length)..];
+            var before = System.Net.WebUtility.HtmlEncode(text[..index]);
+            var match = System.Net.WebUtility.HtmlEncode(text.Substring(index, query.Length));
+            var after = System.Net.WebUtility.HtmlEncode(text[(index + query.Length)..]);
             return $"{before}<mark>{match}</mark>{after}";
         }
         
-        return text;
+        return System.Net.WebUtility.HtmlEncode(text);
     }
 
     /// <summary>

@@ -94,30 +94,33 @@ public static class SettingsEndpoints
             .Produces<ApiResponse<RootDirectoryResponse>>(StatusCodes.Status200OK)
             .Produces<ApiResponse<object>>(StatusCodes.Status401Unauthorized);
 
-        // POST /api/v1/settings/root-directory - 设置根目录
+        // POST /api/v1/settings/root-directory - 设置根目录（管理员：改的是全局存储落点）
         rootDirGroup.MapPost("/root-directory", SetRootDirectoryAsync)
             .WithName("SetRootDirectory")
             .WithSummary("设置根目录")
             .WithDescription("配置文件管理的根目录路径")
             .Produces<ApiResponse<RootDirectoryResponse>>(StatusCodes.Status200OK)
             .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
-            .Produces<ApiResponse<object>>(StatusCodes.Status401Unauthorized);
+            .Produces<ApiResponse<object>>(StatusCodes.Status401Unauthorized)
+            .RequireAuthorization("AdminOnly");
 
-        // POST /api/v1/settings/validate-path - 验证路径
+        // POST /api/v1/settings/validate-path - 验证路径（管理员：会探测宿主机路径）
         rootDirGroup.MapPost("/validate-path", ValidatePathAsync)
             .WithName("ValidatePath")
             .WithSummary("验证路径")
             .WithDescription("验证指定路径的有效性和可访问性")
             .Produces<ApiResponse<ValidatePathResponse>>(StatusCodes.Status200OK)
-            .Produces<ApiResponse<object>>(StatusCodes.Status401Unauthorized);
+            .Produces<ApiResponse<object>>(StatusCodes.Status401Unauthorized)
+            .RequireAuthorization("AdminOnly");
 
-        // POST /api/v1/settings/browse-directory - 浏览目录
+        // POST /api/v1/settings/browse-directory - 浏览目录（管理员：返回宿主机目录结构）
         rootDirGroup.MapPost("/browse-directory", BrowseDirectoryAsync)
             .WithName("BrowseDirectory")
             .WithSummary("浏览目录")
             .WithDescription("浏览服务器上的目录结构，用于目录选择器")
             .Produces<ApiResponse<BrowseDirectoryResponse>>(StatusCodes.Status200OK)
-            .Produces<ApiResponse<object>>(StatusCodes.Status401Unauthorized);
+            .Produces<ApiResponse<object>>(StatusCodes.Status401Unauthorized)
+            .RequireAuthorization("AdminOnly");
 
         // GET /api/v1/settings/directories - 获取各模块目录配置
         rootDirGroup.MapGet("/directories", GetDirectorySettingsAsync)
@@ -127,14 +130,15 @@ public static class SettingsEndpoints
             .Produces<ApiResponse<DirectorySettingsResponse>>(StatusCodes.Status200OK)
             .Produces<ApiResponse<object>>(StatusCodes.Status401Unauthorized);
 
-        // PUT /api/v1/settings/directories - 更新各模块目录配置
+        // PUT /api/v1/settings/directories - 更新各模块目录配置（管理员）
         rootDirGroup.MapPut("/directories", UpdateDirectorySettingsAsync)
             .WithName("UpdateDirectorySettings")
             .WithSummary("更新各模块目录配置")
             .WithDescription("更新存储/下载/备份/AI 模型的目录配置，null 字段保持原值")
             .Produces<ApiResponse<DirectorySettingsResponse>>(StatusCodes.Status200OK)
             .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
-            .Produces<ApiResponse<object>>(StatusCodes.Status401Unauthorized);
+            .Produces<ApiResponse<object>>(StatusCodes.Status401Unauthorized)
+            .RequireAuthorization("AdminOnly");
 
         return app;
     }

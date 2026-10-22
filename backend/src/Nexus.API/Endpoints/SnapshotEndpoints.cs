@@ -82,7 +82,7 @@ public static class SnapshotEndpoints
         ISnapshotService snapshotService,
         CancellationToken ct)
     {
-        var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var (userId, isAdmin) = GetCaller(context);
         if (string.IsNullOrEmpty(userId))
         {
             return Results.Unauthorized();
@@ -90,33 +90,49 @@ public static class SnapshotEndpoints
 
         try
         {
-            var snapshot = await snapshotService.CreateAsync(request, userId, ct);
+            var snapshot = await snapshotService.CreateAsync(request, userId, isAdmin, ct);
             return Results.Ok(ApiResponse<SnapshotDto>.Ok(snapshot, "快照创建成功"));
         }
-        catch (Exception ex) when (ex is ArgumentException or DirectoryNotFoundException or InvalidOperationException)
+        catch (Exception ex) when (ex is ArgumentException or DirectoryNotFoundException or InvalidOperationException or UnauthorizedAccessException)
         {
-            return Results.BadRequest(ApiResponse<object>.Fail("SNAPSHOT_ERROR", ex.Message));
+            var status = ex is UnauthorizedAccessException ? StatusCodes.Status403Forbidden : StatusCodes.Status400BadRequest;
+            var code = ex is UnauthorizedAccessException ? "SNAPSHOT_FORBIDDEN" : "SNAPSHOT_ERROR";
+            return Results.Json(ApiResponse<object>.Fail(code, ex.Message), statusCode: status);
         }
     }
 
     private static async Task<IResult> GetSnapshotsAsync(
+        HttpContext context,
         [FromQuery] int? page,
         [FromQuery] int? pageSize,
         ISnapshotService snapshotService,
         CancellationToken ct)
     {
+        var (userId, isAdmin) = GetCaller(context);
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Results.Unauthorized();
+        }
+
         var effectivePage = page is null or < 1 ? 1 : page.Value;
         var effectivePageSize = pageSize is null or < 1 or > 100 ? 20 : pageSize.Value;
-        var result = await snapshotService.GetListAsync(effectivePage, effectivePageSize, ct);
+        var result = await snapshotService.GetListAsync(effectivePage, effectivePageSize, userId, isAdmin, ct);
         return Results.Ok(ApiResponse<PagedResult<SnapshotDto>>.Ok(result));
     }
 
     private static async Task<IResult> GetSnapshotByIdAsync(
         string id,
+        HttpContext context,
         ISnapshotService snapshotService,
         CancellationToken ct)
     {
-        var snapshot = await snapshotService.GetByIdAsync(id, ct);
+        var (userId, isAdmin) = GetCaller(context);
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        var snapshot = await snapshotService.GetByIdAsync(id, userId, isAdmin, ct);
         return snapshot == null
             ? Results.NotFound(ApiResponse<object>.Fail("SNAPSHOT_NOT_FOUND", "快照不存在"))
             : Results.Ok(ApiResponse<SnapshotDto>.Ok(snapshot));
@@ -124,12 +140,19 @@ public static class SnapshotEndpoints
 
     private static async Task<IResult> GetSnapshotFilesAsync(
         string id,
+        HttpContext context,
         ISnapshotService snapshotService,
         CancellationToken ct)
     {
+        var (userId, isAdmin) = GetCaller(context);
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Results.Unauthorized();
+        }
+
         try
         {
-            var files = await snapshotService.GetFilesAsync(id, ct);
+            var files = await snapshotService.GetFilesAsync(id, userId, isAdmin, ct);
             return Results.Ok(ApiResponse<List<SnapshotFileDto>>.Ok(files));
         }
         catch (Exception ex) when (ex is InvalidOperationException or DirectoryNotFoundException)
@@ -141,13 +164,25 @@ public static class SnapshotEndpoints
     private static async Task<IResult> RestoreSnapshotAsync(
         string id,
         [FromBody] RestoreSnapshotRequest request,
+        HttpContext context,
         ISnapshotService snapshotService,
         CancellationToken ct)
     {
+        var (userId, isAdmin) = GetCaller(context);
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Results.Unauthorized();
+        }
+
         try
         {
-            var result = await snapshotService.RestoreAsync(id, request, ct);
+            var result = await snapshotService.RestoreAsync(id, request, userId, isAdmin, ct);
             return Results.Ok(ApiResponse<SnapshotRestoreResultDto>.Ok(result, "恢复完成"));
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return Results.Json(ApiResponse<object>.Fail("SNAPSHOT_FORBIDDEN", ex.Message),
+                statusCode: StatusCodes.Status403Forbidden);
         }
         catch (Exception ex) when (ex is InvalidOperationException or DirectoryNotFoundException)
         {
@@ -158,12 +193,19 @@ public static class SnapshotEndpoints
     private static async Task<IResult> LockSnapshotAsync(
         string id,
         [FromQuery] int? lockDays,
+        HttpContext context,
         ISnapshotService snapshotService,
         CancellationToken ct)
     {
+        var (userId, isAdmin) = GetCaller(context);
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Results.Unauthorized();
+        }
+
         try
         {
-            var snapshot = await snapshotService.LockAsync(id, lockDays, ct);
+            var snapshot = await snapshotService.LockAsync(id, lockDays, userId, isAdmin, ct);
             return Results.Ok(ApiResponse<SnapshotDto>.Ok(snapshot, "快照已锁定"));
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
@@ -174,12 +216,19 @@ public static class SnapshotEndpoints
 
     private static async Task<IResult> UnlockSnapshotAsync(
         string id,
+        HttpContext context,
         ISnapshotService snapshotService,
         CancellationToken ct)
     {
+        var (userId, isAdmin) = GetCaller(context);
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Results.Unauthorized();
+        }
+
         try
         {
-            var snapshot = await snapshotService.UnlockAsync(id, ct);
+            var snapshot = await snapshotService.UnlockAsync(id, userId, isAdmin, ct);
             return Results.Ok(ApiResponse<SnapshotDto>.Ok(snapshot, "快照已解锁"));
         }
         catch (InvalidOperationException ex)
@@ -190,12 +239,19 @@ public static class SnapshotEndpoints
 
     private static async Task<IResult> DeleteSnapshotAsync(
         string id,
+        HttpContext context,
         ISnapshotService snapshotService,
         CancellationToken ct)
     {
+        var (userId, isAdmin) = GetCaller(context);
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Results.Unauthorized();
+        }
+
         try
         {
-            await snapshotService.DeleteAsync(id, ct);
+            await snapshotService.DeleteAsync(id, userId, isAdmin, ct);
             return Results.Ok(ApiResponse<object>.Ok(null, "快照已删除"));
         }
         catch (InvalidOperationException ex)
@@ -203,4 +259,8 @@ public static class SnapshotEndpoints
             return Results.BadRequest(ApiResponse<object>.Fail("SNAPSHOT_ERROR", ex.Message));
         }
     }
+
+    /// <summary>调用者身份与管理员标记</summary>
+    private static (string? UserId, bool IsAdmin) GetCaller(HttpContext context) =>
+        (context.User.FindFirstValue(ClaimTypes.NameIdentifier), context.User.IsInRole("Admin"));
 }

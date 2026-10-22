@@ -141,8 +141,9 @@ public class FolderPermissionRepository(
         var distinct = pairs.Distinct().ToArray();
         if (distinct.Length == 0) return 0;
 
-        // SQLite 3.15+ 支持行值 IN：(a, b) IN (VALUES (?, ?), ...)
-        var values = string.Join(", ", distinct.Select(_ => "(?, ?)"));
+        // PalORM 只把 {N} 绑定为 @pN，无名 ? 不会被绑定（会抛参数数不匹配）。
+        // 这里按行值生成 {0},{1} / {2},{3} 占位符。
+        var values = string.Join(", ", distinct.Select((_, i) => $"({{{i * 2}}}, {{{i * 2 + 1}}})"));
         var args = new List<object?>();
         foreach (var (folderId, userId) in distinct)
         {

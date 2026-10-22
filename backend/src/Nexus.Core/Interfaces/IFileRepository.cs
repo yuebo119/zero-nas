@@ -186,6 +186,16 @@ public interface IFileRepository
     Task<FileItem?> GetByPhysicalPathAsync(string physicalPath);
 
     /// <summary>
+    /// 是否存在"他人拥有"指向该物理路径的记录（跨用户物理路径碰撞检测）
+    /// </summary>
+    Task<bool> ExistsForeignPhysicalPathAsync(string ownerId, string physicalPath, CancellationToken ct = default);
+
+    /// <summary>
+    /// 是否存在"他人拥有"指向该物理路径之下（含子孙）的记录
+    /// </summary>
+    Task<bool> ExistsForeignUnderPhysicalPathAsync(string ownerId, string physicalPath, CancellationToken ct = default);
+
+    /// <summary>
     /// 获取用户的所有文件（用于同步）
     /// </summary>
     /// <param name="ownerId">用户 ID</param>

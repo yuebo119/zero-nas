@@ -43,10 +43,10 @@ import type {
   ExecutionLogEntry,
 } from '@/types/backup';
 
-// API 基础 URL
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
-// 备份 Hub URL
-const BACKUP_HUB_URL = `${API_URL}/hubs/backup`;
+import { getHubUrl } from '@/lib/constants';
+
+// 备份 Hub 路径（源站由 getHubUrl 解析，不能拼 /api/v1）
+const BACKUP_HUB_URL = '/hubs/backup';
 
 /**
  * 连接状态类型
@@ -297,20 +297,12 @@ export function useBackupHub(options: UseBackupHubOptions = {}): UseBackupHubRet
     }
 
     // 获取访问令牌
-    const accessToken = localStorage.getItem('accessToken');
-    if (!accessToken) {
-      console.warn('备份 Hub: 未找到访问令牌，无法连接');
-      return;
-    }
-
     try {
       setConnectionState('connecting');
 
       // 创建连接
       const connection = new HubConnectionBuilder()
-        .withUrl(BACKUP_HUB_URL, {
-          accessTokenFactory: () => accessToken,
-        })
+        .withUrl(getHubUrl(BACKUP_HUB_URL), { withCredentials: true })
         .withAutomaticReconnect({
           nextRetryDelayInMilliseconds: (retryContext) => {
             // 指数退避重连策略：1s, 2s, 4s, 8s, 最大 30s

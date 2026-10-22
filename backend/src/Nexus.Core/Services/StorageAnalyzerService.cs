@@ -230,40 +230,45 @@ public class StorageAnalyzerService(
             now.AddDays(-30), now.AddDays(-90), userId, ct);
     }
 
-    public async Task<TempFilesResponse> GetTempFilesAsync(CancellationToken ct = default)
+    public async Task<TempFilesResponse> GetTempFilesAsync(string? userId = null, CancellationToken ct = default)
     {
-        _logger.LogDebug("扫描临时文件");
+        _logger.LogDebug("扫描临时文件: UserId={UserId}", userId);
 
         var tempFiles = new List<TempFileInfo>();
         var budget = new TempScanBudget();
 
-        // 扫描存储根目录下的临时文件（用户自己的数据，优先且不截断）
-        var storageRoot = PathHelper.StorageRoot;
+        // 普通用户只扫描自己的存储根；管理员（userId == null）才看全局与系统临时目录。
+        var storageRoot = string.IsNullOrEmpty(userId)
+            ? PathHelper.StorageRoot
+            : Path.Combine(PathHelper.StorageRoot, "users", userId);
 
         if (Directory.Exists(storageRoot))
         {
             await ScanTempFilesRecursiveAsync(storageRoot, tempFiles, budget: budget, ct: ct);
         }
 
-        // 扫描系统临时目录。
-        // 实测（2026-10-21，本机 %TEMP%）：顶层 4.1 万文件 / 9.7 千目录，深度 2 全量扫
-        // 需要 4.7 秒且返回 229 KB，是存储页首屏卡顿的唯一来源。
-        // 只扫顶层并用预算封顶：系统临时目录里嵌套很深的文件对「清理」价值极低，
-        // 但扫描与传输成本极高。预算耗尽时返回已扫描部分并标记 Truncated。
-        var systemTempPath = Path.GetTempPath();
-        if (Directory.Exists(systemTempPath))
+        if (string.IsNullOrEmpty(userId))
         {
-            try
+            // 扫描系统临时目录。
+            // 实测（2026-10-21，本机 %TEMP%）：顶层 4.1 万文件 / 9.7 千目录，深度 2 全量扫
+            // 需要 4.7 秒且返回 229 KB，是存储页首屏卡顿的唯一来源。
+            // 只扫顶层并用预算封顶：系统临时目录里嵌套很深的文件对「清理」价值极低，
+            // 但扫描与传输成本极高。预算耗尽时返回已扫描部分并标记 Truncated。
+            var systemTempPath = Path.GetTempPath();
+            if (Directory.Exists(systemTempPath))
             {
-                await ScanTempFilesRecursiveAsync(systemTempPath, tempFiles, maxDepth: 0, budget: budget, ct: ct);
-            }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "扫描系统临时目录失败");
+                try
+                {
+                    await ScanTempFilesRecursiveAsync(systemTempPath, tempFiles, maxDepth: 0, budget: budget, ct: ct);
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "扫描系统临时目录失败");
+                }
             }
         }
 
@@ -339,7 +344,7 @@ public class StorageAnalyzerService(
         // 清理重复文件
         if (request.CleanDuplicates && request.DuplicateFileIds?.Length > 0)
         {
-            var (cleanedCount, freedSpace, cleanErrors) = await CleanupDuplicateFilesAsync(request.DuplicateFileIds, ct);
+            var (cleanedCount, freedSpace, cleanErrors) = await CleanupDuplicateFilesAsync(request.DuplicateFileIds, userId, ct);
             totalCleanedFiles += cleanedCount;
             totalFreedSpace += freedSpace;
             errors.AddRange(cleanErrors);
@@ -349,7 +354,7 @@ public class StorageAnalyzerService(
         // 清理临时文件
         if (request.CleanTempFiles && request.TempFilePaths?.Length > 0)
         {
-            var (cleanedCount, freedSpace, cleanErrors) = await CleanupTempFilesAsync(request.TempFilePaths, ct);
+            var (cleanedCount, freedSpace, cleanErrors) = await CleanupTempFilesAsync(request.TempFilePaths, userId, ct);
             totalCleanedFiles += cleanedCount;
             totalFreedSpace += freedSpace;
             errors.AddRange(cleanErrors);
@@ -733,11 +738,13 @@ public class StorageAnalyzerService(
     /// <summary>
     /// 清理重复文件
     /// </summary>
-    private async Task<(int CleanedCount, long FreedSpace, List<string> Errors)> CleanupDuplicateFilesAsync(string[] fileIds, CancellationToken ct = default)
+    private async Task<(int CleanedCount, long FreedSpace, List<string> Errors)> CleanupDuplicateFilesAsync(
+        string[] fileIds, string userId, CancellationToken ct = default)
     {
         var cleanedCount = 0;
         var freedSpace = 0L;
         var errors = new List<string>();
+        var userRoot = Path.Combine(PathHelper.StorageRoot, "users", userId);
 
         // 一次批量取数（原逐個 GetByIdAsync 是 N+1）
         var files = await _fileRepository.GetByIdsAsync(fileIds);
@@ -752,6 +759,21 @@ public class StorageAnalyzerService(
                 if (!fileMap.TryGetValue(fileId, out var file))
                 {
                     errors.Add($"文件不存在: {fileId}");
+                    continue;
+                }
+
+                // 归属校验：清理只能删自己的文件。ID 可来自分享信息等外部输入，
+                // 仅按 ID 删除等于任意用户删除任意文件。
+                if (!string.Equals(file.OwnerId, userId, StringComparison.Ordinal))
+                {
+                    errors.Add($"无权清理该文件: {fileId}");
+                    continue;
+                }
+
+                // 路径复核：DB 中的 PhysicalPath 不可全信（同步/媒体等链路可写入任意路径）。
+                if (!PathHelper.IsWithinRoot(file.PhysicalPath, userRoot))
+                {
+                    errors.Add($"文件路径超出用户存储根: {fileId}");
                     continue;
                 }
 
@@ -782,11 +804,13 @@ public class StorageAnalyzerService(
     /// <summary>
     /// 清理临时文件
     /// </summary>
-    private async Task<(int CleanedCount, long FreedSpace, List<string> Errors)> CleanupTempFilesAsync(string[] filePaths, CancellationToken ct = default)
+    private async Task<(int CleanedCount, long FreedSpace, List<string> Errors)> CleanupTempFilesAsync(
+        string[] filePaths, string userId, CancellationToken ct = default)
     {
         var cleanedCount = 0;
         var freedSpace = 0L;
         var errors = new List<string>();
+        var userRoot = Path.Combine(PathHelper.StorageRoot, "users", userId);
 
         foreach (var filePath in filePaths)
         {
@@ -794,20 +818,34 @@ public class StorageAnalyzerService(
 
             try
             {
-                if (!File.Exists(filePath))
+                if (string.IsNullOrWhiteSpace(filePath))
                 {
                     continue;
                 }
 
-                var fileInfo = new FileInfo(filePath);
+                // 客户端传入的是绝对路径：先规范化再做根包含校验，
+                // 否则一个任意字符串就能删到数据库/配置目录。
+                var fullPath = Path.GetFullPath(filePath);
+                if (!PathHelper.IsWithinRoot(fullPath, userRoot))
+                {
+                    errors.Add($"路径超出用户存储根: {filePath}");
+                    continue;
+                }
+
+                if (!File.Exists(fullPath))
+                {
+                    continue;
+                }
+
+                var fileInfo = new FileInfo(fullPath);
                 var fileSize = fileInfo.Length;
 
-                File.Delete(filePath);
+                File.Delete(fullPath);
 
                 cleanedCount++;
                 freedSpace += fileSize;
 
-                _logger.LogDebug("已删除临时文件: {Path}", filePath);
+                _logger.LogDebug("已删除临时文件: {Path}", fullPath);
             }
             catch (Exception ex)
             {

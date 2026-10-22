@@ -99,6 +99,15 @@ function getQueryClient(): QueryClient {
 }
 
 /**
+ * 清空浏览器端查询缓存（登出/换号时调用）。
+ * Query key 不含 userId，不清理会把上一用户的文件/通知/用户列表留在缓存里。
+ * 用模块函数而不是 useQueryClient，避免非组件代码与未挂 Provider 的测试被 hook 限制。
+ */
+export function clearAppQueryCache(): void {
+  browserQueryClient?.clear();
+}
+
+/**
  * Query Provider 组件
  * 为应用提供 TanStack Query 上下文
  */

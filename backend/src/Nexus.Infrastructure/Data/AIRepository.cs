@@ -412,8 +412,11 @@ public class AIRepository(DataSessionPool<SqliteProvider> pool) : IAIRepository
 }
 
 /// <summary>
-/// 图像嵌入投影（语义搜索按用户批量取嵌入用，列名与实体属性对应）
+/// 图像嵌入投影（语义搜索按用户批量取嵌入用，列名与实体属性对应）。
+/// 必须标记 [Projection]，否则 PalORM 的 GetRowFactory 会抛
+/// "Type ... is not registered"，语义搜索被上层 catch 后静默返回空。
 /// </summary>
+[Projection]
 public partial class ImageEmbeddingProjection
 {
     /// <summary>关联的文件 ID</summary>

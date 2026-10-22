@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useRef } from 'react';
 import { useRouter } from '@/i18n/navigation';
+import { clearAppQueryCache } from '@/providers/QueryProvider';
 import { useAuthStore } from '@/stores/authStore';
+import { usePermissionStore } from '@/stores/permissionStore';
+import { useQuotaStore } from '@/stores/quotaStore';
+import { useFileStore } from '@/stores/fileStore';
 import { api, ApiResponse, saveTokens } from '@/lib/api';
 import { ROUTES } from '@/lib/constants';
 import type { User, LoginRequest, RegisterRequest, AuthResult, TokenInfo } from '@/types/user';
@@ -46,6 +50,18 @@ export function useAuth() {
   
   // Token 刷新定时器引用
   const refreshTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  /**
+   * 清理上一个会话的客户端状态。
+   * QueryClient 是 layout 级单例，query key 不含 userId；不清理会让下一个登录
+   * 用户在 staleTime 内看到上一个用户的文件/通知/用户列表缓存。
+   */
+  const resetClientState = useCallback(() => {
+    clearAppQueryCache();
+    usePermissionStore.getState().reset();
+    useQuotaStore.getState().reset();
+    useFileStore.getState().reset();
+  }, []);
 
   /**
    * 停止 Token 自动刷新
@@ -118,8 +134,13 @@ export function useAuth() {
     const response = await api.post<ApiResponse<AuthResult>>('/auth/login', credentials);
     
     if (response.data.success && response.data.data) {
-      const { user, tokens } = response.data.data;
+      const { user, tokens, permissions } = response.data.data;
+      resetClientState();
       setAuth(user, tokens);
+      // 权限 Store 此前从未被任何页面水合，非管理员侧边栏只剩 Dashboard。
+      if (permissions) {
+        usePermissionStore.getState().setPermissions(permissions);
+      }
       
       // 启动 Token 自动刷新
       startTokenRefresh();
@@ -128,7 +149,7 @@ export function useAuth() {
     }
     
     throw response.data.error || new Error('登录失败');
-  }, [setAuth, startTokenRefresh]);
+  }, [setAuth, startTokenRefresh, resetClientState]);
 
   /**
    * 用户注册
@@ -139,8 +160,12 @@ export function useAuth() {
     const response = await api.post<ApiResponse<AuthResult>>('/auth/register', data);
     
     if (response.data.success && response.data.data) {
-      const { user, tokens } = response.data.data;
+      const { user, tokens, permissions } = response.data.data;
+      resetClientState();
       setAuth(user, tokens);
+      if (permissions) {
+        usePermissionStore.getState().setPermissions(permissions);
+      }
       
       // 启动 Token 自动刷新
       startTokenRefresh();
@@ -149,7 +174,7 @@ export function useAuth() {
     }
     
     throw response.data.error || new Error('注册失败');
-  }, [setAuth, startTokenRefresh]);
+  }, [setAuth, startTokenRefresh, resetClientState]);
 
   /**
    * 用户登出
@@ -165,12 +190,13 @@ export function useAuth() {
       // 即使 API 调用失败，也清除本地状态
       console.warn('登出 API 调用失败，但仍清除本地状态');
     } finally {
-      // 清除认证状态
+      // 清除认证状态与所有用户级缓存（防止同 tab 换号后读到上一用户数据）
       clearAuth();
+      resetClientState();
       // 跳转到登录页
       router.push(ROUTES.LOGIN);
     }
-  }, [clearAuth, router, stopTokenRefresh]);
+  }, [clearAuth, router, stopTokenRefresh, resetClientState]);
 
   /**
    * 获取当前用户信息

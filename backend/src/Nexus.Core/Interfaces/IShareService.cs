@@ -18,9 +18,10 @@ public interface IShareService
     Task<ShareLinkDto> CreateBatchShareLinkAsync(CreateBatchShareRequest request);
 
     /// <summary>
-    /// 通过 Token 获取分享信息
+    /// 通过 Token 获取分享信息。
+    /// 密码保护/已过期/次数用尽时只返回最小元数据，不返回文件名、大小和文件清单。
     /// </summary>
-    Task<ShareInfoDto> GetShareByTokenAsync(string token);
+    Task<ShareInfoDto> GetShareByTokenAsync(string token, string? password = null);
 
     /// <summary>
     /// 验证分享密码

@@ -35,7 +35,7 @@ public class SnapshotServiceTests : IDisposable
         var source = CreateSourceDirectory(("a.txt", "AAA"), ("sub/b.txt", "BBB"));
 
         var snapshot = await service.CreateAsync(
-            new CreateSnapshotRequest { SourcePath = source, RetentionDays = 7 }, "user-1");
+            new CreateSnapshotRequest { SourcePath = source, RetentionDays = 7 }, "user-1", isAdmin: true);
 
         snapshot.Status.Should().Be(SnapshotStatuses.Completed);
         snapshot.FileCount.Should().Be(2);
@@ -58,14 +58,14 @@ public class SnapshotServiceTests : IDisposable
         var source = CreateSourceDirectory(("keep.txt", "原始内容"), ("doomed.txt", "将被删除"));
 
         var snapshot = await service.CreateAsync(
-            new CreateSnapshotRequest { SourcePath = source }, "user-1");
+            new CreateSnapshotRequest { SourcePath = source }, "user-1", isAdmin: true);
 
         // 模拟误删/勒索：一个文件被删、另一个被「删除后写入新文件」覆盖（改名覆盖模式）
         File.Delete(Path.Combine(source, "doomed.txt"));
         File.Delete(Path.Combine(source, "keep.txt"));
         File.WriteAllText(Path.Combine(source, "keep.txt"), "已被篡改");
 
-        var result = await service.RestoreAsync(snapshot.Id, new RestoreSnapshotRequest());
+        var result = await service.RestoreAsync(snapshot.Id, new RestoreSnapshotRequest(), "user-1", isAdmin: true);
 
         result.RestoredFiles.Should().Be(2);
         File.ReadAllText(Path.Combine(source, "doomed.txt")).Should().Be("将被删除", "快照必须能恢复被删文件");
@@ -78,11 +78,11 @@ public class SnapshotServiceTests : IDisposable
         var service = CreateService();
         var source = CreateSourceDirectory(("a.txt", "AAA"));
         var snapshot = await service.CreateAsync(
-            new CreateSnapshotRequest { SourcePath = source }, "user-1");
+            new CreateSnapshotRequest { SourcePath = source }, "user-1", isAdmin: true);
 
         var target = Path.Combine(_root, "restore-target");
         var result = await service.RestoreAsync(
-            snapshot.Id, new RestoreSnapshotRequest { TargetPath = target });
+            snapshot.Id, new RestoreSnapshotRequest { TargetPath = target }, "user-1", isAdmin: true);
 
         result.TargetPath.Should().Be(target);
         File.ReadAllText(Path.Combine(target, "a.txt")).Should().Be("AAA");
@@ -95,12 +95,12 @@ public class SnapshotServiceTests : IDisposable
         var service = CreateService();
         var source = CreateSourceDirectory(("a.txt", "AAA"));
         var snapshot = await service.CreateAsync(
-            new CreateSnapshotRequest { SourcePath = source, LockDays = 30 }, "user-1");
+            new CreateSnapshotRequest { SourcePath = source, LockDays = 30 }, "user-1", isAdmin: true);
 
         snapshot.IsLocked.Should().BeTrue();
         snapshot.LockedUntil.Should().NotBeNull();
 
-        var act = async () => await service.DeleteAsync(snapshot.Id);
+        var act = async () => await service.DeleteAsync(snapshot.Id, "user-1", isAdmin: true);
         await act.Should().ThrowAsync<InvalidOperationException>("WORM 锁定期间禁止删除");
 
         // 目录仍在
@@ -113,16 +113,16 @@ public class SnapshotServiceTests : IDisposable
         var service = CreateService();
         var source = CreateSourceDirectory(("a.txt", "AAA"));
         var snapshot = await service.CreateAsync(
-            new CreateSnapshotRequest { SourcePath = source }, "user-1");
+            new CreateSnapshotRequest { SourcePath = source }, "user-1", isAdmin: true);
 
-        var locked = await service.LockAsync(snapshot.Id, lockDays: null);
+        var locked = await service.LockAsync(snapshot.Id, lockDays: null, "user-1", isAdmin: true);
         locked.IsLocked.Should().BeTrue();
         locked.LockedUntil.Should().BeNull("null 表示永久锁定");
 
-        var unlocked = await service.UnlockAsync(snapshot.Id);
+        var unlocked = await service.UnlockAsync(snapshot.Id, "user-1", isAdmin: true);
         unlocked.IsLocked.Should().BeFalse();
 
-        await service.DeleteAsync(snapshot.Id);
+        await service.DeleteAsync(snapshot.Id, "user-1", isAdmin: true);
         Directory.Exists(snapshot.SnapshotPath).Should().BeFalse();
     }
 
@@ -158,15 +158,15 @@ public class SnapshotServiceTests : IDisposable
         var service = CreateService();
 
         var emptyPath = async () => await service.CreateAsync(
-            new CreateSnapshotRequest { SourcePath = "" }, "user-1");
+            new CreateSnapshotRequest { SourcePath = "" }, "user-1", isAdmin: true);
         await emptyPath.Should().ThrowAsync<ArgumentException>();
 
         var missingDir = async () => await service.CreateAsync(
-            new CreateSnapshotRequest { SourcePath = Path.Combine(_root, "not-exist") }, "user-1");
+            new CreateSnapshotRequest { SourcePath = Path.Combine(_root, "not-exist") }, "user-1", isAdmin: true);
         await missingDir.Should().ThrowAsync<DirectoryNotFoundException>();
 
         var badRetention = async () => await service.CreateAsync(
-            new CreateSnapshotRequest { SourcePath = _root, RetentionDays = 0 }, "user-1");
+            new CreateSnapshotRequest { SourcePath = _root, RetentionDays = 0 }, "user-1", isAdmin: true);
         await badRetention.Should().ThrowAsync<ArgumentException>();
     }
 
@@ -177,14 +177,74 @@ public class SnapshotServiceTests : IDisposable
         var source = CreateSourceDirectory(("a.txt", "AAA"), ("sub/b.txt", "BBBB"));
 
         var snapshot = await service.CreateAsync(
-            new CreateSnapshotRequest { SourcePath = source }, "user-1");
+            new CreateSnapshotRequest { SourcePath = source }, "user-1", isAdmin: true);
 
-        var files = await service.GetFilesAsync(snapshot.Id);
+        var files = await service.GetFilesAsync(snapshot.Id, "user-1", isAdmin: true);
 
         files.Should().HaveCount(2);
         files.First(f => f.Path.Replace('\\', '/') == "a.txt").Size.Should().Be(3);
         files.First(f => f.Path.Replace('\\', '/') == "sub/b.txt").Size.Should().Be(4);
     }
+
+    #region 越权与路径约束（安全回归）
+
+    [Fact]
+    public async Task CreateAsync_NonAdmin_OutsideStorageRoot_ShouldBeRejected()
+    {
+        var service = CreateService();
+        // _root 是系统临时目录，不在 StorageRoot/users/{userId} 之下
+        var source = CreateSourceDirectory(("a.txt", "AAA"));
+
+        var act = async () => await service.CreateAsync(
+            new CreateSnapshotRequest { SourcePath = source }, "user-1");
+
+        await act.Should().ThrowAsync<UnauthorizedAccessException>(
+            "非管理员不能对存储根之外的任意目录建快照");
+    }
+
+    [Fact]
+    public async Task AccessAsync_NonAdmin_OtherOwnersSnapshot_ShouldBeDenied()
+    {
+        var repository = new FakeSnapshotRepository();
+        var service = CreateService(repository);
+        var foreign = NewSnapshot("foreign", DateTime.UtcNow.AddDays(5), isLocked: false, lockedUntil: null);
+        foreign.CreatedBy = "user-2";
+        await repository.CreateAsync(foreign);
+
+        // 详情不可见
+        (await service.GetByIdAsync(foreign.Id, "user-1")).Should().BeNull();
+
+        // 删除/解锁被拒
+        var delete = async () => await service.DeleteAsync(foreign.Id, "user-1");
+        await delete.Should().ThrowAsync<InvalidOperationException>();
+
+        var unlock = async () => await service.UnlockAsync(foreign.Id, "user-1");
+        await unlock.Should().ThrowAsync<InvalidOperationException>();
+
+        // 列表按创建者过滤：非管理员看不到他人的快照
+        var list = await service.GetListAsync(1, 20, "user-1");
+        list.Items.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task RestoreAsync_NonAdmin_TargetOutsideStorageRoot_ShouldBeRejected()
+    {
+        var service = CreateService();
+        // 以管理员身份创建（源在存储根外也允许），快照归属 user-1
+        var source = CreateSourceDirectory(("a.txt", "AAA"));
+        var snapshot = await service.CreateAsync(
+            new CreateSnapshotRequest { SourcePath = source }, "user-1", isAdmin: true);
+
+        // 恢复目标在存储根之外：非管理员必须被拒
+        var outside = Path.Combine(_root, "outside");
+        var act = async () => await service.RestoreAsync(
+            snapshot.Id, new RestoreSnapshotRequest { TargetPath = outside }, "user-1");
+
+        await act.Should().ThrowAsync<UnauthorizedAccessException>(
+            "非管理员不能把快照恢复到存储根之外的任意路径");
+    }
+
+    #endregion
 
     #region 测试辅助
 
@@ -253,6 +313,17 @@ internal class FakeSnapshotRepository : ISnapshotRepository
         var ordered = _snapshots.OrderByDescending(s => s.CreatedAt).ToList();
         var items = ordered.Skip((page - 1) * pageSize).Take(pageSize).ToList();
         return Task.FromResult((items, ordered.Count));
+    }
+
+    public Task<(List<Snapshot> Items, int Total)> GetPagedByCreatorAsync(
+        int page, int pageSize, string createdBy, CancellationToken ct = default)
+    {
+        var mine = _snapshots
+            .Where(s => s.CreatedBy == createdBy)
+            .OrderByDescending(s => s.CreatedAt)
+            .ToList();
+        var items = mine.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        return Task.FromResult((items, mine.Count));
     }
 
     public Task<List<Snapshot>> GetBySourcePathAsync(string sourcePath, CancellationToken ct = default) =>

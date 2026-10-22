@@ -6,6 +6,7 @@ using Nexus.Infrastructure.Data;
 using PalORM;
 using PalORM.Sqlite;
 using Serilog;
+using System.Security.Cryptography;
 using PalSqliteProvider = PalORM.Sqlite.SqliteProvider;
 using System.Runtime.CompilerServices;
 
@@ -77,7 +78,37 @@ public static class DatabaseMigrationExtensions
             var userCount = await db.CountAsync<User>(FormattableStringFactory.Create("1 = 1", []));
             if (userCount > 0) return;
 
-            var adminPassword = builder.Configuration["DefaultAdmin:Password"] ?? "admin123";
+            var isProduction = !builder.Environment.IsDevelopment()
+                && !builder.Environment.IsEnvironment("Testing");
+            var configuredPassword = builder.Configuration["DefaultAdmin:Password"];
+            string adminPassword;
+            var generatedPassword = false;
+
+            if (!string.IsNullOrWhiteSpace(configuredPassword))
+            {
+                // 生产环境不接受弱口令：默认账号是公开已知用户名，弱口令等于公开管理员入口。
+                if (isProduction && (configuredPassword.Length < 12
+                    || configuredPassword.Equals("admin123", StringComparison.OrdinalIgnoreCase)))
+                {
+                    throw new InvalidOperationException(
+                        "DefaultAdmin:Password 过弱：生产环境至少 12 个字符且不得使用默认口令。");
+                }
+
+                adminPassword = configuredPassword;
+            }
+            else if (isProduction)
+            {
+                // 未配置时生成一次性随机口令并在本次启动日志输出一次，
+                // 既避免"所有部署共享 admin123"，也保证首次部署有可用入口。
+                adminPassword = GenerateAdminPassword();
+                generatedPassword = true;
+            }
+            else
+            {
+                // Development/Testing 保留固定口令，便于本地与集成测试登录。
+                adminPassword = "admin123";
+            }
+
             var adminEmail = builder.Configuration["DefaultAdmin:Email"] ?? "admin@nexus.local";
 
             var admin = new User
@@ -109,11 +140,60 @@ public static class DatabaseMigrationExtensions
 
             await db.InsertAsync(quota);
 
-            Log.Information("默认管理员账号已创建: admin / {Password}", adminPassword);
+            if (generatedPassword)
+            {
+                // 仅在口令由系统生成时输出一次（运营者需要它完成首登）；
+                // 配置来源的口令绝不写日志。
+                Log.Warning(
+                    "已创建默认管理员 admin，一次性初始口令：{Password}。请登录后立即修改，本口令不会再次输出。",
+                    adminPassword);
+            }
+            else
+            {
+                Log.Information("默认管理员账号已创建: admin（口令来自 DefaultAdmin:Password 配置）");
+            }
         }
         catch (Exception ex)
         {
+            // 弱口令属于配置错误：必须让启动失败，不能吞掉后以"无管理员"状态继续运行。
+            if (ex is InvalidOperationException)
+            {
+                Log.Error(ex, "默认管理员配置无效，拒绝启动");
+                throw;
+            }
+
             Log.Warning(ex, "创建默认管理员账号失败");
         }
+    }
+
+    /// <summary>
+    /// 生成满足登录校验的随机初始口令（大小写字母 + 数字 + 符号，24 字符）。
+    /// </summary>
+    private static string GenerateAdminPassword()
+    {
+        const string upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+        const string lower = "abcdefghijkmnopqrstuvwxyz";
+        const string digits = "23456789";
+        const string symbols = "!@#$%^&*";
+        const string all = upper + lower + digits + symbols;
+        var chars = new char[24];
+
+        chars[0] = upper[RandomNumberGenerator.GetInt32(upper.Length)];
+        chars[1] = lower[RandomNumberGenerator.GetInt32(lower.Length)];
+        chars[2] = digits[RandomNumberGenerator.GetInt32(digits.Length)];
+        chars[3] = symbols[RandomNumberGenerator.GetInt32(symbols.Length)];
+        for (var i = 4; i < chars.Length; i++)
+        {
+            chars[i] = all[RandomNumberGenerator.GetInt32(all.Length)];
+        }
+
+        // Fisher-Yates 打乱，避免前四位固定字符类型顺序
+        for (var i = chars.Length - 1; i > 0; i--)
+        {
+            var j = RandomNumberGenerator.GetInt32(i + 1);
+            (chars[i], chars[j]) = (chars[j], chars[i]);
+        }
+
+        return new string(chars);
     }
 }

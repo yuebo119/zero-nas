@@ -18,8 +18,9 @@ import type { TerminalSessionInfo } from '@/types/terminal';
 // 常量
 // ============================================
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
-const TERMINAL_HUB_URL = `${API_URL}/hubs/terminal`;
+import { getHubUrl } from '@/lib/constants';
+
+const TERMINAL_HUB_URL = '/hubs/terminal';
 
 /** 初始重连延迟（毫秒） */
 const INITIAL_RETRY_DELAY = 3000;
@@ -141,18 +142,11 @@ export function useTerminalHub(options: UseTerminalHubOptions = {}): UseTerminal
       return;
     }
 
-    const accessToken = localStorage.getItem('accessToken');
-    if (!accessToken) {
-      return;
-    }
-
     try {
       setConnectionState('connecting');
 
       const connection = new HubConnectionBuilder()
-        .withUrl(TERMINAL_HUB_URL, {
-          accessTokenFactory: () => accessToken,
-        })
+        .withUrl(getHubUrl(TERMINAL_HUB_URL), { withCredentials: true })
         .withAutomaticReconnect({
           nextRetryDelayInMilliseconds: (retryContext) => {
             return calculateRetryDelay(retryContext.previousRetryCount);

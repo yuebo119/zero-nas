@@ -37,6 +37,36 @@ public class AuthEndpointsTests(NexusWebApplicationFactory factory) : Integratio
     }
 
     [Fact]
+    public async Task Register_WithRoleInBody_ShouldCreateNormalUser()
+    {
+        // 回归：注册请求体里塞 role=Admin 不得提权（DTO 已移除 Role，服务端固定 User）
+        var username = $"roleesc_{Guid.NewGuid():N}";
+        var response = await Client.PostAsJsonAsync("/api/v1/auth/register", new
+        {
+            username,
+            email = $"{username}@example.com",
+            password = "Test@123456",
+            role = "Admin"
+        });
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var result = await response.Content.ReadFromJsonAsync<ApiResponse<AuthResult>>(JsonOptions);
+        result!.Data!.User.Role.Should().Be("user", "自助注册只能创建普通用户");
+
+        // 用注册得到的令牌访问管理员接口应被拒绝
+        SetAuthHeader(result.Data.Tokens.AccessToken);
+        try
+        {
+            var adminResponse = await Client.GetAsync("/api/v1/users");
+            adminResponse.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        }
+        finally
+        {
+            ClearAuthHeader();
+        }
+    }
+
+    [Fact]
     public async Task Register_WithWeakPassword_ShouldReturnError()
     {
         // Arrange

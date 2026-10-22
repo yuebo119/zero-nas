@@ -21,11 +21,13 @@ public class WebAuthnService(
     IWebAuthnRepository repository,
     IUserRepository userRepository,
     IAuthService authService,
+    ISecurityService securityService,
     ILogger<WebAuthnService> logger) : IWebAuthnService
 {
     private readonly IWebAuthnRepository _repository = repository;
     private readonly IUserRepository _userRepository = userRepository;
     private readonly IAuthService _authService = authService;
+    private readonly ISecurityService _securityService = securityService;
     private readonly ILogger<WebAuthnService> _logger = logger;
 
     private static readonly ConcurrentDictionary<string, PendingChallenge> PendingChallenges = new();
@@ -128,7 +130,7 @@ public class WebAuthnService(
     }
 
     public async Task<TokenResult> CompleteLoginAsync(
-        string username, string clientResponseJson, CancellationToken ct = default)
+        string username, string clientResponseJson, string? twoFactorCode = null, CancellationToken ct = default)
     {
         var challenge = TakeChallenge($"login:{username.ToLowerInvariant()}")
             ?? throw new InvalidOperationException("登录会话已过期，请重新开始");
@@ -138,6 +140,27 @@ public class WebAuthnService(
 
         var user = await _userRepository.GetByUsernameAsync(username)
             ?? throw new InvalidOperationException("用户不存在");
+
+        // 账号状态闸门：此前 passkey 登录完全不检查，被禁用/锁定账号仍可登录
+        if (!user.IsActive || user.IsLockedOut)
+        {
+            _logger.LogWarning("Passkey 登录被拒（账号不可用）: Username={Username}", username);
+            throw new InvalidOperationException("账号已被禁用或锁定，无法登录");
+        }
+
+        // 两步验证闸门：启用 2FA 的账号单靠 passkey 不再算完成登录
+        if (await _securityService.IsTwoFactorEnabledAsync(user.Id, ct))
+        {
+            if (string.IsNullOrWhiteSpace(twoFactorCode))
+            {
+                throw new InvalidOperationException("该账号已启用两步验证，请提供验证码");
+            }
+
+            if (!await _securityService.VerifyTwoFactorCodeAsync(user.Id, twoFactorCode, ct))
+            {
+                throw new InvalidOperationException("两步验证码无效");
+            }
+        }
 
         var credential = await _repository.GetByCredentialIdAsync(EncodeBase64Url(response.RawId), ct)
             ?? throw new InvalidOperationException("凭据不存在");

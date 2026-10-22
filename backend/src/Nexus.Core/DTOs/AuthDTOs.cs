@@ -17,13 +17,14 @@ public record LoginRequest(
 );
 
 /// <summary>
-/// 注册请求
+/// 注册请求。
+/// 注册只能创建普通用户：角色由服务端固定为 User，不接受客户端指定，
+/// 管理员建号走 /api/v1/users（服务层 EnsureAdminAsync）。
 /// </summary>
 public record RegisterRequest(
     string Username,
     string Email,
-    string Password,
-    UserRole? Role = null  // 可选，管理员创建用户时可指定角色
+    string Password
 );
 
 /// <summary>

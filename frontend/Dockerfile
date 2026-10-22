@@ -21,9 +21,13 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-# 构建参数：允许在构建时注入环境变量
-ARG NEXT_PUBLIC_API_URL=http://localhost:5000/api/v1
+# 构建参数：
+# - NEXT_PUBLIC_API_URL 是浏览器可见的 API 前缀，默认相对路径（同源代理）
+# - BACKEND_URL 只用于 Next 服务端 rewrites，必须指向容器网络内的后端服务
+ARG NEXT_PUBLIC_API_URL=/api/v1
+ARG BACKEND_URL=http://backend:5000
 ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+ENV BACKEND_URL=${BACKEND_URL}
 
 # 构建 Next.js（standalone 模式）
 RUN npm run build

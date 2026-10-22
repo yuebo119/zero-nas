@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Nexus.Core.DTOs;
 using Nexus.Core.Interfaces;
@@ -56,11 +57,18 @@ public static class TorrentEndpoints
 
     private static async Task<IResult> AddMagnetAsync(
         [FromBody] AddMagnetRequest request,
+        HttpContext context,
         ITorrentService torrentService)
     {
+        var (userId, _) = GetCaller(context);
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Results.Unauthorized();
+        }
+
         try
         {
-            var taskId = await torrentService.AddMagnetAsync(request.MagnetLink);
+            var taskId = await torrentService.AddMagnetAsync(request.MagnetLink, userId);
             return Results.Ok(ApiResponse<object>.Ok(new { TaskId = taskId }, "任务已添加"));
         }
         catch (ArgumentException ex)
@@ -71,12 +79,24 @@ public static class TorrentEndpoints
 
     private static async Task<IResult> AddTorrentFileAsync(
         [FromBody] AddTorrentFileRequest request,
+        HttpContext context,
         ITorrentService torrentService)
     {
+        var (userId, isAdmin) = GetCaller(context);
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Results.Unauthorized();
+        }
+
         try
         {
-            var taskId = await torrentService.AddTorrentFileAsync(request.File);
+            var taskId = await torrentService.AddTorrentFileAsync(request.File, userId, isAdmin);
             return Results.Ok(ApiResponse<object>.Ok(new { TaskId = taskId }, "任务已添加"));
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return Results.Json(ApiResponse<object>.Fail("TORRENT_FORBIDDEN", ex.Message),
+                statusCode: StatusCodes.Status403Forbidden);
         }
         catch (Exception ex) when (ex is ArgumentException or FileNotFoundException)
         {
@@ -84,23 +104,31 @@ public static class TorrentEndpoints
         }
     }
 
-    private static IResult ListTasksAsync(ITorrentService torrentService)
+    private static IResult ListTasksAsync(HttpContext context, ITorrentService torrentService)
     {
-        var tasks = torrentService.ListTasks();
+        var (userId, isAdmin) = GetCaller(context);
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        var tasks = torrentService.ListTasks(userId, isAdmin);
         return Results.Ok(ApiResponse<List<TorrentTaskDto>>.Ok(tasks));
     }
 
-    private static async Task<IResult> PauseAsync(string id, ITorrentService torrentService)
+    private static async Task<IResult> PauseAsync(string id, HttpContext context, ITorrentService torrentService)
     {
-        var paused = await torrentService.PauseAsync(id);
+        var (userId, isAdmin) = GetCaller(context);
+        var paused = await torrentService.PauseAsync(id, userId ?? string.Empty, isAdmin);
         return paused
             ? Results.Ok(ApiResponse<object>.Ok(null, "已暂停"))
             : Results.NotFound(ApiResponse<object>.Fail("TASK_NOT_FOUND", "任务不存在"));
     }
 
-    private static async Task<IResult> ResumeAsync(string id, ITorrentService torrentService)
+    private static async Task<IResult> ResumeAsync(string id, HttpContext context, ITorrentService torrentService)
     {
-        var resumed = await torrentService.ResumeAsync(id);
+        var (userId, isAdmin) = GetCaller(context);
+        var resumed = await torrentService.ResumeAsync(id, userId ?? string.Empty, isAdmin);
         return resumed
             ? Results.Ok(ApiResponse<object>.Ok(null, "已恢复"))
             : Results.NotFound(ApiResponse<object>.Fail("TASK_NOT_FOUND", "任务不存在"));
@@ -109,13 +137,19 @@ public static class TorrentEndpoints
     private static async Task<IResult> RemoveAsync(
         string id,
         [FromQuery] bool? deleteData,
+        HttpContext context,
         ITorrentService torrentService)
     {
-        var removed = await torrentService.RemoveAsync(id, deleteData ?? false);
+        var (userId, isAdmin) = GetCaller(context);
+        var removed = await torrentService.RemoveAsync(id, deleteData ?? false, userId ?? string.Empty, isAdmin);
         return removed
             ? Results.Ok(ApiResponse<object>.Ok(null, "已移除"))
             : Results.NotFound(ApiResponse<object>.Fail("TASK_NOT_FOUND", "任务不存在"));
     }
+
+    /// <summary>调用者身份与管理员标记</summary>
+    private static (string? UserId, bool IsAdmin) GetCaller(HttpContext context) =>
+        (context.User.FindFirstValue(ClaimTypes.NameIdentifier), context.User.IsInRole("Admin"));
 }
 
 /// <summary>

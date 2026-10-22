@@ -24,8 +24,9 @@ import type {
   UploadFailedNotification,
 } from '@/types/notification';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
-const HUB_URL = `${API_URL}/hubs/notification`;
+import { getHubUrl } from '@/lib/constants';
+
+const HUB_URL = '/hubs/notification';
 
 /**
  * SignalR 连接 Hook
@@ -118,18 +119,11 @@ export function useSignalR() {
       return;
     }
 
-    const accessToken = localStorage.getItem('accessToken');
-    if (!accessToken) {
-      return;
-    }
-
     try {
       setConnectionState('connecting');
 
       const connection = new HubConnectionBuilder()
-        .withUrl(HUB_URL, {
-          accessTokenFactory: () => accessToken,
-        })
+        .withUrl(getHubUrl(HUB_URL), { withCredentials: true })
         .withAutomaticReconnect({
           nextRetryDelayInMilliseconds: (retryContext) => {
             // 重连策略：0s, 2s, 10s, 30s, 然后每 30s 重试

@@ -22,6 +22,7 @@ public class WebDavHandlerTests : IDisposable
 
     private readonly string _root;
     private readonly IAuthService _authService;
+    private readonly ISecurityService _securityService;
     private bool _disposed;
 
     public WebDavHandlerTests()
@@ -31,13 +32,19 @@ public class WebDavHandlerTests : IDisposable
 
         _authService = Substitute.For<IAuthService>();
         _authService.ValidateCredentialsAsync(ValidUser, ValidPassword, Arg.Any<CancellationToken>())
-            .Returns(new User { Id = "u1", Username = ValidUser });
+            .Returns(new User { Id = "u1", Username = ValidUser, Role = UserRole.Admin });
         _authService.ValidateCredentialsAsync(Arg.Is<string>(u => u != ValidUser), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns((User?)null);
+        _authService.RecordFailedBasicAuthAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Task.CompletedTask);
+
+        _securityService = Substitute.For<ISecurityService>();
+        _securityService.IsTwoFactorEnabledAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(false);
     }
 
     private WebDavHandler CreateHandler() =>
-        new(_authService, Substitute.For<ILogger<WebDavHandler>>(), _root);
+        new(_authService, _securityService, Substitute.For<ILogger<WebDavHandler>>(), _root);
 
     private static DefaultHttpContext CreateContext(string method, string path, Stream? body = null)
     {

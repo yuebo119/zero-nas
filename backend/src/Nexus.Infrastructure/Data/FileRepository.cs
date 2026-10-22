@@ -676,6 +676,28 @@ public class FileRepository(DataSessionPool<SqliteProvider> pool) : IFileReposit
         return rows.FirstOrDefault();
     }
 
+    /// <inheritdoc />
+    public async Task<bool> ExistsForeignPhysicalPathAsync(string ownerId, string physicalPath, CancellationToken ct = default)
+    {
+        await using var db = await _pool.RentAsync(ct);
+        // COLLATE NOCASE：Windows 文件系统大小写不敏感，SQLite 默认 BINARY 比较
+        // 会让 C:\Data\A.txt 与 c:\data\a.txt 通过"非他人占用"校验后被覆盖。
+        var count = await db.CountAsync<FileItem>(
+            $"PhysicalPath COLLATE NOCASE = {physicalPath} AND OwnerId <> {ownerId}", ct);
+        return count > 0;
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> ExistsForeignUnderPhysicalPathAsync(string ownerId, string physicalPath, CancellationToken ct = default)
+    {
+        var prefix = physicalPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+            + Path.DirectorySeparatorChar;
+        await using var db = await _pool.RentAsync(ct);
+        var count = await db.CountAsync<FileItem>(
+            $"substr(PhysicalPath, 1, {prefix.Length}) COLLATE NOCASE = {prefix} AND OwnerId <> {ownerId}", ct);
+        return count > 0;
+    }
+
     /// <summary>
     /// 获取用户的所有文件
     /// </summary>

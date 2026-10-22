@@ -50,6 +50,11 @@ public class AuthService(
         @"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$",
         RegexOptions.Compiled);
 
+    // 不存在用户时也做一次等价 BCrypt 校验：否则"用户不存在"立即返回、
+    // "密码错误"要等 BCrypt，响应时间差可用来枚举有效用户名。
+    private static readonly string DummyPasswordHash =
+        BCrypt.Net.BCrypt.HashPassword("nexus-dummy-password", BCrypt.Net.BCrypt.GenerateSalt(12));
+
     /// <summary>
     /// 用户登录
     /// </summary>
@@ -61,6 +66,8 @@ public class AuthService(
         var user = await _userRepository.GetByUsernameAsync(request.Username);
         if (user == null)
         {
+            // 与真实用户路径耗时对齐，降低用户名枚举的时序信号
+            VerifyPassword(request.Password, DummyPasswordHash);
             _logger.LogWarning("登录失败: 用户不存在 - {Username}", request.Username);
             throw new InvalidCredentialsException();
         }
@@ -209,6 +216,12 @@ public class AuthService(
     {
         _logger.LogInformation("用户尝试注册: {Username}, {Email}", request.Username, request.Email);
 
+        // 管理员可在系统设置中关闭自助注册。此前该开关无任何调用点，等于关闭无效。
+        if (!await _settingsService.IsRegistrationAllowedAsync())
+        {
+            throw new RegistrationDisabledException();
+        }
+
         // 验证密码强度
         ValidatePasswordStrength(request.Password);
 
@@ -226,8 +239,9 @@ public class AuthService(
             throw new EmailExistsException();
         }
 
-        // 确定用户角色（默认为 User，管理员可指定其他角色）
-        var role = request.Role ?? UserRole.User;
+        // 自助注册只能创建普通用户。客户端传入的任何角色字段都不再被读取，
+        // 管理员建号必须走 /api/v1/users（服务层 EnsureAdminAsync 双层校验）。
+        var role = UserRole.User;
 
         // 获取角色默认配额
         var defaultQuota = RoleQuotaDefaults.GetByRole(role);
@@ -514,10 +528,35 @@ public class AuthService(
     }
 
     /// <summary>
+    /// 记录 Basic 认证失败（WebDAV）。只对已存在用户累计，避免为无效用户名写库。
+    /// </summary>
+    public async Task RecordFailedBasicAuthAsync(string username, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(username))
+        {
+            return;
+        }
+
+        var user = await _userRepository.GetByUsernameAsync(username);
+        if (user == null)
+        {
+            return;
+        }
+
+        await HandleFailedLoginAsync(user);
+    }
+
+    /// <summary>
     /// 为已通过其他方式验证的用户签发令牌（Passkey 登录用）
     /// </summary>
     public async Task<TokenResult> IssueTokensForUserAsync(User user, CancellationToken ct = default)
     {
+        // 统一账号状态闸门：任何签发路径都不得为禁用/锁定账号出令牌。
+        if (!user.IsActive || user.IsLockedOut)
+        {
+            throw new AccountLockedException("账号已被禁用或锁定，无法登录");
+        }
+
         long? permissionBits = null;
         if (_permissionService != null)
         {
@@ -532,7 +571,50 @@ public class AuthService(
             }
         }
 
-        return await GenerateTokens(user, permissionBits);
+        // 与口令登录同一套会话与 refresh 持久化：
+        // 此前 passkey 只 GenerateTokens，不登记会话、不落 refresh 表，
+        // 导致“踢下线”不生效且 refresh 端查不到哈希而 401。
+        var refreshTokenExpiry = DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenExpirationDays);
+        var httpContext = _httpContextAccessor.HttpContext;
+        var tokenFamilyId = Guid.NewGuid().ToString();
+
+        string? sessionId = null;
+        if (_securityService != null)
+        {
+            try
+            {
+                var session = await _securityService.RegisterSessionAsync(
+                    user.Id,
+                    user.Username,
+                    httpContext?.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    httpContext?.Request.Headers.UserAgent.ToString() ?? "unknown",
+                    refreshTokenExpiry,
+                    tokenFamilyId,
+                    ct);
+                sessionId = session.Id;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "登记活跃会话失败: {UserId}", user.Id);
+            }
+        }
+
+        var tokens = await GenerateTokens(user, permissionBits, sessionId);
+
+        if (_refreshTokenRepository != null)
+        {
+            await _refreshTokenRepository.CreateAsync(new Entities.RefreshToken
+            {
+                UserId = user.Id,
+                TokenHash = HashToken(tokens.RefreshToken),
+                FamilyId = tokenFamilyId,
+                ExpiresAt = refreshTokenExpiry,
+                DeviceInfo = httpContext?.Request.Headers.UserAgent.ToString(),
+                IpAddress = httpContext?.Connection.RemoteIpAddress?.ToString()
+            });
+        }
+
+        return tokens;
     }
 
 

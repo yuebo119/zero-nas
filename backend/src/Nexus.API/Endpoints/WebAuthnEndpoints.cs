@@ -158,11 +158,18 @@ public static class WebAuthnEndpoints
 
     private static async Task<IResult> CompleteLoginAsync(
         [FromBody] PasskeyLoginCompleteRequest request,
+        HttpContext context,
         IWebAuthnService webAuthnService)
     {
         try
         {
-            var tokens = await webAuthnService.CompleteLoginAsync(request.Username, request.ClientResponseJson);
+            var tokens = await webAuthnService.CompleteLoginAsync(
+                request.Username, request.ClientResponseJson, request.TwoFactorCode);
+
+            // 与口令登录一致地写入 httpOnly Cookie：此前只返回响应体令牌，
+            // 前端无法建立 Cookie 会话，刷新页面即丢失登录态。
+            AuthEndpoints.SetAuthCookies(context, tokens);
+
             return Results.Ok(ApiResponse<TokenResult>.Ok(tokens, "登录成功"));
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or JsonException)
@@ -178,6 +185,7 @@ public static class WebAuthnEndpoints
 public record PasskeyLoginBeginRequest(string Username);
 
 /// <summary>
-/// Passkey 登录完成请求（ClientResponseJson 为 authenticator assertion 原始 JSON 字符串）
+/// Passkey 登录完成请求（ClientResponseJson 为 authenticator assertion 原始 JSON 字符串）。
+/// 账号启用两步验证时必须同时提供 TwoFactorCode。
 /// </summary>
-public record PasskeyLoginCompleteRequest(string Username, string ClientResponseJson);
+public record PasskeyLoginCompleteRequest(string Username, string ClientResponseJson, string? TwoFactorCode = null);

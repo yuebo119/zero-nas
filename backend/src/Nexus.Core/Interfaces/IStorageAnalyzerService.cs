@@ -36,8 +36,8 @@ public interface IStorageAnalyzerService
     /// 获取临时文件列表
     /// 识别临时文件、缓存文件、日志文件等
     /// </summary>
-    /// <returns>临时文件响应</returns>
-    Task<TempFilesResponse> GetTempFilesAsync(CancellationToken ct = default);
+    /// <param name="userId">用户 ID；null 表示管理员查看全局（含系统临时目录）</param>
+    Task<TempFilesResponse> GetTempFilesAsync(string? userId = null, CancellationToken ct = default);
 
     /// <summary>
     /// 执行清理操作

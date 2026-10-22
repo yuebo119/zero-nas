@@ -85,8 +85,8 @@ public class DownloadService(
     {
         try
         {
-            // SSRF 防护：验证 URL 安全性
-            if (!IsUrlSafe(request.Url))
+            // SSRF 防护：验证 URL 安全性（含 DNS 解析，防域名指向内网）
+            if (!await IsUrlSafeAsync(request.Url, CancellationToken.None))
             {
                 return new DownloadOperationResult(false, "不支持的 URL：仅允许 HTTP/HTTPS 外部地址");
             }
@@ -101,20 +101,21 @@ public class DownloadService(
                 fileName = $"download_{DateTime.UtcNow:yyyyMMddHHmmss}";
             }
             
-            // 确定保存路径（路径遍历防护）
+            // 确定保存路径（路径遍历防护）。
+            // 保存根必须是调用者自己的 users/{userId}：此前只校验在全局 StorageRoot 内，
+            // 任何用户都能把文件写进他人目录，再用 deleteFile 删除。
+            var userRoot = Path.Combine(PathHelper.StorageRoot, "users", userId);
             var basePath = string.IsNullOrWhiteSpace(request.SavePath) || request.SavePath == "/" || request.SavePath == "\\"
-                ? Path.Combine(PathHelper.StorageRoot, "users", userId, "Downloads")
-                : Path.Combine(PathHelper.StorageRoot, request.SavePath.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
+                ? Path.Combine(userRoot, "Downloads")
+                : Path.Combine(userRoot, request.SavePath.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
             
             var savePath = Path.GetFullPath(Path.Combine(basePath, fileName));
             
-            // 路径遍历防护：确保保存路径在 StorageRoot 内。
-            // 必须按「根 + 分隔符」比较：只比根字符串时，
-            // savePath="../NexusStorageEvil" 会归一化成根的同名前缀兄弟目录并通过校验
-            // （实测可把文件写到 StorageRoot 之外）。
-            if (!PathHelper.IsWithinRoot(savePath, PathHelper.StorageRoot))
+            // 按「根 + 分隔符」比较；绝对路径的 SavePath 会在 Path.Combine 时覆盖根，
+            // 随后被这里拒绝。
+            if (!PathHelper.IsWithinRoot(savePath, userRoot))
             {
-                return new DownloadOperationResult(false, "保存路径不合法：超出存储根目录范围");
+                return new DownloadOperationResult(false, "保存路径不合法：超出用户存储目录范围");
             }
             
             // 确保目录存在
@@ -436,7 +437,7 @@ public class DownloadService(
             request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(task.DownloadedSize, null);
         }
         
-        using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        using var response = await SendWithSafeRedirectsAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         response.EnsureSuccessStatusCode();
         
         // 如果服务器不支持断点续传，重新开始
@@ -531,6 +532,122 @@ public class DownloadService(
             len /= 1024;
         }
         return $"{len:0.##} {sizes[order]}";
+    }
+
+    /// <summary>
+    /// 发送请求并手动跟随重定向：每一跳都重新做 SSRF 校验。
+    /// 关闭自动重定向后，30x 不再直接打到内网，而是回到这里逐跳检查。
+    /// </summary>
+    private async Task<HttpResponseMessage> SendWithSafeRedirectsAsync(
+        HttpRequestMessage request, HttpCompletionOption completionOption, CancellationToken ct)
+    {
+        const int maxRedirects = 5;
+        var current = request;
+
+        for (var hop = 0; hop <= maxRedirects; hop++)
+        {
+            if (current.RequestUri == null || !await IsUrlSafeAsync(current.RequestUri.ToString(), ct))
+            {
+                current.Dispose();
+                throw new InvalidOperationException("下载地址不安全：请检查 URL 或重定向目标");
+            }
+
+            var response = await _httpClient.SendAsync(current, completionOption, ct);
+            var status = (int)response.StatusCode;
+            if (status is not (301 or 302 or 303 or 307 or 308))
+            {
+                return response;
+            }
+
+            var location = response.Headers.Location;
+            response.Dispose();
+
+            if (location == null)
+            {
+                current.Dispose();
+                throw new InvalidOperationException("下载地址重定向缺少 Location");
+            }
+
+            var nextUri = location.IsAbsoluteUri ? location : new Uri(current.RequestUri, location);
+            var next = new HttpRequestMessage(HttpMethod.Get, nextUri);
+            if (current.Headers.Range != null)
+            {
+                next.Headers.Range = current.Headers.Range;
+            }
+
+            current.Dispose();
+            current = next;
+        }
+
+        current.Dispose();
+        throw new InvalidOperationException("下载地址重定向次数过多");
+    }
+
+    /// <summary>
+    /// URL 安全性（异步）：协议白名单 + 字面 IP 检查 + DNS 解析后检查所有地址。
+    /// 仅做字面 IP 检查时，攻击者用指向 127.0.0.1 的域名即可绕过。
+    /// </summary>
+    private static async Task<bool> IsUrlSafeAsync(string url, CancellationToken ct)
+    {
+        if (!IsUrlSafe(url))
+        {
+            return false;
+        }
+
+        var uri = new Uri(url);
+        if (System.Net.IPAddress.TryParse(uri.Host, out _))
+        {
+            // 字面 IP 已在 IsUrlSafe 中逐段校验
+            return true;
+        }
+
+        try
+        {
+            var addresses = await System.Net.Dns.GetHostAddressesAsync(uri.Host, ct);
+            return addresses.Length > 0 && addresses.All(IsPublicAddress);
+        }
+        catch (Exception ex) when (ex is System.Net.Sockets.SocketException or ArgumentException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// 公网可路由地址判定：拒绝回环、私网、链路本地、ULA、组播、未指定。
+    /// </summary>
+    private static bool IsPublicAddress(System.Net.IPAddress ip)
+    {
+        if (System.Net.IPAddress.IsLoopback(ip)
+            || ip.Equals(System.Net.IPAddress.Any)
+            || ip.Equals(System.Net.IPAddress.IPv6Any)
+            || ip.IsIPv6LinkLocal
+            || ip.IsIPv6Multicast
+            || ip.IsIPv6SiteLocal)
+        {
+            return false;
+        }
+
+        if (ip.IsIPv4MappedToIPv6)
+        {
+            ip = ip.MapToIPv4();
+        }
+
+        var bytes = ip.GetAddressBytes();
+        if (bytes.Length == 4)
+        {
+            if (bytes[0] == 10) return false;
+            if (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31) return false;
+            if (bytes[0] == 192 && bytes[1] == 168) return false;
+            if (bytes[0] == 169 && bytes[1] == 254) return false;
+            if (bytes[0] == 127) return false;
+            if (bytes[0] == 0) return false;
+            if (bytes[0] >= 224) return false; // 组播/保留
+            return true;
+        }
+
+        // IPv6 ULA fc00::/7
+        if ((bytes[0] & 0xFE) == 0xFC) return false;
+        return true;
     }
 
     /// <summary>

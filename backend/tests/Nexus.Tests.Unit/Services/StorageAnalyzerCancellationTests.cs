@@ -37,7 +37,9 @@ public class StorageAnalyzerCancellationTests
         using var cts = new CancellationTokenSource();
         cts.Cancel();
 
-        var act = async () => await service.GetTempFilesAsync(cts.Token);
+        // 用管理员视角（userId=null）保证进入系统临时目录扫描路径，
+        // 否则普通用户存储根不存在时不会触发任何扫描，测不到取消语义。
+        var act = async () => await service.GetTempFilesAsync(null, cts.Token);
 
         await act.Should().ThrowAsync<OperationCanceledException>();
     }

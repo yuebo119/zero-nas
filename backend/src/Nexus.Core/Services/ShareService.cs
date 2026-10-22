@@ -144,7 +144,7 @@ public class ShareService(
     /// <summary>
     /// 通过 Token 获取分享信息
     /// </summary>
-    public async Task<ShareInfoDto> GetShareByTokenAsync(string token)
+    public async Task<ShareInfoDto> GetShareByTokenAsync(string token, string? password = null)
     {
         _logger.LogDebug("获取分享信息: Token={Token}", token);
 
@@ -152,6 +152,28 @@ public class ShareService(
         var isExpired = shareLink.ExpiresAt.HasValue && shareLink.ExpiresAt.Value < DateTime.UtcNow;
         var isMaxDownloadsReached = shareLink.MaxDownloads.HasValue && 
             shareLink.AccessCount >= shareLink.MaxDownloads.Value;
+
+        // 密码未验证 / 已过期 / 次数用尽：只返回最小信息。
+        // 此前 info 接口完全不校验密码，匿名者可直接拿到受保护分享的文件名、大小、
+        // 目录结构与文件 ID（这些 ID 还能喂给其它按 ID 操作的接口）。
+        var passwordVerified = shareLink.Password == null
+            || (!string.IsNullOrEmpty(password) && BCrypt.Net.BCrypt.Verify(password, shareLink.Password));
+
+        if (!passwordVerified || isExpired || isMaxDownloadsReached)
+        {
+            return new ShareInfoDto(
+                shareLink.Token,
+                "受保护的分享",
+                "protected",
+                0,
+                null,
+                shareLink.Password != null,
+                shareLink.ExpiresAt,
+                isExpired,
+                isMaxDownloadsReached,
+                shareLink.IsBatch,
+                null);
+        }
 
         // 批量分享
         if (shareLink.IsBatch)

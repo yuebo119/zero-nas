@@ -134,6 +134,15 @@ public class FileSyncService(
                 ? syncRootPath
                 : Path.Combine(syncRootPath, taskState.DirectoryPath);
 
+            // 路径包含校验：任务把 DirectoryPath 原样存下（可能是绝对路径或含 ..），
+            // 不校验即可让普通用户把 C:\Windows 之类的目录扫描进自己的文件列表，
+            // 之后通过下载/删除/改名直接作用于真实系统文件。
+            syncPath = Path.GetFullPath(syncPath);
+            if (!PathHelper.IsWithinRoot(syncPath, syncRootPath))
+            {
+                throw new UnauthorizedAccessException("同步目录必须位于配置的根目录内");
+            }
+
             if (!Directory.Exists(syncPath))
             {
                 throw new DirectoryNotFoundException($"目录不存在: {syncPath}");
@@ -269,10 +278,25 @@ public class FileSyncService(
         // 2. 根据物理文件创建新记录
         var filesToAdd = new List<FileItem>();
         var addedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        
+
+        // 共享根目录下可能存在其他用户的物理文件：同步只能登记自己的内容，
+        // 抢注他人物理路径会让后续删除/改名作用到别人的文件上。
+        var foreignPhysicalPaths = (await fileRepository.GetAllFilesForDuplicateCheckAsync(null))
+            .Where(f => f.OwnerId != taskState.UserId)
+            .Select(f => f.PhysicalPath)
+            .Where(p => !string.IsNullOrEmpty(p))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
         foreach (var (relativePath, physicalFile) in physicalFiles)
         {
             taskState.ProcessedFiles++;
+
+            if (foreignPhysicalPaths.Contains(physicalFile.FullPath))
+            {
+                taskState.Errors.Add($"跳过其他用户的文件: {physicalFile.FullPath}");
+                continue;
+            }
+
             var newFile = CreateFileItem(physicalFile, taskState.UserId);
             
             // 确保路径唯一

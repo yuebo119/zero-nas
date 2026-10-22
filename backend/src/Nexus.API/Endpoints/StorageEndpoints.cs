@@ -158,10 +158,15 @@ public static class StorageEndpoints
     }
 
     private static async Task<IResult> GetTempFilesAsync(
+        HttpContext context,
         IStorageAnalyzerService storageAnalyzerService,
         CancellationToken ct)
     {
-        var result = await storageAnalyzerService.GetTempFilesAsync(ct);
+        // 管理员看全局（含系统临时目录），普通用户只看自己的存储根。
+        var userId = context.User.IsInRole("Admin")
+            ? null
+            : context.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var result = await storageAnalyzerService.GetTempFilesAsync(userId, ct);
         return Results.Ok(ApiResponse<TempFilesResponse>.Ok(result, "获取临时文件成功"));
     }
 

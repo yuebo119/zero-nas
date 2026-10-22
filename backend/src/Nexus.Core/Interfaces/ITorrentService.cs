@@ -9,22 +9,22 @@ namespace Nexus.Core.Interfaces;
 public interface ITorrentService
 {
     /// <summary>添加磁力链接任务（返回任务 ID）</summary>
-    Task<string> AddMagnetAsync(string magnetLink, CancellationToken ct = default);
+    Task<string> AddMagnetAsync(string magnetLink, string ownerId, CancellationToken ct = default);
 
-    /// <summary>添加种子文件任务（返回任务 ID）</summary>
-    Task<string> AddTorrentFileAsync(string torrentFilePath, CancellationToken ct = default);
+    /// <summary>添加种子文件任务（非管理员只能加载存储根内的种子文件）</summary>
+    Task<string> AddTorrentFileAsync(string torrentFilePath, string ownerId, bool isAdmin = false, CancellationToken ct = default);
 
-    /// <summary>任务列表（含进度/速度/状态）</summary>
-    List<TorrentTaskDto> ListTasks();
+    /// <summary>任务列表（非管理员仅自己的任务）</summary>
+    List<TorrentTaskDto> ListTasks(string ownerId, bool isAdmin = false);
 
-    /// <summary>暂停</summary>
-    Task<bool> PauseAsync(string taskId, CancellationToken ct = default);
+    /// <summary>暂停（仅任务所有者或管理员）</summary>
+    Task<bool> PauseAsync(string taskId, string ownerId, bool isAdmin = false, CancellationToken ct = default);
 
-    /// <summary>恢复</summary>
-    Task<bool> ResumeAsync(string taskId, CancellationToken ct = default);
+    /// <summary>恢复（仅任务所有者或管理员）</summary>
+    Task<bool> ResumeAsync(string taskId, string ownerId, bool isAdmin = false, CancellationToken ct = default);
 
-    /// <summary>移除（deleteData 决定是否删已下载文件）</summary>
-    Task<bool> RemoveAsync(string taskId, bool deleteData, CancellationToken ct = default);
+    /// <summary>移除（deleteData 决定是否删已下载文件；仅任务所有者或管理员）</summary>
+    Task<bool> RemoveAsync(string taskId, bool deleteData, string ownerId, bool isAdmin = false, CancellationToken ct = default);
 }
 
 /// <summary>

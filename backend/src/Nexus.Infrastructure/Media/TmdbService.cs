@@ -151,6 +151,13 @@ public partial class TmdbService : ITmdbService
 
     public async Task<bool> ApplyToFileAsync(string fileId, int tmdbId, string mediaKind, CancellationToken ct = default)
     {
+        // mediaKind 会被拼进请求 URI：不白名单化就能指向任意主机（绝对 URI 覆盖
+        // HttpClient.BaseAddress），把 api_key 一起发给攻击者服务器。
+        if (mediaKind is not ("movie" or "tv"))
+        {
+            throw new ArgumentException("无效的媒体类型（仅支持 movie/tv）", nameof(mediaKind));
+        }
+
         var apiKey = await GetApiKeyAsync(ct);
         if (string.IsNullOrWhiteSpace(apiKey))
         {

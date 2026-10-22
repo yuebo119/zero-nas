@@ -41,8 +41,17 @@ function LoginContent() {
   const [needsTwoFactor, setNeedsTwoFactor] = useState(false);
   const [twoFactorCode, setTwoFactorCode] = useState("");
 
-  // 获取重定向地址
-  const redirectTo = searchParams.get("redirect") || "/dashboard";
+  // 获取重定向地址。
+  // 只接受站内绝对路径：外部 URL、协议相对 //evil、含反斜杠的变体一律回退到 dashboard。
+  // 直接 router.replace(searchParams.get("redirect")) 会形成登录后的开放重定向。
+  const rawRedirect = searchParams.get("redirect");
+  const redirectTo =
+    rawRedirect &&
+    rawRedirect.startsWith("/") &&
+    !rawRedirect.startsWith("//") &&
+    !rawRedirect.includes("\\")
+      ? rawRedirect
+      : "/dashboard";
 
   // 如果已登录，直接跳转
   useEffect(() => {

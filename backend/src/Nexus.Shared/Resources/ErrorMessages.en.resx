@@ -88,6 +88,10 @@
     <value>Invalid two-factor code</value>
     <comment>Authentication failed: wrong code or backup code already used</comment>
   </data>
+  <data name="AUTH_REGISTRATION_DISABLED" xml:space="preserve">
+    <value>User registration is disabled</value>
+    <comment>Registration failed: self-service registration disabled by admin</comment>
+  </data>
   <data name="AUTH_USERNAME_EXISTS" xml:space="preserve">
     <value>Username already exists</value>
     <comment>Registration failed: duplicate username</comment>

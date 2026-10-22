@@ -43,6 +43,8 @@ public class AuthServiceTests
             .Returns(ci => ci.Arg<bool>());
         _settingsService.GetSettingAsync(Arg.Any<string>(), Arg.Any<int>())
             .Returns(ci => ci.Arg<int>());
+        // 注册开关默认开启（NSubstitute 对 Task<bool> 默认返回 false，会让全部注册用例 403）
+        _settingsService.IsRegistrationAllowedAsync().Returns(true);
         _logger = Substitute.For<ILogger<AuthService>>();
         _httpContextAccessor = Substitute.For<IHttpContextAccessor>();
 

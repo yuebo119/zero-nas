@@ -74,6 +74,7 @@ public static class AIEndpoints
 
         // 批量处理未处理的照片
         group.MapPost("/process/batch", ProcessBatchAsync)
+            .RequireAuthorization("AdminOnly")
             .WithName("ProcessBatch")
             .WithSummary("批量处理未处理的照片")
             .WithDescription("批量触发所有未处理照片的 AI 分析任务");
@@ -86,6 +87,7 @@ public static class AIEndpoints
 
         // 重新聚类人脸
         group.MapPost("/recluster", ReclusterFacesAsync)
+            .RequireAuthorization("AdminOnly")
             .WithName("ReclusterFaces")
             .WithSummary("重新聚类所有人脸")
             .WithDescription("对所有检测到的人脸重新执行聚类算法，更新人物分组");
@@ -105,12 +107,14 @@ public static class AIEndpoints
 
         // 下载所有模型
         group.MapPost("/models/download", DownloadModelsAsync)
+            .RequireAuthorization("AdminOnly")
             .WithName("DownloadModels")
             .WithSummary("下载所有 AI 模型文件")
             .WithDescription("触发下载所有必需的 ONNX 模型文件到本地");
 
         // 下载单个模型
         group.MapPost("/models/download/{modelKey}", DownloadSingleModelAsync)
+            .RequireAuthorization("AdminOnly")
             .WithName("DownloadSingleModel")
             .WithSummary("下载单个 AI 模型文件")
             .WithDescription("按模型 Key 下载指定的单个 ONNX 模型文件");
@@ -129,18 +133,21 @@ public static class AIEndpoints
 
         // 重置下载状态
         group.MapPost("/models/download/reset", ResetDownloadProgressAsync)
+            .RequireAuthorization("AdminOnly")
             .WithName("ResetDownloadProgress")
             .WithSummary("重置模型下载状态")
             .WithDescription("清除所有模型的下载进度缓存，允许重新下载");
 
         // 重新加载 AI 模型
         group.MapPost("/models/reload", ReloadModelsAsync)
+            .RequireAuthorization("AdminOnly")
             .WithName("ReloadModels")
             .WithSummary("重新加载 AI 模型")
             .WithDescription("重新初始化所有 ONNX 推理会话，释放并重新加载模型");
 
         // 重置照片 AI 处理状态
         group.MapPost("/photos/reset", ResetPhotosAIStatusAsync)
+            .RequireAuthorization("AdminOnly")
             .WithName("ResetPhotosAIStatus")
             .WithSummary("重置照片 AI 处理状态")
             .WithDescription("重置所有照片的 AI 处理标记，使其可以重新被 AI 处理");

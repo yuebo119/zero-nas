@@ -22,7 +22,7 @@ public class TorrentServiceTests : IDisposable
     [Fact]
     public async Task AddMagnetAsync_WithEmptyLink_ShouldThrow()
     {
-        var act = async () => await _service.AddMagnetAsync("");
+        var act = async () => await _service.AddMagnetAsync("", "user-1");
 
         await act.Should().ThrowAsync<ArgumentException>();
     }
@@ -30,7 +30,7 @@ public class TorrentServiceTests : IDisposable
     [Fact]
     public async Task AddMagnetAsync_WithGarbageLink_ShouldThrow()
     {
-        var act = async () => await _service.AddMagnetAsync("这不是磁力链接");
+        var act = async () => await _service.AddMagnetAsync("这不是磁力链接", "user-1");
 
         await act.Should().ThrowAsync<ArgumentException>();
     }
@@ -39,21 +39,40 @@ public class TorrentServiceTests : IDisposable
     public async Task AddTorrentFileAsync_WithMissingFile_ShouldThrow()
     {
         var act = async () => await _service.AddTorrentFileAsync(
-            Path.Combine(Path.GetTempPath(), "not-exist-" + Guid.NewGuid().ToString("N") + ".torrent"));
+            Path.Combine(Path.GetTempPath(), "not-exist-" + Guid.NewGuid().ToString("N") + ".torrent"), "user-1");
 
         await act.Should().ThrowAsync<FileNotFoundException>();
     }
 
     [Fact]
+    public async Task AddTorrentFileAsync_NonAdmin_OutsideStorageRoot_ShouldBeForbidden()
+    {
+        // 系统临时目录下的真实文件：非管理员不应能把它当种子加载
+        var tempFile = Path.Combine(Path.GetTempPath(), "torrent-" + Guid.NewGuid().ToString("N") + ".torrent");
+        await File.WriteAllTextAsync(tempFile, "not a torrent");
+        try
+        {
+            var act = async () => await _service.AddTorrentFileAsync(tempFile, "user-1", isAdmin: false);
+
+            await act.Should().ThrowAsync<UnauthorizedAccessException>(
+                "非管理员只能加载存储根内的种子文件");
+        }
+        finally
+        {
+            File.Delete(tempFile);
+        }
+    }
+
+    [Fact]
     public void ListTasks_Initially_ShouldBeEmpty()
     {
-        _service.ListTasks().Should().BeEmpty();
+        _service.ListTasks("user-1").Should().BeEmpty();
     }
 
     [Fact]
     public async Task PauseAsync_UnknownTask_ShouldReturnFalse()
     {
-        var result = await _service.PauseAsync("not-exist-task");
+        var result = await _service.PauseAsync("not-exist-task", "user-1");
 
         result.Should().BeFalse();
     }
@@ -61,7 +80,7 @@ public class TorrentServiceTests : IDisposable
     [Fact]
     public async Task ResumeAsync_UnknownTask_ShouldReturnFalse()
     {
-        var result = await _service.ResumeAsync("not-exist-task");
+        var result = await _service.ResumeAsync("not-exist-task", "user-1");
 
         result.Should().BeFalse();
     }
@@ -69,7 +88,7 @@ public class TorrentServiceTests : IDisposable
     [Fact]
     public async Task RemoveAsync_UnknownTask_ShouldReturnFalse()
     {
-        var result = await _service.RemoveAsync("not-exist-task", deleteData: false);
+        var result = await _service.RemoveAsync("not-exist-task", deleteData: false, "user-1");
 
         result.Should().BeFalse();
     }

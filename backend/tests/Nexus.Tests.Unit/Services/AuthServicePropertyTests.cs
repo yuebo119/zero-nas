@@ -52,6 +52,7 @@ public class AuthServicePropertyTests
             .Returns(ci => ci.Arg<bool>());
         _settingsService.GetSettingAsync(Arg.Any<string>(), Arg.Any<int>())
             .Returns(ci => ci.Arg<int>());
+        _settingsService.IsRegistrationAllowedAsync().Returns(true);
         _logger = Substitute.For<ILogger<AuthService>>();
         _httpContextAccessor = Substitute.For<IHttpContextAccessor>();
 

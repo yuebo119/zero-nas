@@ -18,12 +18,17 @@ public class WebAuthnServiceTests
     private readonly IWebAuthnRepository _repository;
     private readonly IUserRepository _userRepository;
     private readonly IAuthService _authService;
+    private readonly ISecurityService _securityService;
 
     public WebAuthnServiceTests()
     {
         _repository = Substitute.For<IWebAuthnRepository>();
         _userRepository = Substitute.For<IUserRepository>();
         _authService = Substitute.For<IAuthService>();
+        _securityService = Substitute.For<ISecurityService>();
+        // 默认未启用 2FA；账号状态默认可用（各测试按需覆盖）
+        _securityService.IsTwoFactorEnabledAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(false);
 
         // 默认无凭据（各测试按需覆盖）
         _repository.GetByUserAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -39,7 +44,40 @@ public class WebAuthnServiceTests
     private readonly string TestUserId = "user-reg-" + Guid.NewGuid().ToString("N")[..8];
 
     private WebAuthnService CreateService() =>
-        new(_repository, _userRepository, _authService, Substitute.For<ILogger<WebAuthnService>>());
+        new(_repository, _userRepository, _authService, _securityService, Substitute.For<ILogger<WebAuthnService>>());
+
+    [Fact]
+    public async Task CompleteLogin_DisabledAccount_ShouldBeRejected()
+    {
+        var service = CreateService();
+        // begin 需要至少一条凭据才会下发 challenge
+        _repository.GetByUserAsync("user-alice", Arg.Any<CancellationToken>())
+            .Returns(new List<WebAuthnCredential> { NewCredential("cred-disabled") });
+        await service.BeginLoginAsync("alice");
+        _userRepository.GetByUsernameAsync("alice", Arg.Any<CancellationToken>())
+            .Returns(new User { Id = "user-alice", Username = "alice", IsActive = false });
+
+        var act = async () => await service.CompleteLoginAsync("alice", "{}");
+
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*禁用或锁定*");
+    }
+
+    [Fact]
+    public async Task CompleteLogin_TwoFactorEnabled_WithoutCode_ShouldBeRejected()
+    {
+        var service = CreateService();
+        _repository.GetByUserAsync("user-alice", Arg.Any<CancellationToken>())
+            .Returns(new List<WebAuthnCredential> { NewCredential("cred-2fa") });
+        await service.BeginLoginAsync("alice");
+        _securityService.IsTwoFactorEnabledAsync("user-alice", Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        var act = async () => await service.CompleteLoginAsync("alice", "{}");
+
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*两步验证*");
+    }
 
     [Fact]
     public async Task BeginRegistration_ShouldReturnOptionsWithChallengeAndUser()

@@ -393,6 +393,8 @@ export interface AuthResult {
   user: User;
   /** Token 信息 */
   tokens: TokenInfo;
+  /** 完整权限信息（登录/注册响应携带） */
+  permissions?: UserPermissionInfo | null;
 }
 
 /**

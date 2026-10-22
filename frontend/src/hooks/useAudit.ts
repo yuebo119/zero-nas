@@ -157,7 +157,7 @@ export function useExportAuditLogs() {
       const queryString = searchParams.toString();
       const url = `/audit/logs/export${queryString ? `?${queryString}` : ''}`;
 
-      const response = await api.get(url, { responseType: 'blob' });
+      const response = await api.get(url, { responseType: 'blob', timeout: 0 });
 
       const blob = new Blob([response.data], { type: 'text/csv;charset=utf-8' });
       const downloadUrl = window.URL.createObjectURL(blob);

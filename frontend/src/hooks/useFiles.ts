@@ -238,6 +238,7 @@ export function useFiles(params: GetFilesParams = {}) {
     try {
       const response = await api.post('/files/batch-download', { fileIds }, {
         responseType: 'blob',
+        timeout: 0,
       });
 
       // 文件名优先取后端 Content-Disposition：单文件下载时后端直接返回原文件，
@@ -283,6 +284,7 @@ export function useFiles(params: GetFilesParams = {}) {
     try {
       const response = await api.get(`/files/${id}/download`, {
         responseType: 'blob',
+        timeout: 0,
       });
 
       // 优先用后端 Content-Disposition 里的原名（RFC 5987 编码），

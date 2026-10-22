@@ -17,6 +17,7 @@ namespace Nexus.API.Middleware;
 /// </summary>
 public class WebDavHandler(
     IAuthService authService,
+    ISecurityService securityService,
     ILogger<WebDavHandler> logger,
     string webDavRoot)
 {
@@ -26,16 +27,21 @@ public class WebDavHandler(
     private static readonly XNamespace Dav = "DAV:";
 
     private readonly IAuthService _authService = authService;
+    private readonly ISecurityService _securityService = securityService;
     private readonly ILogger<WebDavHandler> _logger = logger;
     private readonly string _root = Path.GetFullPath(webDavRoot);
+
+    /// <summary>
+    /// 本次请求的物理根：管理员为共享根，普通用户为其专属子目录 users/{userId}。
+    /// 此前所有用户共用同一棵目录树，Guest 也能读写删共享区。
+    /// </summary>
+    private string _userRoot = Path.GetFullPath(webDavRoot);
 
     /// <summary>
     /// 处理 WebDAV 请求（已通过 MapMethods 限定方法集合）
     /// </summary>
     public async Task InvokeAsync(HttpContext context)
     {
-        Directory.CreateDirectory(_root);
-
         var user = await AuthenticateBasicAsync(context);
         if (user == null)
         {
@@ -45,6 +51,12 @@ public class WebDavHandler(
             return;
         }
 
+        // 按用户隔离根目录：普通用户只能看到 users/{userId} 子树
+        _userRoot = user.Role == Nexus.Core.Entities.UserRole.Admin
+            ? _root
+            : Path.GetFullPath(Path.Combine(_root, "users", user.Id));
+        Directory.CreateDirectory(_userRoot);
+
         var relativePath = GetRelativePath(context.Request.Path);
         if (relativePath == null)
         {
@@ -53,7 +65,7 @@ public class WebDavHandler(
             return;
         }
 
-        var physicalPath = Path.Combine(_root, relativePath);
+        var physicalPath = Path.Combine(_userRoot, relativePath);
 
         try
         {
@@ -119,10 +131,10 @@ public class WebDavHandler(
             return null;
         }
 
-        // 第二道防线：与根组合后必须仍位于根内
-        var combined = Path.GetFullPath(Path.Combine(_root, path));
-        var isInsideRoot = combined.Equals(_root, StringComparison.OrdinalIgnoreCase)
-            || combined.StartsWith(_root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+        // 第二道防线：与用户根组合后必须仍位于用户根内
+        var combined = Path.GetFullPath(Path.Combine(_userRoot, path));
+        var isInsideRoot = combined.Equals(_userRoot, StringComparison.OrdinalIgnoreCase)
+            || combined.StartsWith(_userRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
         if (!isInsideRoot)
         {
             return null;
@@ -159,7 +171,24 @@ public class WebDavHandler(
         var username = decoded[..separatorIndex];
         var password = decoded[(separatorIndex + 1)..];
 
-        return await _authService.ValidateCredentialsAsync(username, password, context.RequestAborted);
+        var user = await _authService.ValidateCredentialsAsync(username, password, context.RequestAborted);
+        if (user == null)
+        {
+            // Basic 认证同样参与登录保护：失败计入失败次数（此前 WebDAV 完全不计，
+            // 等于给暴力破解留了一条不受锁定约束的通道）。
+            await _authService.RecordFailedBasicAuthAsync(username, context.RequestAborted);
+            return null;
+        }
+
+        // 启用两步验证的账号不能只凭口令走 WebDAV：Basic 无法携带 TOTP，
+        // 否则 2FA 形同虚设（文件管理器生态只支持 Basic，需改用应用专用口令，见部署文档）。
+        if (await _securityService.IsTwoFactorEnabledAsync(user.Id, context.RequestAborted))
+        {
+            _logger.LogWarning("WebDAV 拒绝 2FA 账号的 Basic 认证: Username={Username}", username);
+            return null;
+        }
+
+        return user;
     }
 
     private static Task HandleOptionsAsync(HttpContext context)
@@ -247,7 +276,7 @@ public class WebDavHandler(
     /// </summary>
     internal string BuildHref(HttpContext context, string physicalPath)
     {
-        var relative = Path.GetRelativePath(_root, physicalPath).Replace('\\', '/');
+        var relative = Path.GetRelativePath(_userRoot, physicalPath).Replace('\\', '/');
         var href = RoutePrefix + "/" + relative;
 
         if (Directory.Exists(physicalPath) && !href.EndsWith('/'))
@@ -369,7 +398,7 @@ public class WebDavHandler(
             return;
         }
 
-        var destinationPhysical = Path.Combine(_root, destinationRelative);
+        var destinationPhysical = Path.Combine(_userRoot, destinationRelative);
 
         if (!File.Exists(physicalPath) && !Directory.Exists(physicalPath))
         {
@@ -505,6 +534,7 @@ public static class WebDavEndpointExtensions
         {
             var handler = new WebDavHandler(
                 context.RequestServices.GetRequiredService<Nexus.Core.Interfaces.IAuthService>(),
+                context.RequestServices.GetRequiredService<Nexus.Core.Interfaces.ISecurityService>(),
                 context.RequestServices.GetRequiredService<Microsoft.Extensions.Logging.ILogger<WebDavHandler>>(),
                 webDavRoot);
             await handler.InvokeAsync(context);
@@ -514,6 +544,7 @@ public static class WebDavEndpointExtensions
         {
             var handler = new WebDavHandler(
                 context.RequestServices.GetRequiredService<Nexus.Core.Interfaces.IAuthService>(),
+                context.RequestServices.GetRequiredService<Nexus.Core.Interfaces.ISecurityService>(),
                 context.RequestServices.GetRequiredService<Microsoft.Extensions.Logging.ILogger<WebDavHandler>>(),
                 webDavRoot);
             await handler.InvokeAsync(context);

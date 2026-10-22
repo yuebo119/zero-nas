@@ -46,7 +46,16 @@ public class CsrfMiddleware(RequestDelegate next, ILogger<CsrfMiddleware> logger
             return;
         }
 
-        // 如果请求没有认证 Cookie（使用 Authorization header），跳过 CSRF 验证
+        // 使用 Authorization 头的客户端不依赖 Cookie 认证，不存在 CSRF 面。
+        // 必须在 Cookie 检查之前判断：浏览器同时持有 Cookie 且显式带 Bearer 时，
+        // 若仍强制 CSRF，会把所有带双凭据的 API 调用打成 403。
+        if (context.Request.Headers.ContainsKey("Authorization"))
+        {
+            await _next(context);
+            return;
+        }
+
+        // 如果请求没有认证 Cookie（纯匿名/Beacon），跳过 CSRF 验证
         // 这保证了纯 API 客户端（非浏览器）的兼容性
         if (!context.Request.Cookies.ContainsKey("nexus_access_token"))
         {

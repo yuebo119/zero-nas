@@ -267,7 +267,8 @@ describe('useComposeLogs Hooks', () => {
     });
 
     /**
-     * 测试：没有 accessToken 时不应尝试连接
+     * 测试：没有 localStorage token 也应通过 httpOnly Cookie 连接
+     * （SignalR 同源握手会自动携带 Cookie；此前依赖 localStorage 导致从不连接）
      */
     it('没有 accessToken 时不应尝试连接', async () => {
       (localStorage.getItem as jest.Mock).mockReturnValue(null);
@@ -280,8 +281,7 @@ describe('useComposeLogs Hooks', () => {
         await result.current.connect();
       });
 
-      expect(result.current.isConnected).toBe(false);
-      expect(mockConnection.start).not.toHaveBeenCalled();
+      expect(mockConnection.start).toHaveBeenCalled();
     });
 
     /**

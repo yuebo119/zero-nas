@@ -30,6 +30,12 @@ public static class InfraServiceExtensions
         services.AddHttpClient("DownloadClient", client =>
         {
             client.Timeout = TimeSpan.FromHours(24); // 长时间下载
+        })
+        // 关闭自动重定向：下载中心必须对每一跳目标重新做 SSRF 校验，
+        // 否则攻击者用 302 把请求导向内网/云元数据端点即可绕过入口检查。
+        .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+        {
+            AllowAutoRedirect = false
         });
         services.AddSingleton<IDownloadService, DownloadService>();
 

@@ -17,10 +17,52 @@ const ERROR_MESSAGES_MAP: Record<string, Record<string, string>> = {
 };
 
 /**
- * API 基础 URL
+ * API 基础 URL。
+ * 默认相对路径：浏览器与 API 同源，由 Next rewrites 转发到后端。
+ * 这样 Docker/LAN 部署不需要把服务端主机名烘进客户端 bundle。
  */
 export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api/v1";
+  process.env.NEXT_PUBLIC_API_URL || "/api/v1";
+
+/**
+ * API 源站（用于 SignalR：Hub 不在 /api/v1 下）。
+ * 优先级：显式 NEXT_PUBLIC_API_ORIGIN > 绝对 API_BASE_URL 的 origin >
+ * 开发环境 localhost:5000 > 生产环境同主机 5000 端口（compose 默认发布该端口）。
+ * 反向代理部署通过 NEXT_PUBLIC_API_ORIGIN 覆盖。
+ */
+export function getApiOrigin(): string {
+  const explicit = process.env.NEXT_PUBLIC_API_ORIGIN;
+  if (explicit) {
+    return explicit.replace(/\/$/, "");
+  }
+
+  const api = process.env.NEXT_PUBLIC_API_URL;
+  if (api && /^https?:\/\//i.test(api)) {
+    try {
+      return new URL(api).origin;
+    } catch {
+      // 落回默认值
+    }
+  }
+
+  if (typeof window === "undefined") {
+    return "";
+  }
+
+  if (process.env.NODE_ENV === "development") {
+    return "http://localhost:5000";
+  }
+
+  return `${window.location.protocol}//${window.location.hostname}:5000`;
+}
+
+/**
+ * 构造 Hub URL（路径形如 /hubs/notification）。
+ * 不能用 API_BASE_URL 拼接：后者含 /api/v1，会拼出 /api/v1/hubs/... 404。
+ */
+export function getHubUrl(path: string): string {
+  return `${getApiOrigin()}${path}`;
+}
 
 /**
  * 应用名称

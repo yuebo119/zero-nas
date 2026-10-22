@@ -16,8 +16,9 @@ import { useTranslations } from 'next-intl';
 import { useAuthStore } from '@/stores/authStore';
 import { useQueryClient } from '@tanstack/react-query';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
-const HUB_URL = `${API_URL}/hubs/ai-processing`;
+import { getHubUrl } from '@/lib/constants';
+
+const HUB_URL = '/hubs/ai-processing';
 
 /**
  * AI 处理进度信息
@@ -239,18 +240,11 @@ export function useAIProcessingSignalR(options: UseAIProcessingSignalROptions = 
       return;
     }
 
-    const accessToken = localStorage.getItem('accessToken');
-    if (!accessToken) {
-      return;
-    }
-
     try {
       setConnectionState('connecting');
 
       const connection = new HubConnectionBuilder()
-        .withUrl(HUB_URL, {
-          accessTokenFactory: () => accessToken,
-        })
+        .withUrl(getHubUrl(HUB_URL), { withCredentials: true })
         .withAutomaticReconnect({
           nextRetryDelayInMilliseconds: (retryContext) => {
             // 重连策略：0s, 2s, 10s, 30s, 然后每 30s 重试

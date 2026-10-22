@@ -1,20 +1,23 @@
 using System.Collections.Concurrent;
-using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using MonoTorrent;
 using MonoTorrent.Client;
 using Nexus.Core.DTOs;
+using Nexus.Core.Helpers;
 using Nexus.Core.Interfaces;
 
 namespace Nexus.Infrastructure.Download;
 
 /// <summary>
 /// BT/PT 下载服务（MonoTorrent 引擎）
-/// 引擎单例；任务表内存维护（引擎状态即真相源）
+/// 引擎单例；任务表内存维护（引擎状态即真相源）。
+/// 任务带 OwnerId：任何登录用户此前都能列出/暂停/删除他人的任务（含删数据）。
 /// </summary>
 public class TorrentService : ITorrentService, IDisposable
 {
-    private readonly ConcurrentDictionary<string, TorrentManager> _managers = new();
+    private sealed record TorrentEntry(TorrentManager Manager, string OwnerId, string SavePath);
+
+    private readonly ConcurrentDictionary<string, TorrentEntry> _tasks = new();
     private readonly ILogger<TorrentService> _logger;
     private readonly string _downloadRoot;
     private readonly ClientEngine _engine;
@@ -35,7 +38,7 @@ public class TorrentService : ITorrentService, IDisposable
         _engine = new ClientEngine(settings);
     }
 
-    public async Task<string> AddMagnetAsync(string magnetLink, CancellationToken ct = default)
+    public async Task<string> AddMagnetAsync(string magnetLink, string ownerId, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(magnetLink))
         {
@@ -58,7 +61,7 @@ public class TorrentService : ITorrentService, IDisposable
         var manager = await _engine.AddAsync(magnet, savePath);
         var taskId = Guid.NewGuid().ToString();
 
-        if (!_managers.TryAdd(taskId, manager))
+        if (!_tasks.TryAdd(taskId, new TorrentEntry(manager, ownerId, savePath)))
         {
             await _engine.RemoveAsync(manager);
             throw new InvalidOperationException("任务 ID 冲突，请重试");
@@ -66,21 +69,30 @@ public class TorrentService : ITorrentService, IDisposable
 
         await manager.StartAsync();
 
-        _logger.LogInformation("BT 任务已添加: {TaskId}, SavePath={SavePath}", taskId, savePath);
+        _logger.LogInformation("BT 任务已添加: {TaskId}, Owner={OwnerId}, SavePath={SavePath}",
+            taskId, ownerId, savePath);
         return taskId;
     }
 
-    public async Task<string> AddTorrentFileAsync(string torrentFilePath, CancellationToken ct = default)
+    public async Task<string> AddTorrentFileAsync(
+        string torrentFilePath, string ownerId, bool isAdmin = false, CancellationToken ct = default)
     {
-        if (!File.Exists(torrentFilePath))
+        var fullPath = Path.GetFullPath(torrentFilePath);
+        if (!File.Exists(fullPath))
         {
-            throw new FileNotFoundException("种子文件不存在", torrentFilePath);
+            throw new FileNotFoundException("种子文件不存在", fullPath);
+        }
+
+        // 非管理员只能加载存储根内的种子文件，避免把服务器任意路径当种子探测/读取。
+        if (!isAdmin && !PathHelper.IsWithinRoot(fullPath, PathHelper.StorageRoot))
+        {
+            throw new UnauthorizedAccessException("种子文件必须位于存储根内");
         }
 
         Torrent torrent;
         try
         {
-            torrent = await Torrent.LoadAsync(torrentFilePath);
+            torrent = await Torrent.LoadAsync(fullPath);
         }
         catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidDataException)
         {
@@ -93,7 +105,7 @@ public class TorrentService : ITorrentService, IDisposable
         var manager = await _engine.AddAsync(torrent, savePath);
         var taskId = Guid.NewGuid().ToString();
 
-        if (!_managers.TryAdd(taskId, manager))
+        if (!_tasks.TryAdd(taskId, new TorrentEntry(manager, ownerId, savePath)))
         {
             await _engine.RemoveAsync(manager);
             throw new InvalidOperationException("任务 ID 冲突，请重试");
@@ -101,16 +113,23 @@ public class TorrentService : ITorrentService, IDisposable
 
         await manager.StartAsync();
 
-        _logger.LogInformation("BT 任务已添加: {TaskId}", taskId);
+        _logger.LogInformation("BT 任务已添加: {TaskId}, Owner={OwnerId}", taskId, ownerId);
         return taskId;
     }
 
-    public List<TorrentTaskDto> ListTasks()
+    public List<TorrentTaskDto> ListTasks(string ownerId, bool isAdmin = false)
     {
         var tasks = new List<TorrentTaskDto>();
 
-        foreach (var (taskId, manager) in _managers)
+        foreach (var (taskId, entry) in _tasks)
         {
+            // 非管理员只能看到自己的任务（连任务名/SavePath 都不泄露）
+            if (!isAdmin && !string.Equals(entry.OwnerId, ownerId, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var manager = entry.Manager;
             var torrent = manager.Torrent;
             var name = torrent?.Name ?? manager.InfoHashes.V1OrV2.ToHex()[..40];
             var totalSize = torrent?.Size ?? 0;
@@ -131,13 +150,13 @@ public class TorrentService : ITorrentService, IDisposable
         return tasks;
     }
 
-    public async Task<bool> PauseAsync(string taskId, CancellationToken ct = default)
+    public async Task<bool> PauseAsync(string taskId, string ownerId, bool isAdmin = false, CancellationToken ct = default)
     {
-        if (!_managers.TryGetValue(taskId, out var manager)) return false;
+        if (!TryGetOwned(taskId, ownerId, isAdmin, out var entry)) return false;
 
         try
         {
-            await manager.PauseAsync();
+            await entry.Manager.PauseAsync();
             return true;
         }
         catch (Exception ex)
@@ -147,13 +166,13 @@ public class TorrentService : ITorrentService, IDisposable
         }
     }
 
-    public async Task<bool> ResumeAsync(string taskId, CancellationToken ct = default)
+    public async Task<bool> ResumeAsync(string taskId, string ownerId, bool isAdmin = false, CancellationToken ct = default)
     {
-        if (!_managers.TryGetValue(taskId, out var manager)) return false;
+        if (!TryGetOwned(taskId, ownerId, isAdmin, out var entry)) return false;
 
         try
         {
-            await manager.StartAsync();
+            await entry.Manager.StartAsync();
             return true;
         }
         catch (Exception ex)
@@ -163,13 +182,17 @@ public class TorrentService : ITorrentService, IDisposable
         }
     }
 
-    public async Task<bool> RemoveAsync(string taskId, bool deleteData, CancellationToken ct = default)
+    public async Task<bool> RemoveAsync(
+        string taskId, bool deleteData, string ownerId, bool isAdmin = false, CancellationToken ct = default)
     {
-        if (!_managers.TryRemove(taskId, out var manager)) return false;
+        // 先校验归属再移除：TryRemove 会把任务从表里拿掉，不能先删后判。
+        if (!TryGetOwned(taskId, ownerId, isAdmin, out _)) return false;
+        if (!_tasks.TryRemove(taskId, out var entry)) return false;
 
         try
         {
-            await _engine.RemoveAsync(manager, deleteData ? RemoveMode.CacheDataAndDownloadedData : RemoveMode.KeepAllData);
+            await _engine.RemoveAsync(entry.Manager,
+                deleteData ? RemoveMode.CacheDataAndDownloadedData : RemoveMode.KeepAllData);
             _logger.LogInformation("BT 任务已移除: {TaskId}, DeleteData={DeleteData}", taskId, deleteData);
             return true;
         }
@@ -178,6 +201,23 @@ public class TorrentService : ITorrentService, IDisposable
             _logger.LogWarning(ex, "移除 BT 任务失败: {TaskId}", taskId);
             return false;
         }
+    }
+
+    /// <summary>
+    /// 取自己的任务（管理员可取任意任务）。他人的任务返回 false，
+    /// 与"任务不存在"同样返回 404，避免通过错误码区分任务是否存在。
+    /// </summary>
+    private bool TryGetOwned(string taskId, string ownerId, bool isAdmin, out TorrentEntry entry)
+    {
+        if (_tasks.TryGetValue(taskId, out var found)
+            && (isAdmin || string.Equals(found.OwnerId, ownerId, StringComparison.Ordinal)))
+        {
+            entry = found;
+            return true;
+        }
+
+        entry = null!;
+        return false;
     }
 
     public void Dispose()

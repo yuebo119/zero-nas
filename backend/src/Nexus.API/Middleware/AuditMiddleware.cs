@@ -406,13 +406,15 @@ public class AuditMiddleware(RequestDelegate next, ILogger<AuditMiddleware> logg
 
         foreach (var part in parts)
         {
-            var keyValue = part.Split('=');
-            if (keyValue.Length == 2)
+            // 只按第一个 '=' 切分：值里含 '='（base64 填充、password=a=b）
+            // 时 Split('=') 长度 > 2，旧实现会走 else 分支把敏感值原样写进审计库。
+            var separatorIndex = part.IndexOf('=');
+            if (separatorIndex > 0)
             {
-                var key = keyValue[0].ToLowerInvariant();
-                if (sensitiveKeys.Any(s => key.Contains(s)))
+                var key = part[..separatorIndex];
+                if (sensitiveKeys.Any(s => key.ToLowerInvariant().Contains(s)))
                 {
-                    safeParts.Add($"{keyValue[0]}=***");
+                    safeParts.Add($"{key}=***");
                 }
                 else
                 {

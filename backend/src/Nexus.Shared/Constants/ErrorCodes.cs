@@ -18,6 +18,9 @@ public static class ErrorCodes
     /// <summary>两步验证码无效（TOTP 错误或备份码已用）</summary>
     public const string AuthTwoFactorInvalid = "AUTH_2FA_INVALID";
 
+    /// <summary>管理员已关闭自助注册</summary>
+    public const string AuthRegistrationDisabled = "AUTH_REGISTRATION_DISABLED";
+
     // 文件相关错误码 (FILE_*)
     public const string FileNotFound = "FILE_NOT_FOUND";
     public const string FileTooLarge = "FILE_TOO_LARGE";

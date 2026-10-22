@@ -387,6 +387,7 @@ export function useExportExecutionLogs() {
     mutationFn: async (taskId: string) => {
       const response = await api.get(`/backup/tasks/${taskId}/logs/export`, {
         responseType: 'blob',
+        timeout: 0,
       });
       
       // 从响应头获取文件名，或使用默认文件名

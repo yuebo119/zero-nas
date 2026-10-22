@@ -152,9 +152,10 @@ public static class ShareEndpoints
     /// </summary>
     private static async Task<IResult> GetShareInfo(
         string token,
+        [FromQuery] string? password,
         IShareService shareService)
     {
-        var result = await shareService.GetShareByTokenAsync(token);
+        var result = await shareService.GetShareByTokenAsync(token, password);
         return Results.Ok(ApiResponse<ShareInfoDto>.Ok(result));
     }
 

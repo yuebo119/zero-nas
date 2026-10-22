@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Security;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.StaticFiles;
@@ -27,6 +28,11 @@ public class FileService : IFileService
     private readonly ILogger<FileService> _logger;
     private readonly FileExtensionContentTypeProvider _contentTypeProvider;
     private readonly IFullTextSearchService? _fullTextSearchService;
+    private readonly IQuotaService? _quotaService;
+
+    // 每用户一把配额锁：把"读用量→比较→写盘→记记录"串行化。
+    // SQLite 单实例部署下这就足以消除并发超额；多实例需换成 DB 原子预留。
+    private static readonly ConcurrentDictionary<string, SemaphoreSlim> QuotaLocks = new();
 
     // 分片临时目录
     private static readonly string ChunkTempDir = Path.Combine(Path.GetTempPath(), "nexus-chunks");
@@ -41,7 +47,8 @@ public class FileService : IFileService
         ICurrentUserService currentUserService,
         ISettingsService settingsService,
         ILogger<FileService> logger,
-        IFullTextSearchService? fullTextSearchService = null)
+        IFullTextSearchService? fullTextSearchService = null,
+        IQuotaService? quotaService = null)
     {
         _fileRepository = fileRepository;
         _userRepository = userRepository;
@@ -50,6 +57,7 @@ public class FileService : IFileService
         _settingsService = settingsService;
         _logger = logger;
         _fullTextSearchService = fullTextSearchService;
+        _quotaService = quotaService;
         _contentTypeProvider = new FileExtensionContentTypeProvider();
         
         // 确保分片临时目录存在
@@ -159,6 +167,21 @@ public class FileService : IFileService
     public async Task<FileItemDto> UploadAsync(Stream stream, string fileName, string? folderId)
     {
         var currentUser = await GetCurrentUserOrThrowAsync();
+        var gate = QuotaLocks.GetOrAdd(currentUser.Id, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync();
+        try
+        {
+            return await UploadCoreAsync(stream, fileName, folderId);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private async Task<FileItemDto> UploadCoreAsync(Stream stream, string fileName, string? folderId)
+    {
+        var currentUser = await GetCurrentUserOrThrowAsync();
         
         _logger.LogDebug("开始上传文件: FileName={FileName}, FolderId={FolderId}, UserId={UserId}", 
             fileName, folderId, currentUser.Id);
@@ -178,6 +201,7 @@ public class FileService : IFileService
 
         // 检查存储配额
         var fileSize = stream.Length;
+        await CheckSingleFileLimitAsync(currentUser.Id, fileSize);
         await CheckStorageQuotaAsync(currentUser, fileSize);
 
         // 生成唯一文件名（避免冲突）
@@ -188,6 +212,10 @@ public class FileService : IFileService
         
         // 转换为物理路径（使用配置的根目录）
         var physicalPath = await ToPhysicalPathAsync(virtualPath);
+
+        // 跨用户物理路径碰撞防护：先确认该路径未被其他用户占用，
+        // 否则 SaveAsync(FileMode.Create) 会直接覆盖他人文件内容。
+        await EnsurePhysicalPathExclusiveAsync(currentUser.Id, physicalPath, includeDescendants: false);
 
         // 保存文件到磁盘
         await _storageProvider.SaveAsync(physicalPath, stream);
@@ -353,6 +381,31 @@ public class FileService : IFileService
     public async Task<FileItemDto> MergeChunksAsync(MergeChunksRequest request)
     {
         var currentUser = await GetCurrentUserOrThrowAsync();
+        var gate = QuotaLocks.GetOrAdd(currentUser.Id, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync();
+        try
+        {
+            return await MergeChunksCoreAsync(request, currentUser);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private async Task<FileItemDto> MergeChunksCoreAsync(MergeChunksRequest request, User currentUser)
+    {
+        // 与 UploadChunk 相同的 FileId 校验：合并会用 FileId 拼目录并递归删除，
+        // 不校验即可读写/删除他人分片目录。
+        if (string.IsNullOrWhiteSpace(request.FileId)
+            || request.FileId.Contains("..")
+            || request.FileId.Contains('/')
+            || request.FileId.Contains('\\')
+            || request.FileId.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        {
+            throw new ArgumentException("无效的文件标识");
+        }
+
 
         // 校验扩展名白名单（与普通上传同一规则，分片上传不能在合并时才放行）
         await ValidateAllowedExtensionAsync(request.FileName);
@@ -377,6 +430,10 @@ public class FileService : IFileService
         using var metadata = System.Text.Json.JsonDocument.Parse(metadataJson);
         var totalChunks = metadata.RootElement.GetProperty("TotalChunks").GetInt32();
         var totalSize = metadata.RootElement.GetProperty("TotalSize").GetInt64();
+
+        // 合并前在锁内复检配额：chunk0 的检查与真正落盘之间可能被并发上传挤占。
+        await CheckSingleFileLimitAsync(currentUser.Id, totalSize);
+        await CheckStorageQuotaAsync(currentUser, totalSize);
         var folderId = metadata.RootElement.TryGetProperty("FolderId", out var folderIdProp) 
             ? folderIdProp.GetString() 
             : request.FolderId;
@@ -555,6 +612,10 @@ public class FileService : IFileService
         var virtualPath = await BuildVirtualPathAsync(sanitizedName, parentId);
         var physicalPath = await ToPhysicalPathAsync(virtualPath);
 
+        // 跨用户碰撞防护：Directory.CreateDirectory 对已存在目录幂等，
+        // 若该物理目录已属他人，两人的记录会指向同一棵目录树（删除互踩）。
+        await EnsurePhysicalPathExclusiveAsync(currentUser.Id, physicalPath, includeDescendants: false);
+
         _logger.LogDebug("创建物理目录: VirtualPath={VirtualPath}, PhysicalPath={PhysicalPath}", 
             virtualPath, physicalPath);
 
@@ -619,6 +680,12 @@ public class FileService : IFileService
             throw new InvalidOperationException("不能重命名回收站中的文件");
         }
 
+        // 重命名同样受扩展名白名单约束：否则先上传允许类型，再改名成 .exe/.html 即绕过策略。
+        if (!file.IsDirectory)
+        {
+            await ValidateAllowedExtensionAsync(sanitizedName);
+        }
+
         // 如果名称相同，直接返回
         if (file.Name == sanitizedName)
         {
@@ -639,6 +706,9 @@ public class FileService : IFileService
             ? sanitizedName 
             : $"{parentPath}/{sanitizedName}";
         var newPhysicalPath = await ToPhysicalPathAsync(newVirtualPath);
+
+        // 目标路径归属校验：重命名/移动同样会覆盖物理文件，必须与上传走同一守卫。
+        await EnsurePhysicalPathExclusiveAsync(currentUser.Id, newPhysicalPath, includeDescendants: file.IsDirectory);
 
         // 移动物理文件/目录
         await _storageProvider.MoveAsync(file.PhysicalPath, newPhysicalPath);
@@ -733,6 +803,9 @@ public class FileService : IFileService
                 ? newName 
                 : $"{targetPath}/{newName}";
             var newPhysicalPath = await ToPhysicalPathAsync(newVirtualPath);
+
+            // 目标路径归属校验（移动会覆盖目标物理文件/目录）
+            await EnsurePhysicalPathExclusiveAsync(currentUser.Id, newPhysicalPath, includeDescendants: item.IsDirectory);
 
             // 移动物理文件
             await _storageProvider.MoveAsync(item.PhysicalPath, newPhysicalPath);
@@ -836,6 +909,9 @@ public class FileService : IFileService
             ? newName 
             : $"{targetPath}/{newName}";
         var newPhysicalPath = await ToPhysicalPathAsync(newVirtualPath);
+
+        // 目标路径归属校验（复制同样会写盘；目录还会递归写入子项）
+        await EnsurePhysicalPathExclusiveAsync(userId, newPhysicalPath, includeDescendants: item.IsDirectory);
 
         if (item.IsDirectory)
         {
@@ -991,6 +1067,10 @@ public class FileService : IFileService
         }
         await _fileRepository.DeleteCascadeByFileIdsAsync(ids);
 
+        // 删除前复核物理路径归属：目录递归删除会连带删掉路径下的全部内容，
+        // 若他人记录指向该路径之下，先拒绝（宁可留孤儿也不误删他人数据）。
+        await EnsurePhysicalPathExclusiveAsync(file.OwnerId, file.PhysicalPath, includeDescendants: true);
+
         // 如果文件还在磁盘上，删除它
         if (File.Exists(file.PhysicalPath) || Directory.Exists(file.PhysicalPath))
         {
@@ -1130,6 +1210,25 @@ public class FileService : IFileService
         if (parent.IsDeleted)
         {
             throw new InvalidOperationException("目标文件夹已被删除");
+        }
+    }
+
+    /// <summary>
+    /// 检查单文件大小上限（角色配额 SingleFileLimit；负数表示不限）。
+    /// 此前该限制只在预检查端点执行，实际写入路径完全绕过。
+    /// </summary>
+    private async Task CheckSingleFileLimitAsync(string userId, long fileSize)
+    {
+        if (_quotaService == null)
+        {
+            return;
+        }
+
+        var result = await _quotaService.CheckSingleFileLimitAsync(userId, fileSize);
+        if (!result.IsAllowed)
+        {
+            throw new QuotaExceededException(
+                result.ErrorMessage ?? $"文件大小超过限制（上限 {result.MaxAllowedSize} 字节）");
         }
     }
 
@@ -1307,6 +1406,29 @@ public class FileService : IFileService
 
         var children = await _fileRepository.GetAllChildrenAsync(item.Id);
         return children.Sum(c => c.Size);
+    }
+
+    /// <summary>
+    /// 跨用户物理路径碰撞防护。
+    ///
+    /// 存储根为全局共享目录，而 DB 唯一性检查按 OwnerId 进行，于是用户 B 可以
+    /// 用与 A 相同的虚拟路径指向 A 的物理文件：上传直接覆盖 A 的内容，
+    /// 删除（目录为递归删除）会连带删掉 A 整棵目录。
+    /// 这里在写入/删除前确认该物理路径及其子路径没有其他所有者的记录。
+    /// </summary>
+    private async Task EnsurePhysicalPathExclusiveAsync(
+        string userId, string physicalPath, bool includeDescendants, CancellationToken ct = default)
+    {
+        if (await _fileRepository.ExistsForeignPhysicalPathAsync(userId, physicalPath, ct))
+        {
+            throw new InvalidOperationException("目标路径已被其他用户占用");
+        }
+
+        if (includeDescendants
+            && await _fileRepository.ExistsForeignUnderPhysicalPathAsync(userId, physicalPath, ct))
+        {
+            throw new InvalidOperationException("目标路径下存在其他用户的文件");
+        }
     }
 
     /// <summary>
@@ -1929,7 +2051,10 @@ with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/png", "imag
                 var newVirtualPath = string.IsNullOrEmpty(targetPath) 
                     ? item.Name 
                     : $"{targetPath}/{item.Name}";
-                var newPhysicalPath = PathHelper.ToPhysicalPath(newVirtualPath, currentUser.Id);
+                var newPhysicalPath = await ToPhysicalPathAsync(newVirtualPath);
+
+                // 目标路径归属校验（与普通移动同一规则）
+                await EnsurePhysicalPathExclusiveAsync(currentUser.Id, newPhysicalPath, includeDescendants: item.IsDirectory);
 
                 // 移动物理文件
                 await _storageProvider.MoveAsync(item.PhysicalPath, newPhysicalPath);

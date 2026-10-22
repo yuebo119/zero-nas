@@ -46,12 +46,15 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        # Next rewrites 的服务端目标（容器网络内解析 backend）
+        BACKEND_URL: http://backend:5000
+        # 浏览器使用相对 /api/v1，由前端同源代理转发；不再把 localhost 烘进 bundle
+        NEXT_PUBLIC_API_URL: /api/v1
     container_name: zero-nas-frontend
     restart: unless-stopped
     ports:
       - "${FRONTEND_PORT:-3000}:3000"
-    environment:
-      - NEXT_PUBLIC_API_BASE_URL=${API_BASE_URL:-http://backend:5000/api/v1}
     depends_on:
       backend:
         condition: service_healthy

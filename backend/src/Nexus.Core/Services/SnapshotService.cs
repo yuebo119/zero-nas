@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Nexus.Core.DTOs;
 using Nexus.Core.Entities;
+using Nexus.Core.Helpers;
 using Nexus.Core.Interfaces;
 
 namespace Nexus.Core.Services;
@@ -25,6 +26,7 @@ public class SnapshotService(
     public async Task<SnapshotDto> CreateAsync(
         CreateSnapshotRequest request,
         string userId,
+        bool isAdmin = false,
         CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(request.SourcePath))
@@ -33,6 +35,7 @@ public class SnapshotService(
         }
 
         var sourcePath = Path.GetFullPath(request.SourcePath);
+        EnsurePathAllowed(sourcePath, userId, isAdmin, "源目录");
         if (!Directory.Exists(sourcePath))
         {
             throw new DirectoryNotFoundException($"源目录不存在: {sourcePath}");
@@ -143,24 +146,32 @@ public class SnapshotService(
         }
     }
 
-    public async Task<PagedResult<SnapshotDto>> GetListAsync(int page, int pageSize, CancellationToken ct = default)
+    public async Task<PagedResult<SnapshotDto>> GetListAsync(
+        int page, int pageSize, string userId, bool isAdmin = false, CancellationToken ct = default)
     {
-        var (items, total) = await _repository.GetPagedAsync(page, pageSize, ct);
+        // 非管理员只看到自己创建的快照，避免源路径与文件清单泄露。
+        var (items, total) = isAdmin
+            ? await _repository.GetPagedAsync(page, pageSize, ct)
+            : await _repository.GetPagedByCreatorAsync(page, pageSize, userId, ct);
         return new PagedResult<SnapshotDto>(
             items.Select(ToDto).ToList(),
             new PaginationDto(page, pageSize, total, (int)Math.Ceiling(total / (double)pageSize)));
     }
 
-    public async Task<SnapshotDto?> GetByIdAsync(string id, CancellationToken ct = default)
+    public async Task<SnapshotDto?> GetByIdAsync(string id, string userId, bool isAdmin = false, CancellationToken ct = default)
     {
         var snapshot = await _repository.GetByIdAsync(id, ct);
-        return snapshot == null ? null : ToDto(snapshot);
+        if (snapshot == null || !CanAccess(snapshot, userId, isAdmin))
+        {
+            return null;
+        }
+
+        return ToDto(snapshot);
     }
 
-    public async Task<List<SnapshotFileDto>> GetFilesAsync(string id, CancellationToken ct = default)
+    public async Task<List<SnapshotFileDto>> GetFilesAsync(string id, string userId, bool isAdmin = false, CancellationToken ct = default)
     {
-        var snapshot = await _repository.GetByIdAsync(id, ct)
-            ?? throw new InvalidOperationException($"快照不存在: {id}");
+        var snapshot = await GetOwnedSnapshotAsync(id, userId, isAdmin, ct);
 
         if (!Directory.Exists(snapshot.SnapshotPath))
         {
@@ -182,10 +193,11 @@ public class SnapshotService(
     public async Task<SnapshotRestoreResultDto> RestoreAsync(
         string id,
         RestoreSnapshotRequest request,
+        string userId,
+        bool isAdmin = false,
         CancellationToken ct = default)
     {
-        var snapshot = await _repository.GetByIdAsync(id, ct)
-            ?? throw new InvalidOperationException($"快照不存在: {id}");
+        var snapshot = await GetOwnedSnapshotAsync(id, userId, isAdmin, ct);
 
         if (!Directory.Exists(snapshot.SnapshotPath))
         {
@@ -195,6 +207,8 @@ public class SnapshotService(
         var targetPath = string.IsNullOrWhiteSpace(request.TargetPath)
             ? snapshot.SourcePath
             : Path.GetFullPath(request.TargetPath);
+
+        EnsurePathAllowed(targetPath, userId, isAdmin, "恢复目标");
 
         if (Path.GetFullPath(targetPath) == Path.GetFullPath(snapshot.SnapshotPath))
         {
@@ -233,10 +247,9 @@ public class SnapshotService(
         return new SnapshotRestoreResultDto(restoredFiles, restoredSize, targetPath);
     }
 
-    public async Task<SnapshotDto> LockAsync(string id, int? lockDays, CancellationToken ct = default)
+    public async Task<SnapshotDto> LockAsync(string id, int? lockDays, string userId, bool isAdmin = false, CancellationToken ct = default)
     {
-        var snapshot = await _repository.GetByIdAsync(id, ct)
-            ?? throw new InvalidOperationException($"快照不存在: {id}");
+        var snapshot = await GetOwnedSnapshotAsync(id, userId, isAdmin, ct);
 
         if (lockDays is <= 0)
         {
@@ -251,10 +264,9 @@ public class SnapshotService(
         return ToDto(snapshot);
     }
 
-    public async Task<SnapshotDto> UnlockAsync(string id, CancellationToken ct = default)
+    public async Task<SnapshotDto> UnlockAsync(string id, string userId, bool isAdmin = false, CancellationToken ct = default)
     {
-        var snapshot = await _repository.GetByIdAsync(id, ct)
-            ?? throw new InvalidOperationException($"快照不存在: {id}");
+        var snapshot = await GetOwnedSnapshotAsync(id, userId, isAdmin, ct);
 
         snapshot.IsLocked = false;
         snapshot.LockedUntil = null;
@@ -264,10 +276,9 @@ public class SnapshotService(
         return ToDto(snapshot);
     }
 
-    public async Task DeleteAsync(string id, CancellationToken ct = default)
+    public async Task DeleteAsync(string id, string userId, bool isAdmin = false, CancellationToken ct = default)
     {
-        var snapshot = await _repository.GetByIdAsync(id, ct)
-            ?? throw new InvalidOperationException($"快照不存在: {id}");
+        var snapshot = await GetOwnedSnapshotAsync(id, userId, isAdmin, ct);
 
         EnsureDeletable(snapshot);
 
@@ -325,6 +336,49 @@ public class SnapshotService(
         }
 
         return deleted;
+    }
+
+    /// <summary>
+    /// 用户存储根（与 FileService 的 per-user 目录约定一致）。
+    /// </summary>
+    private static string GetUserStorageRoot(string userId) =>
+        Path.Combine(PathHelper.StorageRoot, "users", userId);
+
+    /// <summary>
+    /// 非管理员的路径必须位于其存储根内；管理员不受限。
+    /// 快照会把整棵目录硬链接/复制进快照库，路径不受控等于任意目录读取与任意路径写入。
+    /// </summary>
+    private static void EnsurePathAllowed(string path, string userId, bool isAdmin, string label)
+    {
+        if (isAdmin) return;
+
+        if (!PathHelper.IsWithinRoot(path, GetUserStorageRoot(userId)))
+        {
+            throw new UnauthorizedAccessException($"{label}超出用户存储范围");
+        }
+    }
+
+    /// <summary>
+    /// 快照归属校验：非管理员只能操作自己创建的快照。
+    /// </summary>
+    private static bool CanAccess(Snapshot snapshot, string userId, bool isAdmin) =>
+        isAdmin || string.Equals(snapshot.CreatedBy, userId, StringComparison.Ordinal);
+
+    /// <summary>
+    /// 取快照并校验归属（不存在或无权访问统一抛 InvalidOperationException，
+    /// 避免通过错误信息区分"不存在"与"他人的快照"）。
+    /// </summary>
+    private async Task<Snapshot> GetOwnedSnapshotAsync(string id, string userId, bool isAdmin, CancellationToken ct)
+    {
+        var snapshot = await _repository.GetByIdAsync(id, ct)
+            ?? throw new InvalidOperationException($"快照不存在: {id}");
+
+        if (!CanAccess(snapshot, userId, isAdmin))
+        {
+            throw new InvalidOperationException($"快照不存在: {id}");
+        }
+
+        return snapshot;
     }
 
     /// <summary>

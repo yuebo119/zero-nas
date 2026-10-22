@@ -40,6 +40,22 @@ public class SnapshotRepository(DataSessionPool<SqliteProvider> pool) : ISnapsho
         return (items, (int)total);
     }
 
+    public async Task<(List<Snapshot> Items, int Total)> GetPagedByCreatorAsync(
+        int page, int pageSize, string createdBy, CancellationToken ct = default)
+    {
+        await using var db = await _pool.RentAsync(ct);
+        var total = await db.CountAsync<Snapshot>($"CreatedBy = {createdBy}");
+
+        var items = await db.From<Snapshot>()
+            .Where($"CreatedBy = {createdBy}")
+            .OrderByDescending(s => s.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
+
+        return (items, (int)total);
+    }
+
     public async Task<List<Snapshot>> GetBySourcePathAsync(string sourcePath, CancellationToken ct = default)
     {
         await using var db = await _pool.RentAsync(ct);
