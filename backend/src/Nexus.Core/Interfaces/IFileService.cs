@@ -96,7 +96,7 @@ public interface IFileService
     /// <param name="width">缩略图宽度（可选，默认 200）</param>
     /// <param name="height">缩略图高度（可选，默认 200）</param>
     /// <returns>缩略图结果</returns>
-    Task<ThumbnailResult> GetThumbnailAsync(string fileId, int width = 200, int height = 200);
+    Task<ThumbnailResult> GetThumbnailAsync(string fileId, int width = 200, int height = 200, CancellationToken ct = default);
 
     #region 批量操作
 

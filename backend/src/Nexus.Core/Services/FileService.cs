@@ -1419,7 +1419,7 @@ with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/png", "imag
     /// <summary>
     /// 获取文件缩略图
     /// </summary>
-    public async Task<ThumbnailResult> GetThumbnailAsync(string fileId, int width = 200, int height = 200)
+    public async Task<ThumbnailResult> GetThumbnailAsync(string fileId, int width = 200, int height = 200, CancellationToken ct = default)
     {
         var currentUser = await GetCurrentUserOrThrowAsync();
         
@@ -1476,11 +1476,11 @@ with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/png", "imag
             return new ThumbnailResult(cachedStream, "image/jpeg", cachedSize);
         }
 
-        // 生成缩略图
-        var thumbnailStream = await GenerateThumbnailAsync(file.PhysicalPath, width, height);
+        // 生成缩略图（缓存未命中才会走到这里，解码大图可能耗时数百毫秒）
+        var thumbnailStream = await GenerateThumbnailAsync(file.PhysicalPath, width, height, ct);
         
         // 缓存缩略图
-        await CacheThumbnailAsync(thumbnailPath, thumbnailStream);
+        await CacheThumbnailAsync(thumbnailPath, thumbnailStream, ct);
         thumbnailStream.Position = 0;
 
         _logger.LogInformation("缩略图生成成功: FileId={FileId}, Size={Width}x{Height}", 
@@ -1518,14 +1518,18 @@ with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/png", "imag
     /// <summary>
     /// 生成缩略图（使用 ImageSharp）
     /// </summary>
-    private async Task<MemoryStream> GenerateThumbnailAsync(string sourcePath, int width, int height)
+    private async Task<MemoryStream> GenerateThumbnailAsync(string sourcePath, int width, int height, CancellationToken ct)
     {
+        // 取消检查放在 try 之外：下面的兜底分支会「失败就返回整张原图」，
+        // 一旦把取消也当成失败，客户端断开反而会触发读入整张原图的更重操作。
+        ct.ThrowIfCancellationRequested();
+
         var outputStream = new MemoryStream();
 
         try
         {
-            // 使用 ImageSharp 生成缩略图
-            using var image = await SixLabors.ImageSharp.Image.LoadAsync(sourcePath);
+            // 使用 ImageSharp 生成缩略图（解码与编码都接受取消令牌）
+            using var image = await SixLabors.ImageSharp.Image.LoadAsync(sourcePath, ct);
             
             // 计算缩放比例，保持宽高比
             var ratioX = (double)width / image.Width;
@@ -1543,8 +1547,14 @@ with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/png", "imag
             {
                 Quality = 85
             };
-            await image.SaveAsync(outputStream, encoder);
+            await image.SaveAsync(outputStream, encoder, ct);
             outputStream.Position = 0;
+        }
+        catch (OperationCanceledException)
+        {
+            // 取消不是「解码失败」，不能走返回原图的后备方案
+            outputStream.Dispose();
+            throw;
         }
         catch (Exception ex)
         {
@@ -1565,7 +1575,7 @@ with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/png", "imag
     /// <summary>
     /// 缓存缩略图
     /// </summary>
-    private static async Task CacheThumbnailAsync(string cachePath, Stream thumbnailStream)
+    private static async Task CacheThumbnailAsync(string cachePath, Stream thumbnailStream, CancellationToken ct = default)
     {
         try
         {
@@ -1577,7 +1587,12 @@ with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/png", "imag
 
             await using var fileStream = new FileStream(cachePath, FileMode.Create, FileAccess.Write, FileShare.None);
             thumbnailStream.Position = 0;
-            await thumbnailStream.CopyToAsync(fileStream);
+            await thumbnailStream.CopyToAsync(fileStream, ct);
+        }
+        catch (OperationCanceledException)
+        {
+            // 取消直接上抛；缓存写入本身失败仍不影响主流程
+            throw;
         }
         catch (Exception)
         {

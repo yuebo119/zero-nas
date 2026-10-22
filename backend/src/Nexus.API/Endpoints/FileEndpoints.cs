@@ -507,7 +507,7 @@ public static class FileEndpoints
     {
         try
         {
-            var result = await fileService.GetThumbnailAsync(id, width ?? 200, height ?? 200);
+            var result = await fileService.GetThumbnailAsync(id, width ?? 200, height ?? 200, ct);
 
             // 缩略图内容不变，设置长缓存（7天）
             httpContext.Response.Headers.CacheControl = "public, max-age=604800, immutable";
