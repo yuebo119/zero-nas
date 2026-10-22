@@ -48,6 +48,10 @@ export function SystemHealth({
   className,
 }: SystemHealthProps) {
   const t = useTranslations('dashboard.systemHealth');
+  // 运行时长单位在 dashboard 根命名空间下（dashboard.uptime.*），
+  // 传 systemHealth 命名空间的 t 会解析成 dashboard.systemHealth.uptime.*
+  // 并抛 MISSING_MESSAGE，开发环境会触发渲染重试/请求风暴。
+  const tDashboard = useTranslations('dashboard');
   const tCommon = useTranslations('common.actions');
 
   // 加载状态骨架屏
@@ -155,7 +159,7 @@ export function SystemHealth({
             <div>
               <p className="font-medium">{t(healthInfo.labelKey as Parameters<typeof t>[0])}</p>
               <p className="text-xs text-muted-foreground">
-                {t('version', { version: status.version || t('unknown') })} · {t('uptime', { time: formatUptime(status.uptime || 0, t) })}
+                {t('version', { version: status.version || t('unknown') })} · {t('uptime', { time: formatUptime(status.uptime || 0, tDashboard) })}
               </p>
             </div>
           </div>

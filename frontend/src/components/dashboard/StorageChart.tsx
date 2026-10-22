@@ -229,7 +229,8 @@ function resolveCategoryLabel(
   fallback: string,
   t: ReturnType<typeof useTranslations>
 ): string {
-  const key = `storageChart.categories.${type}`;
+  // 命名空间已是 dashboard.storageChart，不能再拼一层 storageChart
+  const key = `categories.${type}`;
   const resolved = t(key as Parameters<typeof t>[0]);
   return resolved === key ? fallback : resolved;
 }

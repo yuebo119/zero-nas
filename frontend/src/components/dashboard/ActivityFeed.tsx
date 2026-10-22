@@ -170,7 +170,8 @@ function resolveActivityText(
 ): string {
   if (!activity.fileName) return activity.description;
 
-  const key = `activityFeed.activityText.${activity.type}`;
+  // 命名空间已是 dashboard.activityFeed，不能再拼一层 activityFeed
+  const key = `activityText.${activity.type}`;
   const template = t(key as Parameters<typeof t>[0], { name: activity.fileName });
   return template === key ? activity.description : template;
 }

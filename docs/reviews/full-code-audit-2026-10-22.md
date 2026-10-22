@@ -340,3 +340,27 @@ Hub（`[Authorize]`/`[Authorize(Policy="AdminOnly")]`）：Notification/Backup/A
 **存量迁移重放**：把一条记录物理路径改回 `storage/legacy-docs/collision.txt` 并删除标记后重启 → 标记写入 `migrated=1`，文件回到 `storage/users/{owner}/collision.txt`，legacy 目录清空；随后再次改回 legacy 但保留标记重启 → 文件留在原地、标记不变（`migrated=1`），用户根下仍只有 1 个 `collision.txt`，证明第二次运行是真正的 no-op。
 
 **本次运行期未覆盖**：超大文件库的迁移耗时（样本仅 4 条记录）、迁移中途被杀进程后的续跑（依赖幂等重跑，未实测中断点）、真实 NAS 上的长期多账号并发与前端交互。
+
+### 大规模运行期实测（2026-10-22 晚，本机）
+
+**迁移耗时（20,000 条旧布局记录，100 个目录）**：首次启动到 `/health/live` 返回 200 用 **20.1 秒**（其中迁移约 16 秒，`migrated=20000; skipped=0`，旧目录清空、20,000 个文件全部落到 `users/{ownerId}`）；标记存在时的重启为 **3.9 秒**，与无迁移基线一致。
+
+**迁移中断续跑**：新造 20,000 条旧布局库，启动后第 7 秒强杀进程，此时已搬 13,260、剩 6,740、**无标记文件**；重启后 7.6 秒就绪，标记 `migrated=7000; skipped=0`（含 260 条“文件已搬、DB 事务未提交”的记录，靠“目标已存在则只更新 DB”收敛），最终 `users` 下 20,000 个文件、旧目录 0 个、无丢失。
+
+**多账号并发压测**：5 个账号，跨用户同名 `shared-*.txt` 100 个并发上传 + 每账号 8 个并发同名 `dupe.txt` + 全量下载校验 + 各删一半再校验列表。**375 个请求全部 200，零失败、零内容错乱**；并发同名由唯一索引/重命名回退得到不同名称。
+
+**前端浏览器冒烟（Playwright + Next dev + 真实后端）**：登录 admin → 仪表盘正常渲染 → 配置根目录 → UI 上传 `ui-smoke.txt` 返回 200 并出现在列表，上传队列显示已完成。SignalR `/hubs/notification/negotiate` 返回 **200**。
+
+**运行期发现并修复的 5 个缺陷**（均在本次提交内）：
+
+| 缺陷 | 根因 | 修复 |
+|------|------|------|
+| 开发环境 CSP 拦截 React eval 与 SignalR 协商 | 新加 CSP 的 `connect-src` 不含后端源、`script-src` 不含 `unsafe-eval` | 开发环境不注入 CSP；生产 `connect-src` 允许 http/https 与 ws/wss（API 默认同主机 5000 端口，跨源） |
+| SignalR 协商 CORS 失败 | 预检请求带 `X-Requested-With`、`X-SignalR-User-Agent`，CORS 允许列表未包含 | CORS 允许列表补齐两个头 |
+| SignalR 认证 401 | Access Cookie 的 `Path=/api`，浏览器不会把令牌带到 `/hubs/*` | Access Cookie Path 改为 `/`（设置与清除两处） |
+| 仪表盘运行超过 1 分钟后渲染报错风暴 | `SystemHealth` 用 `systemHealth` 命名空间的 `t` 解析 `uptime.*`（实际键在 `dashboard.uptime.*`）；`ActivityFeed`/`StorageChart` 又在已带命名空间的 key 前重复拼了一层 | 改用 `dashboard` 根命名空间的 `t`；删除两处重复前缀 |
+| 后端启动失败（运行期自检时暴露） | 以 DLL 直接启动未指定 contentRoot，读不到 appsettings 导致 `Jwt:Secret` 缺失 | 属于启动方式问题，非代码缺陷；记录以免复现 |
+
+**观察到但未修复**：刚上传的文件在列表显示“8 小时前”，疑似后端返回的 UTC 时间未带时区标记、前端按本地时间解析（UTC+8 偏差）。属时间显示契约问题，建议单独修复并补测试。
+
+**仍未覆盖**：10 万级以上文件库的迁移耗时（当前为 2 万条约 16 秒，需按线性外推）、真实 NAS 机械盘/网络文件系统的迁移表现、连续运行数天的多账号并发与长时间前端交互。

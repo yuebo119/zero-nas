@@ -115,31 +115,39 @@ const nextConfig: NextConfig = {
     ];
   },
 
-  // 基础安全响应头。CSP 先覆盖脚本/对象/框架，避免 XSS 后任意外联与点击劫持；
-  // Next 的内联脚本需要 'unsafe-inline'（未使用 nonce）。
+  // 基础安全响应头。
+  // 开发环境不注入 CSP：React 调试需要 eval，且前端 3200 与后端 5000 跨源，
+  // 严格 connect-src 会把 HMR 之外的 SignalR 协商一并拦掉。
+  // 生产 CSP 允许 http/https 连接与 ws/wss：默认部署 API 在同主机 5000 端口
+  // （与页面不同源），反向代理同源部署同样适用；脚本仍限制为 self。
   async headers() {
-    const csp = [
-      "default-src 'self'",
-      "script-src 'self' 'unsafe-inline'",
-      "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: blob:",
-      "media-src 'self' blob:",
-      "connect-src 'self' ws: wss:",
-      "frame-src 'self' blob:",
-      "object-src 'none'",
-      "frame-ancestors 'self'",
-      "base-uri 'self'",
-    ].join('; ');
+    const headers = [
+      { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+      { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+      { key: 'X-Content-Type-Options', value: 'nosniff' },
+    ];
+
+    if (process.env.NODE_ENV !== 'development') {
+      const csp = [
+        "default-src 'self'",
+        "script-src 'self' 'unsafe-inline'",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: blob: http: https:",
+        "media-src 'self' blob: http: https:",
+        "connect-src 'self' ws: wss: http: https:",
+        "frame-src 'self' blob:",
+        "object-src 'none'",
+        "frame-ancestors 'self'",
+        "base-uri 'self'",
+      ].join('; ');
+
+      headers.unshift({ key: 'Content-Security-Policy', value: csp });
+    }
 
     return [
       {
         source: '/:path*',
-        headers: [
-          { key: 'Content-Security-Policy', value: csp },
-          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
-          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-          { key: 'X-Content-Type-Options', value: 'nosniff' },
-        ],
+        headers,
       },
     ];
   },

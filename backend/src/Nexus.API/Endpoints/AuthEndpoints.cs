@@ -183,12 +183,14 @@ public static class AuthEndpoints
     internal static void SetAuthCookies(HttpContext context, TokenResult tokens)
     {
         // Access Token Cookie
+        // Path 必须为 "/"：SignalR 协商在 /hubs/*，若 Cookie 限定 /api
+        // 浏览器不会把令牌带到 Hub，跨源实时连接会一直 401。
         context.Response.Cookies.Append(AccessTokenCookie, tokens.AccessToken, new CookieOptions
         {
             HttpOnly = true,
             Secure = context.Request.IsHttps,
             SameSite = SameSiteMode.Lax,
-            Path = "/api",
+            Path = "/",
             MaxAge = TimeSpan.FromSeconds(tokens.ExpiresIn)
         });
 
@@ -226,7 +228,7 @@ public static class AuthEndpoints
             HttpOnly = true,
             Secure = context.Request.IsHttps,
             SameSite = SameSiteMode.Lax,
-            Path = "/api",
+            Path = "/",
             Expires = DateTimeOffset.UnixEpoch
         });
         context.Response.Cookies.Append(RefreshTokenCookie, "", new CookieOptions

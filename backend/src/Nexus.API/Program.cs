@@ -265,7 +265,11 @@ try
         options.AddDefaultPolicy(policy =>
         {
             policy.WithOrigins(allowedOrigins)
-                  .WithHeaders("Content-Type", "Accept", "Accept-Language", "Authorization", "X-CSRF-Token")
+                  // X-Requested-With / X-SignalR-User-Agent：SignalR JS 客户端在 negotiate
+                  // 预检里会带这两个自定义头。不在允许列表时浏览器直接拒绝协商
+                  // （跨源部署下实时功能全挂）。
+                  .WithHeaders("Content-Type", "Accept", "Accept-Language", "Authorization",
+                      "X-CSRF-Token", "X-Requested-With", "X-SignalR-User-Agent")
                   // 前端下载要读响应头里的原文件名（RFC 5987 编码），
                   // 跨域下不显式暴露该头，JS 侧只能拿到 null。
                   .WithExposedHeaders("Content-Disposition")
