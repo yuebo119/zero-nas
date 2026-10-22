@@ -102,9 +102,12 @@ public class DownloadService(
             }
             
             // 确定保存路径（路径遍历防护）。
-            // 保存根必须是调用者自己的 users/{userId}：此前只校验在全局 StorageRoot 内，
-            // 任何用户都能把文件写进他人目录，再用 deleteFile 删除。
-            var userRoot = Path.Combine(PathHelper.StorageRoot, "users", userId);
+            // 保存根是调用者自己的 users/{userId}（配置根优先），与文件管理同一物理布局。
+            using var settingsScope = _scopeFactory.CreateScope();
+            var settingsService = settingsScope.ServiceProvider
+                .GetRequiredService<Nexus.Core.Interfaces.ISettingsService>();
+            var rootConfig = await settingsService.GetRootDirectoryAsync();
+            var userRoot = PathHelper.ResolveUserRoot(rootConfig.Path, userId);
             var basePath = string.IsNullOrWhiteSpace(request.SavePath) || request.SavePath == "/" || request.SavePath == "\\"
                 ? Path.Combine(userRoot, "Downloads")
                 : Path.Combine(userRoot, request.SavePath.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));

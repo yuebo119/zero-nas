@@ -135,6 +135,36 @@ public static class PathHelper
     }
 
     /// <summary>
+    /// 解析用户物理根：配置根（或默认 StorageRoot）下的 users/{userId}。
+    /// 所有用户文件都必须落在这棵子树内，从物理层面消除跨用户路径碰撞。
+    /// </summary>
+    public static string ResolveUserRoot(string? configuredRoot, string userId)
+    {
+        var root = string.IsNullOrWhiteSpace(configuredRoot) ? StorageRoot : configuredRoot;
+        return Path.GetFullPath(Path.Combine(root, "users", userId));
+    }
+
+    /// <summary>
+    /// 把虚拟路径安全地组合到用户根之下（拒绝遍历与越界）。
+    /// </summary>
+    public static string CombineUnderUserRoot(string userRoot, string virtualPath)
+    {
+        if (ContainsPathTraversal(virtualPath))
+        {
+            throw new SecurityException("检测到目录遍历攻击");
+        }
+
+        var normalized = virtualPath.TrimStart('/').TrimStart('\\');
+        var fullPath = Path.GetFullPath(Path.Combine(userRoot, normalized));
+        if (!IsWithinRoot(fullPath, userRoot))
+        {
+            throw new SecurityException("路径超出用户目录范围");
+        }
+
+        return fullPath;
+    }
+
+    /// <summary>
     /// 判断一个已归一化的完整路径是否位于指定根目录之内（含根目录本身）。
     ///
     /// 必须按「根 + 分隔符」比较前缀，不能只比根字符串：

@@ -36,6 +36,19 @@ public static class DatabaseMigrationExtensions
         // 种子数据：创建默认管理员账号
         await SeedAdminUserAsync(session, builder);
 
+        // 历史物理路径迁移到 users/{ownerId}（幂等；标记文件存在则跳过）
+        // Testing 环境使用一次性临时库，无需迁移，也避免污染真实数据目录标记。
+        if (!app.Environment.IsEnvironment("Testing"))
+        {
+            using var migrationScope = app.Services.CreateScope();
+            var migrator = migrationScope.ServiceProvider
+                .GetRequiredService<Nexus.Core.Interfaces.IStorageLayoutMigrator>();
+            await migrator.MigrateAsync();
+        }
+
+        // 活跃文件记录唯一约束：并发同名上传由数据库兜底拒绝（历史重复仅告警）
+        await EnsureActiveNameUniqueIndexAsync(session);
+
         // AI 模型初始化（后台异步，不阻塞启动）
         using var scope = app.Services.CreateScope();
         var modelManager = scope.ServiceProvider.GetRequiredService<OnnxModelManager>();
@@ -46,6 +59,27 @@ public static class DatabaseMigrationExtensions
                 Log.Information("AI 模型初始化完成（后台）");
             }),
             ex => Log.Warning(ex, "AI 模型初始化失败，AI 功能将不可用"));
+    }
+
+    /// <summary>
+    /// 为同一父目录下的活跃文件建立唯一约束，消除"先查后写"竞态。
+    /// 历史库若已有重复（旧的无约束并发上传遗留）会创建失败，仅记录告警不阻断启动。
+    /// </summary>
+    private static async Task EnsureActiveNameUniqueIndexAsync(DataSession<PalSqliteProvider> db)
+    {
+        try
+        {
+            await db.ExecuteAsync(FormattableStringFactory.Create(
+                "CREATE UNIQUE INDEX IF NOT EXISTS UX_FileItems_ActiveName "
+                + "ON FileItems(OwnerId, COALESCE(ParentId, ''), Name) WHERE IsDeleted = 0"));
+            Log.Information("FileItems 活跃记录唯一索引已就绪");
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex,
+                "创建 FileItems 活跃记录唯一索引失败（可能已存在同名重复记录）；"
+                + "并发同名上传将由应用层的唯一冲突重试兜底");
+        }
     }
 
     /// <summary>

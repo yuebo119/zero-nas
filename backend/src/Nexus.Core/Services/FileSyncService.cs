@@ -120,14 +120,14 @@ public class FileSyncService(
 
             _logger.LogInformation("开始执行同步任务: TaskId={TaskId}", taskState.TaskId);
 
-            // 获取用户配置的根目录
+            // 获取用户配置的根目录，并落到该用户的物理子树
             var rootDirConfig = await settingsService.GetRootDirectoryAsync();
             if (!rootDirConfig.IsConfigured || string.IsNullOrEmpty(rootDirConfig.Path))
             {
                 throw new InvalidOperationException("请先配置根目录");
             }
 
-            var syncRootPath = rootDirConfig.Path;
+            var syncRootPath = PathHelper.ResolveUserRoot(rootDirConfig.Path, taskState.UserId);
             
             // 确定要同步的目录
             var syncPath = string.IsNullOrEmpty(taskState.DirectoryPath)

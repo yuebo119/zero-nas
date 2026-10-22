@@ -210,8 +210,8 @@ public class FileService : IFileService
         // 构建虚拟路径
         var virtualPath = await BuildVirtualPathAsync(uniqueFileName, folderId);
         
-        // 转换为物理路径（使用配置的根目录）
-        var physicalPath = await ToPhysicalPathAsync(virtualPath);
+        // 转换为物理路径（用户根：{配置根}/users/{userId}）
+        var physicalPath = await ToPhysicalPathAsync(virtualPath, currentUser.Id);
 
         // 跨用户物理路径碰撞防护：先确认该路径未被其他用户占用，
         // 否则 SaveAsync(FileMode.Create) 会直接覆盖他人文件内容。
@@ -240,7 +240,7 @@ public class FileService : IFileService
                 {
                     uniqueFileName = GenerateTimestampedFileName(sanitizedFileName);
                     virtualPath = await BuildVirtualPathAsync(uniqueFileName, folderId);
-                    var newPhysicalPath = await ToPhysicalPathAsync(virtualPath);
+                    var newPhysicalPath = await ToPhysicalPathAsync(virtualPath, currentUser.Id);
                     
                     // 重命名物理文件
                     if (physicalPath != newPhysicalPath)
@@ -456,7 +456,7 @@ public class FileService : IFileService
         
         // 构建路径
         var virtualPath = await BuildVirtualPathAsync(uniqueFileName, folderId);
-        var physicalPath = await ToPhysicalPathAsync(virtualPath);
+        var physicalPath = await ToPhysicalPathAsync(virtualPath, currentUser.Id);
 
         // 确保目录存在
         PathHelper.EnsureDirectoryExists(physicalPath);
@@ -610,7 +610,7 @@ public class FileService : IFileService
 
         // 构建路径
         var virtualPath = await BuildVirtualPathAsync(sanitizedName, parentId);
-        var physicalPath = await ToPhysicalPathAsync(virtualPath);
+        var physicalPath = await ToPhysicalPathAsync(virtualPath, currentUser.Id);
 
         // 跨用户碰撞防护：Directory.CreateDirectory 对已存在目录幂等，
         // 若该物理目录已属他人，两人的记录会指向同一棵目录树（删除互踩）。
@@ -637,7 +637,16 @@ public class FileService : IFileService
             UpdatedAt = DateTime.UtcNow
         };
 
-        await _fileRepository.CreateAsync(folder);
+        try
+        {
+            await _fileRepository.CreateAsync(folder);
+        }
+        catch (Exception ex) when (ex.InnerException?.Message.Contains("UNIQUE constraint failed") == true
+            || ex.Message.Contains("UNIQUE constraint failed"))
+        {
+            // 唯一索引兜底：并发创建同名目录时后到者拿到明确错误
+            throw new InvalidOperationException($"文件夹 '{sanitizedName}' 已存在", ex);
+        }
 
         _logger.LogInformation("文件夹创建成功: FolderId={FolderId}, Name={Name}, PhysicalPath={PhysicalPath}", 
             folder.Id, folder.Name, folder.PhysicalPath);
@@ -705,7 +714,7 @@ public class FileService : IFileService
         var newVirtualPath = string.IsNullOrEmpty(parentPath) 
             ? sanitizedName 
             : $"{parentPath}/{sanitizedName}";
-        var newPhysicalPath = await ToPhysicalPathAsync(newVirtualPath);
+        var newPhysicalPath = await ToPhysicalPathAsync(newVirtualPath, file.OwnerId);
 
         // 目标路径归属校验：重命名/移动同样会覆盖物理文件，必须与上传走同一守卫。
         await EnsurePhysicalPathExclusiveAsync(currentUser.Id, newPhysicalPath, includeDescendants: file.IsDirectory);
@@ -725,7 +734,7 @@ public class FileService : IFileService
         // 如果是文件夹，需要更新所有子项的路径
         if (file.IsDirectory)
         {
-            await UpdateChildrenPathsAsync(file.Id, oldPath, newVirtualPath);
+            await UpdateChildrenPathsAsync(file.Id, oldPath, newVirtualPath, file.OwnerId);
         }
 
         _logger.LogInformation("重命名成功: FileId={FileId}, OldName -> NewName", fileId);
@@ -802,7 +811,7 @@ public class FileService : IFileService
             var newVirtualPath = string.IsNullOrEmpty(targetPath) 
                 ? newName 
                 : $"{targetPath}/{newName}";
-            var newPhysicalPath = await ToPhysicalPathAsync(newVirtualPath);
+            var newPhysicalPath = await ToPhysicalPathAsync(newVirtualPath, item.OwnerId);
 
             // 目标路径归属校验（移动会覆盖目标物理文件/目录）
             await EnsurePhysicalPathExclusiveAsync(currentUser.Id, newPhysicalPath, includeDescendants: item.IsDirectory);
@@ -823,7 +832,7 @@ public class FileService : IFileService
             // 如果是文件夹，更新子项路径
             if (item.IsDirectory)
             {
-                await UpdateChildrenPathsAsync(item.Id, oldPath, newVirtualPath);
+                await UpdateChildrenPathsAsync(item.Id, oldPath, newVirtualPath, item.OwnerId);
             }
         }
 
@@ -908,7 +917,7 @@ public class FileService : IFileService
         var newVirtualPath = string.IsNullOrEmpty(targetPath) 
             ? newName 
             : $"{targetPath}/{newName}";
-        var newPhysicalPath = await ToPhysicalPathAsync(newVirtualPath);
+        var newPhysicalPath = await ToPhysicalPathAsync(newVirtualPath, userId);
 
         // 目标路径归属校验（复制同样会写盘；目录还会递归写入子项）
         await EnsurePhysicalPathExclusiveAsync(userId, newPhysicalPath, includeDescendants: item.IsDirectory);
@@ -1334,60 +1343,38 @@ public class FileService : IFileService
     }
 
     /// <summary>
-    /// 获取配置的根目录路径
+    /// 获取用户物理根（配置根 / users / {userId}）
     /// </summary>
-    private async Task<string> GetConfiguredRootDirectoryAsync()
+    private async Task<string> GetUserRootDirectoryAsync(string userId)
     {
         var rootDirConfig = await _settingsService.GetRootDirectoryAsync();
-        if (!rootDirConfig.IsConfigured || string.IsNullOrEmpty(rootDirConfig.Path))
-        {
-            // 如果未配置，使用默认的 StorageRoot
-            return PathHelper.StorageRoot;
-        }
-        return rootDirConfig.Path;
+        return PathHelper.ResolveUserRoot(rootDirConfig.Path, userId);
     }
 
     /// <summary>
-    /// 将虚拟路径转换为物理路径（使用配置的根目录）
+    /// 将虚拟路径转换为物理路径（用户物理根，含遍历检查）
     /// </summary>
-    private async Task<string> ToPhysicalPathAsync(string virtualPath)
+    private async Task<string> ToPhysicalPathAsync(string virtualPath, string userId)
     {
-        var rootDir = await GetConfiguredRootDirectoryAsync();
-        
-        // 安全检查: 防止目录遍历攻击
-        if (PathHelper.ContainsPathTraversal(virtualPath))
-        {
-            throw new System.Security.SecurityException("检测到目录遍历攻击");
-        }
-
-        var normalized = virtualPath.TrimStart('/').TrimStart('\\');
-        var fullPath = Path.GetFullPath(Path.Combine(rootDir, normalized));
-
-        // 确保路径在根目录内（按「根 + 分隔符」比较，防 StorageEvil 同前缀逃逸）
-        if (!PathHelper.IsWithinRoot(fullPath, rootDir))
-        {
-            throw new System.Security.SecurityException("路径超出根目录范围");
-        }
-
-        return fullPath;
+        var userRoot = await GetUserRootDirectoryAsync(userId);
+        return PathHelper.CombineUnderUserRoot(userRoot, virtualPath);
     }
 
     /// <summary>
-    /// 更新子项路径
+    /// 更新子项路径（子项与父项同属 owner，物理路径统一按 owner 的用户根重算）
     /// </summary>
-    private async Task UpdateChildrenPathsAsync(string folderId, string oldPath, string newPath)
+    private async Task UpdateChildrenPathsAsync(string folderId, string oldPath, string newPath, string ownerId)
     {
         var children = await _fileRepository.GetAllChildrenAsync(folderId);
-        var rootDir = await GetConfiguredRootDirectoryAsync();
+        var userRoot = await GetUserRootDirectoryAsync(ownerId);
         
         foreach (var child in children)
         {
             // 更新虚拟路径
             child.Path = child.Path.Replace(oldPath, newPath);
             
-            // 更新物理路径（使用配置的根目录）
-            var normalized = child.Path.TrimStart('/').TrimStart('\\');
-            child.PhysicalPath = Path.GetFullPath(Path.Combine(rootDir, normalized));
+            // 更新物理路径（owner 的用户根）
+            child.PhysicalPath = PathHelper.CombineUnderUserRoot(userRoot, child.Path);
             child.UpdatedAt = DateTime.UtcNow;
         }
 
@@ -2051,7 +2038,7 @@ with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/png", "imag
                 var newVirtualPath = string.IsNullOrEmpty(targetPath) 
                     ? item.Name 
                     : $"{targetPath}/{item.Name}";
-                var newPhysicalPath = await ToPhysicalPathAsync(newVirtualPath);
+                var newPhysicalPath = await ToPhysicalPathAsync(newVirtualPath, currentUser.Id);
 
                 // 目标路径归属校验（与普通移动同一规则）
                 await EnsurePhysicalPathExclusiveAsync(currentUser.Id, newPhysicalPath, includeDescendants: item.IsDirectory);
@@ -2071,7 +2058,7 @@ with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/png", "imag
                 // 如果是文件夹，更新子项路径
                 if (item.IsDirectory)
                 {
-                    await UpdateChildrenPathsAsync(item.Id, oldPath, newVirtualPath);
+                    await UpdateChildrenPathsAsync(item.Id, oldPath, newVirtualPath, currentUser.Id);
                 }
 
                 successCount++;

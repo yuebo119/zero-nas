@@ -20,7 +20,8 @@ public class MediaService(
     IStorageProvider storageProvider,
     IHttpContextAccessor httpContextAccessor,
     IServiceScopeFactory serviceScopeFactory,
-    ILogger<MediaService> logger) : IMediaService
+    ILogger<MediaService> logger,
+    ISettingsService? settingsService = null) : IMediaService
 {
     private readonly IMediaRepository _mediaRepository = mediaRepository;
     private readonly IFileRepository _fileRepository = fileRepository;
@@ -28,6 +29,7 @@ public class MediaService(
     private readonly IHttpContextAccessor _httpContextAccessor = httpContextAccessor;
     private readonly IServiceScopeFactory _serviceScopeFactory = serviceScopeFactory;
     private readonly ILogger<MediaService> _logger = logger;
+    private readonly ISettingsService? _settingsService = settingsService;
 
     // 媒体扫描任务状态存储（使用线程安全的字典）
     private static readonly ConcurrentDictionary<string, MediaScanStatusResponse> _scanTasks = new();
@@ -62,25 +64,37 @@ with(StringComparer.OrdinalIgnoreCase),         "video/mp4", "video/webm", "vide
         _httpContextAccessor.HttpContext?.User.IsInRole("Admin") == true;
 
     /// <summary>
-    /// 媒体目录路径是否允许：管理员不受限；普通用户必须位于
-    /// StorageRoot/users/{userId} 之内（与下载保存路径、批量移动同一约定）。
+    /// 用户物理根（配置根 / users / {userId}），与 FileService 同一布局。
     /// </summary>
-    private bool IsMediaPathAllowed(string fullPath)
+    private async Task<string> GetUserRootAsync(string userId)
+    {
+        if (_settingsService == null)
+        {
+            return PathHelper.ResolveUserRoot(null, userId);
+        }
+
+        var config = await _settingsService.GetRootDirectoryAsync();
+        return PathHelper.ResolveUserRoot(config.Path, userId);
+    }
+
+    /// <summary>
+    /// 媒体目录路径是否允许：管理员不受限；普通用户必须位于其用户物理根内。
+    /// </summary>
+    private async Task<bool> IsMediaPathAllowedAsync(string fullPath)
     {
         if (IsCurrentUserAdmin())
         {
             return true;
         }
 
-        var userId = GetCurrentUserId();
-        var userRoot = Path.Combine(PathHelper.StorageRoot, "users", userId);
+        var userRoot = await GetUserRootAsync(GetCurrentUserId());
         return PathHelper.IsWithinRoot(fullPath, userRoot);
     }
 
     /// <summary>
     /// 不允许时抛出（供写路径调用，错误语义比其他字段错误更明确）
     /// </summary>
-    private void EnsureMediaPathAllowed(string path, string userId)
+    private async Task EnsureMediaPathAllowedAsync(string path, string userId)
     {
         if (IsCurrentUserAdmin())
         {
@@ -88,7 +102,7 @@ with(StringComparer.OrdinalIgnoreCase),         "video/mp4", "video/webm", "vide
         }
 
         var fullPath = Path.GetFullPath(path);
-        var userRoot = Path.Combine(PathHelper.StorageRoot, "users", userId);
+        var userRoot = await GetUserRootAsync(userId);
         if (!PathHelper.IsWithinRoot(fullPath, userRoot))
         {
             throw new ArgumentException("路径超出允许范围（需位于用户存储根内）");
@@ -458,7 +472,7 @@ with(StringComparer.OrdinalIgnoreCase),         "video/mp4", "video/webm", "vide
             throw new ArgumentException(errorMessage ?? "无效的目录路径");
         }
 
-        EnsureMediaPathAllowed(request.Path, userId);
+        await EnsureMediaPathAllowedAsync(request.Path, userId);
 
         // 检查是否已存在相同路径
         var existing = await _mediaRepository.GetMediaDirectoriesAsync(userId);
@@ -511,7 +525,7 @@ with(StringComparer.OrdinalIgnoreCase),         "video/mp4", "video/webm", "vide
             {
                 throw new ArgumentException(errorMessage ?? "无效的目录路径");
             }
-            EnsureMediaPathAllowed(request.Path, userId);
+            await EnsureMediaPathAllowedAsync(request.Path, userId);
             directory.Path = request.Path;
         }
 
@@ -552,27 +566,27 @@ with(StringComparer.OrdinalIgnoreCase),         "video/mp4", "video/webm", "vide
     /// <summary>
     /// 验证目录路径
     /// </summary>
-    public Task<(bool IsValid, string? ErrorMessage)> ValidateDirectoryPathAsync(string path)
+    public async Task<(bool IsValid, string? ErrorMessage)> ValidateDirectoryPathAsync(string path)
     {
         if (string.IsNullOrWhiteSpace(path))
         {
-            return Task.FromResult((false, (string?)"路径不能为空"));
+            return (false, "路径不能为空");
         }
 
         try
         {
             var fullPath = Path.GetFullPath(path);
 
-            // 非管理员只能把存储根内（自己的目录）加入媒体库：
+            // 非管理员只能把用户物理根内的目录加入媒体库：
             // 否则可把 C:\Users\<他人>\Pictures 之类目录扫描进自己媒体库并流式读取。
-            if (!IsMediaPathAllowed(fullPath))
+            if (!await IsMediaPathAllowedAsync(fullPath))
             {
-                return Task.FromResult((false, (string?)"路径超出允许范围（需位于用户存储根内）"));
+                return (false, "路径超出允许范围（需位于用户存储根内）");
             }
             
             if (!Directory.Exists(fullPath))
             {
-                return Task.FromResult((false, (string?)"目录不存在"));
+                return (false, "目录不存在");
             }
 
             // 检查是否可访问
@@ -582,14 +596,14 @@ with(StringComparer.OrdinalIgnoreCase),         "video/mp4", "video/webm", "vide
             }
             catch (UnauthorizedAccessException)
             {
-                return Task.FromResult((false, (string?)"无权访问该目录"));
+                return (false, "无权访问该目录");
             }
 
-            return Task.FromResult((true, (string?)null));
+            return (true, null);
         }
         catch (Exception ex)
         {
-            return Task.FromResult((false, (string?)$"路径无效: {ex.Message}"));
+            return (false, $"路径无效: {ex.Message}");
         }
     }
 

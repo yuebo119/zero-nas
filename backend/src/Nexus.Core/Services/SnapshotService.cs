@@ -15,10 +15,12 @@ namespace Nexus.Core.Services;
 /// </summary>
 public class SnapshotService(
     ISnapshotRepository repository,
-    ILogger<SnapshotService> logger) : ISnapshotService
+    ILogger<SnapshotService> logger,
+    ISettingsService? settingsService = null) : ISnapshotService
 {
     private readonly ISnapshotRepository _repository = repository;
     private readonly ILogger<SnapshotService> _logger = logger;
+    private readonly ISettingsService? _settingsService = settingsService;
 
     /// <summary>单次快照的最大文件数（防止超大目录拖死请求线程）</summary>
     private const int MaxSnapshotFiles = 200_000;
@@ -35,7 +37,7 @@ public class SnapshotService(
         }
 
         var sourcePath = Path.GetFullPath(request.SourcePath);
-        EnsurePathAllowed(sourcePath, userId, isAdmin, "源目录");
+        await EnsurePathAllowedAsync(sourcePath, userId, isAdmin, "源目录");
         if (!Directory.Exists(sourcePath))
         {
             throw new DirectoryNotFoundException($"源目录不存在: {sourcePath}");
@@ -208,7 +210,7 @@ public class SnapshotService(
             ? snapshot.SourcePath
             : Path.GetFullPath(request.TargetPath);
 
-        EnsurePathAllowed(targetPath, userId, isAdmin, "恢复目标");
+        await EnsurePathAllowedAsync(targetPath, userId, isAdmin, "恢复目标");
 
         if (Path.GetFullPath(targetPath) == Path.GetFullPath(snapshot.SnapshotPath))
         {
@@ -339,20 +341,22 @@ public class SnapshotService(
     }
 
     /// <summary>
-    /// 用户存储根（与 FileService 的 per-user 目录约定一致）。
-    /// </summary>
-    private static string GetUserStorageRoot(string userId) =>
-        Path.Combine(PathHelper.StorageRoot, "users", userId);
-
-    /// <summary>
-    /// 非管理员的路径必须位于其存储根内；管理员不受限。
+    /// 非管理员的路径必须位于其用户物理根内；管理员不受限。
     /// 快照会把整棵目录硬链接/复制进快照库，路径不受控等于任意目录读取与任意路径写入。
     /// </summary>
-    private static void EnsurePathAllowed(string path, string userId, bool isAdmin, string label)
+    private async Task EnsurePathAllowedAsync(string path, string userId, bool isAdmin, string label)
     {
         if (isAdmin) return;
 
-        if (!PathHelper.IsWithinRoot(path, GetUserStorageRoot(userId)))
+        string? configuredRoot = null;
+        if (_settingsService != null)
+        {
+            var config = await _settingsService.GetRootDirectoryAsync();
+            configuredRoot = config.Path;
+        }
+
+        var userRoot = PathHelper.ResolveUserRoot(configuredRoot, userId);
+        if (!PathHelper.IsWithinRoot(path, userRoot))
         {
             throw new UnauthorizedAccessException($"{label}超出用户存储范围");
         }

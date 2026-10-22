@@ -110,6 +110,9 @@ public static class CoreServiceExtensions
         // 目录快照服务
         services.AddScoped<ISnapshotService, SnapshotService>();
 
+        // 存储布局迁移（历史物理路径 → users/{ownerId}）
+        services.AddScoped<IStorageLayoutMigrator, Nexus.Infrastructure.Data.StorageLayoutMigrator>();
+
         // WebAuthn/Passkey 服务
         services.AddScoped<IWebAuthnService, Nexus.Infrastructure.Security.WebAuthnService>();
 

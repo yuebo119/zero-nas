@@ -15,11 +15,29 @@ namespace Nexus.Core.Services;
 public class StorageAnalyzerService(
     IFileRepository fileRepository,
     IStorageProvider storageProvider,
-    ILogger<StorageAnalyzerService> logger) : IStorageAnalyzerService
+    ILogger<StorageAnalyzerService> logger,
+    ISettingsService? settingsService = null) : IStorageAnalyzerService
 {
     private readonly IFileRepository _fileRepository = fileRepository;
     private readonly IStorageProvider _storageProvider = storageProvider;
     private readonly ILogger<StorageAnalyzerService> _logger = logger;
+    private readonly ISettingsService? _settingsService = settingsService;
+
+    /// <summary>配置的全局存储根（未配置时回退默认 StorageRoot）</summary>
+    private async Task<string> GetConfiguredRootAsync()
+    {
+        if (_settingsService == null)
+        {
+            return PathHelper.StorageRoot;
+        }
+
+        var config = await _settingsService.GetRootDirectoryAsync();
+        return string.IsNullOrWhiteSpace(config.Path) ? PathHelper.StorageRoot : config.Path;
+    }
+
+    /// <summary>用户物理根（配置根 / users / {userId}）</summary>
+    private async Task<string> GetUserRootAsync(string userId) =>
+        PathHelper.ResolveUserRoot(await GetConfiguredRootAsync(), userId);
 
     // 用于计算磁盘读写速度
     private static long _lastDiskReadBytes;
@@ -239,8 +257,8 @@ public class StorageAnalyzerService(
 
         // 普通用户只扫描自己的存储根；管理员（userId == null）才看全局与系统临时目录。
         var storageRoot = string.IsNullOrEmpty(userId)
-            ? PathHelper.StorageRoot
-            : Path.Combine(PathHelper.StorageRoot, "users", userId);
+            ? await GetConfiguredRootAsync()
+            : await GetUserRootAsync(userId);
 
         if (Directory.Exists(storageRoot))
         {
@@ -744,7 +762,7 @@ public class StorageAnalyzerService(
         var cleanedCount = 0;
         var freedSpace = 0L;
         var errors = new List<string>();
-        var userRoot = Path.Combine(PathHelper.StorageRoot, "users", userId);
+        var userRoot = await GetUserRootAsync(userId);
 
         // 一次批量取数（原逐個 GetByIdAsync 是 N+1）
         var files = await _fileRepository.GetByIdsAsync(fileIds);
@@ -810,7 +828,7 @@ public class StorageAnalyzerService(
         var cleanedCount = 0;
         var freedSpace = 0L;
         var errors = new List<string>();
-        var userRoot = Path.Combine(PathHelper.StorageRoot, "users", userId);
+        var userRoot = await GetUserRootAsync(userId);
 
         foreach (var filePath in filePaths)
         {
@@ -868,7 +886,7 @@ public class StorageAnalyzerService(
         var errors = new List<string>();
 
         // 清理缩略图缓存
-        var thumbnailCachePath = Path.Combine(PathHelper.StorageRoot, ".thumbnails");
+        var thumbnailCachePath = Path.Combine(await GetConfiguredRootAsync(), ".thumbnails");
         if (Directory.Exists(thumbnailCachePath))
         {
             try

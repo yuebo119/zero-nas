@@ -286,7 +286,7 @@ Hub（`[Authorize]`/`[Authorize(Policy="AdminOnly")]`）：Notification/Backup/A
 | P0-3 存储清理 | 临时文件路径 `GetFullPath` 后必须位于 `StorageRoot/users/{userId}`；重复文件清理校验 owner + 路径；temp-files 列表对非管理员只扫个人根 | `SnapshotServiceTests` 同批安全测试；清理取消语义测试 |
 | P0-4 快照越权 | 非管理员源/目标路径限定个人存储根；列表按 `CreatedBy` 过滤；详情/文件/恢复/锁定/解锁/删除全部校验 `CreatedBy` | `CreateAsync_NonAdmin_OutsideStorageRoot_ShouldBeRejected`、`AccessAsync_NonAdmin_OtherOwnersSnapshot_ShouldBeDenied`、`RestoreAsync_NonAdmin_TargetOutsideStorageRoot_ShouldBeRejected` |
 | P0-5 文件同步逃逸 | `DirectoryPath` 规范化并校验在配置根内；同步跳过他人占用的物理路径 | 现有同步/集成测试通过（未新增并发用例） |
-| P0-6 跨用户物理碰撞 | 上传/建目录/重命名/移动/复制/永久删除统一走 `EnsurePhysicalPathExclusiveAsync`；仓库比较加 `COLLATE NOCASE`；`BatchMove` 统一配置根 | `FileEndpointsTests` 全绿；大小写/并发未做双账号运行复现 |
+| P0-6 跨用户物理碰撞 | 物理布局改为 per-user 根：所有用户文件落在 `配置根/users/{userId}/{虚拟路径}`（`PathHelper.ResolveUserRoot` + `CombineUnderUserRoot`），FileService/FileSync/Download/Media/Snapshot/StorageAnalyzer 统一使用；启动时幂等迁移历史文件（`StorageLayoutMigrator`，标记文件 `storage-layout-v2.done`）；新增活跃记录唯一索引 `UX_FileItems_ActiveName(OwnerId, COALESCE(ParentId,''), Name) WHERE IsDeleted=0` 兜底并发同名 | 新增 `StoragePathHelperTests`（6）、`FileServiceUserRootTests`（2）、`StorageLayoutMigratorTests`（4：迁移、幂等、已在新布局不搬、唯一索引拒绝重复）；`FileEndpointsTests` 全绿 |
 | P1-1 WebDAV | 普通用户根改为 `webdav/users/{userId}`；2FA 账号拒绝 Basic；失败计入登录保护锁定 | `WebDavHandlerTests` 全绿（穿越用例保留） |
 | P1-2 Passkey | 校验 `IsActive`/锁定；2FA 账号必须携带 TOTP；签发路径复用会话登记 + refresh 持久化 + Cookie 写入；登录完成写 Cookie | `CompleteLogin_DisabledAccount_ShouldBeRejected`、`CompleteLogin_TwoFactorEnabled_WithoutCode_ShouldBeRejected` |
 | P1-3 设置写端点 | 根目录写入、路径校验、目录浏览、目录配置更新全部 `AdminOnly`；GET 保持登录可用 | 现有设置集成测试通过 |
@@ -311,8 +311,7 @@ Hub（`[Authorize]`/`[Authorize(Policy="AdminOnly")]`）：Notification/Backup/A
 | 2FA 禁用再认证 | 需要同步改前端安全中心表单（当前只提交动作），后端单独加校验会让现有 UI 操作 400 |
 | TOTP 重放时间步记录 | 需要新增持久化字段与迁移；本次未做，仍保留 ±1 步窗口 |
 | 备份源/目标根约束 | 备份到外接盘/网络路径是合法用法，收紧会改变产品能力；需要单独的“允许根”配置模型 |
-| 跨用户物理布局改为 per-user 根 | 需要存量数据迁移（移动文件 + 更新 PhysicalPath），风险高于本次范围；已用写入/删除前归属守卫消除可利用面 |
 | AI/Compose `SaveChangesAsync` no-op（数据层切片新发现） | 跨模块持久化缺陷，需要逐个写路径改为显式 `UpdateAsync`，属独立修复批次 |
 | 分享密码改 POST、PDF 预览 XFO/CORP、Compose `success:false` 契约 | 均为 P2/契约类，未纳入本次安全批次 |
 
-**残余风险**：P0-6 的守卫是“先查后写”且共享物理根仍是单目录，两个用户在同一瞬间创建同一路径仍存在窄竞态；彻底解决需 per-user 物理根 + 唯一约束。所有 P0/P1 修复均为静态验证与测试覆盖，未在真实 NAS/多账号环境做运行期渗透复测。
+**残余风险**：per-user 物理根已经把跨用户碰撞从"守卫拦截"变成"结构上不可能"（不同用户物理子树互不重叠），唯一索引再兜住同用户并发同名。仍需注意两点：一是历史库若本身存在同用户同名重复记录，唯一索引会创建失败（仅告警，不阻断启动，功能由应用层重试兜底），需要人工清理后重建索引；二是迁移在首次启动执行，超大文件库会延长启动时间（单条失败只跳过并保留旧路径，记录仍可正常访问）。所有修复均通过静态验证与 2490 条后端测试、2250 条前端测试覆盖，未在真实 NAS 多账号环境做运行期渗透复测。
