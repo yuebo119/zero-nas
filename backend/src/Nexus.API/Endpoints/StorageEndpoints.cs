@@ -81,7 +81,8 @@ public static class StorageEndpoints
     /// - 22.3: 显示实时读写速度
     /// </remarks>
     private static async Task<IResult> GetStorageStatusAsync(
-        IStorageAnalyzerService storageAnalyzerService)
+        IStorageAnalyzerService storageAnalyzerService,
+        CancellationToken ct)
     {
         var status = await storageAnalyzerService.GetStorageStatusAsync();
         return Results.Ok(ApiResponse<StorageStatusResponse>.Ok(status, "获取存储状态成功"));
@@ -97,6 +98,7 @@ public static class StorageEndpoints
     private static async Task<IResult> GetLargeFilesAsync(
         IStorageAnalyzerService storageAnalyzerService,
         ClaimsPrincipal user,
+        CancellationToken ct,
         long minSize = 100 * 1024 * 1024, // 默认 100MB
         int limit = 50)
     {
@@ -107,7 +109,7 @@ public static class StorageEndpoints
         // 管理员可以查看所有用户的文件，普通用户只能查看自己的
         var targetUserId = isAdmin ? null : userId;
 
-        var result = await storageAnalyzerService.GetLargeFilesAsync(minSize, limit, targetUserId);
+        var result = await storageAnalyzerService.GetLargeFilesAsync(minSize, limit, targetUserId, ct);
         return Results.Ok(ApiResponse<LargeFilesResponse>.Ok(result, "获取大文件列表成功"));
     }
 
@@ -120,7 +122,8 @@ public static class StorageEndpoints
     /// </remarks>
     private static async Task<IResult> GetDuplicateFilesAsync(
         IStorageAnalyzerService storageAnalyzerService,
-        ClaimsPrincipal user)
+        ClaimsPrincipal user,
+        CancellationToken ct)
     {
         // 获取当前用户 ID
         var userId = user.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -129,7 +132,7 @@ public static class StorageEndpoints
         // 管理员可以查看所有用户的文件，普通用户只能查看自己的
         var targetUserId = isAdmin ? null : userId;
 
-        var result = await storageAnalyzerService.GetDuplicateFilesAsync(targetUserId);
+        var result = await storageAnalyzerService.GetDuplicateFilesAsync(targetUserId, ct);
         return Results.Ok(ApiResponse<DuplicatesResponse>.Ok(result, "获取重复文件成功"));
     }
 
@@ -142,21 +145,23 @@ public static class StorageEndpoints
     /// </remarks>
     private static async Task<IResult> GetTemperatureAsync(
         HttpContext context,
-        IStorageAnalyzerService storageAnalyzerService)
+        IStorageAnalyzerService storageAnalyzerService,
+        CancellationToken ct)
     {
         // 管理员可看全局，普通用户看自己的
         var userId = context.User.IsInRole("Admin")
             ? context.Request.Query["userId"].FirstOrDefault()
             : context.User.FindFirstValue(System.Security.Claims.ClaimTypes.NameIdentifier);
 
-        var result = await storageAnalyzerService.GetTemperatureReportAsync(userId);
+        var result = await storageAnalyzerService.GetTemperatureReportAsync(userId, ct);
         return Results.Ok(ApiResponse<StorageTemperatureResponse>.Ok(result));
     }
 
     private static async Task<IResult> GetTempFilesAsync(
-        IStorageAnalyzerService storageAnalyzerService)
+        IStorageAnalyzerService storageAnalyzerService,
+        CancellationToken ct)
     {
-        var result = await storageAnalyzerService.GetTempFilesAsync();
+        var result = await storageAnalyzerService.GetTempFilesAsync(ct);
         return Results.Ok(ApiResponse<TempFilesResponse>.Ok(result, "获取临时文件成功"));
     }
 
@@ -170,7 +175,8 @@ public static class StorageEndpoints
     private static async Task<IResult> CleanupAsync(
         IStorageAnalyzerService storageAnalyzerService,
         ClaimsPrincipal user,
-        CleanupRequest request)
+        CleanupRequest request,
+        CancellationToken ct)
     {
         // 获取当前用户 ID
         var userId = user.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -180,7 +186,7 @@ public static class StorageEndpoints
             return Results.BadRequest(ApiResponse<object>.Fail("AUTH_UNAUTHORIZED", "未授权访问"));
         }
 
-        var result = await storageAnalyzerService.CleanupAsync(request, userId);
+        var result = await storageAnalyzerService.CleanupAsync(request, userId, ct);
         
         var message = result.Success 
             ? $"清理完成，释放 {FormatBytes(result.FreedSpace)} 空间" 

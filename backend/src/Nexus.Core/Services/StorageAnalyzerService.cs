@@ -94,11 +94,13 @@ public class StorageAnalyzerService(
     public async Task<LargeFilesResponse> GetLargeFilesAsync(
         long minSize = 100 * 1024 * 1024,
         int limit = 50,
-        string? userId = null)
+        string? userId = null,
+        CancellationToken ct = default)
     {
         _logger.LogDebug("扫描大文件，最小大小: {MinSize} bytes, 限制: {Limit}", minSize, limit);
 
         var files = await _fileRepository.GetLargeFilesAsync(minSize, limit, userId);
+        ct.ThrowIfCancellationRequested();
 
         var largeFiles = files.Select(f => new LargeFileInfo(
             f.Id,
@@ -120,9 +122,11 @@ public class StorageAnalyzerService(
     /// <summary>
     /// 检测重复文件
     /// </summary>
-    public async Task<DuplicatesResponse> GetDuplicateFilesAsync(string? userId = null)
+    public async Task<DuplicatesResponse> GetDuplicateFilesAsync(string? userId = null, CancellationToken ct = default)
     {
         _logger.LogDebug("开始检测重复文件");
+
+        ct.ThrowIfCancellationRequested();
 
         // 获取所有文件（按大小分组，只检查大小相同的文件）
         var files = await _fileRepository.GetAllFilesForDuplicateCheckAsync(userId);
@@ -143,9 +147,13 @@ public class StorageAnalyzerService(
 
             foreach (var file in sizeGroup)
             {
+                // 哈希计算是这一路径上最贵的操作（每个候选文件读全量内容），
+                // 客户端断开后应立即停止，而不是把整批文件的哈希算完。
+                ct.ThrowIfCancellationRequested();
+
                 try
                 {
-                    var hash = await ComputeFileHashAsync(file.PhysicalPath);
+                    var hash = await ComputeFileHashAsync(file.PhysicalPath, ct);
                     
                     if (!hashGroups.ContainsKey(hash))
                     {
@@ -222,7 +230,7 @@ public class StorageAnalyzerService(
             now.AddDays(-30), now.AddDays(-90), userId, ct);
     }
 
-    public async Task<TempFilesResponse> GetTempFilesAsync()
+    public async Task<TempFilesResponse> GetTempFilesAsync(CancellationToken ct = default)
     {
         _logger.LogDebug("扫描临时文件");
 
@@ -234,7 +242,7 @@ public class StorageAnalyzerService(
 
         if (Directory.Exists(storageRoot))
         {
-            await ScanTempFilesRecursiveAsync(storageRoot, tempFiles, budget: budget);
+            await ScanTempFilesRecursiveAsync(storageRoot, tempFiles, budget: budget, ct: ct);
         }
 
         // 扫描系统临时目录。
@@ -247,7 +255,11 @@ public class StorageAnalyzerService(
         {
             try
             {
-                await ScanTempFilesRecursiveAsync(systemTempPath, tempFiles, maxDepth: 0, budget: budget);
+                await ScanTempFilesRecursiveAsync(systemTempPath, tempFiles, maxDepth: 0, budget: budget, ct: ct);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
             }
             catch (Exception ex)
             {
@@ -311,7 +323,7 @@ public class StorageAnalyzerService(
     /// <summary>
     /// 执行清理操作
     /// </summary>
-    public async Task<CleanupResponse> CleanupAsync(CleanupRequest request, string userId)
+    public async Task<CleanupResponse> CleanupAsync(CleanupRequest request, string userId, CancellationToken ct = default)
     {
         _logger.LogInformation("用户 {UserId} 开始执行清理操作", userId);
 
@@ -320,10 +332,14 @@ public class StorageAnalyzerService(
         var totalCleanedFiles = 0;
         var totalFreedSpace = 0L;
 
+        // 清理是破坏性操作：一旦客户端断开就停止，避免用户在页面上点了取消
+        // 而服务端还在继续删文件。
+        ct.ThrowIfCancellationRequested();
+
         // 清理重复文件
         if (request.CleanDuplicates && request.DuplicateFileIds?.Length > 0)
         {
-            var (cleanedCount, freedSpace, cleanErrors) = await CleanupDuplicateFilesAsync(request.DuplicateFileIds);
+            var (cleanedCount, freedSpace, cleanErrors) = await CleanupDuplicateFilesAsync(request.DuplicateFileIds, ct);
             totalCleanedFiles += cleanedCount;
             totalFreedSpace += freedSpace;
             errors.AddRange(cleanErrors);
@@ -333,7 +349,7 @@ public class StorageAnalyzerService(
         // 清理临时文件
         if (request.CleanTempFiles && request.TempFilePaths?.Length > 0)
         {
-            var (cleanedCount, freedSpace, cleanErrors) = await CleanupTempFilesAsync(request.TempFilePaths);
+            var (cleanedCount, freedSpace, cleanErrors) = await CleanupTempFilesAsync(request.TempFilePaths, ct);
             totalCleanedFiles += cleanedCount;
             totalFreedSpace += freedSpace;
             errors.AddRange(cleanErrors);
@@ -366,7 +382,7 @@ public class StorageAnalyzerService(
     /// <summary>
     /// 计算文件哈希值
     /// </summary>
-    public async Task<string> ComputeFileHashAsync(string filePath)
+    public async Task<string> ComputeFileHashAsync(string filePath, CancellationToken ct = default)
     {
         if (!File.Exists(filePath))
         {
@@ -381,7 +397,7 @@ public class StorageAnalyzerService(
             HashBufferSize,
             FileOptions.Asynchronous | FileOptions.SequentialScan);
 
-        var hashBytes = await SHA256.HashDataAsync(stream);
+        var hashBytes = await SHA256.HashDataAsync(stream, ct);
         return Convert.ToHexString(hashBytes).ToLowerInvariant();
     }
 
@@ -604,8 +620,12 @@ public class StorageAnalyzerService(
         List<TempFileInfo> tempFiles,
         int currentDepth = 0,
         int maxDepth = 10,
-        TempScanBudget? budget = null)
+        TempScanBudget? budget = null,
+        CancellationToken ct = default)
     {
+        // 目录枚举本身是同步阻塞 IO，递归扫描期间每层检查一次取消
+        ct.ThrowIfCancellationRequested();
+
         if (currentDepth > maxDepth)
         {
             return;
@@ -630,6 +650,8 @@ public class StorageAnalyzerService(
                 {
                     return;
                 }
+
+                ct.ThrowIfCancellationRequested();
 
                 if (entry is DirectoryInfo)
                 {
@@ -690,8 +712,13 @@ public class StorageAnalyzerService(
                     return;
                 }
 
-                await ScanTempFilesRecursiveAsync(subDir.FullName, tempFiles, currentDepth + 1, maxDepth, budget);
+                await ScanTempFilesRecursiveAsync(subDir.FullName, tempFiles, currentDepth + 1, maxDepth, budget, ct);
             }
+        }
+        catch (OperationCanceledException)
+        {
+            // 客户端断开导致的取消必须向上抛，不能被下面的兜底 catch 当成扫描错误吞掉
+            throw;
         }
         catch (UnauthorizedAccessException)
         {
@@ -706,7 +733,7 @@ public class StorageAnalyzerService(
     /// <summary>
     /// 清理重复文件
     /// </summary>
-    private async Task<(int CleanedCount, long FreedSpace, List<string> Errors)> CleanupDuplicateFilesAsync(string[] fileIds)
+    private async Task<(int CleanedCount, long FreedSpace, List<string> Errors)> CleanupDuplicateFilesAsync(string[] fileIds, CancellationToken ct = default)
     {
         var cleanedCount = 0;
         var freedSpace = 0L;
@@ -718,6 +745,8 @@ public class StorageAnalyzerService(
 
         foreach (var fileId in fileIds)
         {
+            ct.ThrowIfCancellationRequested();
+
             try
             {
                 if (!fileMap.TryGetValue(fileId, out var file))
@@ -753,7 +782,7 @@ public class StorageAnalyzerService(
     /// <summary>
     /// 清理临时文件
     /// </summary>
-    private async Task<(int CleanedCount, long FreedSpace, List<string> Errors)> CleanupTempFilesAsync(string[] filePaths)
+    private async Task<(int CleanedCount, long FreedSpace, List<string> Errors)> CleanupTempFilesAsync(string[] filePaths, CancellationToken ct = default)
     {
         var cleanedCount = 0;
         var freedSpace = 0L;
@@ -761,6 +790,8 @@ public class StorageAnalyzerService(
 
         foreach (var filePath in filePaths)
         {
+            ct.ThrowIfCancellationRequested();
+
             try
             {
                 if (!File.Exists(filePath))
