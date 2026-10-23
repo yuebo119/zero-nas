@@ -15,11 +15,13 @@ namespace Nexus.Core.Services;
 public class BackupService(
     IBackupRepository repository,
     IExecutionLogService executionLogService,
-    ILogger<BackupService> logger) : IBackupService
+    ILogger<BackupService> logger,
+    IBackupPathPolicy? pathPolicy = null) : IBackupService
 {
     private readonly IBackupRepository _repository = repository;
     private readonly IExecutionLogService _executionLogService = executionLogService;
     private readonly ILogger<BackupService> _logger = logger;
+    private readonly IBackupPathPolicy? _pathPolicy = pathPolicy;
     private readonly ConcurrentDictionary<string, RestoreProgressDto> _restoreProgress = new();
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _runningTasks = new();
 
@@ -54,6 +56,12 @@ public class BackupService(
 
     public async Task<BackupPlanDto> CreatePlanAsync(CreateBackupPlanRequest request, string userId, CancellationToken cancellationToken = default)
     {
+        // 源/目标必须落在受管存储根或备份目录内，且目标不能在源目录内部
+        if (_pathPolicy != null)
+        {
+            await _pathPolicy.EnsureBackupLayoutAsync(request.SourcePath, request.DestinationPath, cancellationToken);
+        }
+
         var plan = new BackupPlan
         {
             Name = request.Name,
@@ -102,6 +110,11 @@ public class BackupService(
         
         plan.UpdatedAt = DateTime.UtcNow;
 
+        if (_pathPolicy != null && (request.SourcePath != null || request.DestinationPath != null))
+        {
+            await _pathPolicy.EnsureBackupLayoutAsync(plan.SourcePath, plan.DestinationPath, cancellationToken);
+        }
+
         var updated = await _repository.UpdatePlanAsync(plan, cancellationToken);
         _logger.LogInformation("更新备份计划: {PlanId}", id);
         return MapToDto(updated);
@@ -136,6 +149,12 @@ public class BackupService(
     {
         var plan = await _repository.GetPlanByIdAsync(planId, cancellationToken)
             ?? throw new InvalidOperationException($"备份计划不存在: {planId}");
+
+        // 防御历史计划：策略收紧前创建的任意路径计划在运行时同样拒绝
+        if (_pathPolicy != null)
+        {
+            await _pathPolicy.EnsureBackupLayoutAsync(plan.SourcePath, plan.DestinationPath, cancellationToken);
+        }
 
         var versionCount = await _repository.GetHistoryCountAsync(planId, cancellationToken);
         
@@ -740,6 +759,12 @@ public class BackupService(
         var plan = await _repository.GetPlanByIdAsync(history.PlanId, cancellationToken);
         var targetPath = request.TargetPath ?? plan?.SourcePath ?? throw new InvalidOperationException("无法确定恢复目标路径");
 
+        if (_pathPolicy != null)
+        {
+            await _pathPolicy.EnsureAllowedAsync(targetPath, "恢复目标", cancellationToken);
+            await _pathPolicy.EnsureAllowedAsync(history.BackupPath, "备份归档", cancellationToken);
+        }
+
         // 旧版目录格式（迁移前数据）：直接按目录拷贝
         if (Directory.Exists(history.BackupPath) && !File.Exists(history.BackupPath))
         {
@@ -790,6 +815,14 @@ public class BackupService(
         if (chain.Count == 0)
         {
             throw new InvalidOperationException("备份记录不存在或未完成");
+        }
+
+        if (_pathPolicy != null)
+        {
+            foreach (var link in chain)
+            {
+                await _pathPolicy.EnsureAllowedAsync(link.BackupPath, "备份归档", cancellationToken);
+            }
         }
 
         // 进度分母取目标版本的完整文件清单（反映该时间点的全量状态）

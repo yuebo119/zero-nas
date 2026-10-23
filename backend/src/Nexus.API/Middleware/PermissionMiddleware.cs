@@ -64,6 +64,9 @@ public class PermissionMiddleware(RequestDelegate next, ILogger<PermissionMiddle
         ["/api/v1/users"] = FeaturePermission.UserEdit,
         ["/api/v1/system/settings"] = FeaturePermission.SettingsEdit,
         ["/api/v1/backup"] = FeaturePermission.BackupCreate,
+        // 恢复单独要求 BackupRestore（最长前缀优先）：只有 BackupCreate 的委托角色
+        // 不能再把归档恢复到存储根内任意位置。
+        ["/api/v1/backup/restore"] = FeaturePermission.BackupRestore,
         ["/api/v1/audit"] = FeaturePermission.AuditExport,
         ["/api/v1/docker"] = FeaturePermission.DockerManage,
 

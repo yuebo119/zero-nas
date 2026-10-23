@@ -41,6 +41,8 @@ public static class InfraServiceExtensions
 
         // 备份服务
         services.AddScoped<IBackupService, BackupService>();
+        // 备份路径策略：源/目标/恢复目标限定在存储根与备份目录内
+        services.AddScoped<Nexus.Core.Services.IBackupPathPolicy, Nexus.Core.Services.BackupPathPolicy>();
         services.AddSingleton<IBackupProgressService, BackupProgressService>();
         services.AddScoped<IBackupNotificationService, BackupNotificationService>();
 
