@@ -249,11 +249,24 @@ public static class SecurityEndpoints
     }
 
     private static async Task<IResult> DisableTwoFactor(
+        [FromBody] DisableTwoFactorRequest request,
         ClaimsPrincipal user,
         ISecurityService securityService,
         CancellationToken cancellationToken)
     {
         var userId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
+        if (string.IsNullOrWhiteSpace(request.Code))
+        {
+            return Results.BadRequest(ApiResponse<object>.Fail("CODE_REQUIRED", "请输入当前验证码或备份码"));
+        }
+
+        // 敏感操作再认证：仅凭会话不能关闭 2FA，防止被盗会话直接降级安全设置
+        var verified = await securityService.VerifyTwoFactorCodeAsync(userId, request.Code, cancellationToken);
+        if (!verified)
+        {
+            return Results.BadRequest(ApiResponse<object>.Fail("INVALID_CODE", "验证码无效"));
+        }
+
         await securityService.DisableTwoFactorAsync(userId, cancellationToken);
         return Results.Ok(ApiResponse<object>.Ok(new { }, "两步验证已禁用"));
     }

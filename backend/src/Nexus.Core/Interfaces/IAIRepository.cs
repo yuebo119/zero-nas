@@ -140,9 +140,14 @@ public interface IAIRepository
     /// </summary>
     Task<int> ResetAIStatusForUserAsync(string userId, CancellationToken ct = default);
     /// <summary>
-    /// 保存所有待处理的变更
+    /// 更新人物（PalORM 无变更跟踪，修改属性后必须显式调用）
     /// </summary>
-    Task SaveChangesAsync(CancellationToken ct = default);
+    Task UpdatePersonAsync(Person person, CancellationToken ct = default);
+
+    /// <summary>
+    /// 批量更新人脸（聚类回写 PersonId 用）
+    /// </summary>
+    Task UpdateFacesAsync(IEnumerable<Face> faces, CancellationToken ct = default);
 
     /// <summary>
     /// 更新媒体元数据（PalORM 每次操作自动提交，改实体属性后必须显式调用才会落库）

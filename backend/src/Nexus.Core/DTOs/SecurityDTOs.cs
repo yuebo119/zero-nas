@@ -137,6 +137,14 @@ public record VerifyTwoFactorRequest
 }
 
 /// <summary>
+/// 禁用两步验证请求：必须提供当前 TOTP 或未使用的备份码（敏感操作再认证）
+/// </summary>
+public record DisableTwoFactorRequest
+{
+    public string Code { get; init; } = string.Empty;
+}
+
+/// <summary>
 /// 安全事件 DTO
 /// </summary>
 public record SecurityEventDto

@@ -472,6 +472,32 @@ try
                 }
                 
                 return Task.CompletedTask;
+            },
+            // 会话撤销：登出/踢下线/禁用/改角色会删除 ActiveSessions，
+            // 这里逐请求校验 sid，避免 access token 在有效期内继续可用。
+            // 无 sid 的旧令牌（升级前签发）跳过校验，最长在过期后自然失效。
+            OnTokenValidated = async context =>
+            {
+                var sid = context.Principal?.FindFirst("sid")?.Value;
+                if (string.IsNullOrEmpty(sid))
+                {
+                    return;
+                }
+
+                var userId = context.Principal?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                if (string.IsNullOrEmpty(userId))
+                {
+                    context.Fail("令牌缺少用户标识");
+                    return;
+                }
+
+                var securityService = context.HttpContext.RequestServices
+                    .GetRequiredService<Nexus.Core.Interfaces.ISecurityService>();
+
+                if (!await securityService.IsSessionValidAsync(sid, userId, context.HttpContext.RequestAborted))
+                {
+                    context.Fail("会话已失效，请重新登录");
+                }
             }
         };
     });

@@ -217,6 +217,16 @@ public class SecurityRepository(DataSessionPool<SqliteProvider> pool) : ISecurit
         return rows.FirstOrDefault();
     }
 
+    public async Task<ActiveSession?> GetSessionByFamilyIdAsync(string tokenFamilyId, CancellationToken ct = default)
+    {
+        await using var db = await _pool.RentAsync(ct);
+        var rows = await db.From<ActiveSession>()
+            .Where($"TokenFamilyId = {tokenFamilyId}")
+            .OrderByDescending(s => s.LastActivityTime)
+            .ToListAsync(ct);
+        return rows.FirstOrDefault();
+    }
+
     public async Task<bool> DeleteSessionAsync(string sessionId, string userId, CancellationToken ct = default)
     {
         await using var db = await _pool.RentAsync(ct);

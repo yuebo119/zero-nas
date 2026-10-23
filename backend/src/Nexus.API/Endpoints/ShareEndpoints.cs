@@ -183,11 +183,15 @@ public static class ShareEndpoints
     private static async Task<IResult> DownloadByShare(
         string token,
         [FromQuery] string? password,
+        [FromHeader(Name = "X-Share-Password")] string? headerPassword,
         IShareService shareService,
         CancellationToken ct,
         string? fileName = null)
     {
-        var result = await shareService.DownloadByShareAsync(token, password, ct);
+        // 优先请求头：密码不再进 URL（避免落入访问日志、浏览器历史与 Referer）。
+        // 查询参数保留仅为兼容旧客户端。
+        var effectivePassword = string.IsNullOrEmpty(headerPassword) ? password : headerPassword;
+        var result = await shareService.DownloadByShareAsync(token, effectivePassword, ct);
         
         return Results.File(
             result.Stream,

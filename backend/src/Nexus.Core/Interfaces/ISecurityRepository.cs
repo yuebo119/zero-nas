@@ -55,6 +55,7 @@ public interface ISecurityRepository
     Task CreateSessionAsync(ActiveSession session, CancellationToken ct = default);
     Task TouchSessionAsync(string sessionId, DateTime lastActivity, CancellationToken ct = default);
     Task<ActiveSession?> GetSessionAsync(string sessionId, CancellationToken ct = default);
+    Task<ActiveSession?> GetSessionByFamilyIdAsync(string tokenFamilyId, CancellationToken ct = default);
     Task<bool> DeleteSessionAsync(string sessionId, string userId, CancellationToken ct = default);
     Task<int> DeleteAllSessionsAsync(string userId, string? exceptSessionId, CancellationToken ct = default);
     Task<int> DeleteExpiredSessionsAsync(DateTime cutoff, CancellationToken ct = default);

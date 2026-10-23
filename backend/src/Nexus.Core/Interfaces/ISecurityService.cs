@@ -53,4 +53,13 @@ public interface ISecurityService
         CancellationToken cancellationToken = default);
     Task TerminateSessionAsync(string sessionId, string userId, CancellationToken cancellationToken = default);
     Task TerminateAllSessionsAsync(string userId, string? exceptSessionId = null, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 校验 access token 的 sid 对应的会话是否仍然有效（登出/踢下线后立即失效）。
+    /// 无 sid 的旧令牌不在校验范围内。
+    /// </summary>
+    Task<bool> IsSessionValidAsync(string sessionId, string userId, CancellationToken cancellationToken = default);
+
+    /// <summary>按 refresh token 家族取会话 ID（刷新时把 sid 续到新 access token）</summary>
+    Task<string?> GetSessionIdByFamilyAsync(string tokenFamilyId, CancellationToken cancellationToken = default);
 }

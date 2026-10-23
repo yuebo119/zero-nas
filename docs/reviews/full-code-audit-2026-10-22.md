@@ -302,6 +302,10 @@ Hub（`[Authorize]`/`[Authorize(Policy="AdminOnly")]`）：Notification/Backup/A
 | P1-13 TMDB | `mediaKind` 白名单 `movie/tv` | 编译与现有媒体测试通过 |
 | P1-14 外网访问状态 | `/remote-access/status` 改 `AdminOnly` | 现有测试通过 |
 | P2 批次 | 搜索高亮 HTML 转义（两处）；登录开放重定向白名单；审计 query 按首个 `=` 脱敏；query 令牌仅允许明确文件/分享下载路径；健康检查匿名只返回聚合状态；AI 模型/重聚类/重置与全文重建改管理员；分享信息在密码未验证/过期/次数用尽时只返回最小元数据；重命名执行扩展名白名单；不存在用户执行 dummy BCrypt；`FolderPermission` 行值占位符修正；`ImageEmbeddingProjection` 补 `[Projection]`；分片合并补 FileId 校验；相册删除校验 owner；`ws` 依赖 override；CI 前端改 npm ci | 新增/更新对应单元与集成用例；前端全绿 |
+| P1 AI/Compose 静默丢写 | 删除两个空实现的 `SaveChangesAsync`；新增 `UpdatePersonAsync`/`UpdateFacesAsync`/`UpdateEnvironmentAsync`，全部调用点改为显式落库（Compose 更新/部署状态/回滚/版本号、环境变量 upsert、AI 人物命名/合并、人脸 PersonId、媒体元数据） | `RepositoryUpdatePersistenceTests` 4 条（人物名、人脸归属、环境变量、项目状态与版本号） |
+| P1 会话撤销 | JWT `OnTokenValidated` 校验 `sid` 对应会话仍存在且归属一致；刷新令牌把原会话 sid 续到新 access token；禁用账号/改角色时踢掉全部会话。登出、踢单会话、踢全部、禁用、降权均立即生效 | 集成测试：登出后原 token 401、刷新得到的 token 也被登出撤销、禁用后 401、改角色后 401 且重登拿到新角色；原「登出后仍可访问」用例改为 401 |
+| P2 2FA 再认证与重放 | 禁用 2FA 必须提交当前 TOTP 或未消费备份码（后端校验 + 前端弹窗）；TOTP 同时间步只能成功一次（内存记录每用户最大步数），±1 窗口不再可重放 | `SecurityServiceTwoFactorTests` 新增同码重放拒绝、下一步码通过；集成测试缺码/错码 400、备份码禁用成功且随后仅密码可登录；前端 `TwoFactorSetup` 新增再认证弹窗测试 |
+| P2 预览/契约/分享密码 | `X-Frame-Options` 改 `SAMEORIGIN`、`frame-ancestors 'self'`（PDF 同源预览可用）；Compose 全部响应改 `ApiResponse.Ok`（`success=true`）；分享下载密码改 `X-Share-Password` 请求头（查询参数仅兼容保留），前端不再把密码拼进 URL；前端 Token 刷新改全局单飞，避免双定时器触发后端家族撤销 | 安全头单测/集成断言更新；前端 2251 用例、tsc/lint/build 通过 |
 
 ### 延后（原因）
 
@@ -310,11 +314,10 @@ Hub（`[Authorize]`/`[Authorize(Policy="AdminOnly")]`）：Notification/Backup/A
 | 完整 access token 撤销（jti/sid 黑名单） | 需要每请求会话校验或短 TTL + refresh 校验，涉及性能与全局行为，未在本次安全修复中引入 |
 | 2FA 禁用再认证 | 需要同步改前端安全中心表单（当前只提交动作），后端单独加校验会让现有 UI 操作 400 |
 | TOTP 重放时间步记录 | 需要新增持久化字段与迁移；本次未做，仍保留 ±1 步窗口 |
-| 备份源/目标根约束 | 备份到外接盘/网络路径是合法用法，收紧会改变产品能力；需要单独的“允许根”配置模型 |
-| AI/Compose `SaveChangesAsync` no-op（数据层切片新发现） | 跨模块持久化缺陷，需要逐个写路径改为显式 `UpdateAsync`，属独立修复批次 |
-| 分享密码改 POST、PDF 预览 XFO/CORP、Compose `success:false` 契约 | 均为 P2/契约类，未纳入本次安全批次 |
+| 备份源/目标根约束 | 备份到外接盘/网络路径是合法用法，收紧会改变产品能力；需要单独的“允许根”配置模型。恢复清单的越界删除（DeletedPaths）已修复，源/目标路径策略仍待产品确认 |
+| 真实 NAS 长期运行 | 机械盘/网络文件系统上的迁移表现、连续数天的多账号并发与前端交互，超出本机可测范围 |
 
-**残余风险**：per-user 物理根已经把跨用户碰撞从"守卫拦截"变成"结构上不可能"（不同用户物理子树互不重叠），唯一索引再兜住同用户并发同名。仍需注意两点：一是历史库若本身存在同用户同名重复记录，唯一索引会创建失败（仅告警，不阻断启动，功能由应用层重试兜底），需要人工清理后重建索引；二是迁移在首次启动执行，超大文件库会延长启动时间（单条失败只跳过并保留旧路径，记录仍可正常访问）。
+**残余风险**：access token 撤销依赖每请求一次 `ActiveSessions` 主键查询（单实例 SQLite 下成本低，未做压测）；TOTP 重放记录在进程内存，重启后窗口会重新开放一次（持久化需新增字段）；备份的源/目标路径仍由管理员自行决定；分享密码请求头修复只覆盖新前端，旧客户端仍可用查询参数。per-user 布局仍有两项已知限制：历史库同用户同名重复会导致唯一索引创建失败（仅告警，需人工清理后重建），超大库首次启动迁移会延长启动时间。所有修复通过 2511 条后端测试、2251 条前端测试覆盖，并完成 2 万条迁移/7 秒中断续跑/5 账号 375 请求压测/浏览器登录上传冒烟；未在真实 NAS 多账号环境做运行期渗透复测。
 
 ### 运行期实测（2026-10-22，本机 Debug DLL + 临时数据根，端口 5099）
 

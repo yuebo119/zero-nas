@@ -153,7 +153,11 @@
     "verificationCodePlaceholder": "Enter 6-digit code",
     "backupCodes": "Backup Codes",
     "backupCodesHint": "Please save these backup codes securely. You can use them to log in when you can't access your authenticator",
-    "verifyAndEnable": "Verify & Enable"
+    "verifyAndEnable": "Verify & Enable",
+    "disableTitle": "Disable two-factor authentication",
+    "disableDescription": "To confirm it's you, enter a current authenticator code or an unused backup code.",
+    "disableCodePlaceholder": "6-digit code or backup code",
+    "confirmDisable": "Disable"
   },
   "passkeys": {
     "title": "Passkeys (passwordless sign-in)",

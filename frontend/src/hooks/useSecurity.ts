@@ -133,12 +133,12 @@ export function useVerifyTwoFactor() {
   });
 }
 
-// 禁用两步验证
+// 禁用两步验证（敏感操作再认证：需要当前 TOTP 或备份码）
 export function useDisableTwoFactor() {
   const queryClient = useQueryClient();
   
   return useMutation({
-    mutationFn: () => post<object>('/security/2fa/disable'),
+    mutationFn: (code: string) => post<object>('/security/2fa/disable', { code }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: SECURITY_KEYS.twoFactor });
       queryClient.invalidateQueries({ queryKey: SECURITY_KEYS.status });

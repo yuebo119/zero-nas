@@ -16,8 +16,10 @@ public class SecurityHeadersMiddleware(RequestDelegate next, IWebHostEnvironment
         // 防止 MIME 类型嗅探
         headers["X-Content-Type-Options"] = "nosniff";
 
-        // 禁止页面被 iframe 嵌入（防止点击劫持）
-        headers["X-Frame-Options"] = "DENY";
+        // 禁止第三方站点嵌入（防止点击劫持）。
+        // SAMEORIGIN 而非 DENY：文件 PDF 预览走同源 iframe（前端 Next 代理 /api/v1），
+        // DENY 会连自己的预览页一起拦掉。
+        headers["X-Frame-Options"] = "SAMEORIGIN";
 
         // 现代浏览器不再需要 XSS 过滤器，设为 0 避免旧版浏览器误伤
         headers["X-XSS-Protection"] = "0";
@@ -28,9 +30,9 @@ public class SecurityHeadersMiddleware(RequestDelegate next, IWebHostEnvironment
         // 限制浏览器功能访问
         headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
 
-        // CSP: API 服务仅设置 frame-ancestors 防止被嵌入
-        // 注意：connect-src 等指令不应由 API 响应设置，否则会阻止前端跨域请求
-        headers["Content-Security-Policy"] = "frame-ancestors 'none'";
+        // CSP: API 服务仅设置 frame-ancestors 防止被第三方嵌入；
+        // 同源 iframe 需要放行（PDF 预览）。connect-src 等指令不应由 API 响应设置。
+        headers["Content-Security-Policy"] = "frame-ancestors 'self'";
 
         // 跨源隔离策略：防止跨源窗口引用和资源泄漏
         headers["Cross-Origin-Opener-Policy"] = "same-origin";

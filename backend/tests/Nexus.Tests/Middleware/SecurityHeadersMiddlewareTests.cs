@@ -31,7 +31,8 @@ public class SecurityHeadersMiddlewareTests
 
         await middleware.InvokeAsync(context);
 
-        Assert.Equal("DENY", context.Response.Headers["X-Frame-Options"]);
+        // SAMEORIGIN：PDF 预览是同源 iframe；DENY 会把自家预览页一起拦掉
+        Assert.Equal("SAMEORIGIN", context.Response.Headers["X-Frame-Options"]);
     }
 
     [Fact]
@@ -64,7 +65,7 @@ public class SecurityHeadersMiddlewareTests
 
         await middleware.InvokeAsync(context);
 
-        Assert.Contains("frame-ancestors 'none'", context.Response.Headers["Content-Security-Policy"].ToString());
+        Assert.Contains("frame-ancestors 'self'", context.Response.Headers["Content-Security-Policy"].ToString());
     }
 
     [Fact]

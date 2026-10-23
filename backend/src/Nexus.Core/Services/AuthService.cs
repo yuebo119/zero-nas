@@ -407,8 +407,14 @@ public class AuthService(
             }
         }
 
-        // 生成新 Token
-        var tokens = await GenerateTokens(user, permissionBits);
+        // 生成新 Token（把原会话 sid 续到新 access token，
+        // 否则刷新后的令牌不含 sid，登出/踢下线无法使其失效）
+        string? refreshSessionId = null;
+        if (_securityService != null)
+        {
+            refreshSessionId = await _securityService.GetSessionIdByFamilyAsync(storedToken.FamilyId);
+        }
+        var tokens = await GenerateTokens(user, permissionBits, refreshSessionId);
         var newExpiry = DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenExpirationDays);
 
         // 撤销旧 Token，创建新 Token（同一家族）

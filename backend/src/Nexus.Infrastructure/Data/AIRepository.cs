@@ -370,10 +370,30 @@ public class AIRepository(DataSessionPool<SqliteProvider> pool) : IAIRepository
     }
 
     /// <inheritdoc />
-    public Task SaveChangesAsync(CancellationToken ct = default)
+    public async Task UpdatePersonAsync(Person person, CancellationToken ct = default)
     {
-        // PalORM 每次操作自动提交，无需显式 SaveChanges
-        return Task.CompletedTask;
+        await using var db = await _pool.RentAsync(ct);
+        await db.UpdateAsync(person, ct);
+    }
+
+    /// <inheritdoc />
+    public async Task UpdateFacesAsync(IEnumerable<Face> faces, CancellationToken ct = default)
+    {
+        var list = faces as IReadOnlyCollection<Face> ?? faces.ToList();
+        if (list.Count == 0)
+        {
+            return;
+        }
+
+        await using var db = await _pool.RentAsync(ct);
+        // 单事务批量回写：重聚类可能涉及成千人脸，逐条自动提交会产生大量 WAL 往返
+        await db.WithTransaction(async token =>
+        {
+            foreach (var face in list)
+            {
+                await db.UpdateAsync(face, token);
+            }
+        }, null, ct);
     }
 
     /// <inheritdoc />

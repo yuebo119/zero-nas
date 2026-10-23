@@ -229,6 +229,17 @@ internal sealed class InMemorySecurityRepository : ISecurityRepository
         }
     }
 
+    public Task<ActiveSession?> GetSessionByFamilyIdAsync(string tokenFamilyId, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            return Task.FromResult(_sessions
+                .Where(s => s.TokenFamilyId == tokenFamilyId)
+                .OrderByDescending(s => s.LastActivityTime)
+                .FirstOrDefault());
+        }
+    }
+
     public Task<bool> DeleteSessionAsync(string sessionId, string userId, CancellationToken ct = default)
     {
         lock (_gate)

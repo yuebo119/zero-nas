@@ -209,7 +209,7 @@ public class ComposeService : IComposeService
         }
 
         project.UpdatedAt = DateTime.UtcNow;
-        await _composeRepository.SaveChangesAsync();
+        await _composeRepository.UpdateProjectAsync(project);
 
         _logger.LogInformation("更新 Compose 项目: {ProjectName} (ID: {ProjectId})", project.Name, project.Id);
 
@@ -310,7 +310,7 @@ public class ComposeService : IComposeService
                 project.Status = "running";
                 project.LastDeployedAt = DateTime.UtcNow;
                 project.UpdatedAt = DateTime.UtcNow;
-                await _composeRepository.SaveChangesAsync();
+                await _composeRepository.UpdateProjectAsync(project);
 
                 onProgress?.Invoke(new ComposeDeployProgressDto(projectId, "completed", "部署完成", 100));
                 _logger.LogInformation("Compose 项目部署成功: {ProjectName}", project.Name);
@@ -321,7 +321,7 @@ public class ComposeService : IComposeService
             {
                 project.Status = "error";
                 project.UpdatedAt = DateTime.UtcNow;
-                await _composeRepository.SaveChangesAsync();
+                await _composeRepository.UpdateProjectAsync(project);
 
                 onProgress?.Invoke(new ComposeDeployProgressDto(projectId, "failed", result.Error, 100));
                 _logger.LogWarning("Compose 项目部署失败: {ProjectName}, 错误: {Error}", project.Name, result.Error);
@@ -358,7 +358,7 @@ public class ComposeService : IComposeService
             // 工作目录不存在，直接更新状态
             project.Status = "stopped";
             project.UpdatedAt = DateTime.UtcNow;
-            await _composeRepository.SaveChangesAsync();
+            await _composeRepository.UpdateProjectAsync(project);
             return new DockerOperationResult(true, "项目已停止");
         }
 
@@ -368,7 +368,7 @@ public class ComposeService : IComposeService
         {
             project.Status = "stopped";
             project.UpdatedAt = DateTime.UtcNow;
-            await _composeRepository.SaveChangesAsync();
+            await _composeRepository.UpdateProjectAsync(project);
 
             _logger.LogInformation("Compose 项目已停止: {ProjectName}", project.Name);
             return new DockerOperationResult(true, "项目已停止");
@@ -561,7 +561,7 @@ public class ComposeService : IComposeService
         await _envManager.SetEnvironmentVariablesAsync(projectId, variables);
 
         project.UpdatedAt = DateTime.UtcNow;
-        await _composeRepository.SaveChangesAsync();
+        await _composeRepository.UpdateProjectAsync(project);
     }
 
     /// <inheritdoc />
@@ -572,7 +572,7 @@ public class ComposeService : IComposeService
         await _envManager.SetEnvironmentVariablesAsync(projectId, variables);
 
         project.UpdatedAt = DateTime.UtcNow;
-        await _composeRepository.SaveChangesAsync();
+        await _composeRepository.UpdateProjectAsync(project);
     }
 
     /// <inheritdoc />
@@ -634,7 +634,7 @@ public class ComposeService : IComposeService
                 await _envManager.RestoreFromSnapshotAsync(projectId, version.EnvSnapshot);
             }
 
-            await _composeRepository.SaveChangesAsync();
+            await _composeRepository.UpdateProjectAsync(project);
 
             // 重新部署
             return await DeployProjectAsync(projectId, onProgress, cancellationToken);
@@ -703,7 +703,7 @@ public class ComposeService : IComposeService
 
         // 更新项目版本号
         project.CurrentVersion++;
-        await _composeRepository.SaveChangesAsync();
+        await _composeRepository.UpdateProjectAsync(project);
 
         // 清理旧版本（保留最近 20 个）
         var oldVersions = await _composeRepository.GetOldVersionsAsync(project.Id, MaxVersionHistory);

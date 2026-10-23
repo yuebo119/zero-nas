@@ -155,8 +155,25 @@ public class SecurityServiceTwoFactorTests
 
         await service.VerifyTwoFactorCodeAsync(userId, code);
 
-        // 首次验证成功后重复验证仍应通过（已启用状态）
-        var secondCode = new Totp(Base32Encoding.ToBytes(setup.Secret)).ComputeTotp();
+        // 同一时间步的验证码已用于首次验证，重放必须拒绝
+        Assert.False(await service.VerifyTwoFactorCodeAsync(userId, code));
+
+        // 下一个时间步的新验证码应通过（已启用状态）
+        var secondCode = new Totp(Base32Encoding.ToBytes(setup.Secret))
+            .ComputeTotp(DateTime.UtcNow.AddSeconds(30));
         Assert.True(await service.VerifyTwoFactorCodeAsync(userId, secondCode));
+    }
+
+    [Fact]
+    public async Task VerifyTwoFactorCode_SameTimeStep_ShouldBeRejectedAsReplay()
+    {
+        var service = CreateService();
+        var userId = $"totp-{Guid.NewGuid():N}";
+        var setup = await EnableAsync(service, userId);
+        var code = new Totp(Base32Encoding.ToBytes(setup.Secret)).ComputeTotp();
+
+        Assert.True(await service.VerifyTwoFactorCodeAsync(userId, code));
+        Assert.False(await service.VerifyTwoFactorCodeAsync(userId, code),
+            "同一 TOTP 时间步只能成功一次，否则 ±1 窗口内可重放");
     }
 }

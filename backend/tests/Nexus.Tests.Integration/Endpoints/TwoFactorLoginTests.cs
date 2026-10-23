@@ -38,6 +38,67 @@ public class TwoFactorLoginTests(NexusWebApplicationFactory factory) : Integrati
     }
 
     [Fact]
+    public async Task 禁用2FA_缺少验证码_应拒绝()
+    {
+        var username = $"tfa_disable_empty_{Guid.NewGuid():N}";
+        var token = await RegisterAndLoginAsync(username);
+        await EnableTwoFactorAsync(token);
+
+        SetAuthHeader(token);
+        var response = await Client.PostAsJsonAsync("/api/v1/security/2fa/disable", new { code = "" });
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        ClearAuthHeader();
+
+        // 2FA 仍启用：仅密码登录仍应要求验证码
+        var login = await Client.PostAsJsonAsync("/api/v1/auth/login", new
+        {
+            username,
+            password = "Test@123456",
+            rememberMe = false
+        });
+        login.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task 禁用2FA_使用未消费备份码_应成功且随后密码登录不再需要验证码()
+    {
+        var username = $"tfa_disable_ok_{Guid.NewGuid():N}";
+        var token = await RegisterAndLoginAsync(username);
+        var codes = await EnableTwoFactorAsync(token);
+        codes.Count.Should().BeGreaterThan(1);
+
+        SetAuthHeader(token);
+        var disable = await Client.PostAsJsonAsync("/api/v1/security/2fa/disable", new { code = codes[1] });
+        disable.StatusCode.Should().Be(HttpStatusCode.OK);
+        ClearAuthHeader();
+
+        // 禁用后密码登录直接成功
+        var login = await Client.PostAsJsonAsync("/api/v1/auth/login", new
+        {
+            username,
+            password = "Test@123456",
+            rememberMe = false
+        });
+        login.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var result = await login.Content.ReadFromJsonAsync<ApiResponse<AuthResult>>(JsonOptions);
+        result!.Data!.Tokens.AccessToken.Should().NotBeNullOrEmpty();
+    }
+
+    [Fact]
+    public async Task 禁用2FA_使用错误码_应拒绝()
+    {
+        var username = $"tfa_disable_bad_{Guid.NewGuid():N}";
+        var token = await RegisterAndLoginAsync(username);
+        await EnableTwoFactorAsync(token);
+
+        SetAuthHeader(token);
+        var response = await Client.PostAsJsonAsync("/api/v1/security/2fa/disable", new { code = "000000" });
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        ClearAuthHeader();
+    }
+
+    [Fact]
     public async Task 启用2FA后_仅凭密码登录_应返回需要两步验证且不签发令牌()
     {
         var username = $"tfa_{Guid.NewGuid():N}";
@@ -190,11 +251,11 @@ public class TwoFactorLoginTests(NexusWebApplicationFactory factory) : Integrati
     }
 
     /// <summary>
-    /// 登出时 Token 全撤销与会话清理必须同口径：否则其它设备在列表里显示为活跃，
-    /// 但实际已无法刷新令牌。
+    /// 登出时 Token 全撤销与会话清理必须同口径：会话记录删除后，
+    /// 原 access token 也必须立即失效（sid 校验），不能靠 JWT 无状态继续访问。
     /// </summary>
     [Fact]
-    public async Task 登出后_会话列表应为空()
+    public async Task 登出后_原访问令牌应立即失效()
     {
         var username = $"tfa_out_{Guid.NewGuid():N}";
         var token = await RegisterAndLoginAsync(username);
@@ -203,10 +264,9 @@ public class TwoFactorLoginTests(NexusWebApplicationFactory factory) : Integrati
         var logout = await Client.PostAsync("/api/v1/auth/logout", null);
         logout.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        // 用同一 token 仍可访问（JWT 无状态），但会话记录必须已清空
+        // 会话记录已删除，sid 校验必须拒绝原令牌
         var listResponse = await Client.GetAsync("/api/v1/security/sessions");
-        var payload = await listResponse.Content.ReadFromJsonAsync<ApiResponse<List<ActiveSessionDto>>>(JsonOptions);
-        payload!.Data.Should().BeEmpty();
+        listResponse.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     private sealed record ActiveSessionDto(

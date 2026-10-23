@@ -136,7 +136,7 @@ public partial class EnvironmentManager(IComposeRepository composeRepository, IL
             existing.Value = value;
             existing.IsSensitive = isSensitive || IsSensitiveKey(key);
             existing.UpdatedAt = DateTime.UtcNow;
-            await _composeRepository.SaveChangesAsync();
+            await _composeRepository.UpdateEnvironmentAsync(existing);
         }
         else
         {

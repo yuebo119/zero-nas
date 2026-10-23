@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.DTOs;
 using Nexus.Core.Entities;
+using Nexus.Core.Helpers;
 using Nexus.Core.Interfaces;
 
 namespace Nexus.Core.Services;
@@ -908,7 +909,16 @@ public class BackupService(
                 {
                     foreach (var deleted in manifest.DeletedPaths)
                     {
-                        var deletedPath = Path.Combine(targetPath, deleted);
+                        var deletedPath = Path.GetFullPath(Path.Combine(targetPath, deleted));
+
+                        // 删除列表来自归档清单：必须做根包含校验，
+                        // 否则被篡改的归档可用 ..\ 删掉恢复目标之外的文件（Zip Slip 的删除变体）。
+                        if (!PathHelper.IsWithinRoot(deletedPath, targetPath))
+                        {
+                            _logger.LogWarning("跳过越界删除路径: {Path}", deletedPath);
+                            continue;
+                        }
+
                         if (File.Exists(deletedPath))
                         {
                             try

@@ -235,7 +235,7 @@ public class PhotoProcessingJob(
             
             // 写回前再确认一次：避免客户端已断开仍提交一次大批量更新
             ct.ThrowIfCancellationRequested();
-            await _aiRepository.SaveChangesAsync();
+            await _aiRepository.UpdateFacesAsync(faces);
 
             _logger.LogInformation("人脸聚类完成，共处理 {Count} 个人脸", faces.Count);
         }
@@ -261,7 +261,6 @@ public class PhotoProcessingJob(
             if (orphanedPersons.Count > 0)
             {
                 await _aiRepository.RemovePersonsAsync(orphanedPersons);
-                await _aiRepository.SaveChangesAsync();
                 
                 _logger.LogInformation("清理了 {Count} 个孤立的人物记录", orphanedPersons.Count);
             }

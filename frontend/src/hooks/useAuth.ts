@@ -35,6 +35,12 @@ const TOKEN_REFRESH_INTERVAL = 55 * 60 * 1000; // 55 分钟
  */
 let authCheckInFlight: Promise<boolean> | null = null;
 
+/**
+ * 全局单飞刷新：多个 useAuth 实例（DashboardLayout 与 AuthGuard）各有独立定时器，
+ * 同时触发会带同一个旧 refresh cookie 并发请求，后端重放检测会撤销整个令牌家族。
+ */
+let refreshInFlight: Promise<TokenInfo | null> | null = null;
+
 export function useAuth() {
   const router = useRouter();
   const { 
@@ -78,26 +84,36 @@ export function useAuth() {
    * 刷新 Token
    * @returns 新的 Token 信息
    */
-  const refreshToken = useCallback(async (): Promise<TokenInfo | null> => {
-    try {
-      // Cookie 模式：直接调用 refresh 端点，Refresh Token 由 httpOnly Cookie 自动发送
-      const response = await api.post<ApiResponse<TokenInfo>>('/auth/refresh', {});
-      
-      if (response.data.success && response.data.data) {
-        const { accessToken, refreshToken: newRefreshToken, expiresIn } = response.data.data;
-        
-        // 向后兼容：也保存到 localStorage
-        saveTokens(accessToken, newRefreshToken);
-        
-        return { accessToken, refreshToken: newRefreshToken, expiresIn };
-      }
-      
-      return null;
-    } catch (error) {
-      console.error('Token 刷新失败:', error);
-      clearAuth();
-      return null;
+  const refreshToken = useCallback((): Promise<TokenInfo | null> => {
+    if (refreshInFlight) {
+      return refreshInFlight;
     }
+
+    refreshInFlight = (async () => {
+      try {
+        // Cookie 模式：直接调用 refresh 端点，Refresh Token 由 httpOnly Cookie 自动发送
+        const response = await api.post<ApiResponse<TokenInfo>>('/auth/refresh', {});
+
+        if (response.data.success && response.data.data) {
+          const { accessToken, refreshToken: newRefreshToken, expiresIn } = response.data.data;
+
+          // 向后兼容：也保存到 localStorage
+          saveTokens(accessToken, newRefreshToken);
+
+          return { accessToken, refreshToken: newRefreshToken, expiresIn };
+        }
+
+        return null;
+      } catch (error) {
+        console.error('Token 刷新失败:', error);
+        clearAuth();
+        return null;
+      } finally {
+        refreshInFlight = null;
+      }
+    })();
+
+    return refreshInFlight;
   }, [clearAuth]);
 
   /**

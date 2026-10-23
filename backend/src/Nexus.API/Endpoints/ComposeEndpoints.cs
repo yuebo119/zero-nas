@@ -197,10 +197,8 @@ public static class ComposeEndpoints
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
         var items = projects.Skip((page - 1) * pageSize).Take(pageSize);
-        return Results.Ok(new ApiResponse<object>
-        {
-            Data = new PagedResult<ComposeProjectDto>(items, PaginationDto.Create(page, pageSize, projects.Count)),
-        });
+        return Results.Ok(ApiResponse<object>.Ok(
+            new PagedResult<ComposeProjectDto>(items, PaginationDto.Create(page, pageSize, projects.Count))));
     }
 
     /// <summary>
@@ -218,7 +216,7 @@ public static class ComposeEndpoints
         }
 
         var project = await composeService.CreateProjectAsync(request);
-        return Results.Created($"/api/v1/docker/compose/projects/{project.Id}", new ApiResponse<object> { Data = project });
+        return Results.Created($"/api/v1/docker/compose/projects/{project.Id}", ApiResponse<object>.Ok(project));
     }
 
     /// <summary>
@@ -231,7 +229,7 @@ public static class ComposeEndpoints
     {
         var project = await composeService.GetProjectAsync(id);
         return project is not null
-            ? Results.Ok(new ApiResponse<object> { Data = project })
+            ? Results.Ok(ApiResponse<object>.Ok(project))
             : Results.NotFound(ApiResponse<object>.Fail("COMPOSE_PROJECT_NOT_FOUND", $"Compose 项目 '{id}' 不存在"));
     }
 
@@ -245,7 +243,7 @@ public static class ComposeEndpoints
         CancellationToken cancellationToken)
     {
         var project = await composeService.UpdateProjectAsync(id, request);
-        return Results.Ok(new ApiResponse<object> { Data = project });
+        return Results.Ok(ApiResponse<object>.Ok(project));
     }
 
     /// <summary>
@@ -271,7 +269,7 @@ public static class ComposeEndpoints
             return Results.Conflict(ApiResponse<object>.Fail("COMPOSE_PROJECT_RUNNING", result.Message ?? "无法删除运行中的项目，请先停止项目"));
         }
 
-        return Results.Ok(new ApiResponse<object> { Data = result });
+        return Results.Ok(ApiResponse<object>.Ok(result));
     }
 
     // ============================================
@@ -288,7 +286,7 @@ public static class ComposeEndpoints
     {
         var result = await composeService.DeployProjectAsync(id, cancellationToken: cancellationToken);
         return result.Success
-            ? Results.Ok(new ApiResponse<object> { Data = result })
+            ? Results.Ok(ApiResponse<object>.Ok(result))
             : Results.BadRequest(ApiResponse<object>.Fail("COMPOSE_DEPLOY_FAILED", result.Message ?? "部署失败"));
     }
 
@@ -302,7 +300,7 @@ public static class ComposeEndpoints
     {
         var result = await composeService.StopProjectAsync(id);
         return result.Success
-            ? Results.Ok(new ApiResponse<object> { Data = result })
+            ? Results.Ok(ApiResponse<object>.Ok(result))
             : Results.BadRequest(ApiResponse<object>.Fail("COMPOSE_STOP_FAILED", result.Message ?? "停止失败"));
     }
 
@@ -316,7 +314,7 @@ public static class ComposeEndpoints
     {
         var result = await composeService.RestartProjectAsync(id, cancellationToken: cancellationToken);
         return result.Success
-            ? Results.Ok(new ApiResponse<object> { Data = result })
+            ? Results.Ok(ApiResponse<object>.Ok(result))
             : Results.BadRequest(ApiResponse<object>.Fail("COMPOSE_RESTART_FAILED", result.Message ?? "重启失败"));
     }
 
@@ -333,7 +331,7 @@ public static class ComposeEndpoints
         CancellationToken cancellationToken)
     {
         var services = await composeService.GetServicesAsync(id);
-        return Results.Ok(new ApiResponse<object> { Data = services });
+        return Results.Ok(ApiResponse<object>.Ok(services));
     }
 
     /// <summary>
@@ -347,7 +345,7 @@ public static class ComposeEndpoints
         [FromQuery] int tail = 100)
     {
         var logs = await composeService.GetServiceLogsAsync(id, name, tail);
-        return Results.Ok(new ApiResponse<object> { Data = logs });
+        return Results.Ok(ApiResponse<object>.Ok(logs));
     }
 
     /// <summary>
@@ -370,7 +368,7 @@ public static class ComposeEndpoints
 
         var result = await composeService.ScaleServiceAsync(id, name, request.Replicas);
         return result.Success
-            ? Results.Ok(new ApiResponse<object> { Data = result })
+            ? Results.Ok(ApiResponse<object>.Ok(result))
             : Results.BadRequest(ApiResponse<object>.Fail("COMPOSE_SCALE_FAILED", result.Message ?? "扩缩容失败"));
     }
 
@@ -393,7 +391,7 @@ public static class ComposeEndpoints
         }
 
         var validationResult = await composeService.ValidateAsync(project.ComposeContent);
-        return Results.Ok(new ApiResponse<object> { Data = validationResult });
+        return Results.Ok(ApiResponse<object>.Ok(validationResult));
     }
 
     // ============================================
@@ -409,7 +407,7 @@ public static class ComposeEndpoints
         CancellationToken cancellationToken)
     {
         var envVars = await composeService.GetEnvironmentAsync(id);
-        return Results.Ok(new ApiResponse<object> { Data = envVars });
+        return Results.Ok(ApiResponse<object>.Ok(envVars));
     }
 
     /// <summary>
@@ -468,7 +466,7 @@ public static class ComposeEndpoints
         CancellationToken cancellationToken)
     {
         var versions = await composeService.GetVersionsAsync(id);
-        return Results.Ok(new ApiResponse<object> { Data = versions });
+        return Results.Ok(ApiResponse<object>.Ok(versions));
     }
 
     /// <summary>
@@ -493,7 +491,7 @@ public static class ComposeEndpoints
             return Results.BadRequest(ApiResponse<object>.Fail("COMPOSE_ROLLBACK_FAILED", result.Message ?? "回滚失败"));
         }
 
-        return Results.Ok(new ApiResponse<object> { Data = result });
+        return Results.Ok(ApiResponse<object>.Ok(result));
     }
 
     // ============================================
@@ -525,10 +523,8 @@ public static class ComposeEndpoints
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
         var items = templates.Skip((page - 1) * pageSize).Take(pageSize);
-        return Results.Ok(new ApiResponse<object>
-        {
-            Data = new PagedResult<ComposeTemplateDto>(items, PaginationDto.Create(page, pageSize, templates.Count)),
-        });
+        return Results.Ok(ApiResponse<object>.Ok(
+            new PagedResult<ComposeTemplateDto>(items, PaginationDto.Create(page, pageSize, templates.Count))));
     }
 
     /// <summary>
@@ -541,7 +537,7 @@ public static class ComposeEndpoints
     {
         var template = await templateService.GetTemplateAsync(id);
         return template is not null
-            ? Results.Ok(new ApiResponse<object> { Data = template })
+            ? Results.Ok(ApiResponse<object>.Ok(template))
             : Results.NotFound(ApiResponse<object>.Fail("COMPOSE_TEMPLATE_NOT_FOUND", $"模板 '{id}' 不存在"));
     }
 
@@ -560,7 +556,7 @@ public static class ComposeEndpoints
         }
 
         var project = await templateService.DeployFromTemplateAsync(id, request);
-        return Results.Created($"/api/v1/docker/compose/projects/{project.Id}", new ApiResponse<object> { Data = project });
+        return Results.Created($"/api/v1/docker/compose/projects/{project.Id}", ApiResponse<object>.Ok(project));
     }
 }
 

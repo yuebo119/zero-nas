@@ -775,8 +775,7 @@ public class AIService(
                 }
             }
             
-            // 先保存人脸记录，以便后续更新 PersonId
-            await _aiRepository.SaveChangesAsync();
+            // 人脸记录已由 AddFaceAsync 逐条持久化（PalORM 无变更跟踪）
             
             // 3. 自动执行增量聚类（核心修复：确保每次处理照片后都能正确创建或更新 Person 记录）
             if (faceEmbeddingsForClustering.Count > 0)
@@ -800,8 +799,8 @@ public class AIService(
                         }
                     }
                     
-                    // 保存 PersonId 更新
-                    await _aiRepository.SaveChangesAsync();
+                    // 显式回写 PersonId（PalORM 无变更跟踪，改属性不会自动落库）
+                    await _aiRepository.UpdateFacesAsync(faceEntities);
                     
                     var associatedCount = personIds.Count(id => !string.IsNullOrEmpty(id));
                     _logger.LogInformation("增量聚类完成，照片: {FileId}, 关联人物数: {AssociatedCount}/{TotalFaces}", 
@@ -860,9 +859,8 @@ public class AIService(
                 file.MediaMetadata.Tags = JsonSerializer.Serialize(tags);
                 file.MediaMetadata.OcrText = string.IsNullOrWhiteSpace(ocrText) ? null : ocrText;
                 file.MediaMetadata.IsProcessed = true;
+                await _aiRepository.UpdateMediaMetadataAsync(file.MediaMetadata);
             }
-
-            await _aiRepository.SaveChangesAsync();
 
             await ReindexAfterOcrAsync(fileId, ocrText);
 
@@ -1039,8 +1037,6 @@ public class AIService(
                     _logger.LogDebug("人脸 {Index} 创建新人物 {PersonId}", i, newPerson.Id);
                 }
             }
-
-            await _aiRepository.SaveChangesAsync();
 
             var matchedCount = personIds.Count(id => !string.IsNullOrEmpty(id));
             var newPersonCount = personIds.Distinct().Count(id => !string.IsNullOrEmpty(id) && 
@@ -1535,7 +1531,6 @@ public class AIService(
         };
         
         await _aiRepository.AddPersonAsync(newPerson);
-        await _aiRepository.SaveChangesAsync();
         
         return newPerson.Id;
     }

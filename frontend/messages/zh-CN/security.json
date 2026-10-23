@@ -153,7 +153,11 @@
     "verificationCodePlaceholder": "输入 6 位验证码",
     "backupCodes": "备份码",
     "backupCodesHint": "请妥善保存这些备份码，当您无法使用验证器时可以使用它们登录",
-    "verifyAndEnable": "验证并启用"
+    "verifyAndEnable": "验证并启用",
+    "disableTitle": "禁用两步验证",
+    "disableDescription": "为确认是本人操作，请输入当前验证器验证码或未使用的备份码。",
+    "disableCodePlaceholder": "6 位验证码或备份码",
+    "confirmDisable": "确认禁用"
   },
   "passkeys": {
     "title": "Passkey（无密码登录）",

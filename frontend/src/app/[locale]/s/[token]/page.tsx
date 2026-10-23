@@ -272,7 +272,6 @@ export default function SharePage() {
     setIsDownloading(true);
     const downloadUrl = getShareDownloadUrl(
       token,
-      shareInfo?.requiresPassword ? password : undefined,
       // 末段带文件名，兼容忽略 Content-Disposition 的客户端
       shareInfo?.fileName
     );
@@ -281,7 +280,13 @@ export default function SharePage() {
       // 用 fetch 取回内容再触发下载：直接 iframe 指向跨域 URL 时，
       // 部分浏览器会忽略 Content-Disposition，退化成 URL 末段或随机名。
       // 走 blob 才能可靠地用后端给的原文件名（含扩展名）。
-      const response = await fetch(downloadUrl, { credentials: 'include' });
+      // 分享密码走请求头，避免进入 URL/访问日志。
+      const response = await fetch(downloadUrl, {
+        credentials: 'include',
+        headers: shareInfo?.requiresPassword && password
+          ? { 'X-Share-Password': password }
+          : undefined,
+      });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
       const serverName = parseContentDispositionFileName(

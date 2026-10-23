@@ -261,7 +261,7 @@ public static class AIEndpoints
         person.Name = request.Name;
         person.UpdatedAt = DateTime.UtcNow;
         
-        await aiRepo.SaveChangesAsync();
+        await aiRepo.UpdatePersonAsync(person);
 
         return Results.Ok(new { Success = true, Message = "人物命名成功" });
     }
@@ -381,7 +381,9 @@ public static class AIEndpoints
         }
         mainPerson.UpdatedAt = DateTime.UtcNow;
 
-        await aiRepo.SaveChangesAsync();
+        // 逐实体显式回写：PalORM 没有变更跟踪，SaveChanges 是空操作
+        await aiRepo.UpdateFacesAsync(facesToUpdate);
+        await aiRepo.UpdatePersonAsync(mainPerson);
 
         return Results.Ok(new { Success = true, Message = "人物合并成功", Data = new { MergedPersonId = mainPerson.Id } });
     }

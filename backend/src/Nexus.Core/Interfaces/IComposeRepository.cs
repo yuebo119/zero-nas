@@ -32,5 +32,7 @@ public interface IComposeRepository
     Task<List<ComposeTemplate>> GetAllTemplatesAsync(CancellationToken ct = default);
     Task<List<ComposeTemplate>> GetTemplatesByCategoryAsync(string category, CancellationToken ct = default);
     Task<ComposeTemplate?> GetTemplateByIdAsync(string templateId, CancellationToken ct = default);
-    Task SaveChangesAsync(CancellationToken ct = default);
+
+    /// <summary>更新单个环境变量（PalORM 无变更跟踪，改属性后必须显式调用）</summary>
+    Task UpdateEnvironmentAsync(ComposeEnvironment entity, CancellationToken ct = default);
 }

@@ -19,7 +19,8 @@ public class UserService(
     IHttpContextAccessor httpContextAccessor,
     IAuditService auditService,
     IUserDataCleaner userDataCleaner,
-    ILogger<UserService> logger) : IUserService
+    ILogger<UserService> logger,
+    ISecurityService? securityService = null) : IUserService
 {
     private readonly IUserRepository _userRepository = userRepository;
     private readonly IFileRepository _fileRepository = fileRepository;
@@ -27,6 +28,7 @@ public class UserService(
     private readonly IAuditService _auditService = auditService;
     private readonly IUserDataCleaner _userDataCleaner = userDataCleaner;
     private readonly ILogger<UserService> _logger = logger;
+    private readonly ISecurityService? _securityService = securityService;
 
     // 密码强度正则：至少8字符，包含大小写字母和数字
     private static readonly Regex PasswordRegex = new(
@@ -317,6 +319,12 @@ public class UserService(
         user.UpdatedAt = DateTime.UtcNow;
         await _userRepository.UpdateAsync(user, cancellationToken);
 
+        // 角色写在 access token 的 claim 里：不踢会话会导致降权后旧令牌仍是管理员。
+        if (_securityService != null)
+        {
+            await _securityService.TerminateAllSessionsAsync(userId, null, cancellationToken);
+        }
+
         _logger.LogInformation("用户角色更新成功: UserId={UserId}, NewRole={Role}",
             userId, role);
 
@@ -345,6 +353,12 @@ public class UserService(
         user.IsActive = request.IsActive;
         user.UpdatedAt = DateTime.UtcNow;
         await _userRepository.UpdateAsync(user, cancellationToken);
+
+        // 禁用后必须立刻失效：否则被禁用账号可用旧 access token 继续操作。
+        if (!request.IsActive && _securityService != null)
+        {
+            await _securityService.TerminateAllSessionsAsync(userId, null, cancellationToken);
+        }
 
         _logger.LogInformation("用户状态更新成功: UserId={UserId}, IsActive={IsActive}",
             userId, request.IsActive);
@@ -680,6 +694,10 @@ public class UserService(
                         user.Role = role;
                         user.UpdatedAt = DateTime.UtcNow;
                         await _userRepository.UpdateAsync(user, cancellationToken);
+                        if (_securityService != null)
+                        {
+                            await _securityService.TerminateAllSessionsAsync(userId, null, cancellationToken);
+                        }
                         break;
 
                     default:

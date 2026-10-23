@@ -191,9 +191,9 @@ public class ComposeRepository(DataSessionPool<SqliteProvider> pool) : IComposeR
         return rows.FirstOrDefault();
     }
 
-    public Task SaveChangesAsync(CancellationToken ct = default)
+    public async Task UpdateEnvironmentAsync(ComposeEnvironment entity, CancellationToken ct = default)
     {
-        // PalORM 每次操作自动提交，无需显式 SaveChanges
-        return Task.CompletedTask;
+        await using var db = await _pool.RentAsync(ct);
+        await db.UpdateAsync(entity, ct);
     }
 }

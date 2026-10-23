@@ -35,6 +35,8 @@ export function TwoFactorSetup({ settings, isLoading }: TwoFactorSetupProps) {
   const [setupData, setSetupData] = useState<TwoFactorSetupResponse | null>(null);
   const [verifyCode, setVerifyCode] = useState('');
   const [copiedSecret, setCopiedSecret] = useState(false);
+  const [disableOpen, setDisableOpen] = useState(false);
+  const [disableCode, setDisableCode] = useState('');
 
   const enableTwoFactor = useEnableTwoFactor();
   const verifyTwoFactor = useVerifyTwoFactor();
@@ -54,7 +56,13 @@ export function TwoFactorSetup({ settings, isLoading }: TwoFactorSetupProps) {
   };
 
   const handleDisable = async () => {
-    await disableTwoFactor.mutateAsync();
+    try {
+      await disableTwoFactor.mutateAsync(disableCode);
+      setDisableOpen(false);
+      setDisableCode('');
+    } catch {
+      // 错误由全局 mutation onError 统一提示，保留弹窗让用户重试
+    }
   };
 
   const copySecret = () => {
@@ -104,7 +112,7 @@ export function TwoFactorSetup({ settings, isLoading }: TwoFactorSetupProps) {
                     {t('enabledAt', { time: settings.enabledAt ? new Date(settings.enabledAt).toLocaleString() : '-' })}
                   </p>
                 </div>
-                <Button variant="outline" onClick={handleDisable} disabled={disableTwoFactor.isPending}>
+                <Button variant="outline" onClick={() => setDisableOpen(true)} disabled={disableTwoFactor.isPending}>
                   {disableTwoFactor.isPending ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
@@ -199,6 +207,40 @@ export function TwoFactorSetup({ settings, isLoading }: TwoFactorSetupProps) {
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 t('verifyAndEnable')
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={disableOpen} onOpenChange={setDisableOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t('disableTitle')}</DialogTitle>
+            <DialogDescription>{t('disableDescription')}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 py-4">
+            <Label>{t('verificationCode')}</Label>
+            <Input
+              placeholder={t('disableCodePlaceholder')}
+              value={disableCode}
+              onChange={(e) => setDisableCode(e.target.value)}
+              maxLength={8}
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDisableOpen(false)}>
+              {tCommon('cancel')}
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handleDisable}
+              disabled={disableCode.trim().length < 6 || disableTwoFactor.isPending}
+            >
+              {disableTwoFactor.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                t('confirmDisable')
               )}
             </Button>
           </DialogFooter>

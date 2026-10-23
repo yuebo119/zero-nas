@@ -173,17 +173,15 @@ export function useDeleteShare() {
  */
 export function getShareDownloadUrl(
   token: string,
-  password?: string,
   fileName?: string
 ): string {
-  const baseUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api/v1";
+  // 相对路径：与文件/API 一致，由 Next 同源代理转发，避免把 localhost 烘进 bundle
+  const baseUrl = process.env.NEXT_PUBLIC_API_URL || "/api/v1";
   let url = `${baseUrl}/share/${token}/download`;
   if (fileName) {
     url += `/${encodeURIComponent(fileName)}`;
   }
-  if (password) {
-    url += `?password=${encodeURIComponent(password)}`;
-  }
+  // 密码通过 X-Share-Password 请求头传递（见分享页），不再拼进查询串
   return url;
 }
 
