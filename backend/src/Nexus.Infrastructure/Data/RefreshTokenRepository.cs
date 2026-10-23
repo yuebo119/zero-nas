@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
 using PalORM;
@@ -31,6 +32,17 @@ public class RefreshTokenRepository(DataSessionPool<SqliteProvider> pool) : IRef
     {
         await using var db = await _pool.RentAsync(ct);
         await db.UpdateAsync(refreshToken, ct);
+    }
+
+    public async Task<bool> TryRevokeAsync(string id, DateTime revokedAt, string? replacedByTokenId, CancellationToken ct = default)
+    {
+        await using var db = await _pool.RentAsync(ct);
+        // 单条条件 UPDATE：并发刷新时只有一个请求能把 RevokedAt 从未空改为非空
+        return await db.ExecuteAsync(
+            FormattableStringFactory.Create(
+                "UPDATE RefreshTokens SET RevokedAt = {0}, ReplacedByTokenId = {1} WHERE Id = {2} AND RevokedAt IS NULL",
+                revokedAt, replacedByTokenId, id),
+            ct) > 0;
     }
 
     public async Task RevokeTokenFamilyAsync(string familyId, CancellationToken ct = default)

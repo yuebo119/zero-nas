@@ -305,6 +305,8 @@ Hub（`[Authorize]`/`[Authorize(Policy="AdminOnly")]`）：Notification/Backup/A
 | P1 AI/Compose 静默丢写 | 删除两个空实现的 `SaveChangesAsync`；新增 `UpdatePersonAsync`/`UpdateFacesAsync`/`UpdateEnvironmentAsync`，全部调用点改为显式落库（Compose 更新/部署状态/回滚/版本号、环境变量 upsert、AI 人物命名/合并、人脸 PersonId、媒体元数据） | `RepositoryUpdatePersistenceTests` 4 条（人物名、人脸归属、环境变量、项目状态与版本号） |
 | P1 会话撤销 | JWT `OnTokenValidated` 校验 `sid` 对应会话仍存在且归属一致；刷新令牌把原会话 sid 续到新 access token；禁用账号/改角色时踢掉全部会话。登出、踢单会话、踢全部、禁用、降权均立即生效 | 集成测试：登出后原 token 401、刷新得到的 token 也被登出撤销、禁用后 401、改角色后 401 且重登拿到新角色；原「登出后仍可访问」用例改为 401 |
 | P2 2FA 再认证与重放 | 禁用 2FA 必须提交当前 TOTP 或未消费备份码（后端校验 + 前端弹窗）；TOTP 同时间步只能成功一次（内存记录每用户最大步数），±1 窗口不再可重放 | `SecurityServiceTwoFactorTests` 新增同码重放拒绝、下一步码通过；集成测试缺码/错码 400、备份码禁用成功且随后仅密码可登录；前端 `TwoFactorSetup` 新增再认证弹窗测试 |
+| P1 刷新令牌轮换竞态 | `RefreshTokens` 增加条件撤销 `TryRevokeAsync`（`WHERE RevokedAt IS NULL`）：并发刷新只有一个赢家，输家按重放处理并撤销整个令牌家族 | 集成测试 `ConcurrentRefresh_ShouldAllowOnlyOneWinner_AndRevokeFamily`（两个并发刷新一 200 一 401，赢家新令牌也被家族撤销） |
+| P2 同步/分享数据完整性 | `DeleteAllByOwnerAsync` 补齐 Faces(PersonId)/AlbumPhotos/Albums/Persons/ShareLinkFiles/FolderPermissions 清理；分享创建写入 `CreatedBy`（单文件与批量） | 事务内 SQL 与 `UserDataCleaner` 表清单对齐；分享归属字段由实体索引覆盖 |
 | P2 预览/契约/分享密码 | `X-Frame-Options` 改 `SAMEORIGIN`、`frame-ancestors 'self'`（PDF 同源预览可用）；Compose 全部响应改 `ApiResponse.Ok`（`success=true`）；分享下载密码改 `X-Share-Password` 请求头（查询参数仅兼容保留），前端不再把密码拼进 URL；前端 Token 刷新改全局单飞，避免双定时器触发后端家族撤销 | 安全头单测/集成断言更新；前端 2251 用例、tsc/lint/build 通过 |
 
 ### 延后（原因）
@@ -317,7 +319,7 @@ Hub（`[Authorize]`/`[Authorize(Policy="AdminOnly")]`）：Notification/Backup/A
 | 备份源/目标根约束 | 备份到外接盘/网络路径是合法用法，收紧会改变产品能力；需要单独的“允许根”配置模型。恢复清单的越界删除（DeletedPaths）已修复，源/目标路径策略仍待产品确认 |
 | 真实 NAS 长期运行 | 机械盘/网络文件系统上的迁移表现、连续数天的多账号并发与前端交互，超出本机可测范围 |
 
-**残余风险**：access token 撤销依赖每请求一次 `ActiveSessions` 主键查询（单实例 SQLite 下成本低，未做压测）；TOTP 重放记录在进程内存，重启后窗口会重新开放一次（持久化需新增字段）；备份的源/目标路径仍由管理员自行决定；分享密码请求头修复只覆盖新前端，旧客户端仍可用查询参数。per-user 布局仍有两项已知限制：历史库同用户同名重复会导致唯一索引创建失败（仅告警，需人工清理后重建），超大库首次启动迁移会延长启动时间。所有修复通过 2511 条后端测试、2251 条前端测试覆盖，并完成 2 万条迁移/7 秒中断续跑/5 账号 375 请求压测/浏览器登录上传冒烟；未在真实 NAS 多账号环境做运行期渗透复测。
+**残余风险**：access token 撤销依赖每请求一次 `ActiveSessions` 主键查询（单实例 SQLite 下成本低，未做压测）；TOTP 重放记录在进程内存，重启后窗口会重新开放一次（持久化需新增字段）；备份的源/目标路径仍由管理员自行决定；分享密码请求头修复只覆盖新前端，旧客户端仍可用查询参数。per-user 布局仍有两项已知限制：历史库同用户同名重复会导致唯一索引创建失败（仅告警，需人工清理后重建），超大库首次启动迁移会延长启动时间。刷新令牌已改为条件撤销 + 家族重放撤销；文件同步的全删重建仍不是差量同步，大数据量下耗时与相册/权限关系的重建语义需产品确认。所有修复通过 2513 条后端测试、2251 条前端测试覆盖，并完成 2 万条迁移/7 秒中断续跑/5 账号 375 请求压测/浏览器登录上传冒烟；未在真实 NAS 多账号环境做运行期渗透复测。
 
 ### 运行期实测（2026-10-22，本机 Debug DLL + 临时数据根，端口 5099）
 

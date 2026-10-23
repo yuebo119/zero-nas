@@ -457,23 +457,45 @@ public class FileRepository(DataSessionPool<SqliteProvider> pool) : IFileReposit
             await db.ExecuteAsync(FormattableStringFactory.Create(
                 "DELETE FROM ImageEmbeddings WHERE FileId IN (SELECT Id FROM FileItems WHERE OwnerId = {0})", ownerId));
 
-            // 2. 删除 Faces
+            // 2. 删除 Faces（按照片与按人物两条线）
             await db.ExecuteAsync(FormattableStringFactory.Create(
                 "DELETE FROM Faces WHERE PhotoId IN (SELECT Id FROM FileItems WHERE OwnerId = {0})", ownerId));
+            await db.ExecuteAsync(FormattableStringFactory.Create(
+                "DELETE FROM Faces WHERE PersonId IN (SELECT Id FROM Persons WHERE OwnerId = {0})", ownerId));
 
-            // 3. 删除 ShareLinks
+            // 3. 删除相册关联与相册（含用户文件被他人相册引用的情况）
+            await db.ExecuteAsync(FormattableStringFactory.Create(
+                "DELETE FROM AlbumPhotos WHERE PhotoId IN (SELECT Id FROM FileItems WHERE OwnerId = {0})", ownerId));
+            await db.ExecuteAsync(FormattableStringFactory.Create(
+                "DELETE FROM AlbumPhotos WHERE AlbumId IN (SELECT Id FROM Albums WHERE OwnerId = {0})", ownerId));
+            await db.ExecuteAsync(FormattableStringFactory.Create(
+                "DELETE FROM Albums WHERE OwnerId = {0}", ownerId));
+
+            // 4. 删除人物
+            await db.ExecuteAsync(FormattableStringFactory.Create(
+                "DELETE FROM Persons WHERE OwnerId = {0}", ownerId));
+
+            // 5. 删除分享（创建者 + 文件两条线，清理关联表）
+            await db.ExecuteAsync(FormattableStringFactory.Create(
+                "DELETE FROM ShareLinkFiles WHERE ShareLinkId IN (SELECT Id FROM ShareLinks WHERE CreatedBy = {0})", ownerId));
+            await db.ExecuteAsync(FormattableStringFactory.Create(
+                "DELETE FROM ShareLinkFiles WHERE FileId IN (SELECT Id FROM FileItems WHERE OwnerId = {0})", ownerId));
+            await db.ExecuteAsync(FormattableStringFactory.Create(
+                "DELETE FROM ShareLinks WHERE CreatedBy = {0}", ownerId));
             await db.ExecuteAsync(FormattableStringFactory.Create(
                 "DELETE FROM ShareLinks WHERE FileId IN (SELECT Id FROM FileItems WHERE OwnerId = {0})", ownerId));
 
-            // 4. 删除 MediaMetadata
+            // 6. 删除文件夹权限（仅该用户拥有的文件夹）
+            await db.ExecuteAsync(FormattableStringFactory.Create(
+                "DELETE FROM FolderPermissions WHERE FolderId IN (SELECT Id FROM FileItems WHERE OwnerId = {0})", ownerId));
+
+            // 7. 删除 MediaMetadata
             await db.ExecuteAsync(FormattableStringFactory.Create(
                 "DELETE FROM MediaMetadata WHERE FileId IN (SELECT Id FROM FileItems WHERE OwnerId = {0})", ownerId));
 
-            // 5. 解除自引用外键
+            // 8. 解除自引用外键并删除 FileItems
             await db.ExecuteAsync(FormattableStringFactory.Create(
                 "UPDATE FileItems SET ParentId = NULL WHERE OwnerId = {0}", ownerId));
-
-            // 6. 删除 FileItems
             await db.ExecuteAsync(FormattableStringFactory.Create(
                 "DELETE FROM FileItems WHERE OwnerId = {0}", ownerId));
         }, null);

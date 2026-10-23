@@ -379,6 +379,40 @@ public class AuthEndpointsTests(NexusWebApplicationFactory factory) : Integratio
         ClearAuthHeader();
     }
 
+    [Fact]
+    public async Task ConcurrentRefresh_ShouldAllowOnlyOneWinner_AndRevokeFamily()
+    {
+        var username = $"refresh_race_{Guid.NewGuid():N}";
+        var register = await Client.PostAsJsonAsync("/api/v1/auth/register", new
+        {
+            username,
+            email = $"{username}@example.com",
+            password = "Test@123456"
+        });
+        var registered = await register.Content.ReadFromJsonAsync<ApiResponse<AuthResult>>(JsonOptions);
+        var refreshToken = registered!.Data!.Tokens.RefreshToken;
+
+        // 同一 refresh token 并发刷新：条件 UPDATE 只允许一个成功
+        var responses = await Task.WhenAll(
+            Client.PostAsJsonAsync("/api/v1/auth/refresh", new { refreshToken }),
+            Client.PostAsJsonAsync("/api/v1/auth/refresh", new { refreshToken }));
+
+        responses.Count(r => r.StatusCode == HttpStatusCode.OK).Should().Be(1,
+            "并发刷新只能有一个赢家");
+        responses.Count(r => r.StatusCode == HttpStatusCode.Unauthorized).Should().Be(1,
+            "输家应按重放/令牌失效被拒绝");
+
+        // 输家触发家族撤销后，赢家拿到的新 refresh token 也应失效
+        var bodies = await Task.WhenAll(responses.Select(r => r.Content.ReadAsStringAsync()));
+        var winnerBody = bodies.First(b => b.Contains("\"accessToken\""));
+        using var doc = System.Text.Json.JsonDocument.Parse(winnerBody);
+        var newRefresh = doc.RootElement.GetProperty("data").GetProperty("refreshToken").GetString();
+
+        var reuse = await Client.PostAsJsonAsync("/api/v1/auth/refresh", new { refreshToken = newRefresh });
+        reuse.StatusCode.Should().Be(HttpStatusCode.Unauthorized,
+            "检测到并发重放后整个令牌家族必须被撤销");
+    }
+
     private async Task<string> GetAdminTokenAsync()
     {
         var login = await Client.PostAsJsonAsync("/api/v1/auth/login", new

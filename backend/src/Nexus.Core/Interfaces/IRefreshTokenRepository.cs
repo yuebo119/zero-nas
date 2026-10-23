@@ -21,6 +21,10 @@ public interface IRefreshTokenRepository
     /// </summary>
     Task UpdateAsync(RefreshToken refreshToken, CancellationToken ct = default);
     /// <summary>
+    /// 条件撤销：仅当 RevokedAt 仍为空时成功（并发刷新时只有一个赢家）
+    /// </summary>
+    Task<bool> TryRevokeAsync(string id, DateTime revokedAt, string? replacedByTokenId, CancellationToken ct = default);
+    /// <summary>
     /// 撤销某个 Token 家族的所有 Token（重放检测时调用）
     /// </summary>
     Task RevokeTokenFamilyAsync(string familyId, CancellationToken ct = default);

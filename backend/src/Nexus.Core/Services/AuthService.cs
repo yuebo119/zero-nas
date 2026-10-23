@@ -428,9 +428,18 @@ public class AuthService(
             IpAddress = _httpContextAccessor.HttpContext?.Connection.RemoteIpAddress?.ToString()
         };
 
-        storedToken.RevokedAt = DateTime.UtcNow;
-        storedToken.ReplacedByTokenId = newTokenEntity.Id;
-        await _refreshTokenRepository.UpdateAsync(storedToken);
+        // 条件撤销旧 Token：并发刷新时只有一个请求成功，另一个按重放处理
+        var revoked = await _refreshTokenRepository.TryRevokeAsync(
+            storedToken.Id, DateTime.UtcNow, newTokenEntity.Id);
+        if (!revoked)
+        {
+            _logger.LogWarning(
+                "检测到并发刷新/重放，撤销整个令牌家族: FamilyId={FamilyId}, UserId={UserId}",
+                storedToken.FamilyId, storedToken.UserId);
+            await _refreshTokenRepository.RevokeTokenFamilyAsync(storedToken.FamilyId);
+            throw new TokenExpiredException("检测到异常登录，已撤销所有会话，请重新登录");
+        }
+
         await _refreshTokenRepository.CreateAsync(newTokenEntity);
 
         _logger.LogInformation("Token 刷新成功（独立表）: {Username}", user.Username);

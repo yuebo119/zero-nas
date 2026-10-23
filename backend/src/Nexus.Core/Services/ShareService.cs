@@ -58,6 +58,7 @@ public class ShareService(
             ExpiresAt = request.ExpiresAt,
             MaxDownloads = request.MaxDownloads,
             AccessCount = 0,
+            CreatedBy = currentUser.Id,
             CreatedAt = DateTime.UtcNow
         };
 
@@ -119,6 +120,7 @@ public class ShareService(
             ExpiresAt = request.ExpiresAt,
             MaxDownloads = request.MaxDownloads,
             AccessCount = 0,
+            CreatedBy = currentUser.Id,
             CreatedAt = DateTime.UtcNow,
             IsBatch = true // 标记为批量分享
         };

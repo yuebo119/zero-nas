@@ -36,6 +36,11 @@ public class AuthServiceRefreshTokenTests
         _refreshTokenRepo = new Mock<IRefreshTokenRepository>();
         _httpContextAccessor = new Mock<IHttpContextAccessor>();
 
+        // 默认条件撤销成功；并发竞态用例单独覆盖失败分支
+        _refreshTokenRepo.Setup(r => r.TryRevokeAsync(
+                It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
         var httpContext = new DefaultHttpContext();
         _httpContextAccessor.Setup(x => x.HttpContext).Returns(httpContext);
 
@@ -182,9 +187,10 @@ public class AuthServiceRefreshTokenTests
         Assert.NotEmpty(result.RefreshToken);
         Assert.True(result.ExpiresIn > 0);
 
-        // 验证旧 Token 被撤销
+        // 验证旧 Token 被条件撤销（并发安全）
         _refreshTokenRepo.Verify(
-            r => r.UpdateAsync(It.Is<RefreshToken>(t => t.RevokedAt != null)),
+            r => r.TryRevokeAsync(
+                "token-4", It.IsAny<DateTime>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()),
             Times.Once);
 
         // 验证新 Token 被创建（同一家族）
@@ -261,12 +267,8 @@ public class AuthServiceRefreshTokenTests
             User = activeUser
         };
 
-        RefreshToken? updatedOldToken = null;
         _refreshTokenRepo.Setup(r => r.GetByTokenHashAsync(It.IsAny<string>()))
             .ReturnsAsync(validToken);
-        _refreshTokenRepo.Setup(r => r.UpdateAsync(It.IsAny<RefreshToken>()))
-            .Callback<RefreshToken, CancellationToken>((t, _) => updatedOldToken = t)
-            .Returns(Task.CompletedTask);
         _refreshTokenRepo.Setup(r => r.CreateAsync(It.IsAny<RefreshToken>()))
             .Returns(Task.CompletedTask);
         _userRepo.Setup(r => r.UpdateAsync(It.IsAny<User>()))
@@ -274,9 +276,51 @@ public class AuthServiceRefreshTokenTests
 
         await _authService.RefreshTokenAsync("chain-token");
 
-        // 旧 Token 应被撤销并记录替换链
-        Assert.NotNull(updatedOldToken);
-        Assert.NotNull(updatedOldToken!.RevokedAt);
-        Assert.NotNull(updatedOldToken.ReplacedByTokenId);
+        // 旧 Token 通过条件撤销落库，并记录被哪个新 Token 替换
+        _refreshTokenRepo.Verify(r => r.TryRevokeAsync(
+            "old-token-id",
+            It.IsAny<DateTime>(),
+            It.IsAny<string?>(),
+            It.IsAny<CancellationToken>()), Times.Once);
+        _refreshTokenRepo.Verify(r => r.CreateAsync(
+            It.Is<RefreshToken>(t => t.FamilyId == "family-chain")), Times.Once);
+    }
+
+    [Fact]
+    public async Task RefreshTokenAsync_条件撤销失败_应按重放撤销整个家族()
+    {
+        var activeUser = new User
+        {
+            Id = "user-race",
+            Username = "raceuser",
+            Email = "race@test.com",
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword("Test@123"),
+            IsActive = true,
+            Role = UserRole.User
+        };
+
+        var validToken = new RefreshToken
+        {
+            Id = "race-token-id",
+            UserId = "user-race",
+            TokenHash = "hash",
+            FamilyId = "family-race",
+            ExpiresAt = DateTime.UtcNow.AddDays(7),
+            RevokedAt = null,
+            User = activeUser
+        };
+
+        _refreshTokenRepo.Setup(r => r.GetByTokenHashAsync(It.IsAny<string>()))
+            .ReturnsAsync(validToken);
+        _refreshTokenRepo.Setup(r => r.TryRevokeAsync(
+                It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false); // 并发刷新输家
+
+        var ex = await Assert.ThrowsAsync<TokenExpiredException>(
+            () => _authService.RefreshTokenAsync("race-token"));
+
+        Assert.Contains("异常登录", ex.Message);
+        _refreshTokenRepo.Verify(r => r.RevokeTokenFamilyAsync("family-race"), Times.Once);
+        _refreshTokenRepo.Verify(r => r.CreateAsync(It.IsAny<RefreshToken>()), Times.Never);
     }
 }
