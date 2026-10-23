@@ -148,6 +148,24 @@ internal sealed class InMemorySecurityRepository : ISecurityRepository
         }
     }
 
+    public Task<bool> TryAcceptTotpStepAsync(string userId, long timeStep, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            var credential = _twoFactors.FirstOrDefault(t => t.UserId == userId);
+            if (credential == null) return Task.FromResult(false);
+
+            // 与真实仓储一致：只有严格更大的时间步才被接受
+            if (credential.LastUsedTimeStep is { } last && timeStep <= last)
+            {
+                return Task.FromResult(false);
+            }
+
+            credential.LastUsedTimeStep = timeStep;
+            return Task.FromResult(true);
+        }
+    }
+
     #endregion
 
     #region 安全事件

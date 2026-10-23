@@ -133,6 +133,18 @@ public class SecurityRepository(DataSessionPool<SqliteProvider> pool) : ISecurit
         return affected > 0;
     }
 
+    public async Task<bool> TryAcceptTotpStepAsync(string userId, long timeStep, CancellationToken ct = default)
+    {
+        await using var db = await _pool.RentAsync(ct);
+        var affected = await db.ExecuteAsync(
+            FormattableStringFactory.Create(
+                "UPDATE TwoFactorCredentials SET LastUsedTimeStep = {0}, UpdatedAt = {1} "
+                + "WHERE UserId = {2} AND (LastUsedTimeStep IS NULL OR LastUsedTimeStep < {0})",
+                timeStep, DateTime.UtcNow, userId),
+            ct);
+        return affected > 0;
+    }
+
     private static List<string> DeserializeCodes(string json)
     {
         if (string.IsNullOrWhiteSpace(json)) return [];

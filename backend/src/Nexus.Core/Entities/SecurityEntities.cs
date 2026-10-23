@@ -115,6 +115,12 @@ public partial class TwoFactorCredential
     public DateTime? EnabledAt { get; set; }
 
     /// <summary>
+    /// 最近一次被接受的 TOTP 时间步（Unix 秒 / 30）。
+    /// 用于跨重启的重放防护：同一时间步只允许成功一次。
+    /// </summary>
+    public long? LastUsedTimeStep { get; set; }
+
+    /// <summary>
     /// 创建时间
     /// </summary>
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

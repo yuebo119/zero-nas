@@ -32,6 +32,12 @@ public interface ISecurityRepository
     Task<bool> ConsumeBackupCodeAsync(string userId, string code, CancellationToken ct = default);
     Task<bool> MarkTwoFactorEnabledAsync(string userId, DateTime enabledAt, CancellationToken ct = default);
 
+    /// <summary>
+    /// 原子接受一个 TOTP 时间步：仅当新步数大于已记录步数时更新成功。
+    /// 用于持久化重放防护（跨进程重启仍然有效）。
+    /// </summary>
+    Task<bool> TryAcceptTotpStepAsync(string userId, long timeStep, CancellationToken ct = default);
+
     #endregion
 
     #region 安全事件

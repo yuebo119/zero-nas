@@ -33,13 +33,6 @@ public class SecurityService(
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTime> LastHitWrite = new();
 
     /// <summary>
-    /// 每个用户最近一次被接受的 TOTP 时间步（30 秒一格）。
-    /// 没有它时 ±1 步窗口允许同一验证码在约 90 秒内重放。
-    /// 进程内即可：单实例部署，重启丢失只放宽一次窗口。
-    /// </summary>
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, long> LastTotpStep = new();
-
-    /// <summary>
     /// 从系统设置加载登录保护策略（默认值与历史内存默认一致）
     /// </summary>
     private async Task<LoginProtectionDto> LoadLoginProtectionAsync(CancellationToken ct = default)
@@ -414,7 +407,7 @@ public class SecurityService(
         var trimmed = code.Trim();
 
         // TOTP 优先：正常路径不应消耗备份码
-        if (VerifyTotpCode(userId, data.Secret, trimmed))
+        if (await VerifyTotpCodeAsync(userId, data.Secret, trimmed, cancellationToken))
         {
             if (!data.IsEnabled)
             {
@@ -643,8 +636,10 @@ public class SecurityService(
     /// <summary>
     /// 校验用户输入的 TOTP 验证码。容忍 ±1 个时间步（RFC 6238 网络延迟容差，
     /// 即前后各 30 秒），防止客户端与服务端时钟偏差导致误拒。
+    /// 时间步通过数据库条件更新原子接受：同一验证码跨进程/重启也只能成功一次。
     /// </summary>
-    private static bool VerifyTotpCode(string userId, string secret, string code)
+    private async Task<bool> VerifyTotpCodeAsync(
+        string userId, string secret, string code, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(code))
         {
@@ -659,27 +654,7 @@ public class SecurityService(
                 return false;
             }
 
-            // 时间步重放防护：只接受严格大于该用户上次成功步数的验证码。
-            // 用 TryUpdate 循环保证并发下同一验证码最多成功一次。
-            while (true)
-            {
-                if (LastTotpStep.TryGetValue(userId, out var lastStep))
-                {
-                    if (matchedStep <= lastStep)
-                    {
-                        return false;
-                    }
-
-                    if (LastTotpStep.TryUpdate(userId, matchedStep, lastStep))
-                    {
-                        return true;
-                    }
-                }
-                else if (LastTotpStep.TryAdd(userId, matchedStep))
-                {
-                    return true;
-                }
-            }
+            return await _repository.TryAcceptTotpStepAsync(userId, matchedStep, cancellationToken);
         }
         catch (Exception)
         {

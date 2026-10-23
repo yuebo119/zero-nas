@@ -304,7 +304,7 @@ Hub（`[Authorize]`/`[Authorize(Policy="AdminOnly")]`）：Notification/Backup/A
 | P2 批次 | 搜索高亮 HTML 转义（两处）；登录开放重定向白名单；审计 query 按首个 `=` 脱敏；query 令牌仅允许明确文件/分享下载路径；健康检查匿名只返回聚合状态；AI 模型/重聚类/重置与全文重建改管理员；分享信息在密码未验证/过期/次数用尽时只返回最小元数据；重命名执行扩展名白名单；不存在用户执行 dummy BCrypt；`FolderPermission` 行值占位符修正；`ImageEmbeddingProjection` 补 `[Projection]`；分片合并补 FileId 校验；相册删除校验 owner；`ws` 依赖 override；CI 前端改 npm ci | 新增/更新对应单元与集成用例；前端全绿 |
 | P1 AI/Compose 静默丢写 | 删除两个空实现的 `SaveChangesAsync`；新增 `UpdatePersonAsync`/`UpdateFacesAsync`/`UpdateEnvironmentAsync`，全部调用点改为显式落库（Compose 更新/部署状态/回滚/版本号、环境变量 upsert、AI 人物命名/合并、人脸 PersonId、媒体元数据） | `RepositoryUpdatePersistenceTests` 4 条（人物名、人脸归属、环境变量、项目状态与版本号） |
 | P1 会话撤销 | JWT `OnTokenValidated` 校验 `sid` 对应会话仍存在且归属一致；刷新令牌把原会话 sid 续到新 access token；禁用账号/改角色时踢掉全部会话。登出、踢单会话、踢全部、禁用、降权均立即生效 | 集成测试：登出后原 token 401、刷新得到的 token 也被登出撤销、禁用后 401、改角色后 401 且重登拿到新角色；原「登出后仍可访问」用例改为 401 |
-| P2 2FA 再认证与重放 | 禁用 2FA 必须提交当前 TOTP 或未消费备份码（后端校验 + 前端弹窗）；TOTP 同时间步只能成功一次（内存记录每用户最大步数），±1 窗口不再可重放 | `SecurityServiceTwoFactorTests` 新增同码重放拒绝、下一步码通过；集成测试缺码/错码 400、备份码禁用成功且随后仅密码可登录；前端 `TwoFactorSetup` 新增再认证弹窗测试 |
+| P2 2FA 再认证与重放 | 禁用 2FA 必须提交当前 TOTP 或未消费备份码（后端校验 + 前端弹窗）；TOTP 同时间步只能成功一次：`TwoFactorCredentials.LastUsedTimeStep` 持久化 + 条件 UPDATE 原子接受，跨进程重启仍然有效 | `SecurityServiceTwoFactorTests` 同码重放拒绝、下一步码通过；`SecurityRepositoryTotpStepTests` 严格递增/同码/旧码/跨重启落库；集成测试缺码/错码 400、备份码禁用成功且随后仅密码可登录；前端 `TwoFactorSetup` 再认证弹窗测试 |
 | P1 刷新令牌轮换竞态 | `RefreshTokens` 增加条件撤销 `TryRevokeAsync`（`WHERE RevokedAt IS NULL`）：并发刷新只有一个赢家，输家按重放处理并撤销整个令牌家族 | 集成测试 `ConcurrentRefresh_ShouldAllowOnlyOneWinner_AndRevokeFamily`（两个并发刷新一 200 一 401，赢家新令牌也被家族撤销） |
 | P2 同步/分享数据完整性 | `DeleteAllByOwnerAsync` 补齐 Faces(PersonId)/AlbumPhotos/Albums/Persons/ShareLinkFiles/FolderPermissions 清理；分享创建写入 `CreatedBy`（单文件与批量） | 事务内 SQL 与 `UserDataCleaner` 表清单对齐；分享归属字段由实体索引覆盖 |
 | P1 备份路径与恢复权限 | 新增 `IBackupPathPolicy`：备份源/目标、恢复目标、归档文件只允许位于「配置存储根 + 已配置备份目录」内，目标不得位于源目录内部；`/api/v1/backup/restore` 写操作单独要求 `BackupRestore` 权限位（只有 `BackupCreate` 的委托角色不能再恢复） | `BackupPathPolicyTests` 6 条（允许根、越界拒绝、递归拒绝、恢复目标、归档、未配置备份目录回退） |
@@ -319,7 +319,7 @@ Hub（`[Authorize]`/`[Authorize(Policy="AdminOnly")]`）：Notification/Backup/A
 | TOTP 重放时间步记录 | 需要新增持久化字段与迁移；本次未做，仍保留 ±1 步窗口 |
 | 真实 NAS 长期运行 | 机械盘/网络文件系统上的迁移表现、连续数天的多账号并发与前端交互，超出本机可测范围；10 万级以上文件库的迁移耗时未实测 |
 
-**残余风险**：access token 撤销依赖每请求一次 `ActiveSessions` 主键查询（单实例 SQLite 下成本低，未做压测）；TOTP 重放记录在进程内存，重启后窗口会重新开放一次（持久化需新增字段）；备份到外接盘需要先把「备份目录」配置为该盘路径，未配置时只允许存储根；分享密码请求头修复只覆盖新前端，旧客户端仍可用查询参数。per-user 布局仍有两项已知限制：历史库同用户同名重复会导致唯一索引创建失败（仅告警，需人工清理后重建），超大库首次启动迁移会延长启动时间。刷新令牌已改为条件撤销 + 家族重放撤销；文件同步的全删重建仍不是差量同步，大数据量下耗时与相册/权限关系的重建语义需产品确认。所有修复通过 2519 条后端测试、2251 条前端测试覆盖，并完成 2 万条迁移/7 秒中断续跑/5 账号 375 请求压测/浏览器登录上传冒烟；未在真实 NAS 多账号环境做运行期渗透复测。
+**残余风险**：access token 撤销新增每请求一次 `ActiveSessions` 主键查询，实测平均 18.8µs（5,000 次 94ms），端到端影响单毫秒级；TOTP 重放时间步已持久化，跨重启有效；备份到外接盘需要先把「备份目录」配置为该盘路径，未配置时只允许存储根；分享密码请求头修复只覆盖新前端，旧客户端仍可用查询参数。per-user 布局仍有两项已知限制：历史库同用户同名重复会导致唯一索引创建失败（仅告警，需人工清理后重建）；10 万条迁移实测 132.6 秒，百万级约 20 分钟，建议维护窗口或后续后台分批。刷新令牌已改为条件撤销 + 家族重放撤销；文件同步的全删重建仍不是差量同步，大数据量下耗时与相册/权限关系的重建语义需产品确认。所有修复通过 2521 条后端测试、2251 条前端测试覆盖，并完成 2 万/10 万条迁移、7 秒中断续跑、5 账号 375 请求压测、浏览器登录上传冒烟；未在真实 NAS 多账号环境做运行期渗透复测。
 
 ### 运行期实测（2026-10-22，本机 Debug DLL + 临时数据根，端口 5099）
 
@@ -351,6 +351,10 @@ Hub（`[Authorize]`/`[Authorize(Policy="AdminOnly")]`）：Notification/Backup/A
 **迁移耗时（20,000 条旧布局记录，100 个目录）**：首次启动到 `/health/live` 返回 200 用 **20.1 秒**（其中迁移约 16 秒，`migrated=20000; skipped=0`，旧目录清空、20,000 个文件全部落到 `users/{ownerId}`）；标记存在时的重启为 **3.9 秒**，与无迁移基线一致。
 
 **迁移中断续跑**：新造 20,000 条旧布局库，启动后第 7 秒强杀进程，此时已搬 13,260、剩 6,740、**无标记文件**；重启后 7.6 秒就绪，标记 `migrated=7000; skipped=0`（含 260 条“文件已搬、DB 事务未提交”的记录，靠“目标已存在则只更新 DB”收敛），最终 `users` 下 20,000 个文件、旧目录 0 个、无丢失。
+
+**10 万条迁移**：100,000 个旧布局文件（100 个目录），首次启动到 `/health/live` 200 用 **132.6 秒**（约 1.33ms/文件），`migrated=100000; skipped=0`，`users` 下 100,000 个文件、旧目录 0 个。与 2 万条的 20.1 秒基本线性；百万级约 20 分钟，建议放在维护窗口或后续改为后台分批迁移。
+
+**会话校验开销**：真实 SQLite 文件库、预热后连续 5,000 次 `ActiveSessions` 主键查询共 94ms，**平均 18.8µs/次**；这是 access token 撤销新增的每请求成本，端到端仍是单毫秒级。
 
 **多账号并发压测**：5 个账号，跨用户同名 `shared-*.txt` 100 个并发上传 + 每账号 8 个并发同名 `dupe.txt` + 全量下载校验 + 各删一半再校验列表。**375 个请求全部 200，零失败、零内容错乱**；并发同名由唯一索引/重命名回退得到不同名称。
 
