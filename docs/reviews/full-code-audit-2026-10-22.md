@@ -351,7 +351,7 @@ Hub（`[Authorize]`/`[Authorize(Policy="AdminOnly")]`）：Notification/Backup/A
 
 **前端浏览器冒烟（Playwright + Next dev + 真实后端）**：登录 admin → 仪表盘正常渲染 → 配置根目录 → UI 上传 `ui-smoke.txt` 返回 200 并出现在列表，上传队列显示已完成。SignalR `/hubs/notification/negotiate` 返回 **200**。
 
-**运行期发现并修复的 5 个缺陷**（均在本次提交内）：
+**运行期发现并修复的 6 个缺陷**（均在本次提交内）：
 
 | 缺陷 | 根因 | 修复 |
 |------|------|------|
@@ -360,7 +360,8 @@ Hub（`[Authorize]`/`[Authorize(Policy="AdminOnly")]`）：Notification/Backup/A
 | SignalR 认证 401 | Access Cookie 的 `Path=/api`，浏览器不会把令牌带到 `/hubs/*` | Access Cookie Path 改为 `/`（设置与清除两处） |
 | 仪表盘运行超过 1 分钟后渲染报错风暴 | `SystemHealth` 用 `systemHealth` 命名空间的 `t` 解析 `uptime.*`（实际键在 `dashboard.uptime.*`）；`ActivityFeed`/`StorageChart` 又在已带命名空间的 key 前重复拼了一层 | 改用 `dashboard` 根命名空间的 `t`；删除两处重复前缀 |
 | 后端启动失败（运行期自检时暴露） | 以 DLL 直接启动未指定 contentRoot，读不到 appsettings 导致 `Jwt:Secret` 缺失 | 属于启动方式问题，非代码缺陷；记录以免复现 |
+| 刚上传文件显示“8 小时前” | SQLite/PalORM 读出的 `DateTime` 丢失 `Kind`，序列化为无时区字符串，前端按本地时间解析 | 新增 `UtcDateTimeJsonConverter`/`NullableUtcDateTimeJsonConverter`，HTTP 与 SignalR 统一按 UTC 输出带 `Z` 的 ISO-8601；无时区输入按 UTC 反序列化 |
 
-**观察到但未修复**：刚上传的文件在列表显示“8 小时前”，疑似后端返回的 UTC 时间未带时区标记、前端按本地时间解析（UTC+8 偏差）。属时间显示契约问题，建议单独修复并补测试。
+**时区修复的锁定测试**：`UtcDateTimeJsonConverterTests`（8 条：Unspecified/Local/UTC 序列化、无 Z/Z/+08:00 反序列化归一、可空、记录多字段）；集成测试 `FileTimestamps_ShouldBeSerializedAsUtcWithZ`（上传后列表的 `createdAt`/`updatedAt` 必须以 Z 结尾且与当前 UTC 时间相差不超过 5 分钟）。
 
 **仍未覆盖**：10 万级以上文件库的迁移耗时（当前为 2 万条约 16 秒，需按线性外推）、真实 NAS 机械盘/网络文件系统的迁移表现、连续运行数天的多账号并发与长时间前端交互。

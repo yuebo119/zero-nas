@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Http.Headers;
 using System.Text;
 using Nexus.Tests.Integration.Fixtures;
@@ -126,6 +127,45 @@ public class FileEndpointsTests(NexusWebApplicationFactory factory) : Integratio
         // 可能返回 BadRequest 或 InternalServerError（取决于服务器如何处理空上传）
         response.StatusCode.Should().BeOneOf(HttpStatusCode.BadRequest, HttpStatusCode.InternalServerError);
         
+        ClearAuthHeader();
+    }
+
+    [Fact]
+    public async Task FileTimestamps_ShouldBeSerializedAsUtcWithZ()
+    {
+        // 回归：数据库读出的 DateTime 无 Kind，API 必须按 UTC 输出带 Z，
+        // 否则前端把 UTC 当本地时间，刚上传的文件显示“8 小时前”。
+        var token = await RegisterAndLoginAsync($"tz_{Guid.NewGuid():N}");
+        SetAuthHeader(token);
+
+        var fileName = $"tz-{Guid.NewGuid():N}.txt";
+        var content = new MultipartFormDataContent();
+        var fileContent = new ByteArrayContent(Encoding.UTF8.GetBytes("tz"));
+        fileContent.Headers.ContentType = new MediaTypeHeaderValue("text/plain");
+        content.Add(fileContent, "file", fileName);
+        var upload = await Client.PostAsync("/api/v1/files/upload", content);
+        upload.StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.Created);
+
+        var list = await Client.GetAsync("/api/v1/files?pageSize=100");
+        list.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        using var doc = System.Text.Json.JsonDocument.Parse(await list.Content.ReadAsStringAsync());
+        var items = doc.RootElement.GetProperty("data").GetProperty("items");
+        var created = items.EnumerateArray()
+            .First(i => i.GetProperty("name").GetString() == fileName);
+
+        foreach (var field in new[] { "createdAt", "updatedAt" })
+        {
+            var value = created.GetProperty(field).GetString();
+            value.Should().NotBeNullOrEmpty($"{field} 应有值");
+            value!.Should().EndWith("Z", $"{field} 必须以 UTC 标记输出");
+
+            var parsed = DateTime.Parse(value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
+            parsed.Kind.Should().Be(DateTimeKind.Utc, $"{field} 反序列化后应为 UTC");
+            parsed.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromMinutes(5),
+                $"{field} 应是当前时间而不是偏移 8 小时");
+        }
+
         ClearAuthHeader();
     }
 

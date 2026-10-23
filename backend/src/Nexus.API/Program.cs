@@ -117,6 +117,10 @@ try
         options.SerializerOptions.DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull;
         // 枚举序列化为字符串（如 "Downloading" 而不是 1）
         options.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
+        // 数据库读出的 DateTime 无 Kind：统一按 UTC 输出带 Z 的 ISO-8601，
+        // 避免前端把 UTC 当本地时间解析（上传后显示 8 小时前）。
+        options.SerializerOptions.Converters.Add(new Nexus.API.Json.UtcDateTimeJsonConverter());
+        options.SerializerOptions.Converters.Add(new Nexus.API.Json.NullableUtcDateTimeJsonConverter());
     });
 
     // 添加响应压缩
@@ -523,6 +527,12 @@ try
         options.KeepAliveInterval = TimeSpan.FromSeconds(15);
         options.ClientTimeoutInterval = TimeSpan.FromSeconds(30);
         options.MaximumReceiveMessageSize = 64 * 1024; // 64KB（终端 Base64 数据膨胀 33%）
+    })
+    // SignalR 使用独立的 JSON 协议配置，时间字段同样按 UTC/Z 输出
+    .AddJsonProtocol(options =>
+    {
+        options.PayloadSerializerOptions.Converters.Add(new Nexus.API.Json.UtcDateTimeJsonConverter());
+        options.PayloadSerializerOptions.Converters.Add(new Nexus.API.Json.NullableUtcDateTimeJsonConverter());
     });
 
     var app = builder.Build();
