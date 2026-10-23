@@ -377,8 +377,17 @@ try
     var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
         ?? "Data Source=nexus_dev.db";
 
+    // 连接级 PRAGMA 必须每会话执行：SessionSetupSql 让池里每个物理连接首次激活时
+    // 都应用 database.json 的设置，而不是只有启动时那一个会话生效。
+    var sessionPragmas = Nexus.Core.Data.SqlitePragmaInitializer
+        .BuildSessionSetupSql(databaseOptionsStore.GetEffectivePragmas());
+
     builder.Services.AddSingleton(DataSessionPool<PalSqliteProvider>.Create(
-        new DbOptions { ConnectionString = connectionString }, maxIdleSize: 64));
+        new DbOptions
+        {
+            ConnectionString = connectionString,
+            SessionSetupSql = sessionPragmas
+        }, maxIdleSize: 64));
 
     // ========================================
     // JWT 认证配置

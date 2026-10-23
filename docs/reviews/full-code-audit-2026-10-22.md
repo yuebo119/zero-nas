@@ -308,6 +308,8 @@ Hub（`[Authorize]`/`[Authorize(Policy="AdminOnly")]`）：Notification/Backup/A
 | P1 刷新令牌轮换竞态 | `RefreshTokens` 增加条件撤销 `TryRevokeAsync`（`WHERE RevokedAt IS NULL`）：并发刷新只有一个赢家，输家按重放处理并撤销整个令牌家族 | 集成测试 `ConcurrentRefresh_ShouldAllowOnlyOneWinner_AndRevokeFamily`（两个并发刷新一 200 一 401，赢家新令牌也被家族撤销） |
 | P2 同步/分享数据完整性 | `DeleteAllByOwnerAsync` 补齐 Faces(PersonId)/AlbumPhotos/Albums/Persons/ShareLinkFiles/FolderPermissions 清理；分享创建写入 `CreatedBy`（单文件与批量） | 事务内 SQL 与 `UserDataCleaner` 表清单对齐；分享归属字段由实体索引覆盖 |
 | P1 备份路径与恢复权限 | 新增 `IBackupPathPolicy`：备份源/目标、恢复目标、归档文件只允许位于「配置存储根 + 已配置备份目录」内，目标不得位于源目录内部；`/api/v1/backup/restore` 写操作单独要求 `BackupRestore` 权限位（只有 `BackupCreate` 的委托角色不能再恢复） | `BackupPathPolicyTests` 6 条（允许根、越界拒绝、递归拒绝、恢复目标、归档、未配置备份目录回退） |
+| P2 文件同步改差量 | 同步不再“全删重建”：按路径比对物理文件与现有记录，未变化记录保留原 ID（分享/相册/权限不断），新增补记录、物理缺失的按子树删除；非递归同步只处理直接子项，不再误删深层记录；未配置根目录时与 FileService 一致回退 StorageRoot | `FileSyncEndpointsTests`（非递归不删嵌套记录、递归同步保留 ID、根层记录不受影响） |
+| P2 PRAGMA 每连接生效 | `DbOptions.SessionSetupSql` 接入 `SqlitePragmaInitializer.BuildSessionSetupSql`：database.json 的 busy_timeout/synchronous/cache_size/temp_store/mmap_size/foreign_keys 对连接池每个物理连接首次激活时执行，不再只有启动会话生效 | `PragmaPerSessionTests`（三个并发会话同时读到自定义 cache_size） |
 | P2 预览/契约/分享密码 | `X-Frame-Options` 改 `SAMEORIGIN`、`frame-ancestors 'self'`（PDF 同源预览可用）；Compose 全部响应改 `ApiResponse.Ok`（`success=true`）；分享下载密码改 `X-Share-Password` 请求头（查询参数仅兼容保留），前端不再把密码拼进 URL；前端 Token 刷新改全局单飞，避免双定时器触发后端家族撤销 | 安全头单测/集成断言更新；前端 2251 用例、tsc/lint/build 通过 |
 
 ### 延后（原因）
@@ -319,7 +321,7 @@ Hub（`[Authorize]`/`[Authorize(Policy="AdminOnly")]`）：Notification/Backup/A
 | TOTP 重放时间步记录 | 需要新增持久化字段与迁移；本次未做，仍保留 ±1 步窗口 |
 | 真实 NAS 长期运行 | 机械盘/网络文件系统上的迁移表现、连续数天的多账号并发与前端交互，超出本机可测范围；10 万级以上文件库的迁移耗时未实测 |
 
-**残余风险**：access token 撤销新增每请求一次 `ActiveSessions` 主键查询，实测平均 18.8µs（5,000 次 94ms），端到端影响单毫秒级；TOTP 重放时间步已持久化，跨重启有效；备份到外接盘需要先把「备份目录」配置为该盘路径，未配置时只允许存储根；分享密码请求头修复只覆盖新前端，旧客户端仍可用查询参数。per-user 布局仍有两项已知限制：历史库同用户同名重复会导致唯一索引创建失败（仅告警，需人工清理后重建）；10 万条迁移实测 132.6 秒，百万级约 20 分钟，建议维护窗口或后续后台分批。刷新令牌已改为条件撤销 + 家族重放撤销；文件同步的全删重建仍不是差量同步，大数据量下耗时与相册/权限关系的重建语义需产品确认。所有修复通过 2521 条后端测试、2251 条前端测试覆盖，并完成 2 万/10 万条迁移、7 秒中断续跑、5 账号 375 请求压测、浏览器登录上传冒烟；未在真实 NAS 多账号环境做运行期渗透复测。
+**残余风险**：access token 撤销新增每请求一次 `ActiveSessions` 主键查询，实测平均 18.8µs（5,000 次 94ms），端到端影响单毫秒级；TOTP 重放时间步已持久化，跨重启有效；备份到外接盘需要先把「备份目录」配置为该盘路径，未配置时只允许存储根；分享密码请求头修复只覆盖新前端，旧客户端仍可用查询参数。per-user 布局仍有两项已知限制：历史库同用户同名重复会导致唯一索引创建失败（仅告警，需人工清理后重建）；10 万条迁移实测 132.6 秒，百万级约 20 分钟，建议维护窗口或后续后台分批。刷新令牌已改为条件撤销 + 家族重放撤销；文件同步已改为差量更新（保留 ID 与关联，只作用于扫描子树）。所有修复通过 2523 条后端测试、2251 条前端测试覆盖，并完成 2 万/10 万条迁移、7 秒中断续跑、5 账号 375 请求压测、浏览器登录上传冒烟；未在真实 NAS 多账号环境做运行期渗透复测。
 
 ### 运行期实测（2026-10-22，本机 Debug DLL + 临时数据根，端口 5099）
 

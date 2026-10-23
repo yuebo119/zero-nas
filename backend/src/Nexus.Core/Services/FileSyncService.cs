@@ -120,14 +120,15 @@ public class FileSyncService(
 
             _logger.LogInformation("开始执行同步任务: TaskId={TaskId}", taskState.TaskId);
 
-            // 获取用户配置的根目录，并落到该用户的物理子树
+            // 获取用户配置的根目录，并落到该用户的物理子树。
+            // 未配置时与 FileService 一致回退到默认 StorageRoot，
+            // 否则会出现“上传能用、同步却要求先配置根目录”的矛盾。
             var rootDirConfig = await settingsService.GetRootDirectoryAsync();
-            if (!rootDirConfig.IsConfigured || string.IsNullOrEmpty(rootDirConfig.Path))
-            {
-                throw new InvalidOperationException("请先配置根目录");
-            }
+            var configuredRoot = string.IsNullOrWhiteSpace(rootDirConfig.Path)
+                ? PathHelper.StorageRoot
+                : rootDirConfig.Path;
 
-            var syncRootPath = PathHelper.ResolveUserRoot(rootDirConfig.Path, taskState.UserId);
+            var syncRootPath = PathHelper.ResolveUserRoot(configuredRoot, taskState.UserId);
             
             // 确定要同步的目录
             var syncPath = string.IsNullOrEmpty(taskState.DirectoryPath)
@@ -153,8 +154,16 @@ public class FileSyncService(
             // 1. 扫描物理文件
             var physicalFiles = await ScanPhysicalFilesAsync(syncPath, syncRootPath, taskState.Recursive, taskState);
 
-            // 2. 以物理文件为准进行同步（删除数据库中不存在的记录，添加新记录）
-            await SyncWithPhysicalFilesAsync(physicalFiles, taskState, fileRepository);
+            // 同步范围（相对用户根，统一正斜杠）：只对这段子树做增删改，
+            // 避免"同步一个子目录却清空该用户其它目录记录"。
+            var scanPrefix = PathHelper.GetRelativePathNormalized(syncRootPath, syncPath).Replace('\\', '/').Trim('/');
+            if (scanPrefix == ".")
+            {
+                scanPrefix = string.Empty;
+            }
+
+            // 2. 以物理文件为准进行差量同步（保留未变化记录的 ID 与关联）
+            await SyncWithPhysicalFilesAsync(physicalFiles, scanPrefix, taskState, fileRepository);
 
             taskState.Status = "completed";
             taskState.CompletedAt = DateTime.UtcNow;
@@ -258,26 +267,35 @@ public class FileSyncService(
     }
 
     /// <summary>
-    /// 以物理文件为准进行同步
-    /// 策略：先删除数据库中所有记录，然后根据物理文件重新创建
+    /// 以物理文件为准做差量同步：
+    /// 未变化记录保留原 ID（分享/相册/权限关联不断），新增补记录，物理缺失的删除记录。
+    /// 只处理 scanPrefix 子树，子树之外的记录保持不动。
     /// </summary>
     private async Task SyncWithPhysicalFilesAsync(
         Dictionary<string, PhysicalFileInfo> physicalFiles,
+        string scanPrefix,
         SyncTaskState taskState,
         IFileRepository fileRepository)
     {
-        taskState.CurrentOperation = "清理旧记录";
-        
-        // 1. 删除该用户的所有文件记录
-        _logger.LogInformation("开始删除用户 {UserId} 的所有文件记录", taskState.UserId);
-        await fileRepository.DeleteAllByOwnerAsync(taskState.UserId);
-        _logger.LogInformation("已删除用户 {UserId} 的所有文件记录", taskState.UserId);
+        taskState.CurrentOperation = "比对现有记录";
 
-        taskState.CurrentOperation = "创建新记录";
+        bool InScope(string path) =>
+            string.IsNullOrEmpty(scanPrefix)
+            || path.Equals(scanPrefix, StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith(scanPrefix + "/", StringComparison.OrdinalIgnoreCase);
 
-        // 2. 根据物理文件创建新记录
-        var filesToAdd = new List<FileItem>();
-        var addedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // 取全部记录做父路径映射（父目录可能在扫描子树之外）；删除只作用于子树内。
+        var existingAll = (await fileRepository.GetAllByOwnerAsync(taskState.UserId, includeDeleted: true)).ToList();
+        var scopedExisting = existingAll.Where(f => InScope(f.Path)).ToList();
+
+        var existingByPath = new Dictionary<string, FileItem>(StringComparer.OrdinalIgnoreCase);
+        var duplicateIds = new List<string>();
+        foreach (var group in scopedExisting.GroupBy(f => f.Path, StringComparer.OrdinalIgnoreCase))
+        {
+            var canonical = group.FirstOrDefault(f => !f.IsDeleted) ?? group.First();
+            existingByPath[canonical.Path] = canonical;
+            duplicateIds.AddRange(group.Where(f => !ReferenceEquals(f, canonical)).Select(f => f.Id));
+        }
 
         // 共享根目录下可能存在其他用户的物理文件：同步只能登记自己的内容，
         // 抢注他人物理路径会让后续删除/改名作用到别人的文件上。
@@ -286,6 +304,12 @@ public class FileSyncService(
             .Select(f => f.PhysicalPath)
             .Where(p => !string.IsNullOrEmpty(p))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        taskState.CurrentOperation = "比对文件";
+
+        var newItems = new List<FileItem>();
+        var updates = new List<FileItem>();
+        var scannedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var (relativePath, physicalFile) in physicalFiles)
         {
@@ -297,66 +321,128 @@ public class FileSyncService(
                 continue;
             }
 
-            var newFile = CreateFileItem(physicalFile, taskState.UserId);
-            
-            // 确保路径唯一
-            if (!addedPaths.Contains(newFile.Path))
+            if (!scannedPaths.Add(physicalFile.RelativePath))
             {
-                filesToAdd.Add(newFile);
-                addedPaths.Add(newFile.Path);
-                taskState.AddedFiles++;
+                _logger.LogWarning("跳过重复路径: {Path}", physicalFile.RelativePath);
+                continue;
+            }
+
+            var (mimeType, extension) = ResolveMetadata(physicalFile);
+
+            if (existingByPath.TryGetValue(physicalFile.RelativePath, out var item))
+            {
+                var changed = item.Name != physicalFile.Name
+                    || item.Size != physicalFile.Size
+                    || item.IsDirectory != physicalFile.IsDirectory
+                    || !string.Equals(item.PhysicalPath, physicalFile.FullPath, StringComparison.OrdinalIgnoreCase)
+                    || item.IsDeleted;
+
+                if (changed)
+                {
+                    item.Name = physicalFile.Name;
+                    item.Size = physicalFile.Size;
+                    item.IsDirectory = physicalFile.IsDirectory;
+                    item.MimeType = mimeType;
+                    item.Extension = extension;
+                    item.PhysicalPath = physicalFile.FullPath;
+                    item.IsDeleted = false;
+                    item.DeletedAt = null;
+                    item.UpdatedAt = physicalFile.LastModified;
+                    updates.Add(item);
+                    taskState.UpdatedFiles++;
+                }
             }
             else
             {
-                _logger.LogWarning("跳过重复路径: {Path}", newFile.Path);
+                var newFile = CreateFileItem(physicalFile, taskState.UserId);
+                newItems.Add(newFile);
+                taskState.AddedFiles++;
             }
         }
 
-        _logger.LogInformation("准备添加 {Count} 个新文件记录", filesToAdd.Count);
+        // 物理不存在的记录（含重复路径的冗余行）→ 级联删除。
+        // 非递归同步只处理扫描目录的直接子项，不能把更深的记录当"物理缺失"删掉。
+        bool IsRemovalCandidate(FileItem item)
+        {
+            if (taskState.Recursive)
+            {
+                return true;
+            }
 
-        // 3. 执行数据库操作
+            var parent = GetParentPath(item.Path);
+            return string.Equals(parent, scanPrefix, StringComparison.OrdinalIgnoreCase);
+        }
+
+        var removalCandidates = scopedExisting.Where(f => IsRemovalCandidate(f)).ToList();
+        var removedIds = removalCandidates
+            .Where(f => !scannedPaths.Contains(f.Path))
+            .Select(f => f.Id)
+            .Concat(duplicateIds.Where(id => removalCandidates.Any(f => f.Id == id)))
+            .Distinct()
+            .ToList();
+        var removedIdSet = removedIds.ToHashSet(StringComparer.Ordinal);
+
         taskState.CurrentOperation = "写入数据库";
 
-        if (filesToAdd.Count > 0)
+        if (removedIds.Count > 0)
         {
-            // 按路径深度排序，确保父目录先创建
-            var sortedFiles = filesToAdd.OrderBy(f => f.Path.Count(c => c == '/')).ToList();
-            
-            // 为每个文件设置正确的 ParentId（在新创建的文件列表中查找）
-            SetParentIdsForNewFiles(sortedFiles);
-            
-            // 批量创建
-            await fileRepository.CreateManyAsync(sortedFiles);
-            _logger.LogInformation("添加了 {Count} 个新文件记录", sortedFiles.Count);
+            foreach (var chunk in removedIds.Chunk(500))
+            {
+                var ids = chunk.ToArray();
+                await fileRepository.DeleteCascadeByFileIdsAsync(ids);
+                await fileRepository.DeleteManyAsync(ids);
+            }
+            taskState.RemovedFiles = removedIds.Count;
         }
-        
-        taskState.RemovedFiles = filesToAdd.Count > 0 ? filesToAdd.Count : 0;
+
+        // 父路径映射：现有活跃记录 + 本次新增；新增覆盖同路径旧记录
+        var pathToId = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in existingAll.Where(f => !f.IsDeleted && !removedIdSet.Contains(f.Id)))
+        {
+            pathToId[item.Path] = item.Id;
+        }
+        foreach (var item in newItems)
+        {
+            pathToId[item.Path] = item.Id;
+        }
+
+        foreach (var item in newItems.Concat(updates))
+        {
+            var parentPath = GetParentPath(item.Path);
+            item.ParentId = !string.IsNullOrEmpty(parentPath) && pathToId.TryGetValue(parentPath, out var parentId)
+                ? parentId
+                : null;
+        }
+
+        if (newItems.Count > 0)
+        {
+            await fileRepository.CreateManyAsync(newItems);
+        }
+
+        if (updates.Count > 0)
+        {
+            await fileRepository.UpdateManyAsync(updates);
+        }
+
+        _logger.LogInformation(
+            "差量同步完成: 新增={Added}, 更新={Updated}, 删除={Removed}, 范围={Scope}",
+            taskState.AddedFiles, taskState.UpdatedFiles, taskState.RemovedFiles,
+            string.IsNullOrEmpty(scanPrefix) ? "<root>" : scanPrefix);
     }
 
     /// <summary>
-    /// 为新创建的文件设置 ParentId（仅在新文件列表中查找）
+    /// 解析 MIME 与扩展名
     /// </summary>
-    private void SetParentIdsForNewFiles(List<FileItem> files)
+    private (string? MimeType, string? Extension) ResolveMetadata(PhysicalFileInfo physicalFile)
     {
-        // 创建路径到文件的映射
-        var pathToFile = files.ToDictionary(f => f.Path, f => f, StringComparer.OrdinalIgnoreCase);
-        
-        foreach (var file in files)
+        if (physicalFile.IsDirectory)
         {
-            var parentPath = GetParentPath(file.Path);
-            if (string.IsNullOrEmpty(parentPath))
-            {
-                file.ParentId = null; // 根目录
-            }
-            else if (pathToFile.TryGetValue(parentPath, out var parentFile))
-            {
-                file.ParentId = parentFile.Id;
-            }
-            else
-            {
-                file.ParentId = null; // 父目录不在列表中，设为根目录
-            }
+            return (null, null);
         }
+
+        var extension = Path.GetExtension(physicalFile.Name).ToLowerInvariant();
+        _contentTypeProvider.TryGetContentType(physicalFile.Name, out var mimeType);
+        return (mimeType ?? "application/octet-stream", extension);
     }
     
 

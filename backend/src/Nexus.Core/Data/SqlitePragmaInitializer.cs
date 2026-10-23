@@ -35,4 +35,24 @@ public static class SqlitePragmaInitializer
         executeSql($"PRAGMA mmap_size={s.MmapSizeBytes};");
         executeSql($"PRAGMA foreign_keys={(s.ForeignKeys ? "ON" : "OFF")};");
     }
+
+    /// <summary>
+    /// 构造 PalORM <c>DbOptions.SessionSetupSql</c> 用的每会话 PRAGMA 文本。
+    /// 连接级设置只在启动时对一个会话执行等于没有生效：池里其它物理连接仍是
+    /// Provider 默认值。本方法把同一组配置交给 PalORM 在每次会话首次激活时执行。
+    /// journal_mode 刻意不包含：WAL 是文件头持久化设置，切换需独占访问，由启动期与
+    /// Provider 默认值负责。
+    /// </summary>
+    public static string BuildSessionSetupSql(PragmaSettings? settings = null)
+    {
+        var s = settings ?? new PragmaSettings();
+
+        return string.Join("; ",
+            $"PRAGMA busy_timeout={s.BusyTimeoutMs}",
+            $"PRAGMA synchronous={s.Synchronous}",
+            $"PRAGMA cache_size={s.CacheSizeKb}",
+            $"PRAGMA temp_store={s.TempStore}",
+            $"PRAGMA mmap_size={s.MmapSizeBytes}",
+            $"PRAGMA foreign_keys={(s.ForeignKeys ? "ON" : "OFF")}") + ";";
+    }
 }
