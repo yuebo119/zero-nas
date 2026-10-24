@@ -299,7 +299,9 @@ public class FileRepository(DataSessionPool<SqliteProvider> pool) : IFileReposit
     public async Task<bool> ExistsByNameInParentAsync(string name, string? parentId, string ownerId, string? excludeId = null)
     {
         await using var db = await _pool.RentAsync();
-        var conditions = new List<string> { $"Name = {{0}}", $"OwnerId = {{1}}", "IsDeleted = 0" };
+        // COLLATE NOCASE：Windows 文件系统不区分大小写，按 BINARY 比较会让
+        // "Report.txt" 与 "report.txt" 同时通过检查，最终落到同一物理文件互相覆盖。
+        var conditions = new List<string> { "Name COLLATE NOCASE = {0}", $"OwnerId = {{1}}", "IsDeleted = 0" };
         var args = new List<object?> { name, ownerId };
 
         if (parentId == null)

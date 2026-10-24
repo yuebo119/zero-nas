@@ -131,6 +131,65 @@ public class FileEndpointsTests(NexusWebApplicationFactory factory) : Integratio
     }
 
     [Fact]
+    public async Task UploadFile_WithCaseVariantName_ShouldNotOverwriteExistingFile()
+    {
+        // Windows 文件系统不区分大小写：若认为 "Report.txt" 与 "report.txt" 是不同文件，
+        // 两条记录会指向同一物理文件，后上传静默覆盖前者内容（且删任一条会删掉另一条的文件）。
+        var token = await RegisterAndLoginAsync($"case_{Guid.NewGuid():N}");
+        SetAuthHeader(token);
+
+        var firstName = $"CaseTest-{Guid.NewGuid():N}.txt";
+        var secondName = firstName.ToLowerInvariant();
+
+        var firstId = await UploadTextFileAsync(firstName, "FIRST-CONTENT");
+        var secondId = await UploadTextFileAsync(secondName, "SECOND-CONTENT");
+
+        firstId.Should().NotBe(secondId, "大小写变体必须登记为两条互不覆盖的记录");
+
+        var firstContent = await Client.GetStringAsync($"/api/v1/files/{firstId}/download");
+        var secondContent = await Client.GetStringAsync($"/api/v1/files/{secondId}/download");
+        firstContent.Should().Be("FIRST-CONTENT");
+        secondContent.Should().Be("SECOND-CONTENT");
+
+        ClearAuthHeader();
+    }
+
+    [Fact]
+    public async Task UploadFile_WithTrailingDotInName_ShouldNormalizeOnWindows()
+    {
+        // Windows 忽略尾随点，"trail.txt." 会与 "trail.txt" 落到同一物理文件
+        var token = await RegisterAndLoginAsync($"trail_{Guid.NewGuid():N}");
+        SetAuthHeader(token);
+
+        var baseName = $"trail-{Guid.NewGuid():N}.txt";
+        var trailingId = await UploadTextFileAsync(baseName + ".", "TRAILING");
+        var plainId = await UploadTextFileAsync(baseName, "PLAIN");
+
+        trailingId.Should().NotBe(plainId);
+
+        var trailingContent = await Client.GetStringAsync($"/api/v1/files/{trailingId}/download");
+        var plainContent = await Client.GetStringAsync($"/api/v1/files/{plainId}/download");
+        trailingContent.Should().Be("TRAILING");
+        plainContent.Should().Be("PLAIN");
+
+        ClearAuthHeader();
+    }
+
+    private async Task<string> UploadTextFileAsync(string fileName, string content)
+    {
+        var form = new MultipartFormDataContent();
+        var fileContent = new ByteArrayContent(Encoding.UTF8.GetBytes(content));
+        fileContent.Headers.ContentType = new MediaTypeHeaderValue("text/plain");
+        form.Add(fileContent, "file", fileName);
+
+        var response = await Client.PostAsync("/api/v1/files/upload", form);
+        response.StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.Created);
+
+        using var doc = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return doc.RootElement.GetProperty("data").GetProperty("id").GetString()!;
+    }
+
+    [Fact]
     public async Task FileTimestamps_ShouldBeSerializedAsUtcWithZ()
     {
         // 回归：数据库读出的 DateTime 无 Kind，API 必须按 UTC 输出带 Z，

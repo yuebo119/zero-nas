@@ -80,6 +80,22 @@ public static class DatabaseMigrationExtensions
                 "创建 FileItems 活跃记录唯一索引失败（可能已存在同名重复记录）；"
                 + "并发同名上传将由应用层的唯一冲突重试兜底");
         }
+
+        // 大小写不敏感的唯一约束：Windows 文件系统把 "Report.txt" 与 "report.txt"
+        // 视为同一文件，BINARY 索引拦不住这种碰撞（两条活跃记录指向同一物理文件）。
+        try
+        {
+            await db.ExecuteAsync(FormattableStringFactory.Create(
+                "CREATE UNIQUE INDEX IF NOT EXISTS UX_FileItems_ActiveName_Nocase "
+                + "ON FileItems(OwnerId, COALESCE(ParentId, ''), Name COLLATE NOCASE) WHERE IsDeleted = 0"));
+            Log.Information("FileItems 活跃记录大小写不敏感唯一索引已就绪");
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex,
+                "创建大小写不敏感唯一索引失败（历史库可能已存在大小写重复记录）；"
+                + "应用层 ExistsByNameInParentAsync 仍按 NOCASE 比较，新碰撞会被改名规避");
+        }
     }
 
     /// <summary>

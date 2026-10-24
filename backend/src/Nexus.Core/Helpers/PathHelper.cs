@@ -257,14 +257,53 @@ public static class PathHelper
     }
 
     /// <summary>
-    /// 清理文件名中的非法字符
+    /// Windows 保留设备名：作为文件名（含带扩展名形式）时会被解析为设备而不是普通文件
+    /// </summary>
+    private static readonly HashSet<string> ReservedDeviceNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "CON", "PRN", "AUX", "NUL",
+        "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
+    };
+
+    /// <summary>
+    /// 清理文件名中的非法字符，并按目标平台语义归一化。
+    ///
+    /// Windows 的关键差异（不做归一会让两条 DB 记录指向同一物理文件，
+    /// 后上传静默覆盖前者；删除任一记录会连带删掉另一条的物理文件）：
+    /// - 文件名大小写不敏感
+    /// - 尾随点与尾随空格被忽略（"a.txt." 与 "a.txt" 是同一个文件）
+    /// - CON/NUL/COM1 等设备名不能作为普通文件名
     /// </summary>
     /// <param name="fileName">原始文件名</param>
     /// <returns>清理后的文件名</returns>
     public static string SanitizeFileName(string fileName)
     {
+        if (string.IsNullOrWhiteSpace(fileName))
+        {
+            return string.Empty;
+        }
+
         var invalidChars = Path.GetInvalidFileNameChars();
-        return string.Join("_", fileName.Split(invalidChars, StringSplitOptions.RemoveEmptyEntries));
+        var name = string.Join("_", fileName.Split(invalidChars, StringSplitOptions.RemoveEmptyEntries));
+
+        if (IsWindows)
+        {
+            // 先去掉尾随点/空格：Windows 文件系统会忽略它们，保留就会与不带尾随的
+            // 同名文件发生静默碰撞。全为点/空格的名称（"."、".."）会变成空串。
+            name = name.TrimEnd('.', ' ');
+
+            if (name.Length > 0)
+            {
+                var stem = Path.GetFileNameWithoutExtension(name);
+                if (ReservedDeviceNames.Contains(stem))
+                {
+                    name = "_" + name;
+                }
+            }
+        }
+
+        return name;
     }
 
     /// <summary>
