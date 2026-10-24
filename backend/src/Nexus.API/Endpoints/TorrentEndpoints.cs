@@ -80,9 +80,10 @@ public static class TorrentEndpoints
     private static async Task<IResult> AddTorrentFileAsync(
         [FromBody] AddTorrentFileRequest request,
         HttpContext context,
-        ITorrentService torrentService)
+        ITorrentService torrentService,
+        ISettingsService settingsService)
     {
-        var (userId, isAdmin) = GetCaller(context);
+        var (userId, _) = GetCaller(context);
         if (string.IsNullOrEmpty(userId))
         {
             return Results.Unauthorized();
@@ -90,7 +91,15 @@ public static class TorrentEndpoints
 
         try
         {
-            var taskId = await torrentService.AddTorrentFileAsync(request.File, userId, isAdmin);
+            // 种子文件本身也按用户隔离：普通用户只能加载自己存储子树内的种子，
+            // 避免借此读取他人目录内容或用错误码做存在性探测。
+            var rootConfig = await settingsService.GetRootDirectoryAsync();
+            var storageRoot = string.IsNullOrWhiteSpace(rootConfig.Path)
+                ? Nexus.Core.Helpers.PathHelper.StorageRoot
+                : rootConfig.Path;
+            var allowedSeedRoot = Nexus.Core.Helpers.PathHelper.ResolveUserRoot(storageRoot, userId);
+
+            var taskId = await torrentService.AddTorrentFileAsync(request.File, userId, allowedSeedRoot);
             return Results.Ok(ApiResponse<object>.Ok(new { TaskId = taskId }, "任务已添加"));
         }
         catch (UnauthorizedAccessException ex)

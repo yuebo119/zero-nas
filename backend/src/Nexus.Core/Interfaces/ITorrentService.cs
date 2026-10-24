@@ -11,8 +11,9 @@ public interface ITorrentService
     /// <summary>添加磁力链接任务（返回任务 ID）</summary>
     Task<string> AddMagnetAsync(string magnetLink, string ownerId, CancellationToken ct = default);
 
-    /// <summary>添加种子文件任务（非管理员只能加载存储根内的种子文件）</summary>
-    Task<string> AddTorrentFileAsync(string torrentFilePath, string ownerId, bool isAdmin = false, CancellationToken ct = default);
+    /// <summary>添加种子文件任务（种子文件必须位于 allowedSeedRoot 内，且种子内部路径不得越出下载根）</summary>
+    Task<string> AddTorrentFileAsync(
+        string torrentFilePath, string ownerId, string allowedSeedRoot, CancellationToken ct = default);
 
     /// <summary>任务列表（非管理员仅自己的任务）</summary>
     List<TorrentTaskDto> ListTasks(string ownerId, bool isAdmin = false);

@@ -1,4 +1,6 @@
+using System.Text;
 using Microsoft.Extensions.Logging;
+using Nexus.Core.Helpers;
 using Nexus.Core.Interfaces;
 using Nexus.Infrastructure.Download;
 using NSubstitute;
@@ -17,6 +19,99 @@ public class TorrentServiceTests : IDisposable
     public TorrentServiceTests()
     {
         _service = new TorrentService(Substitute.For<ILogger<TorrentService>>());
+    }
+
+    /// <summary>
+    /// 构造最小 v1 单文件种子。单文件种子的文件路径直接取自 name，
+    /// MonoTorrent 3.0.2 不对其做路径校验，因此这是路径穿越的入口。
+    /// </summary>
+    private static byte[] BuildSingleFileTorrent(string name, int length = 4)
+    {
+        static byte[] BStr(string value)
+        {
+            var utf8 = Encoding.UTF8.GetBytes(value);
+            return [.. Encoding.ASCII.GetBytes($"{utf8.Length}:"), .. utf8];
+        }
+
+        var info = new List<byte> { (byte)'d' };
+        info.AddRange(BStr("length"));
+        info.AddRange(Encoding.ASCII.GetBytes($"i{length}e"));
+        info.AddRange(BStr("name"));
+        info.AddRange(BStr(name));
+        info.AddRange(BStr("piece length"));
+        info.AddRange(Encoding.ASCII.GetBytes("i16384e"));
+        info.AddRange(BStr("pieces"));
+        info.AddRange(Encoding.ASCII.GetBytes("20:"));
+        info.AddRange(new byte[20]);
+        info.Add((byte)'e');
+
+        var torrent = new List<byte> { (byte)'d' };
+        torrent.AddRange(BStr("info"));
+        torrent.AddRange(info);
+        torrent.Add((byte)'e');
+        return [.. torrent];
+    }
+
+    private static string WriteTorrentUnderStorageRoot(string name)
+    {
+        Directory.CreateDirectory(PathHelper.StorageRoot);
+        var path = Path.Combine(PathHelper.StorageRoot, "torrent-test-" + Guid.NewGuid().ToString("N") + ".torrent");
+        File.WriteAllBytes(path, BuildSingleFileTorrent(name));
+        return path;
+    }
+
+    [Fact]
+    public async Task AddTorrentFileAsync_WithEscapingSingleFileName_ShouldBeForbidden()
+    {
+        // name 里的 .. 会让文件落到下载根之外（任意文件写），必须在建任务前拒绝
+        var torrentPath = WriteTorrentUnderStorageRoot(@"..\..\escaped-" + Guid.NewGuid().ToString("N") + ".txt");
+        try
+        {
+            var act = async () => await _service.AddTorrentFileAsync(
+                torrentPath, "user-1", PathHelper.StorageRoot);
+
+            await act.Should().ThrowAsync<UnauthorizedAccessException>(
+                "种子内部路径越出下载根时必须拒绝");
+            _service.ListTasks("user-1").Should().BeEmpty("被拒绝的任务不应残留");
+        }
+        finally
+        {
+            File.Delete(torrentPath);
+        }
+    }
+
+    [Fact]
+    public async Task AddTorrentFileAsync_WithNormalSingleFileName_ShouldSucceed()
+    {
+        var torrentPath = WriteTorrentUnderStorageRoot("safe-" + Guid.NewGuid().ToString("N") + ".txt");
+        try
+        {
+            var taskId = await _service.AddTorrentFileAsync(torrentPath, "user-1", PathHelper.StorageRoot);
+
+            taskId.Should().NotBeNullOrWhiteSpace();
+            _service.ListTasks("user-1").Should().ContainSingle(t => t.TaskId == taskId);
+        }
+        finally
+        {
+            File.Delete(torrentPath);
+        }
+    }
+
+    [Fact]
+    public async Task AddTorrentFileAsync_WithAbsoluteName_ShouldBeForbidden()
+    {
+        var torrentPath = WriteTorrentUnderStorageRoot("C:\\Windows\\Temp\\abs-" + Guid.NewGuid().ToString("N") + ".txt");
+        try
+        {
+            var act = async () => await _service.AddTorrentFileAsync(
+                torrentPath, "user-1", PathHelper.StorageRoot);
+
+            await act.Should().ThrowAsync<UnauthorizedAccessException>("绝对路径不能作为下载目标");
+        }
+        finally
+        {
+            File.Delete(torrentPath);
+        }
     }
 
     [Fact]
@@ -39,7 +134,9 @@ public class TorrentServiceTests : IDisposable
     public async Task AddTorrentFileAsync_WithMissingFile_ShouldThrow()
     {
         var act = async () => await _service.AddTorrentFileAsync(
-            Path.Combine(Path.GetTempPath(), "not-exist-" + Guid.NewGuid().ToString("N") + ".torrent"), "user-1");
+            Path.Combine(Path.GetTempPath(), "not-exist-" + Guid.NewGuid().ToString("N") + ".torrent"),
+            "user-1",
+            PathHelper.StorageRoot);
 
         await act.Should().ThrowAsync<FileNotFoundException>();
     }
@@ -52,7 +149,7 @@ public class TorrentServiceTests : IDisposable
         await File.WriteAllTextAsync(tempFile, "not a torrent");
         try
         {
-            var act = async () => await _service.AddTorrentFileAsync(tempFile, "user-1", isAdmin: false);
+            var act = async () => await _service.AddTorrentFileAsync(tempFile, "user-1", PathHelper.StorageRoot);
 
             await act.Should().ThrowAsync<UnauthorizedAccessException>(
                 "非管理员只能加载存储根内的种子文件");
