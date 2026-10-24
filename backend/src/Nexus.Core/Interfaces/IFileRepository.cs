@@ -147,6 +147,12 @@ public interface IFileRepository
         int pageSize);
 
     /// <summary>
+    /// 获取回收站中删除时间早于 cutoff 的记录（保留期清理任务用）
+    /// </summary>
+    Task<List<FileItem>> GetExpiredRecycledAsync(
+        DateTime cutoff, int limit, CancellationToken ct = default);
+
+    /// <summary>
     /// 计算用户已使用的存储空间
     /// </summary>
     Task<long> CalculateStorageUsedAsync(string ownerId);

@@ -83,6 +83,12 @@ public interface IFileService
     Task EmptyRecycleBinAsync();
 
     /// <summary>
+    /// 系统级清理：永久删除超过保留期的回收站项（后台任务调用，无当前用户上下文）。
+    /// 保留天数取系统设置 recycle.retention_days，0 或负数表示不自动清理。
+    /// </summary>
+    Task<int> CleanupExpiredRecycleBinAsync(CancellationToken ct = default);
+
+    /// <summary>
     /// 获取文件预览流（支持大文件流式传输和 Range 请求）
     /// </summary>
     /// <param name="fileId">文件 ID</param>

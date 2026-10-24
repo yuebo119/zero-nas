@@ -197,4 +197,7 @@ public static class SystemSettingKeys
     // 计划任务（调度器页暂停/恢复与 cron 覆盖，重启后保持）
     public const string SchedulerDisabledJobs = "scheduler.disabled_jobs";
     public const string SchedulerCronOverrides = "scheduler.cron_overrides";
+
+    // 回收站保留天数：0 或负数表示不自动清理（由用户手动清空）
+    public const string RecycleBinRetentionDays = "recycle.retention_days";
 }

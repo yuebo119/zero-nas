@@ -133,6 +133,10 @@
     "fulltextIndexRebuild": {
       "name": "Full-text index rebuild",
       "desc": "Clear and rebuild the full-text search index page by page"
+    },
+    "recycleBinRetention": {
+      "name": "Recycle bin retention cleanup",
+      "desc": "Permanently delete recycle bin items past the configurable retention period"
     }
   },
   "cronHuman": {

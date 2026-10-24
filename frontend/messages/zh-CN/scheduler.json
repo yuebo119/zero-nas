@@ -133,6 +133,10 @@
     "fulltextIndexRebuild": {
       "name": "全文索引重建",
       "desc": "清空并分页重建全文检索索引，上传增量之外的兜底"
+    },
+    "recycleBinRetention": {
+      "name": "回收站保留期清理",
+      "desc": "永久删除超过保留期的回收站项，保留天数可配置"
     }
   },
   "cronHuman": {

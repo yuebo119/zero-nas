@@ -58,6 +58,10 @@ public static class HangfireJobCatalog
         // 全文索引重建 - 每天凌晨 2:30 执行（上传增量更新之外的兜底）
         new("fulltext-index-rebuild", Cron.Daily(2, 30), (manager, id, cron) =>
             manager.AddOrUpdate<FullTextIndexJob>(id, job => job.ExecuteAsync(), cron, Options)),
+
+        // 回收站保留期清理 - 每天凌晨 3:30 执行（保留天数可配，0 表示不自动清理）
+        new("recycle-bin-retention", Cron.Daily(3, 30), (manager, id, cron) =>
+            manager.AddOrUpdate<RecycleBinRetentionJob>(id, job => job.ExecuteAsync(), cron, Options)),
     };
 
     /// <summary>按 ID 查找作业定义</summary>

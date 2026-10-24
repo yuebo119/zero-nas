@@ -1185,6 +1185,65 @@ public class FileService : IFileService
         _logger.LogInformation("回收站已清空: UserId={UserId}", currentUser.Id);
     }
 
+    /// <summary>
+    /// 系统级保留期清理：永久删除超过保留期的回收站项。
+    /// 配额口径保持“活跃文件”，删除即释放配额；这个任务解决的是磁盘侧只增不减
+    /// （回收站的物理文件既不占配额也无上限增长）。单条失败只跳过并记录，
+    /// 不影响其余条目，用户仍可手动清空。
+    /// </summary>
+    public async Task<int> CleanupExpiredRecycleBinAsync(CancellationToken ct = default)
+    {
+        var retentionDays = await _settingsService.GetSettingAsync(
+            SystemSettingKeys.RecycleBinRetentionDays, 30);
+
+        if (retentionDays <= 0)
+        {
+            _logger.LogDebug("回收站自动清理已关闭（retentionDays={Days}）", retentionDays);
+            return 0;
+        }
+
+        var cutoff = DateTime.UtcNow.AddDays(-retentionDays);
+        var expired = await _fileRepository.GetExpiredRecycledAsync(cutoff, 500, ct);
+
+        var deleted = 0;
+
+        foreach (var item in expired)
+        {
+            ct.ThrowIfCancellationRequested();
+
+            try
+            {
+                var ids = new List<string> { item.Id };
+                if (item.IsDirectory)
+                {
+                    var children = await _fileRepository.GetAllChildrenAsync(item.Id);
+                    ids.AddRange(children.Select(c => c.Id));
+                }
+
+                await _fileRepository.DeleteCascadeByFileIdsAsync(ids, ct);
+
+                if (File.Exists(item.PhysicalPath) || Directory.Exists(item.PhysicalPath))
+                {
+                    await _storageProvider.DeleteAsync(item.PhysicalPath);
+                }
+
+                await _fileRepository.DeleteManyAsync(ids);
+                deleted++;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "清理过期回收站项失败: {FileId}", item.Id);
+            }
+        }
+
+        if (deleted > 0)
+        {
+            _logger.LogInformation("回收站保留期清理完成：删除 {Count} 项（保留 {Days} 天）", deleted, retentionDays);
+        }
+
+        return deleted;
+    }
+
     #endregion
 
     #region 辅助方法

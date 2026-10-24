@@ -13,7 +13,7 @@ echo.
 echo [1/4] 检查 .NET SDK...
 dotnet --version >nul 2>&1
 if errorlevel 1 (
-    echo [错误] 未找到 .NET SDK，请先安装 .NET 10 SDK
+    echo [错误] 未找到 .NET SDK，请先安装 .NET 11 SDK
     echo 下载地址: https://dotnet.microsoft.com/download
     pause
     exit /b 1

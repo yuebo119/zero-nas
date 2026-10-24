@@ -29,7 +29,8 @@ public partial class ComposeEnvironment
     public string Key { get; set; } = string.Empty;
 
     /// <summary>
-    /// 变量值（敏感值加密存储）
+    /// 变量值。当前按明文存储：值必须原样交给 docker compose 使用，
+    /// 数据库文件权限是唯一保护边界（原注释写“加密存储”，与实现不符，已更正）。
     /// </summary>
     public string Value { get; set; } = string.Empty;
 

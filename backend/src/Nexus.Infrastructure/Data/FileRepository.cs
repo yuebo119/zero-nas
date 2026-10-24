@@ -554,6 +554,28 @@ public class FileRepository(DataSessionPool<SqliteProvider> pool) : IFileReposit
     }
 
     /// <summary>
+    /// 获取回收站中删除时间早于 cutoff 的记录（保留期清理任务用）。
+    /// 只取顶层项：子项随父项级联删除，避免重复处理。
+    /// </summary>
+    public async Task<List<FileItem>> GetExpiredRecycledAsync(
+        DateTime cutoff, int limit, CancellationToken ct = default)
+    {
+        await using var db = await _pool.RentAsync(ct);
+        var where = FormattableStringFactory.Create(
+            "IsDeleted = 1 AND DeletedAt IS NOT NULL AND DeletedAt < {0} " +
+            "AND (ParentId IS NULL OR ParentId NOT IN (SELECT Id FROM FileItems WHERE IsDeleted = 1))",
+            cutoff);
+
+        var rows = await db.From<FileItem>()
+            .Where(where)
+            .OrderBy(f => f.DeletedAt)
+            .Take(limit)
+            .ToListAsync(ct);
+
+        return rows;
+    }
+
+    /// <summary>
     /// 计算用户已使用的存储空间
     /// </summary>
     public async Task<long> CalculateStorageUsedAsync(string ownerId)

@@ -37,6 +37,7 @@ public static class SchedulerEndpoints
         ["refresh-token-cleanup"] = ("RefreshToken 清理", "清理 30 天前过期或已撤销的 Refresh Token",       "security", "jobs.refreshTokenCleanup.name","jobs.refreshTokenCleanup.desc"),
         ["snapshot-retention-cleanup"] = ("过期快照清理",  "清理超过保留期的目录快照，WORM 锁定中的跳过",     "storage",  "jobs.snapshotRetention.name",  "jobs.snapshotRetention.desc"),
         ["fulltext-index-rebuild"] = ("全文索引重建",      "清空并分页重建全文检索索引，上传增量之外的兜底",   "system",   "jobs.fulltextIndexRebuild.name","jobs.fulltextIndexRebuild.desc"),
+        ["recycle-bin-retention"]  = ("回收站保留期清理",   "永久删除超过保留期的回收站项，保留天数可配置",     "storage",  "jobs.recycleBinRetention.name","jobs.recycleBinRetention.desc"),
     };
 
     public static IEndpointRouteBuilder MapSchedulerEndpoints(this IEndpointRouteBuilder app)

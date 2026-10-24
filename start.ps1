@@ -43,7 +43,7 @@ try {
     $dotnetVersion = dotnet --version 2>$null
     Write-Success ".NET SDK $dotnetVersion 已安装"
 } catch {
-    Write-Error "未找到 .NET SDK，请先安装 .NET 10 SDK"
+    Write-Error "未找到 .NET SDK，请先安装 .NET 11 SDK"
     Write-Host "      下载地址: https://dotnet.microsoft.com/download" -ForegroundColor Gray
     exit 1
 }
