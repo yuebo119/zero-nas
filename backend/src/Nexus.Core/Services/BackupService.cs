@@ -41,25 +41,59 @@ public class BackupService(
         }
     }
 
-    public async Task<PagedResult<BackupPlanDto>> GetPlansAsync(int page = 1, int pageSize = 20, CancellationToken cancellationToken = default)
+    public async Task<PagedResult<BackupPlanDto>> GetPlansAsync(
+        int page = 1, int pageSize = 20, string? ownerId = null, CancellationToken cancellationToken = default)
     {
         var (plans, total) = await _repository.GetPlansPagedAsync(page, pageSize, cancellationToken);
+
+        // 委托角色只看自己创建的计划（BackupView 在默认角色里只有管理员有，
+        // 但自定义委托角色可以拿到，不能顺带读全量备份计划与历史）
+        if (ownerId != null)
+        {
+            plans = plans.Where(p => string.Equals(p.CreatedBy, ownerId, StringComparison.Ordinal)).ToList();
+            total = plans.Count;
+        }
+
         var items = plans.Select(MapToDto);
         return new PagedResult<BackupPlanDto>(items, PaginationDto.Create(page, pageSize, total));
     }
 
-    public async Task<BackupPlanDto?> GetPlanByIdAsync(string id, CancellationToken cancellationToken = default)
+    public async Task<BackupPlanDto?> GetPlanByIdAsync(
+        string id, string? ownerId = null, CancellationToken cancellationToken = default)
     {
         var plan = await _repository.GetPlanByIdAsync(id, cancellationToken);
-        return plan == null ? null : MapToDto(plan);
+        if (plan == null || !IsOwnedBy(plan, ownerId))
+        {
+            return null;
+        }
+
+        return MapToDto(plan);
     }
 
-    public async Task<BackupPlanDto> CreatePlanAsync(CreateBackupPlanRequest request, string userId, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// 委托角色（ownerId 非空）只能操作自己创建的计划；管理员不受限。
+    /// 越权与不存在返回同一结果，避免用计划 ID 探测他人计划是否存在。
+    /// </summary>
+    private static bool IsOwnedBy(BackupPlan plan, string? ownerId) =>
+        ownerId == null || string.Equals(plan.CreatedBy, ownerId, StringComparison.Ordinal);
+
+    private static void EnsureOwned(BackupPlan? plan, string? ownerId, string message)
     {
-        // 源/目标必须落在受管存储根或备份目录内，且目标不能在源目录内部
+        if (ownerId != null && (plan == null || !IsOwnedBy(plan, ownerId)))
+        {
+            throw new UnauthorizedAccessException(message);
+        }
+    }
+
+    public async Task<BackupPlanDto> CreatePlanAsync(
+        CreateBackupPlanRequest request, string userId, string? ownerId = null, CancellationToken cancellationToken = default)
+    {
+        // 源/目标必须落在受管存储根或备份目录内，且目标不能在源目录内部；
+        // 委托角色（ownerId 非空）进一步收窄到自己的用户子树
         if (_pathPolicy != null)
         {
-            await _pathPolicy.EnsureBackupLayoutAsync(request.SourcePath, request.DestinationPath, cancellationToken);
+            await _pathPolicy.EnsureBackupLayoutAsync(
+                request.SourcePath, request.DestinationPath, ownerId, cancellationToken);
         }
 
         var plan = new BackupPlan
@@ -82,10 +116,15 @@ public class BackupService(
         return MapToDto(created);
     }
 
-    public async Task<BackupPlanDto> UpdatePlanAsync(string id, UpdateBackupPlanRequest request, CancellationToken cancellationToken = default)
+    public async Task<BackupPlanDto> UpdatePlanAsync(
+        string id, UpdateBackupPlanRequest request, string? ownerId = null, CancellationToken cancellationToken = default)
     {
-        var plan = await _repository.GetPlanByIdAsync(id, cancellationToken)
-            ?? throw new InvalidOperationException($"备份计划不存在: {id}");
+        var plan = await _repository.GetPlanByIdAsync(id, cancellationToken);
+        EnsureOwned(plan, ownerId, "备份计划不存在或无权访问");
+        if (plan == null)
+        {
+            throw new InvalidOperationException($"备份计划不存在: {id}");
+        }
 
         if (request.Name != null) plan.Name = request.Name;
         if (request.SourcePath != null) plan.SourcePath = request.SourcePath;
@@ -112,7 +151,7 @@ public class BackupService(
 
         if (_pathPolicy != null && (request.SourcePath != null || request.DestinationPath != null))
         {
-            await _pathPolicy.EnsureBackupLayoutAsync(plan.SourcePath, plan.DestinationPath, cancellationToken);
+            await _pathPolicy.EnsureBackupLayoutAsync(plan.SourcePath, plan.DestinationPath, ownerId, cancellationToken);
         }
 
         var updated = await _repository.UpdatePlanAsync(plan, cancellationToken);
@@ -120,16 +159,24 @@ public class BackupService(
         return MapToDto(updated);
     }
 
-    public async Task DeletePlanAsync(string id, CancellationToken cancellationToken = default)
+    public async Task DeletePlanAsync(string id, string? ownerId = null, CancellationToken cancellationToken = default)
     {
+        var plan = await _repository.GetPlanByIdAsync(id, cancellationToken);
+        EnsureOwned(plan, ownerId, "备份计划不存在或无权访问");
+
         await _repository.DeletePlanAsync(id, cancellationToken);
         _logger.LogInformation("删除备份计划: {PlanId}", id);
     }
 
-    public async Task<BackupPlanDto> TogglePlanAsync(string id, bool enabled, CancellationToken cancellationToken = default)
+    public async Task<BackupPlanDto> TogglePlanAsync(
+        string id, bool enabled, string? ownerId = null, CancellationToken cancellationToken = default)
     {
-        var plan = await _repository.GetPlanByIdAsync(id, cancellationToken)
-            ?? throw new InvalidOperationException($"备份计划不存在: {id}");
+        var plan = await _repository.GetPlanByIdAsync(id, cancellationToken);
+        EnsureOwned(plan, ownerId, "备份计划不存在或无权访问");
+        if (plan == null)
+        {
+            throw new InvalidOperationException($"备份计划不存在: {id}");
+        }
 
         plan.IsEnabled = enabled;
         plan.UpdatedAt = DateTime.UtcNow;
@@ -145,15 +192,20 @@ public class BackupService(
         return MapToDto(updated);
     }
 
-    public async Task<BackupHistoryDto> RunBackupAsync(string planId, CancellationToken cancellationToken = default)
+    public async Task<BackupHistoryDto> RunBackupAsync(
+        string planId, string? ownerId = null, CancellationToken cancellationToken = default)
     {
-        var plan = await _repository.GetPlanByIdAsync(planId, cancellationToken)
-            ?? throw new InvalidOperationException($"备份计划不存在: {planId}");
+        var plan = await _repository.GetPlanByIdAsync(planId, cancellationToken);
+        EnsureOwned(plan, ownerId, "备份计划不存在或无权访问");
+        if (plan == null)
+        {
+            throw new InvalidOperationException($"备份计划不存在: {planId}");
+        }
 
         // 防御历史计划：策略收紧前创建的任意路径计划在运行时同样拒绝
         if (_pathPolicy != null)
         {
-            await _pathPolicy.EnsureBackupLayoutAsync(plan.SourcePath, plan.DestinationPath, cancellationToken);
+            await _pathPolicy.EnsureBackupLayoutAsync(plan.SourcePath, plan.DestinationPath, ownerId, cancellationToken);
         }
 
         var versionCount = await _repository.GetHistoryCountAsync(planId, cancellationToken);
@@ -378,28 +430,74 @@ public class BackupService(
         }
     }
 
-    public async Task<PagedResult<BackupHistoryDto>> GetHistoryAsync(string? planId = null, int page = 1, int pageSize = 20, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// 备份记录归属校验：版本/历史都属于某个计划，委托角色只能访问自己计划的记录
+    /// </summary>
+    private async Task EnsureHistoryOwnedAsync(
+        BackupHistory? history, string? ownerId, CancellationToken cancellationToken)
+    {
+        if (ownerId == null)
+        {
+            return;
+        }
+
+        if (history == null)
+        {
+            throw new UnauthorizedAccessException("备份记录不存在或无权访问");
+        }
+
+        var plan = await _repository.GetPlanByIdAsync(history.PlanId, cancellationToken);
+        if (plan == null || !IsOwnedBy(plan, ownerId))
+        {
+            throw new UnauthorizedAccessException("备份记录不存在或无权访问");
+        }
+    }
+
+    public async Task<PagedResult<BackupHistoryDto>> GetHistoryAsync(
+        string? planId = null, int page = 1, int pageSize = 20, string? ownerId = null,
+        CancellationToken cancellationToken = default)
     {
         var (histories, total) = await _repository.GetHistoryAsync(planId, page, pageSize, cancellationToken);
         var plans = await _repository.GetPlansAsync(cancellationToken);
+
+        if (ownerId != null)
+        {
+            var ownedPlanIds = plans
+                .Where(p => string.Equals(p.CreatedBy, ownerId, StringComparison.Ordinal))
+                .Select(p => p.Id)
+                .ToHashSet(StringComparer.Ordinal);
+            histories = histories.Where(h => ownedPlanIds.Contains(h.PlanId)).ToList();
+            total = histories.Count;
+        }
+
         var planDict = plans.ToDictionary(p => p.Id, p => p.Name);
 
         var items = histories.Select(h => MapHistoryToDto(h, planDict.GetValueOrDefault(h.PlanId, "未知")));
         return new PagedResult<BackupHistoryDto>(items, PaginationDto.Create(page, pageSize, total));
     }
 
-    public async Task<BackupHistoryDto?> GetHistoryByIdAsync(string id, CancellationToken cancellationToken = default)
+    public async Task<BackupHistoryDto?> GetHistoryByIdAsync(
+        string id, string? ownerId = null, CancellationToken cancellationToken = default)
     {
         var history = await _repository.GetHistoryByIdAsync(id, cancellationToken);
         if (history == null) return null;
-        
+
         var plan = await _repository.GetPlanByIdAsync(history.PlanId, cancellationToken);
+
+        // 委托角色只能看自己计划的记录；越权与不存在同结果
+        if (ownerId != null && (plan == null || !IsOwnedBy(plan, ownerId)))
+        {
+            return null;
+        }
+
         return MapHistoryToDto(history, plan?.Name ?? "未知");
     }
 
-    public async Task DeleteHistoryAsync(string id, bool deleteFiles = false, CancellationToken cancellationToken = default)
+    public async Task DeleteHistoryAsync(
+        string id, bool deleteFiles = false, string? ownerId = null, CancellationToken cancellationToken = default)
     {
         var history = await _repository.GetHistoryByIdAsync(id, cancellationToken);
+        await EnsureHistoryOwnedAsync(history, ownerId, cancellationToken);
         if (history != null && deleteFiles)
         {
             // 归档格式删文件；旧版目录格式删目录
@@ -417,8 +515,12 @@ public class BackupService(
         _logger.LogInformation("删除备份历史: {HistoryId}, 删除文件: {DeleteFiles}", id, deleteFiles);
     }
 
-    public async Task<List<BackupVersionDto>> GetVersionsAsync(string planId, CancellationToken cancellationToken = default)
+    public async Task<List<BackupVersionDto>> GetVersionsAsync(
+        string planId, string? ownerId = null, CancellationToken cancellationToken = default)
     {
+        var plan = await _repository.GetPlanByIdAsync(planId, cancellationToken);
+        EnsureOwned(plan, ownerId, "备份计划不存在或无权访问");
+
         var histories = await _repository.GetHistoryByPlanAsync(planId, cancellationToken);
         return [.. histories
             .Where(h => h.Status == "Completed")
@@ -447,9 +549,11 @@ public class BackupService(
     /// 根据 ID 获取备份版本
     /// 需求: 5.1
     /// </summary>
-    public async Task<BackupVersionDto?> GetVersionByIdAsync(string versionId, CancellationToken cancellationToken = default)
+    public async Task<BackupVersionDto?> GetVersionByIdAsync(
+        string versionId, string? ownerId = null, CancellationToken cancellationToken = default)
     {
         var history = await _repository.GetHistoryByIdAsync(versionId, cancellationToken);
+        await EnsureHistoryOwnedAsync(history, ownerId, cancellationToken);
         if (history == null || history.Status != "Completed")
             return null;
 
@@ -479,10 +583,15 @@ public class BackupService(
     ///
     /// 归档格式从 manifest 的完整文件清单构建；旧版目录格式（迁移前数据）走原枚举逻辑
     /// </summary>
-    public async Task<BackupFileTreeDto> GetVersionFilesAsync(string versionId, CancellationToken cancellationToken = default)
+    public async Task<BackupFileTreeDto> GetVersionFilesAsync(
+        string versionId, string? ownerId = null, CancellationToken cancellationToken = default)
     {
-        var history = await _repository.GetHistoryByIdAsync(versionId, cancellationToken)
-            ?? throw new InvalidOperationException($"备份版本不存在: {versionId}");
+        var history = await _repository.GetHistoryByIdAsync(versionId, cancellationToken);
+        await EnsureHistoryOwnedAsync(history, ownerId, cancellationToken);
+        if (history == null)
+        {
+            throw new InvalidOperationException($"备份版本不存在: {versionId}");
+        }
 
         // 旧版目录格式兼容
         if (Directory.Exists(history.BackupPath))
@@ -629,10 +738,15 @@ public class BackupService(
     /// 删除备份版本
     /// 需求: 5.4
     /// </summary>
-    public async Task DeleteVersionAsync(string versionId, CancellationToken cancellationToken = default)
+    public async Task DeleteVersionAsync(
+        string versionId, string? ownerId = null, CancellationToken cancellationToken = default)
     {
-        var history = await _repository.GetHistoryByIdAsync(versionId, cancellationToken)
-            ?? throw new InvalidOperationException($"备份版本不存在: {versionId}");
+        var history = await _repository.GetHistoryByIdAsync(versionId, cancellationToken);
+        await EnsureHistoryOwnedAsync(history, ownerId, cancellationToken);
+        if (history == null)
+        {
+            throw new InvalidOperationException($"备份版本不存在: {versionId}");
+        }
 
         // 删除备份文件（归档格式）；旧版目录格式走目录删除
         if (File.Exists(history.BackupPath))
@@ -674,12 +788,17 @@ public class BackupService(
     /// 归档格式按 manifest 完整清单的 SHA-256 比对（比旧版按大小判断更准）；
     /// 旧版目录格式走原枚举逻辑
     /// </summary>
-    public async Task<VersionComparisonDto> CompareVersionsAsync(string versionId1, string versionId2, CancellationToken cancellationToken = default)
+    public async Task<VersionComparisonDto> CompareVersionsAsync(
+        string versionId1, string versionId2, string? ownerId = null, CancellationToken cancellationToken = default)
     {
-        var history1 = await _repository.GetHistoryByIdAsync(versionId1, cancellationToken)
-            ?? throw new InvalidOperationException($"备份版本不存在: {versionId1}");
-        var history2 = await _repository.GetHistoryByIdAsync(versionId2, cancellationToken)
-            ?? throw new InvalidOperationException($"备份版本不存在: {versionId2}");
+        var history1 = await _repository.GetHistoryByIdAsync(versionId1, cancellationToken);
+        await EnsureHistoryOwnedAsync(history1, ownerId, cancellationToken);
+        var history2 = await _repository.GetHistoryByIdAsync(versionId2, cancellationToken);
+        await EnsureHistoryOwnedAsync(history2, ownerId, cancellationToken);
+        if (history1 == null || history2 == null)
+        {
+            throw new InvalidOperationException("备份版本不存在");
+        }
 
         // 旧版目录格式兼容
         if (Directory.Exists(history1.BackupPath) || Directory.Exists(history2.BackupPath))
@@ -751,18 +870,24 @@ public class BackupService(
         return result;
     }
 
-    public async Task<RestoreProgressDto> RestoreAsync(RestoreRequest request, CancellationToken cancellationToken = default)
+    public async Task<RestoreProgressDto> RestoreAsync(
+        RestoreRequest request, string? ownerId = null, CancellationToken cancellationToken = default)
     {
         var history = await _repository.GetHistoryByIdAsync(request.BackupId, cancellationToken)
             ?? throw new InvalidOperationException($"备份记录不存在: {request.BackupId}");
 
         var plan = await _repository.GetPlanByIdAsync(history.PlanId, cancellationToken);
+        if (ownerId != null && (plan == null || !IsOwnedBy(plan, ownerId)))
+        {
+            throw new UnauthorizedAccessException("备份记录不存在或无权访问");
+        }
+
         var targetPath = request.TargetPath ?? plan?.SourcePath ?? throw new InvalidOperationException("无法确定恢复目标路径");
 
         if (_pathPolicy != null)
         {
-            await _pathPolicy.EnsureAllowedAsync(targetPath, "恢复目标", cancellationToken);
-            await _pathPolicy.EnsureAllowedAsync(history.BackupPath, "备份归档", cancellationToken);
+            await _pathPolicy.EnsureAllowedAsync(targetPath, "恢复目标", ownerId, cancellationToken);
+            await _pathPolicy.EnsureAllowedAsync(history.BackupPath, "备份归档", ownerId, cancellationToken);
         }
 
         // 旧版目录格式（迁移前数据）：直接按目录拷贝
@@ -821,7 +946,7 @@ public class BackupService(
         {
             foreach (var link in chain)
             {
-                await _pathPolicy.EnsureAllowedAsync(link.BackupPath, "备份归档", cancellationToken);
+                await _pathPolicy.EnsureAllowedAsync(link.BackupPath, "备份归档", ownerId, cancellationToken);
             }
         }
 

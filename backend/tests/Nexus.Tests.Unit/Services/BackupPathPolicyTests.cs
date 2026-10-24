@@ -103,4 +103,32 @@ public class BackupPathPolicyTests
 
         await act.Should().NotThrowAsync();
     }
+
+    [Fact]
+    public async Task WithOwnerScope_OtherUsersSubtree_ShouldBeRejected()
+    {
+        // 委托角色（ownerId 非空）不能借备份读他人目录
+        var policy = CreatePolicy();
+        var otherUserDir = Path.Combine(_storageRoot, "users", "user-2", "photos");
+
+        var act = async () => await policy.EnsureAllowedAsync(otherUserDir, "备份源目录", "user-1");
+
+        await act.Should().ThrowAsync<InvalidOperationException>();
+    }
+
+    [Fact]
+    public async Task WithOwnerScope_OwnSubtreeAllowed_SharedBackupDirRejected()
+    {
+        var policy = CreatePolicy();
+
+        var ownDir = Path.Combine(_storageRoot, "users", "user-1", "photos");
+        var ownAct = async () => await policy.EnsureBackupLayoutAsync(
+            ownDir, Path.Combine(_storageRoot, "users", "user-1", "backups"), "user-1");
+        await ownAct.Should().NotThrowAsync();
+
+        // 共享备份目录不在委托角色的允许根内（避免写到他人可读的共享位置）
+        var sharedAct = async () => await policy.EnsureAllowedAsync(
+            Path.Combine(_backupDir, "plans", "p1"), "备份目标目录", "user-1");
+        await sharedAct.Should().ThrowAsync<InvalidOperationException>();
+    }
 }

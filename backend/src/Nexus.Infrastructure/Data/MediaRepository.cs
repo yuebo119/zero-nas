@@ -59,7 +59,7 @@ public partial class MediaRepository(DataSessionPool<SqliteProvider> pool) : IMe
         int pageSize)
     {
         await using var db = await _pool.RentAsync(ct: default);
-        var (where, args) = BuildMediaFilter(ownerId, (int)MediaType.Photo, startDate, endDate, personId);
+        var (where, args) = BuildMediaFilter(ownerId, (int)MediaType.Photo, startDate, endDate, personId, albumId);
 
         var total = await db.ScalarAsync<int>(
             FormattableStringFactory.Create(
@@ -357,7 +357,7 @@ public partial class MediaRepository(DataSessionPool<SqliteProvider> pool) : IMe
     /// 构造媒体查询的 WHERE 条件（不含 Type，由调用方传入；返回 {N} 占位符 + args）
     /// </summary>
     private static (string Where, object?[] Args) BuildMediaFilter(
-        string ownerId, int mediaType, DateTime? startDate, DateTime? endDate, string? personId)
+        string ownerId, int mediaType, DateTime? startDate, DateTime? endDate, string? personId, string? albumId = null)
     {
         var conditions = new List<string>();
         var args = new List<object?>();
@@ -377,10 +377,19 @@ public partial class MediaRepository(DataSessionPool<SqliteProvider> pool) : IMe
             conditions.Add($"(m.TakenAt <= {{{args.Count}}} OR m.CreatedAt <= {{{args.Count}}})");
             args.Add(endDate.Value);
         }
+        if (!string.IsNullOrEmpty(albumId))
+        {
+            // 相册筛选此前被调用方丢弃（静默返回全部照片）：按 AlbumPhotos 关联过滤
+            conditions.Add($"m.FileId IN (SELECT PhotoId FROM AlbumPhotos WHERE AlbumId = {{{args.Count}}})");
+            args.Add(albumId);
+        }
+
         if (!string.IsNullOrEmpty(personId))
         {
-            conditions.Add($"(m.Faces IS NOT NULL AND m.Faces LIKE {{{args.Count}}})");
-            args.Add($"%{personId}%");
+            // 之前用 m.Faces LIKE %personId%，而 Faces 列存的是框/置信度 JSON，不含 PersonId，
+            // 该条件恒不命中（筛选静默失效）。正确做法是按 Faces 表反查照片 ID。
+            conditions.Add($"m.FileId IN (SELECT PhotoId FROM Faces WHERE PersonId = {{{args.Count}}})");
+            args.Add(personId);
         }
 
         return (string.Join(" AND ", conditions), args.ToArray());

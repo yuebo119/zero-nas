@@ -60,6 +60,13 @@ public class TerminalHubTests : IDisposable
         _mockSessionManager = Substitute.For<ITerminalSessionManager>();
         _logger = NullLogger<TerminalHub>.Instance;
 
+        // 会话归属：默认让被请求的会话都属于当前测试用户，
+        // 既有用例继续聚焦“转发/错误处理”；越权路径由专门用例覆盖。
+        _mockTerminalService.GetSessionAsync(Arg.Any<string>())
+            .Returns(ci => Task.FromResult<TerminalSessionDto?>(new TerminalSessionDto(
+                ci.ArgAt<string>(0), "container-1", "test-container", "bash", "active",
+                DateTime.UtcNow, TestUserId, TestUserName)));
+
         // 创建 Hub 实例
         _hub = new TerminalHub(_mockTerminalService, _mockSessionManager, _logger);
 
@@ -354,6 +361,30 @@ public class TerminalHubTests : IDisposable
             Arg.Any<string>(),
             Arg.Any<byte[]>(),
             Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>
+    /// 测试 8c: 他人会话 —— 不允许注入输入（否则管理员之间可互相操作 shell）。
+    /// </summary>
+    [Fact]
+    public async Task SendInput_WithOtherUsersSession_ShouldBeRejectedAndNotForwarded()
+    {
+        // Arrange
+        var sessionId = "session-of-other-admin";
+        var base64Data = Convert.ToBase64String("rm -rf /\n"u8.ToArray());
+        _mockTerminalService.GetSessionAsync(sessionId)
+            .Returns(Task.FromResult<TerminalSessionDto?>(new TerminalSessionDto(
+                sessionId, "container-9", "other-container", "bash", "active",
+                DateTime.UtcNow, "another-user", "another-admin")));
+
+        // Act
+        await _hub.SendInput(sessionId, base64Data);
+
+        // Assert
+        await _mockTerminalService.DidNotReceive().WriteInputAsync(
+            Arg.Any<string>(), Arg.Any<byte[]>(), Arg.Any<CancellationToken>());
+        await _mockCallerClient.Received(1).SessionError(
+            sessionId, Arg.Is<string>(msg => msg.Contains("无权")));
     }
 
     /// <summary>

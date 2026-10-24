@@ -8,14 +8,21 @@ namespace Nexus.Core.Services;
 /// 备份路径策略：源、目标、恢复目标与归档文件只能位于受管存储根或配置的备份目录内。
 /// 此前备份计划可指向任意服务器路径，被授予 BackupCreate 的委托角色即可借备份读取
 /// 任意目录、或把归档恢复到任意可写位置。
+/// ownerId 非空时允许根进一步收窄为该用户的存储子树，委托角色不能读写他人目录。
 /// </summary>
 public interface IBackupPathPolicy
 {
-    /// <summary>源与目标都必须在允许根内，且目标不能位于源目录内部（避免递归自包含）。</summary>
-    Task EnsureBackupLayoutAsync(string sourcePath, string destinationPath, CancellationToken ct = default);
+    /// <summary>
+    /// 源与目标都必须在允许根内，且目标不能位于源目录内部（避免递归自包含）。
+    /// </summary>
+    /// <param name="ownerId">非空时把允许根收窄为该用户存储子树（委托角色场景）</param>
+    Task EnsureBackupLayoutAsync(
+        string sourcePath, string destinationPath, string? ownerId = null, CancellationToken ct = default);
 
-    /// <summary>单路径必须在允许根内（恢复目标、归档文件读取）。</summary>
-    Task EnsureAllowedAsync(string path, string label, CancellationToken ct = default);
+    /// <summary>单路径必须在允许根内（恢复目标、归档文件读取）</summary>
+    /// <param name="ownerId">非空时把允许根收窄为该用户存储子树（委托角色场景）</param>
+    Task EnsureAllowedAsync(
+        string path, string label, string? ownerId = null, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -29,13 +36,14 @@ public class BackupPathPolicy(
     private readonly ISettingsService _settingsService = settingsService;
     private readonly ILogger<BackupPathPolicy> _logger = logger;
 
-    public async Task EnsureBackupLayoutAsync(string sourcePath, string destinationPath, CancellationToken ct = default)
+    public async Task EnsureBackupLayoutAsync(
+        string sourcePath, string destinationPath, string? ownerId = null, CancellationToken ct = default)
     {
         var source = Path.GetFullPath(sourcePath);
         var destination = Path.GetFullPath(destinationPath);
 
-        await EnsureAllowedAsync(source, "备份源目录", ct);
-        await EnsureAllowedAsync(destination, "备份目标目录", ct);
+        await EnsureAllowedAsync(source, "备份源目录", ownerId, ct);
+        await EnsureAllowedAsync(destination, "备份目标目录", ownerId, ct);
 
         if (PathHelper.IsWithinRoot(destination, source))
         {
@@ -43,33 +51,46 @@ public class BackupPathPolicy(
         }
     }
 
-    public async Task EnsureAllowedAsync(string path, string label, CancellationToken ct = default)
+    public async Task EnsureAllowedAsync(
+        string path, string label, string? ownerId = null, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(path))
         {
             throw new InvalidOperationException($"{label}不能为空");
         }
 
-        var roots = await GetAllowedRootsAsync(ct);
+        var roots = await GetAllowedRootsAsync(ownerId, ct);
         var fullPath = Path.GetFullPath(path);
 
         if (!roots.Any(root => PathHelper.IsWithinRoot(fullPath, root)))
         {
-            _logger.LogWarning("备份路径越界: Label={Label}, Path={Path}, Allowed={Allowed}", label, fullPath, string.Join(";", roots));
-            throw new InvalidOperationException(
-                $"{label}必须位于存储根或已配置的备份目录内: {fullPath}");
+            _logger.LogWarning("备份路径越界: Label={Label}, Path={Path}, Owner={OwnerId}, Allowed={Allowed}",
+                label, fullPath, ownerId ?? "<admin>", string.Join(";", roots));
+
+            var scopeHint = ownerId == null
+                ? "必须位于存储根或已配置的备份目录内"
+                : "必须位于自己的用户存储目录内";
+            throw new InvalidOperationException($"{label}{scopeHint}: {fullPath}");
         }
     }
 
-    private async Task<List<string>> GetAllowedRootsAsync(CancellationToken ct)
+    /// <summary>
+    /// 允许根：管理员为整棵存储根 + 已配置备份目录；
+    /// 委托角色（ownerId 非空）只允许自己的用户子树，避免借备份读他人目录。
+    /// </summary>
+    private async Task<List<string>> GetAllowedRootsAsync(string? ownerId, CancellationToken ct)
     {
-        var roots = new List<string>();
-
         var rootConfig = await _settingsService.GetRootDirectoryAsync();
         var storageRoot = string.IsNullOrWhiteSpace(rootConfig.Path)
             ? PathHelper.StorageRoot
             : rootConfig.Path;
-        roots.Add(Path.GetFullPath(storageRoot));
+
+        if (!string.IsNullOrWhiteSpace(ownerId))
+        {
+            return [PathHelper.ResolveUserRoot(storageRoot, ownerId)];
+        }
+
+        var roots = new List<string> { Path.GetFullPath(storageRoot) };
 
         var directories = await _settingsService.GetDirectorySettingsAsync();
         if (!string.IsNullOrWhiteSpace(directories.BackupDirectory))

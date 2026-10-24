@@ -239,6 +239,12 @@ public class TerminalHub(
     {
         try
         {
+            if (!await IsCallerSessionOwnerAsync(sessionId))
+            {
+                await Clients.Caller.SessionError(sessionId, "无权操作该终端会话");
+                return;
+            }
+
             // Base64 解码
             var bytes = Convert.FromBase64String(data);
             await _terminalService.WriteInputAsync(sessionId, bytes);
@@ -267,6 +273,12 @@ public class TerminalHub(
     {
         try
         {
+            if (!await IsCallerSessionOwnerAsync(sessionId))
+            {
+                await Clients.Caller.SessionError(sessionId, "无权操作该终端会话");
+                return;
+            }
+
             await _terminalService.ResizeAsync(sessionId, cols, rows);
 
             _logger.LogDebug("终端窗口大小已调整: SessionId={SessionId}, Cols={Cols}, Rows={Rows}",
@@ -289,6 +301,12 @@ public class TerminalHub(
     {
         try
         {
+            if (!await IsCallerSessionOwnerAsync(sessionId))
+            {
+                await Clients.Caller.SessionError(sessionId, "无权操作该终端会话");
+                return;
+            }
+
             await _terminalService.CloseSessionAsync(sessionId, "用户关闭");
 
             // 通知调用者会话已关闭
@@ -366,6 +384,22 @@ public class TerminalHub(
     private string? GetUserId()
     {
         return Context.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+    }
+
+    /// <summary>
+    /// 会话归属校验：终端可以直接往他人 shell 写命令，只能操作自己创建的会话。
+    /// 会话不存在时同样返回 false（与无权不可区分，避免探测会话 ID）。
+    /// </summary>
+    private async Task<bool> IsCallerSessionOwnerAsync(string sessionId)
+    {
+        var userId = GetUserId();
+        if (string.IsNullOrEmpty(userId))
+        {
+            return false;
+        }
+
+        var session = await _terminalService.GetSessionAsync(sessionId);
+        return session != null && string.Equals(session.UserId, userId, StringComparison.Ordinal);
     }
 
     /// <summary>

@@ -1074,11 +1074,13 @@ public class FileService : IFileService
             var children = await _fileRepository.GetAllChildrenAsync(file.Id);
             ids.AddRange(children.Select(c => c.Id));
         }
-        await _fileRepository.DeleteCascadeByFileIdsAsync(ids);
 
-        // 删除前复核物理路径归属：目录递归删除会连带删掉路径下的全部内容，
-        // 若他人记录指向该路径之下，先拒绝（宁可留孤儿也不误删他人数据）。
+        // 归属守卫必须在级联清理之前：目录递归删除会连带删掉路径下的全部内容，
+        // 若他人记录指向该路径之下要直接拒绝。此前先级联清子表再守卫，
+        // 守卫触发时分享/相册/AI 关联已经被删且无法恢复。
         await EnsurePhysicalPathExclusiveAsync(file.OwnerId, file.PhysicalPath, includeDescendants: true);
+
+        await _fileRepository.DeleteCascadeByFileIdsAsync(ids);
 
         // 如果文件还在磁盘上，删除它
         if (File.Exists(file.PhysicalPath) || Directory.Exists(file.PhysicalPath))

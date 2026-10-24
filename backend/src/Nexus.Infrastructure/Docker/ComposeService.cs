@@ -40,8 +40,12 @@ public class ComposeService : IComposeService
         _envManager = envManager;
         _logger = logger;
 
-        // 设置 Compose 工作目录
-        _composeWorkDir = Path.Combine(Path.GetTempPath(), "nexus-compose");
+        // 工作目录放在数据目录（挂载卷）而不是系统临时目录：
+        // 临时目录被系统清理或容器重建后，compose.yaml 与 .env 消失，
+        // 按名字管理的旧容器就再也 down 不掉，只能手工清理。
+        var dataRoot = Environment.GetEnvironmentVariable("NEXUS_DATA_PATH")
+            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "NexusData");
+        _composeWorkDir = Path.Combine(dataRoot, "compose");
         Directory.CreateDirectory(_composeWorkDir);
     }
 
@@ -184,6 +188,25 @@ public class ComposeService : IComposeService
             if (existingProject != null)
             {
                 throw new InvalidOperationException($"项目名称已存在: {normalizedName}");
+            }
+
+            // 改名时必须先用旧名字 down：compose 用 -p <name> 标识容器，
+            // 只改库里的名字会让旧容器继续运行并占用端口（无人能停）。
+            if (!string.Equals(normalizedName, project.Name, StringComparison.Ordinal)
+                && project.Status is "running" or "deploying")
+            {
+                var renameWorkDir = GetProjectWorkDir(projectId);
+                if (Directory.Exists(renameWorkDir))
+                {
+                    var downResult = await _executor.DownAsync(renameWorkDir, project.Name);
+                    if (!downResult.Success)
+                    {
+                        throw new InvalidOperationException(
+                            $"改名失败：无法停止旧项目名的容器（{project.Name}）：{downResult.Error}");
+                    }
+                }
+
+                project.Status = "stopped";
             }
 
             project.Name = normalizedName;
