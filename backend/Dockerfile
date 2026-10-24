@@ -54,10 +54,14 @@ COPY --from=build --chown=nexus:nexus /app/publish .
 USER nexus
 
 # 环境变量
+# NEXUS_STORAGE_PATH / NEXUS_DATA_PATH 是代码真正读取的路径来源
+# （PathHelper.StorageRoot 与媒体/快照/WebDAV 根），必须指向挂载卷；
+# 否则文件落在容器可写层，容器重建即丢失。
 ENV ASPNETCORE_URLS=http://+:5000 \
     ASPNETCORE_ENVIRONMENT=Production \
     ConnectionStrings__DefaultConnection="Data Source=/app/data/nexus.db" \
-    Storage__BasePath=/app/storage \
+    NEXUS_STORAGE_PATH=/app/storage \
+    NEXUS_DATA_PATH=/app/data \
     Logging__LogPath=/app/logs
 
 # 健康检查

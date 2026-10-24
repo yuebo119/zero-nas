@@ -572,6 +572,26 @@ try
 
     var app = builder.Build();
 
+    // 打印生效的存储/数据路径：容器部署时这两个目录必须落在挂载卷上，
+    // 否则文件写进容器可写层，重建即丢（曾因配置键名写错而静默发生）。
+    var effectiveStorageRoot = Nexus.Core.Helpers.PathHelper.StorageRoot;
+    var effectiveDataRoot = Environment.GetEnvironmentVariable("NEXUS_DATA_PATH")
+        ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "NexusData");
+    Log.Information("存储根目录: {StorageRoot}", effectiveStorageRoot);
+    Log.Information("数据目录: {DataRoot}", effectiveDataRoot);
+
+    // 历史配置键告警：这两个键曾被写进 Dockerfile/compose 但无人读取，
+    // 保留它们会让运维误以为路径已经配置好。
+    foreach (var legacyKey in new[] { "Storage:BasePath", "Storage:RootPath" })
+    {
+        if (!string.IsNullOrWhiteSpace(builder.Configuration[legacyKey]))
+        {
+            Log.Warning(
+                "配置键 {LegacyKey} 没有任何代码读取，已忽略。请改用环境变量 NEXUS_STORAGE_PATH（用户文件根）或 NEXUS_DATA_PATH（媒体/快照/模型根）。",
+                legacyKey);
+        }
+    }
+
     // 系统指标采样器预热：CPU 与网络速率依赖两次采样差值，
     // 不预热则重启后的头 5 秒首页 CPU 显示 0%（每请求实时采样的旧实现不会这样）。
     if (app.Services.GetService<Nexus.Core.Services.ISystemMetricsSampler>()

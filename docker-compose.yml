@@ -33,7 +33,10 @@ services:
       - Jwt__Issuer=${JWT_ISSUER:-zero-nas}
       - Jwt__Audience=${JWT_AUDIENCE:-zero-nas-client}
       - Cors__AllowedOrigins__0=${FRONTEND_URL:-http://localhost:3000}
-      - Storage__BasePath=/app/storage
+      # 用户文件落 nexus-storage 卷；数据目录（媒体/快照/WebDAV/模型）落 nexus-data 卷。
+      # 这两个是代码实际读取的键；Storage__BasePath 无人消费，已移除。
+      - NEXUS_STORAGE_PATH=/app/storage
+      - NEXUS_DATA_PATH=/app/data
     healthcheck:
       test: ["CMD", "curl", "-sf", "http://localhost:5000/health/live"]
       interval: 30s
