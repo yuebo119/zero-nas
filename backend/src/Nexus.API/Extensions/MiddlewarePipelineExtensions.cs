@@ -115,11 +115,14 @@ public static class MiddlewarePipelineExtensions
         }
 
         // 注册 Hangfire 定时任务（暂停状态与 cron 覆盖来自系统设置；
-        // ISettingsService 是 Scoped，须从 scope 解析而非根容器）
+        // ISettingsService 是 Scoped，须从 scope 解析而非根容器）。
+        // 用 DI 的 IRecurringJobManager 而不是静态 RecurringJob：静态 API 依赖
+        // JobStorage.Current，而它此前只由仪表盘中间件初始化，导致关闭仪表盘时启动崩溃。
         using (var jobScope = app.Services.CreateScope())
         {
             var settingsServiceForJobs = jobScope.ServiceProvider.GetRequiredService<ISettingsService>();
-            HangfireJobExtensions.RegisterHangfireJobs(settingsServiceForJobs);
+            var recurringJobManager = jobScope.ServiceProvider.GetRequiredService<IRecurringJobManager>();
+            HangfireJobExtensions.RegisterHangfireJobs(settingsServiceForJobs, recurringJobManager);
         }
 
         return app;

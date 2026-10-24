@@ -99,9 +99,9 @@ public static class SchedulerEndpoints
         return app;
     }
 
-    private static async Task<IResult> GetRecurringJobs(ISettingsService settingsService)
+    private static async Task<IResult> GetRecurringJobs(ISettingsService settingsService, JobStorage jobStorage)
     {
-        using var connection = JobStorage.Current.GetConnection();
+        using var connection = jobStorage.GetConnection();
         var hangfireJobs = connection.GetRecurringJobs();
 
         // 异步读取设置：原实现用 GetAwaiter().GetResult() 在请求线程上同步等待
@@ -170,11 +170,11 @@ public static class SchedulerEndpoints
         return Results.Ok(ApiResponse<List<RecurringJobResponse>>.Ok(result, "获取定时任务列表成功"));
     }
 
-    private static IResult TriggerJob(string jobId)
+    private static IResult TriggerJob(string jobId, IRecurringJobManager recurringJobManager)
     {
         try
         {
-            RecurringJob.TriggerJob(jobId);
+            recurringJobManager.Trigger(jobId);
             return Results.Ok(ApiResponse<string>.Ok($"任务 {jobId} 已触发", "触发成功"));
         }
         catch (Exception ex)
@@ -183,11 +183,11 @@ public static class SchedulerEndpoints
         }
     }
 
-    private static IResult RemoveJob(string jobId)
+    private static IResult RemoveJob(string jobId, IRecurringJobManager recurringJobManager)
     {
         try
         {
-            RecurringJob.RemoveIfExists(jobId);
+            recurringJobManager.RemoveIfExists(jobId);
             return Results.Ok(ApiResponse<string>.Ok($"任务 {jobId} 已移除", "移除成功"));
         }
         catch (Exception ex)
@@ -199,7 +199,8 @@ public static class SchedulerEndpoints
     /// <summary>
     /// 暂停任务：从调度器移除并记入禁用集合（重启时不注册）
     /// </summary>
-    private static async Task<IResult> PauseJob(string jobId, ISettingsService settingsService)
+    private static async Task<IResult> PauseJob(
+        string jobId, ISettingsService settingsService, IRecurringJobManager recurringJobManager)
     {
         var definition = HangfireJobCatalog.Find(jobId);
         if (definition == null)
@@ -207,7 +208,7 @@ public static class SchedulerEndpoints
             return Results.NotFound(ApiResponse<object>.Fail("JOB_NOT_FOUND", $"任务不存在: {jobId}"));
         }
 
-        RecurringJob.RemoveIfExists(jobId);
+        recurringJobManager.RemoveIfExists(jobId);
 
         var disabled = await settingsService.GetSettingAsync(
             SystemSettingKeys.SchedulerDisabledJobs, Array.Empty<string>());
@@ -223,7 +224,8 @@ public static class SchedulerEndpoints
     /// <summary>
     /// 恢复任务：移出禁用集合并按当前 cron 重新注册
     /// </summary>
-    private static async Task<IResult> ResumeJob(string jobId, ISettingsService settingsService)
+    private static async Task<IResult> ResumeJob(
+        string jobId, ISettingsService settingsService, IRecurringJobManager recurringJobManager)
     {
         var definition = HangfireJobCatalog.Find(jobId);
         if (definition == null)
@@ -241,7 +243,7 @@ public static class SchedulerEndpoints
 
         var overrides = await settingsService.GetSettingAsync(
             SystemSettingKeys.SchedulerCronOverrides, new Dictionary<string, string>());
-        definition.Register(jobId, HangfireJobCatalog.ResolveCron(definition, overrides));
+        definition.Register(recurringJobManager, jobId, HangfireJobCatalog.ResolveCron(definition, overrides));
 
         return Results.Ok(ApiResponse<string>.Ok($"任务 {jobId} 已恢复", "恢复成功"));
     }
@@ -250,7 +252,8 @@ public static class SchedulerEndpoints
     /// 修改 cron：持久化覆盖值；运行中的任务热更新，暂停中的任务恢复后生效
     /// </summary>
     private static async Task<IResult> UpdateJobCron(
-        string jobId, UpdateJobCronRequest request, ISettingsService settingsService)
+        string jobId, UpdateJobCronRequest request, ISettingsService settingsService,
+        IRecurringJobManager recurringJobManager)
     {
         var definition = HangfireJobCatalog.Find(jobId);
         if (definition == null)
@@ -277,7 +280,7 @@ public static class SchedulerEndpoints
         {
             try
             {
-                definition.Register(jobId, cron);
+                definition.Register(recurringJobManager, jobId, cron);
             }
             catch (Exception ex)
             {
@@ -296,7 +299,7 @@ public static class SchedulerEndpoints
     /// Hangfire 的监控列表不带 RecurringJobId，需逐条取 JobDetails 判定，
     /// 因此扫描页有界（各 50 条），仅管理员按需查看，可接受。
     /// </summary>
-    private static IResult GetJobHistory(string jobId, [FromQuery] int limit = 10)
+    private static IResult GetJobHistory(string jobId, JobStorage jobStorage, [FromQuery] int limit = 10)
     {
         if (HangfireJobCatalog.Find(jobId) == null)
         {
@@ -305,8 +308,8 @@ public static class SchedulerEndpoints
 
         limit = Math.Clamp(limit, 1, 50);
 
-        using var connection = JobStorage.Current.GetConnection();
-        var api = JobStorage.Current.GetMonitoringApi();
+        using var connection = jobStorage.GetConnection();
+        var api = jobStorage.GetMonitoringApi();
 
         var result = new List<JobExecutionResponse>();
         CollectMatches(api, jobId, limit, result, isSucceeded: true);
