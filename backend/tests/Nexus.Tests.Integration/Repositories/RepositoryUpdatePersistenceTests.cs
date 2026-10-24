@@ -14,6 +14,22 @@ namespace Nexus.Tests.Integration.Repositories;
 public class RepositoryUpdatePersistenceTests : RepositoryTestBase
 {
     [Fact]
+    public async Task UpdateImageEmbeddingAsync_ShouldPersistEmbedding()
+    {
+        // 重新处理照片时旧实现只改属性不落库（也没有 Update 方法），
+        // 重算出的 CLIP 向量永远不生效，语义搜索一直用旧向量。
+        var repository = new AIRepository(PalormPool);
+        var embedding = new ImageEmbedding { FileId = "file-emb-1", Embedding = "[1,0]" };
+        await repository.AddImageEmbeddingAsync(embedding);
+
+        embedding.Embedding = "[0,1]";
+        await repository.UpdateImageEmbeddingAsync(embedding);
+
+        var reloaded = await repository.GetImageEmbeddingByFileIdAsync("file-emb-1");
+        reloaded!.Embedding.Should().Be("[0,1]");
+    }
+
+    [Fact]
     public async Task UpdatePersonAsync_ShouldPersistName()
     {
         var repository = new AIRepository(PalormPool);

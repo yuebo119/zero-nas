@@ -245,6 +245,14 @@ public class AIRepository(DataSessionPool<SqliteProvider> pool) : IAIRepository
     }
 
     /// <inheritdoc />
+    public async Task UpdateImageEmbeddingAsync(ImageEmbedding embedding, CancellationToken ct = default)
+    {
+        // PalORM 无变更跟踪：改了属性必须显式 Update，否则重算的向量永远不落库
+        await using var db = await _pool.RentAsync(ct);
+        await db.UpdateAsync(embedding, ct);
+    }
+
+    /// <inheritdoc />
     public async Task<List<ImageEmbedding>> GetImageEmbeddingsByOwnerAsync(string userId, CancellationToken ct = default)
     {
         await using var db = await _pool.RentAsync(ct);

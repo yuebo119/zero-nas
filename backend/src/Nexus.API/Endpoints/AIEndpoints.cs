@@ -577,6 +577,9 @@ public static class AIEndpoints
             return Results.Unauthorized();
         }
 
+        // 上限夹紧：单次请求拉满整库待处理照片会长时间占用推理与内存
+        batchSize = Math.Clamp(batchSize, 1, 200);
+
         await processingJob.ProcessPendingPhotosAsync(batchSize, ct);
 
         return Results.Ok(new { Success = true, Message = "批量处理已触发" });
@@ -660,8 +663,11 @@ public static class AIEndpoints
     /// <summary>
     /// 获取 AI 模型加载状态
     /// </summary>
-    private static IResult GetModelStatusAsync(OnnxModelManager modelManager)
+    private static IResult GetModelStatusAsync(HttpContext context, OnnxModelManager modelManager)
     {
+        // 模型目录是服务端绝对路径：只对管理员返回，普通登录用户拿到它没有用途
+        var modelsPath = context.User.IsInRole("Admin") ? modelManager.ModelsPath : null;
+
         return Results.Ok(new
         {
             Success = true,
@@ -669,7 +675,7 @@ public static class AIEndpoints
             {
                 modelManager.IsInitialized,
                 Models = modelManager.GetModelStatus(),
-                modelManager.ModelsPath
+                ModelsPath = modelsPath
             }
         });
     }
@@ -804,10 +810,17 @@ public static class AIEndpoints
                 var filePath = Path.Combine(modelsPath, modelConfig.FileName);
                 var tempFilePath = filePath + ".downloading";
 
-                if (File.Exists(filePath))
+                if (File.Exists(filePath) && new FileInfo(filePath).Length > 0)
                 {
                     UpdateSingleProgress(modelKey, modelConfig.DisplayName, 100, "已存在", false);
                     return;
+                }
+
+                // 0 字节或残留半截文件不能当成"已下载"，删掉重下
+                if (File.Exists(filePath))
+                {
+                    UpdateSingleProgress(modelKey, modelConfig.DisplayName, 0, "已有文件不完整，重新下载", true);
+                    try { File.Delete(filePath); } catch { /* 删除失败由后续覆盖兜底 */ }
                 }
 
                 var downloadSuccess = false;
@@ -916,6 +929,14 @@ public static class AIEndpoints
                     $"正在从{sourceLabel}下载... {downloadedBytes / 1024 / 1024}MB / {totalBytes / 1024 / 1024}MB", true, downloadUrl, sourceIndex);
                 lastUpdate = DateTime.UtcNow;
             }
+        }
+
+        // 落盘完整性：声明长度与实际写入不符说明连接中断或服务端截断，
+        // 直接当失败处理（走重试/换源），不把残缺 ONNX 当完整模型加载。
+        if (totalBytes > 0 && downloadedBytes != totalBytes)
+        {
+            throw new InvalidOperationException(
+                $"下载不完整：期望 {totalBytes} 字节，实际 {downloadedBytes} 字节");
         }
     }
 

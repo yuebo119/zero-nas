@@ -18,9 +18,11 @@ public interface IAIService
     Task<float[]> ExtractFaceEmbeddingAsync(byte[] faceImage);
 
     /// <summary>
-    /// 人脸聚类
+    /// 人脸聚类（只与该用户已有的人物比对，新人物归该用户）
     /// </summary>
-    Task<string[]> ClusterFacesAsync(List<FaceEmbedding> faces);
+    /// <param name="faces">待聚类的人脸嵌入</param>
+    /// <param name="ownerId">照片所属用户 ID</param>
+    Task<string[]> ClusterFacesAsync(List<FaceEmbedding> faces, string ownerId);
 
     /// <summary>
     /// 增量聚类 - 将新检测的人脸与现有人物进行匹配

@@ -31,7 +31,8 @@ public class OcrService : IOcrService, IDisposable
     }
 
     /// <summary>
-    /// OCR 引擎是否可用（模型加载成功）
+    /// OCR 引擎是否可用（模型加载成功）。
+    /// 注意优先级：await 先于 is 求值，这里判的是加载结果非空，不是 Task 本身。
     /// </summary>
     public async Task<bool> IsAvailableAsync()
     {
@@ -69,6 +70,13 @@ public class OcrService : IOcrService, IDisposable
     public async Task<OcrResult> RecognizeAsync(byte[] imageData, CancellationToken ct = default)
     {
         if (imageData.Length == 0) return OcrResult.Empty;
+
+        // 尺寸护栏：先读文件头判断像素数，避免对解压炸弹做全图解码
+        if (!ImageDecodeGuard.IsWithinLimit(imageData))
+        {
+            _logger.LogWarning("图像尺寸超出可解码上限，跳过 OCR");
+            return OcrResult.Empty;
+        }
 
         PaddleOcrAll? engine;
         try

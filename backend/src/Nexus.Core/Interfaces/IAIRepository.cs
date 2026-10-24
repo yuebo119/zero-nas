@@ -102,6 +102,10 @@ public interface IAIRepository
     /// </summary>
     Task AddImageEmbeddingAsync(ImageEmbedding embedding, CancellationToken ct = default);
     /// <summary>
+    /// 更新已存在的图像嵌入（重新处理照片时必须显式落库：PalORM 无变更跟踪）
+    /// </summary>
+    Task UpdateImageEmbeddingAsync(ImageEmbedding embedding, CancellationToken ct = default);
+    /// <summary>
     /// 获取用户名下所有未删除照片的图像嵌入（语义搜索用）
     /// </summary>
     Task<List<ImageEmbedding>> GetImageEmbeddingsByOwnerAsync(string userId, CancellationToken ct = default);

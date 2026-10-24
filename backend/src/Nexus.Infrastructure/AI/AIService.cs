@@ -76,6 +76,11 @@ public class AIService(
             return [];
         }
 
+        if (!ImageDecodeGuard.IsWithinLimit(imageData))
+        {
+            throw new InvalidOperationException("图像尺寸超出可解码上限，跳过人脸检测");
+        }
+
         try
         {
             using var image = Image.Load<Rgb24>(imageData);
@@ -112,8 +117,10 @@ public class AIService(
         }
         catch (Exception ex)
         {
+            // 不再吞掉后返回空数组：空数组与"这张照片没有人脸"不可区分，
+            // 调用方会把它当成处理成功并写入 IsProcessed=true，模型故障被永久跳过。
             _logger.LogError(ex, "人脸检测失败");
-            return [];
+            throw;
         }
     }
 
@@ -162,9 +169,12 @@ public class AIService(
     }
 
     /// <summary>
-    /// 人脸聚类 - 使用 DBSCAN 算法
+    /// 人脸聚类 - 使用 DBSCAN 算法。
+    /// ownerId 决定人物归属：只与同一用户已有的人物比对，新人物归该用户。
+    /// 此前用全库人物做匹配，会把他人的人脸并进自己的人物（或反之），
+    /// 新人物归 "system" 后无人可见。
     /// </summary>
-    public async Task<string[]> ClusterFacesAsync(List<FaceEmbedding> faces)
+    public async Task<string[]> ClusterFacesAsync(List<FaceEmbedding> faces, string ownerId)
     {
         if (faces.Count == 0)
         {
@@ -199,7 +209,7 @@ public class AIService(
             foreach (var label in labels.Distinct().Where(l => l >= 0))
             {
                 var clusterFaces = faces.Where((f, i) => labels[i] == label).ToList();
-                var personId = await GetOrCreatePersonForClusterAsync(clusterFaces);
+                var personId = await GetOrCreatePersonForClusterAsync(clusterFaces, ownerId);
                 clusterToPersonId[label] = personId;
             }
             
@@ -392,6 +402,12 @@ public class AIService(
         if (!_modelManager.IsSemanticSearchAvailable)
         {
             _logger.LogWarning("语义搜索模型不可用");
+            return [];
+        }
+
+        if (!ImageDecodeGuard.IsWithinLimit(imageData))
+        {
+            _logger.LogWarning("图像尺寸超出可解码上限，跳过图像编码");
             return [];
         }
 
@@ -741,6 +757,16 @@ public class AIService(
             var imageData = await File.ReadAllBytesAsync(file.PhysicalPath);
             _logger.LogDebug("读取图像数据成功，大小: {Size} 字节", imageData.Length);
 
+            // 尺寸护栏：超限图片直接返回且不写 IsProcessed，
+            // 保留"未处理"状态以便日后人工处理或调整上限后重试。
+            if (!ImageDecodeGuard.IsWithinLimit(imageData))
+            {
+                _logger.LogWarning(
+                    "图像尺寸超出可解码上限（>{MaxPixels} 像素），跳过处理且保持未处理状态: {Path}",
+                    ImageDecodeGuard.MaxPixels, file.PhysicalPath);
+                return;
+            }
+
             ct.ThrowIfCancellationRequested();
             
             // 1. 检测人脸
@@ -830,6 +856,8 @@ public class AIService(
                 if (existing != null)
                 {
                     existing.Embedding = embeddingEntity.Embedding;
+                    // PalORM 无变更跟踪：改属性必须显式落库，否则重算的向量永远不生效
+                    await _aiRepository.UpdateImageEmbeddingAsync(existing);
                 }
                 else
                 {
@@ -1485,7 +1513,7 @@ public class AIService(
         return neighbors;
     }
 
-    private async Task<string> GetOrCreatePersonForClusterAsync(List<FaceEmbedding> clusterFaces)
+    private async Task<string> GetOrCreatePersonForClusterAsync(List<FaceEmbedding> clusterFaces, string ownerId)
     {
         // 计算聚类的代表性嵌入向量（平均值）
         var embeddingLength = clusterFaces.First().Embedding.Length;
@@ -1506,8 +1534,9 @@ public class AIService(
         
         avgEmbedding = NormalizeEmbedding(avgEmbedding);
         
-        // 查找是否有匹配的现有人物
-        var existingPersons = await _aiRepository.GetAllPersonsWithEmbeddingAsync();
+        // 查找是否有匹配的现有人物：只在该用户自己的人物里找，
+        // 用全库匹配会把他人人脸并进本用户人物（跨用户人脸聚合）
+        var existingPersons = await _aiRepository.GetPersonsByOwnerWithEmbeddingAsync(ownerId);
         
         foreach (var person in existingPersons)
         {
@@ -1525,7 +1554,7 @@ public class AIService(
         // 创建新人物
         var newPerson = new Person
         {
-            OwnerId = "system", // 需要从上下文获取实际用户 ID
+            OwnerId = ownerId,
             CoverPhotoId = clusterFaces.First().PhotoId,
             RepresentativeEmbedding = JsonSerializer.Serialize(avgEmbedding)
         };
