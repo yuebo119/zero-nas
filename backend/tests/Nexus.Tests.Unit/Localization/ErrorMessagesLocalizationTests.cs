@@ -52,6 +52,7 @@ public class ErrorMessagesLocalizationTests : IDisposable
         ["FILE_NOT_FOUND"] = "文件不存在或已被删除",
         ["FILE_TOO_LARGE"] = "文件大小超出限制",
         ["FILE_TYPE_NOT_ALLOWED"] = "不支持的文件类型",
+        ["FILE_RESTORE_CONFLICT"] = "同名文件已存在，请先重命名或永久删除后再恢复",
         // 存储相关
         ["STORAGE_QUOTA_EXCEEDED"] = "存储空间不足，请清理文件或联系管理员扩容",
         // 配额相关
@@ -113,6 +114,7 @@ public class ErrorMessagesLocalizationTests : IDisposable
         ["FILE_NOT_FOUND"] = "File not found or has been deleted",
         ["FILE_TOO_LARGE"] = "File size exceeds the limit",
         ["FILE_TYPE_NOT_ALLOWED"] = "File type is not allowed",
+        ["FILE_RESTORE_CONFLICT"] = "A file with the same name already exists; rename or permanently delete it before restoring",
         // 存储相关
         ["STORAGE_QUOTA_EXCEEDED"] = "Insufficient storage space, please free up space or contact the administrator",
         // 配额相关

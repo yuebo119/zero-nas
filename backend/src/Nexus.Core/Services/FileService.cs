@@ -1126,6 +1126,13 @@ public class FileService : IFileService
             throw new InvalidOperationException("文件不在回收站中");
         }
 
+        // 同名冲突预检：删除后同名位置可能已被新上传占用，此时恢复会覆盖新文件内容，
+        // 且 DB 唯一索引随后必然冲突（物理已覆盖、记录仍为已删除）。必须在动磁盘前拒绝。
+        if (await _fileRepository.ExistsByNameInParentAsync(file.Name, file.ParentId, file.OwnerId, excludeId: file.Id))
+        {
+            throw new FileRestoreConflictException(file.Name);
+        }
+
         // 从系统回收站恢复
         await _storageProvider.RestoreFromRecycleBinAsync(file.PhysicalPath);
 

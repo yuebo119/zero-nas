@@ -124,6 +124,10 @@
     <value>不支持的文件类型</value>
     <comment>文件上传失败：文件类型不允许</comment>
   </data>
+  <data name="FILE_RESTORE_CONFLICT" xml:space="preserve">
+    <value>同名文件已存在，请先重命名或永久删除后再恢复</value>
+    <comment>回收站恢复失败：目标位置已有活跃的同名文件，恢复会覆盖其内容</comment>
+  </data>
 
   <!-- ========================================
        存储相关错误消息 (STORAGE_*)

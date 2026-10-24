@@ -25,6 +25,8 @@ public static class ErrorCodes
     public const string FileNotFound = "FILE_NOT_FOUND";
     public const string FileTooLarge = "FILE_TOO_LARGE";
     public const string FileTypeNotAllowed = "FILE_TYPE_NOT_ALLOWED";
+    /// <summary>回收站恢复被同名活跃文件阻塞</summary>
+    public const string FileRestoreConflict = "FILE_RESTORE_CONFLICT";
 
     // 存储相关错误码 (STORAGE_*)
     public const string StorageQuotaExceeded = "STORAGE_QUOTA_EXCEEDED";

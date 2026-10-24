@@ -124,6 +124,10 @@
     <value>File type is not allowed</value>
     <comment>File upload failed: unsupported file type</comment>
   </data>
+  <data name="FILE_RESTORE_CONFLICT" xml:space="preserve">
+    <value>A file with the same name already exists; rename or permanently delete it before restoring</value>
+    <comment>Restore failed: an active file with the same name exists at the target location</comment>
+  </data>
 
   <!-- ========================================
        Storage Error Messages (STORAGE_*)
