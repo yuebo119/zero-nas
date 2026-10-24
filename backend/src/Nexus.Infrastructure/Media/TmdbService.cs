@@ -149,7 +149,8 @@ public partial class TmdbService : ITmdbService
             .ToList();
     }
 
-    public async Task<bool> ApplyToFileAsync(string fileId, int tmdbId, string mediaKind, CancellationToken ct = default)
+    public async Task<bool> ApplyToFileAsync(
+        string fileId, int tmdbId, string mediaKind, string? ownerId = null, CancellationToken ct = default)
     {
         // mediaKind 会被拼进请求 URI：不白名单化就能指向任意主机（绝对 URI 覆盖
         // HttpClient.BaseAddress），把 api_key 一起发给攻击者服务器。
@@ -179,7 +180,11 @@ public partial class TmdbService : ITmdbService
 
         if (detail == null) return false;
 
-        var metadata = await _mediaRepository.GetByFileIdAsync(fileId, ct);
+        // 归属校验：非管理员只能写自己的文件元数据。查不到与“不是自己的”都返回 null，
+        // 端点据此返回统一的失败，避免用 fileId 探测他人文件是否存在。
+        var metadata = ownerId == null
+            ? await _mediaRepository.GetByFileIdAsync(fileId, ct)
+            : await _mediaRepository.GetByFileIdAndOwnerAsync(fileId, ownerId, ct);
         if (metadata == null)
         {
             _logger.LogWarning("媒体元数据不存在: {FileId}", fileId);
@@ -201,7 +206,7 @@ public partial class TmdbService : ITmdbService
         return true;
     }
 
-    public async Task<int> ScrapeMissingVideosAsync(int limit, CancellationToken ct = default)
+    public async Task<int> ScrapeMissingVideosAsync(int limit, string? ownerId = null, CancellationToken ct = default)
     {
         var apiKey = await GetApiKeyAsync(ct);
         if (string.IsNullOrWhiteSpace(apiKey))
@@ -215,7 +220,7 @@ public partial class TmdbService : ITmdbService
 
         while (scraped < limit)
         {
-            var (items, total) = await _mediaRepository.GetVideosAsync(string.Empty, page, 100);
+            var (items, total) = await _mediaRepository.GetVideosAsync(ownerId, page, 100);
             var videoList = items.ToList();
             if (videoList.Count == 0) break;
 
@@ -231,7 +236,7 @@ public partial class TmdbService : ITmdbService
                 var best = candidates.FirstOrDefault();
                 if (best == null) continue;
 
-                if (await ApplyToFileAsync(metadata.FileId, best.TmdbId, best.MediaKind, ct))
+                if (await ApplyToFileAsync(metadata.FileId, best.TmdbId, best.MediaKind, ownerId, ct))
                 {
                     scraped++;
                 }

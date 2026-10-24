@@ -20,11 +20,15 @@ public interface ITmdbService
     /// <summary>从文件名解析出候选标题与年份（纯解析，不联网）</summary>
     (string Title, int? Year) ParseFileName(string fileName);
 
-    /// <summary>把刮削结果写入媒体元数据（返回是否命中）</summary>
-    Task<bool> ApplyToFileAsync(string fileId, int tmdbId, string mediaKind, CancellationToken ct = default);
+    /// <summary>
+    /// 把刮削结果写入媒体元数据（返回是否命中）。
+    /// ownerId 非空时校验文件归属；null 表示管理员的全库操作。
+    /// </summary>
+    Task<bool> ApplyToFileAsync(
+        string fileId, int tmdbId, string mediaKind, string? ownerId = null, CancellationToken ct = default);
 
-    /// <summary>批量刮削缺失元数据的视频（返回成功刮削数）</summary>
-    Task<int> ScrapeMissingVideosAsync(int limit, CancellationToken ct = default);
+    /// <summary>批量刮削缺失元数据的视频（返回成功刮削数）。ownerId 为 null 表示全库。</summary>
+    Task<int> ScrapeMissingVideosAsync(int limit, string? ownerId = null, CancellationToken ct = default);
 }
 
 /// <summary>

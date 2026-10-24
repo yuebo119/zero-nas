@@ -31,6 +31,22 @@ public partial class MediaRepository(DataSessionPool<SqliteProvider> pool) : IMe
     }
 
     /// <summary>
+    /// 根据文件 ID 获取媒体元数据，并校验文件归属
+    /// </summary>
+    public async Task<MediaMetadata?> GetByFileIdAndOwnerAsync(
+        string fileId, string ownerId, CancellationToken ct = default)
+    {
+        var metadata = await GetByFileIdAsync(fileId, ct);
+        if (metadata?.File == null)
+        {
+            return null;
+        }
+
+        // 归属不符或已删除一律返回 null，与“不存在”不可区分，避免文件 ID 探测
+        return metadata.File.OwnerId == ownerId && !metadata.File.IsDeleted ? metadata : null;
+    }
+
+    /// <summary>
     /// 获取照片列表（分页）
     /// </summary>
     public async Task<(IEnumerable<MediaMetadata> Items, int Total)> GetPhotosAsync(
@@ -67,25 +83,38 @@ public partial class MediaRepository(DataSessionPool<SqliteProvider> pool) : IMe
     /// 获取视频列表（分页）
     /// </summary>
     public async Task<(IEnumerable<MediaMetadata> Items, int Total)> GetVideosAsync(
-        string ownerId,
+        string? ownerId,
         int page,
         int pageSize)
     {
         await using var db = await _pool.RentAsync();
-        var where = "f.OwnerId = {0} AND m.Type = {1}";
+
+        // ownerId == null 表示全库（管理员批量刮削）；此前调用方传空串，
+        // 生成 OwnerId = '' 的条件导致批量刮削永远 0 命中。
+        var args = new List<object?>();
+        var conditions = new List<string> { "f.IsDeleted = 0" };
+        if (ownerId != null)
+        {
+            conditions.Add($"f.OwnerId = {{{args.Count}}}");
+            args.Add(ownerId);
+        }
+        conditions.Add($"m.Type = {{{args.Count}}}");
+        args.Add((int)MediaType.Video);
+        var where = string.Join(" AND ", conditions);
 
         var total = await db.ScalarAsync<int>(
             FormattableStringFactory.Create(
                 "SELECT COUNT(*) FROM MediaMetadata m INNER JOIN FileItems f ON m.FileId = f.Id " +
-                "WHERE f.IsDeleted = 0 AND " + where, ownerId, (int)MediaType.Video),
+                "WHERE " + where, args.ToArray()),
             false);
 
+        var pageArgs = new List<object?>(args) { (page - 1) * pageSize, pageSize };
         var items = await db.QueryAsync<MediaMetadata>(
             FormattableStringFactory.Create(
                 "SELECT " + SqlFragments.MediaMetadataColumns("m") + " FROM MediaMetadata m INNER JOIN FileItems f ON m.FileId = f.Id " +
-                "WHERE f.IsDeleted = 0 AND " + where +
-                $" ORDER BY m.CreatedAt DESC LIMIT {{{2}}}, {{{3}}}",
-                ownerId, (int)MediaType.Video, (page - 1) * pageSize, pageSize));
+                "WHERE " + where +
+                $" ORDER BY m.CreatedAt DESC LIMIT {{{args.Count}}}, {{{args.Count + 1}}}",
+                pageArgs.ToArray()));
 
         await LoadFilesForMetadata(db, items);
 

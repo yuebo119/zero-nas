@@ -11,6 +11,13 @@ public partial interface IMediaRepository
     /// 根据文件 ID 获取媒体元数据
     /// </summary>
     Task<MediaMetadata?> GetByFileIdAsync(string fileId, CancellationToken ct = default);
+
+    /// <summary>
+    /// 根据文件 ID 获取媒体元数据，并校验文件归属。
+    /// 跨用户写操作（刮削、相册写入等）必须用这个重载，不能用无归属过滤的 GetByFileIdAsync。
+    /// </summary>
+    Task<MediaMetadata?> GetByFileIdAndOwnerAsync(string fileId, string ownerId, CancellationToken ct = default);
+
     /// <summary>
     /// 获取照片列表（分页）
     /// </summary>
@@ -24,10 +31,10 @@ public partial interface IMediaRepository
         int pageSize);
 
     /// <summary>
-    /// 获取视频列表（分页）
+    /// 获取视频列表（分页）。ownerId 为 null 表示全库（管理员批量刮削）。
     /// </summary>
     Task<(IEnumerable<MediaMetadata> Items, int Total)> GetVideosAsync(
-        string ownerId,
+        string? ownerId,
         int page,
         int pageSize);
 

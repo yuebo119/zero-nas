@@ -97,11 +97,22 @@ public static class MediaScrapeEndpoints
 
     private static async Task<IResult> ApplyAsync(
         [FromBody] ScrapeApplyRequest request,
+        HttpContext context,
         ITmdbService tmdbService)
     {
+        var (userId, isAdmin) = GetCaller(context);
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        // 非管理员只能写自己文件的元数据；管理员保留全库操作能力
+        var ownerScope = isAdmin ? null : userId;
+
         try
         {
-            var applied = await tmdbService.ApplyToFileAsync(request.FileId, request.TmdbId, request.MediaKind);
+            var applied = await tmdbService.ApplyToFileAsync(
+                request.FileId, request.TmdbId, request.MediaKind, ownerScope);
             return applied
                 ? Results.Ok(ApiResponse<object>.Ok(null, "刮削结果已应用"))
                 : Results.BadRequest(ApiResponse<object>.Fail("SCRAPE_APPLY_FAILED", "应用失败（文件或影片不存在）"));
@@ -114,12 +125,20 @@ public static class MediaScrapeEndpoints
 
     private static async Task<IResult> BatchAsync(
         [FromQuery] int? limit,
+        HttpContext context,
         ITmdbService tmdbService)
     {
+        var (userId, isAdmin) = GetCaller(context);
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Results.Unauthorized();
+        }
+
         try
         {
             var effectiveLimit = limit is null or < 1 or > 500 ? 50 : limit.Value;
-            var scraped = await tmdbService.ScrapeMissingVideosAsync(effectiveLimit);
+            var scraped = await tmdbService.ScrapeMissingVideosAsync(
+                effectiveLimit, isAdmin ? null : userId);
             return Results.Ok(ApiResponse<object>.Ok(new { Scraped = scraped }, "批量刮削完成"));
         }
         catch (InvalidOperationException ex)
@@ -127,6 +146,10 @@ public static class MediaScrapeEndpoints
             return Results.BadRequest(ApiResponse<object>.Fail("SCRAPE_NOT_CONFIGURED", ex.Message));
         }
     }
+
+    /// <summary>调用者身份：管理员返回 (id, true)，普通用户 (id, false)</summary>
+    private static (string? UserId, bool IsAdmin) GetCaller(HttpContext context) =>
+        (context.User.FindFirstValue(ClaimTypes.NameIdentifier), context.User.IsInRole("Admin"));
 }
 
 /// <summary>

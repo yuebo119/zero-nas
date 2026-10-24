@@ -133,6 +133,61 @@ public class TmdbServiceTests
     }
 
     [Fact]
+    public async Task ApplyToFileAsync_WithOwnerScope_ShouldRejectOtherOwnersFile()
+    {
+        // 跨用户写：他人 fileId + 自己的身份必须失败，且绝不落库
+        Environment.SetEnvironmentVariable("TMDB_API_KEY", "test-key");
+        try
+        {
+            // 无归属过滤的查询会命中：用它反证归属校验真的在生效
+            _mediaRepository.GetByFileIdAsync("other-file", Arg.Any<CancellationToken>())
+                .Returns(new MediaMetadata { Id = "m-other", FileId = "other-file", Type = MediaType.Video });
+            _mediaRepository.GetByFileIdAndOwnerAsync("other-file", "user-1", Arg.Any<CancellationToken>())
+                .Returns((MediaMetadata?)null);
+
+            var handler = new StubHttpMessageHandler(_ =>
+                """
+                {"id":101,"title":"测试电影"}
+                """);
+
+            var service = CreateService(new HttpClient(handler));
+
+            var applied = await service.ApplyToFileAsync("other-file", 101, "movie", ownerId: "user-1");
+
+            applied.Should().BeFalse();
+            await _mediaRepository.DidNotReceive().UpdateAsync(
+                Arg.Any<MediaMetadata>(), Arg.Any<CancellationToken>());
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("TMDB_API_KEY", null);
+        }
+    }
+
+    [Fact]
+    public async Task ScrapeMissingVideosAsync_ShouldPassOwnerScopeToRepository()
+    {
+        // 回归：旧实现传 string.Empty，生成 OwnerId = '' 的条件，批量刮削恒 0 命中
+        Environment.SetEnvironmentVariable("TMDB_API_KEY", "test-key");
+        try
+        {
+            _mediaRepository.GetVideosAsync("user-1", 1, 100)
+                .Returns(Task.FromResult<(IEnumerable<MediaMetadata>, int)>(([], 0)));
+
+            var service = CreateService(new HttpClient(new StubHttpMessageHandler(_ => "{}")));
+
+            var count = await service.ScrapeMissingVideosAsync(10, ownerId: "user-1");
+
+            count.Should().Be(0);
+            await _mediaRepository.Received(1).GetVideosAsync("user-1", 1, 100);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("TMDB_API_KEY", null);
+        }
+    }
+
+    [Fact]
     public async Task ApplyToFileAsync_WhenMetadataMissing_ShouldReturnFalse()
     {
         Environment.SetEnvironmentVariable("TMDB_API_KEY", "test-key");
