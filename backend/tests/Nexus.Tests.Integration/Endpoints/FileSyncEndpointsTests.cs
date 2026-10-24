@@ -66,6 +66,81 @@ public class FileSyncEndpointsTests(NexusWebApplicationFactory factory) : Integr
     }
 
     [Fact]
+    public async Task Sync_ShouldNotDeleteRecycledRecords()
+    {
+        // 回收站行的物理文件已被移走，同步若把它当“物理缺失”会级联删除
+        // 记录与分享/相册/AI 关联，用户在应用内再也无法恢复。
+        var token = await RegisterAndLoginAsync($"sync-recycle_{Guid.NewGuid():N}");
+        SetAuthHeader(token);
+
+        var file = await UploadAsync("recycle-me.txt", "will-be-deleted");
+
+        var delete = await Client.DeleteAsync($"/api/v1/files/{file.Id}");
+        delete.StatusCode.Should().Be(HttpStatusCode.OK, "默认删除应入回收站");
+
+        await RunSyncAsync(new { directoryPath = "", recursive = true });
+
+        var recycledResponse = await Client.GetAsync("/api/v1/files/recycled?pageSize=100");
+        recycledResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var doc = System.Text.Json.JsonDocument.Parse(await recycledResponse.Content.ReadAsStringAsync());
+        var recycledIds = doc.RootElement.GetProperty("data").GetProperty("items")
+            .EnumerateArray()
+            .Select(i => i.GetProperty("id").GetString())
+            .ToList();
+
+        recycledIds.Should().Contain(file.Id, "同步不能删除回收站里的记录");
+
+        ClearAuthHeader();
+    }
+
+    [Fact]
+    public async Task Sync_ShouldKeepRecordsOfHiddenDirectories()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return; // 隐藏属性语义仅在 Windows 上可稳定构造
+        }
+
+        var token = await RegisterAndLoginAsync($"sync-hidden_{Guid.NewGuid():N}");
+        SetAuthHeader(token);
+
+        var me = await Client.GetAsync("/api/v1/users/me");
+        using var meDoc = System.Text.Json.JsonDocument.Parse(await me.Content.ReadAsStringAsync());
+        var userId = meDoc.RootElement.GetProperty("data").GetProperty("id").GetString()!;
+
+        var createFolder = await Client.PostAsJsonAsync(
+            "/api/v1/files/folder", new { name = "hidden-dir", parentId = (string?)null });
+        createFolder.StatusCode.Should().Be(HttpStatusCode.OK);
+        var folderPayload = await createFolder.Content.ReadFromJsonAsync<ApiResponse<FileItemDto>>(JsonOptions);
+        var folderId = folderPayload!.Data!.Id;
+
+        var inner = await UploadAsync("inside.txt", "inner", folderId);
+
+        var physicalDir = Path.Combine(
+            Nexus.Core.Helpers.PathHelper.ResolveUserRoot(null, userId), "hidden-dir");
+        Directory.Exists(physicalDir).Should().BeTrue();
+        File.SetAttributes(physicalDir, File.GetAttributes(physicalDir) | FileAttributes.Hidden);
+
+        try
+        {
+            await RunSyncAsync(new { directoryPath = "", recursive = true });
+
+            var rootAfter = await ListAsync();
+            rootAfter.Should().ContainKey("hidden-dir", "隐藏目录的记录不能被同步删除");
+
+            var innerAfter = await ListAsync(folderId);
+            innerAfter.Should().ContainKey("inside.txt");
+            innerAfter["inside.txt"].Id.Should().Be(inner.Id, "隐藏目录下的记录同样要保留");
+        }
+        finally
+        {
+            File.SetAttributes(physicalDir, File.GetAttributes(physicalDir) & ~FileAttributes.Hidden);
+        }
+
+        ClearAuthHeader();
+    }
+
+    [Fact]
     public async Task Sync_ShouldPreserveExistingIds_AndNotTouchNestedRecordsOnNonRecursive()
     {
         var token = await RegisterAndLoginAsync($"sync_{Guid.NewGuid():N}");

@@ -189,57 +189,51 @@ public class FileSyncService(
         string scanPath, string rootPath, bool recursive, SyncTaskState taskState)
     {
         var files = new Dictionary<string, PhysicalFileInfo>(StringComparer.OrdinalIgnoreCase);
-        var searchOption = recursive ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly;
 
         await Task.Run(() =>
         {
-            try
+            void Visit(FileSystemInfo entry)
             {
-                // 扫描目录
-                foreach (var dirPath in Directory.EnumerateDirectories(scanPath, "*", searchOption))
+                try
                 {
-                    try
+                    var relativePath = GetRelativePath(rootPath, entry.FullName);
+
+                    // 隐藏项不登记，但必须记录被跳过的路径：删除判定要排除它们，
+                    // 否则“扫描看不见”会被当成“物理缺失”，一次同步就删掉记录。
+                    if ((entry.Attributes & FileAttributes.Hidden) != 0)
                     {
-                        var dirInfo = new DirectoryInfo(dirPath);
-                        // 跳过隐藏目录
-                        if ((dirInfo.Attributes & FileAttributes.Hidden) != 0)
-                            continue;
-                            
-                        var relativePath = GetRelativePath(rootPath, dirPath);
-                        
+                        taskState.SkippedPaths.Add(relativePath);
+                        return;
+                    }
+
+                    if (entry is DirectoryInfo dir)
+                    {
                         files[relativePath] = new PhysicalFileInfo
                         {
-                            FullPath = dirPath,
+                            FullPath = dir.FullName,
                             RelativePath = relativePath,
-                            Name = dirInfo.Name,
+                            Name = dir.Name,
                             IsDirectory = true,
                             Size = 0,
-                            LastModified = dirInfo.LastWriteTimeUtc,
-                            CreatedAt = dirInfo.CreationTimeUtc
+                            LastModified = dir.LastWriteTimeUtc,
+                            CreatedAt = dir.CreationTimeUtc
                         };
-                    }
-                    catch (Exception ex)
-                    {
-                        taskState.Errors.Add($"扫描目录失败: {dirPath} - {ex.Message}");
-                        _logger.LogWarning(ex, "扫描目录失败: {Path}", dirPath);
-                    }
-                }
 
-                // 扫描文件
-                foreach (var filePath in Directory.EnumerateFiles(scanPath, "*", searchOption))
-                {
-                    try
+                        // 逐层递归而不是 EnumerateFiles(AllDirectories)：后者不会剪枝，
+                        // 隐藏目录里的文件仍会被枚举出来，父目录记录却不在本次扫描里。
+                        if (recursive)
+                        {
+                            foreach (var child in dir.EnumerateFileSystemInfos())
+                            {
+                                Visit(child);
+                            }
+                        }
+                    }
+                    else if (entry is FileInfo fileInfo)
                     {
-                        var fileInfo = new FileInfo(filePath);
-                        // 跳过隐藏文件
-                        if ((fileInfo.Attributes & FileAttributes.Hidden) != 0)
-                            continue;
-                            
-                        var relativePath = GetRelativePath(rootPath, filePath);
-                        
                         files[relativePath] = new PhysicalFileInfo
                         {
-                            FullPath = filePath,
+                            FullPath = fileInfo.FullName,
                             RelativePath = relativePath,
                             Name = fileInfo.Name,
                             IsDirectory = false,
@@ -248,11 +242,20 @@ public class FileSyncService(
                             CreatedAt = fileInfo.CreationTimeUtc
                         };
                     }
-                    catch (Exception ex)
-                    {
-                        taskState.Errors.Add($"扫描文件失败: {filePath} - {ex.Message}");
-                        _logger.LogWarning(ex, "扫描文件失败: {Path}", filePath);
-                    }
+                }
+                catch (Exception ex)
+                {
+                    taskState.Errors.Add($"扫描条目失败: {entry.FullName} - {ex.Message}");
+                    _logger.LogWarning(ex, "扫描条目失败: {Path}", entry.FullName);
+                }
+            }
+
+            try
+            {
+                var root = new DirectoryInfo(scanPath);
+                foreach (var child in root.EnumerateFileSystemInfos())
+                {
+                    Visit(child);
                 }
             }
             catch (Exception ex)
@@ -373,7 +376,37 @@ public class FileSyncService(
             return string.Equals(parent, scanPrefix, StringComparison.OrdinalIgnoreCase);
         }
 
-        var removalCandidates = scopedExisting.Where(f => IsRemovalCandidate(f)).ToList();
+        // 扫描时被跳过的隐藏项（含其子树）不参与删除判定：
+        // 它们不是"物理缺失"，只是本次没有登记。
+        bool IsUnderSkippedPath(string path)
+        {
+            if (taskState.SkippedPaths.Count == 0)
+            {
+                return false;
+            }
+
+            var current = path;
+            while (!string.IsNullOrEmpty(current))
+            {
+                if (taskState.SkippedPaths.Contains(current))
+                {
+                    return true;
+                }
+
+                var separatorIndex = current.LastIndexOf('/');
+                current = separatorIndex > 0 ? current[..separatorIndex] : string.Empty;
+            }
+
+            return false;
+        }
+
+        var removalCandidates = scopedExisting
+            .Where(IsRemovalCandidate)
+            // 回收站记录的物理文件已被移走，属于预期状态；当成"物理缺失"会把
+            // 回收站行连同分享/相册/AI 关联一起永久删除（不可恢复）。
+            .Where(f => !f.IsDeleted)
+            .Where(f => !IsUnderSkippedPath(f.Path))
+            .ToList();
         var removedIds = removalCandidates
             .Where(f => !scannedPaths.Contains(f.Path))
             .Select(f => f.Id)
@@ -520,6 +553,8 @@ internal class SyncTaskState
     public int RemovedFiles { get; set; }
     public int UpdatedFiles { get; set; }
     public List<string> Errors { get; set; } = [];
+    /// <summary>扫描时因隐藏属性被跳过的相对路径（删除判定必须排除其子树）</summary>
+    public HashSet<string> SkippedPaths { get; } = new(StringComparer.OrdinalIgnoreCase);
     public DateTime CreatedAt { get; set; }
     public DateTime? StartedAt { get; set; }
     public DateTime? CompletedAt { get; set; }
