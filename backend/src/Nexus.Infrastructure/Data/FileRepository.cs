@@ -263,21 +263,22 @@ public class FileRepository(DataSessionPool<SqliteProvider> pool) : IFileReposit
     /// <summary>
     /// 获取面包屑路径（递归 CTE）
     /// </summary>
-    public async Task<IEnumerable<FileItem>> GetBreadcrumbsAsync(string? fileId)
+    public async Task<IEnumerable<FileItem>> GetBreadcrumbsAsync(string? fileId, string ownerId)
     {
         if (fileId == null) return [];
 
         await using var db = await _pool.RentAsync();
-        // 递归 CTE 走原生 SQL，fileId 参数化；列清单内联方式同 GetAllChildrenAsync
+        // 递归 CTE 走原生 SQL，fileId/ownerId 参数化；列清单内联方式同 GetAllChildrenAsync。
+        // 归属条件写在锚点与递归两处：只限锚点的话，跨用户的 ParentId 链仍会被带出来。
         var breadcrumbs = await db.QueryAsync<FileItem>(
             FormattableStringFactory.Create(
                 "WITH RECURSIVE ancestors(" + SqlFragments.FileItemCteColumnNames() + ") AS (" +
-                "SELECT " + SqlFragments.FileItemColumns("f") + " FROM FileItems f WHERE f.Id = {0} " +
+                "SELECT " + SqlFragments.FileItemColumns("f") + " FROM FileItems f WHERE f.Id = {0} AND f.OwnerId = {1} " +
                 "UNION ALL " +
                 "SELECT " + SqlFragments.FileItemColumns("fi") + " FROM FileItems fi " +
-                "INNER JOIN ancestors a ON fi.Id = a.ParentId) " +
+                "INNER JOIN ancestors a ON fi.Id = a.ParentId AND fi.OwnerId = {1}) " +
                 "SELECT * FROM ancestors",
-                fileId));
+                fileId, ownerId));
         breadcrumbs.Reverse();
         return breadcrumbs;
     }
@@ -291,6 +292,17 @@ public class FileRepository(DataSessionPool<SqliteProvider> pool) : IFileReposit
         await using var db = await _pool.RentAsync();
         return await db.CountAsync<FileItem>(
             $"Path = {normalizedPath} AND OwnerId = {ownerId} AND IsDeleted = 0") > 0;
+    }
+
+    /// <summary>
+    /// 检查物理路径是否已被该用户的活跃记录占用
+    /// </summary>
+    public async Task<bool> ExistsByPhysicalPathAsync(
+        string physicalPath, string ownerId, CancellationToken ct = default)
+    {
+        await using var db = await _pool.RentAsync(ct);
+        return await db.CountAsync<FileItem>(
+            $"PhysicalPath = {physicalPath} AND OwnerId = {ownerId} AND IsDeleted = 0") > 0;
     }
 
     /// <summary>

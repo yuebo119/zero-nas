@@ -95,8 +95,8 @@ public class FileService : IFileService
             request.PageSize,
             ct: ct);
 
-        // 获取面包屑
-        var breadcrumbs = await _fileRepository.GetBreadcrumbsAsync(request.FolderId);
+        // 获取面包屑（限定当前用户，避免他人 folderId 泄露目录名）
+        var breadcrumbs = await _fileRepository.GetBreadcrumbsAsync(request.FolderId, currentUser.Id);
         var breadcrumbDtos = breadcrumbs.Select(b => new BreadcrumbDto(b.Id, b.Name));
 
         // 转换为 DTO
@@ -792,7 +792,7 @@ public class FileService : IFileService
             // 不能移动到自身或其子目录
             if (item.IsDirectory && targetFolderId != null)
             {
-                var targetAncestors = await _fileRepository.GetBreadcrumbsAsync(targetFolderId);
+                var targetAncestors = await _fileRepository.GetBreadcrumbsAsync(targetFolderId, item.OwnerId);
                 if (targetAncestors.Any(a => a.Id == itemId))
                 {
                     throw new InvalidOperationException("不能将文件夹移动到其子目录中");
@@ -1639,7 +1639,7 @@ with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/png", "imag
     /// </summary>
     private static string GetThumbnailCachePath(string fileId, int width, int height)
     {
-        var cacheDir = Path.Combine(Path.GetTempPath(), "nexus-thumbnails");
+        var cacheDir = PathHelper.ThumbnailCacheDirectory;
         Directory.CreateDirectory(cacheDir);
         return Path.Combine(cacheDir, $"{fileId}_{width}x{height}.jpg");
     }
@@ -2026,7 +2026,7 @@ with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/png", "imag
                 // 不能移动到自身或其子目录
                 if (item.IsDirectory && targetFolderId != null)
                 {
-                    var targetAncestors = await _fileRepository.GetBreadcrumbsAsync(targetFolderId);
+                    var targetAncestors = await _fileRepository.GetBreadcrumbsAsync(targetFolderId, item.OwnerId);
                     if (targetAncestors.Any(a => a.Id == fileId))
                     {
                         errors.Add(new BatchOperationError(fileId, item.Name, "INVALID_TARGET", "不能将文件夹移动到其子目录中"));

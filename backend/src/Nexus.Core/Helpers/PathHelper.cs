@@ -257,6 +257,12 @@ public static class PathHelper
     }
 
     /// <summary>
+    /// 缩略图缓存目录（生成与清理必须用同一处，否则清理端扫错目录永远 0 命中）
+    /// </summary>
+    public static string ThumbnailCacheDirectory =>
+        Path.Combine(Path.GetTempPath(), "nexus-thumbnails");
+
+    /// <summary>
     /// Windows 保留设备名：作为文件名（含带扩展名形式）时会被解析为设备而不是普通文件
     /// </summary>
     private static readonly HashSet<string> ReservedDeviceNames = new(StringComparer.OrdinalIgnoreCase)

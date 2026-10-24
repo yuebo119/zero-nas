@@ -53,6 +53,7 @@ public static class ShareEndpoints
             .WithName("GetShareInfo")
             .WithSummary("获取分享信息")
             .WithDescription("根据分享 Token 获取分享详情（公开访问，无需认证）")
+            .RequireRateLimiting("share")
             .Produces<ApiResponse<ShareInfoDto>>(StatusCodes.Status200OK)
             .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
 
@@ -61,6 +62,7 @@ public static class ShareEndpoints
             .WithName("VerifySharePassword")
             .WithSummary("验证分享密码")
             .WithDescription("验证加密分享链接的访问密码")
+            .RequireRateLimiting("share")
             .Produces<ApiResponse<bool>>(StatusCodes.Status200OK)
             .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
 
@@ -69,6 +71,7 @@ public static class ShareEndpoints
             .WithName("DownloadByShare")
             .WithSummary("通过分享下载文件")
             .WithDescription("通过分享 Token 下载文件，加密分享需提供密码参数")
+            .RequireRateLimiting("share")
             .Produces(StatusCodes.Status200OK, contentType: "application/octet-stream")
             .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
 
@@ -80,6 +83,7 @@ public static class ShareEndpoints
             .WithName("DownloadByShareWithName")
             .WithSummary("通过分享下载文件（URL 带文件名）")
             .WithDescription("与 /{token}/download 等价，URL 末段携带文件名，供忽略 Content-Disposition 的客户端使用")
+            .RequireRateLimiting("share")
             .Produces(StatusCodes.Status200OK, contentType: "application/octet-stream")
             .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
 

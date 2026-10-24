@@ -43,7 +43,7 @@ public class FileUploadExtensionTests
         _userRepository.GetByIdAsync(_user.Id).Returns(Task.FromResult(_user));
         _fileRepository.ExistsByNameInParentAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string>(), Arg.Any<string?>())
             .Returns(false);
-        _fileRepository.GetBreadcrumbsAsync(Arg.Any<string?>())
+        _fileRepository.GetBreadcrumbsAsync(Arg.Any<string?>(), Arg.Any<string>())
             .Returns(Task.FromResult<IEnumerable<FileItem>>([]));
     }
 

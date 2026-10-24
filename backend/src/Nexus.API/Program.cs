@@ -224,6 +224,18 @@ try
                     Window = TimeSpan.FromMinutes(1),
                     QueueLimit = 0
                 }));
+        // 分享密码校验/下载：按 IP 限流，防止对已知 token 高速穷举弱口令
+        // （此前只有全局 50 次/秒/IP，BCrypt 校验本身是 CPU 消耗点）
+        options.AddPolicy("share", context => isTesting
+            ? System.Threading.RateLimiting.RateLimitPartition.GetNoLimiter("test")
+            : System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+                ClientIpKey(context),
+                _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 20,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0
+                }));
         // 全局默认限流：每 IP 每秒 50 次（测试环境无限制）
         options.GlobalLimiter = System.Threading.RateLimiting.PartitionedRateLimiter.Create<HttpContext, string>(
             context => isTesting

@@ -464,9 +464,17 @@ public static class FileEndpoints
         try
         {
             var result = await fileService.GetPreviewAsync(id);
-            
-            // 设置响应头
-            httpContext.Response.Headers.ContentDisposition = $"inline; filename*=UTF-8''{Uri.EscapeDataString(result.FileName)}";
+
+            // HTML/SVG 预览必须走下载语义：它们等价于可执行文档，内联渲染会在 API 源
+            // 上执行脚本（API 源的 CSP 只有 frame-ancestors，没有 script-src）。
+            var previewContentType = result.ContentType ?? string.Empty;
+            var isExecutableDocument =
+                previewContentType.StartsWith("text/html", StringComparison.OrdinalIgnoreCase)
+                || previewContentType.StartsWith("image/svg", StringComparison.OrdinalIgnoreCase);
+
+            var disposition = isExecutableDocument ? "attachment" : "inline";
+            httpContext.Response.Headers.ContentDisposition =
+                $"{disposition}; filename*=UTF-8''{Uri.EscapeDataString(result.FileName)}";
             httpContext.Response.Headers.AcceptRanges = "bytes";
             
             // 返回文件流，启用 Range 请求支持（用于视频播放）

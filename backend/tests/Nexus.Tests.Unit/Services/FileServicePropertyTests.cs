@@ -145,7 +145,7 @@ public class FileServicePropertyTests : IDisposable
         _mockFileRepository.ExistsByNameInParentAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string>(), Arg.Any<string?>())
             .Returns(false);
 
-        _mockFileRepository.GetBreadcrumbsAsync(Arg.Any<string?>())
+        _mockFileRepository.GetBreadcrumbsAsync(Arg.Any<string?>(), Arg.Any<string>())
             .Returns(Task.FromResult<IEnumerable<FileItem>>([]));
 
         var fileService = new FileService(
@@ -228,7 +228,7 @@ public class FileServicePropertyTests : IDisposable
             _mockFileRepository.ExistsByNameInParentAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string>(), Arg.Any<string?>())
                 .Returns(false);
 
-            _mockFileRepository.GetBreadcrumbsAsync(Arg.Any<string?>())
+            _mockFileRepository.GetBreadcrumbsAsync(Arg.Any<string?>(), Arg.Any<string>())
                 .Returns(Task.FromResult<IEnumerable<FileItem>>([]));
 
             var fileService = new FileService(

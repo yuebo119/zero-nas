@@ -73,12 +73,17 @@ public interface IFileRepository
     /// <summary>
     /// 获取面包屑路径
     /// </summary>
-    Task<IEnumerable<FileItem>> GetBreadcrumbsAsync(string? fileId);
+    Task<IEnumerable<FileItem>> GetBreadcrumbsAsync(string? fileId, string ownerId);
 
     /// <summary>
     /// 检查路径是否存在
     /// </summary>
     Task<bool> ExistsByPathAsync(string path, string ownerId);
+
+    /// <summary>
+    /// 检查物理路径是否已被该用户的活跃记录占用（下载中心落盘前防覆盖）
+    /// </summary>
+    Task<bool> ExistsByPhysicalPathAsync(string physicalPath, string ownerId, CancellationToken ct = default);
 
     /// <summary>
     /// 检查名称在父文件夹中是否存在

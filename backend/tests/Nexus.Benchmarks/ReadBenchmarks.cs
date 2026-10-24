@@ -80,7 +80,7 @@ public class ReadBenchmarks
 
     [Benchmark]
     public async Task<int> File_GetBreadcrumbs()
-        => (await _fileRepo.GetBreadcrumbsAsync(DeepFileId)).Count();
+        => (await _fileRepo.GetBreadcrumbsAsync(DeepFileId, UserId)).Count();
 
     [Benchmark]
     public async Task<int> File_GetAllChildrenRecursive()

@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text;
+using Nexus.Core.DTOs;
 using Nexus.Tests.Integration.Fixtures;
 
 namespace Nexus.Tests.Integration.Endpoints;
@@ -187,6 +189,53 @@ public class FileEndpointsTests(NexusWebApplicationFactory factory) : Integratio
 
         using var doc = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         return doc.RootElement.GetProperty("data").GetProperty("id").GetString()!;
+    }
+
+    [Fact]
+    public async Task PreviewFile_WithHtml_ShouldForceAttachment()
+    {
+        // HTML/SVG 是可执行文档：内联渲染会在 API 源上执行脚本（该源没有 script-src 约束）
+        var token = await RegisterAndLoginAsync($"prev_{Guid.NewGuid():N}");
+        SetAuthHeader(token);
+
+        var htmlId = await UploadTextFileAsync($"page-{Guid.NewGuid():N}.html", "<script>alert(1)</script>");
+        var txtId = await UploadTextFileAsync($"note-{Guid.NewGuid():N}.txt", "plain");
+
+        var htmlPreview = await Client.GetAsync($"/api/v1/files/{htmlId}/preview");
+        htmlPreview.StatusCode.Should().Be(HttpStatusCode.OK);
+        htmlPreview.Content.Headers.ContentDisposition!.DispositionType.Should().Be("attachment");
+
+        var txtPreview = await Client.GetAsync($"/api/v1/files/{txtId}/preview");
+        txtPreview.StatusCode.Should().Be(HttpStatusCode.OK);
+        txtPreview.Content.Headers.ContentDisposition!.DispositionType.Should().Be("inline");
+
+        ClearAuthHeader();
+    }
+
+    [Fact]
+    public async Task GetFiles_WithAnotherUsersFolderId_ShouldNotLeakBreadcrumbs()
+    {
+        // 他人 folderId 不能换来目录名（递归 CTE 曾无归属过滤）
+        var tokenA = await RegisterAndLoginAsync($"crumbA_{Guid.NewGuid():N}");
+        SetAuthHeader(tokenA);
+        var folderResponse = await Client.PostAsJsonAsync(
+            "/api/v1/files/folder", new { name = "secret-folder", parentId = (string?)null });
+        folderResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        var folderPayload = await folderResponse.Content.ReadFromJsonAsync<ApiResponse<FileItemDto>>(JsonOptions);
+        var folderId = folderPayload!.Data!.Id;
+        ClearAuthHeader();
+
+        var tokenB = await RegisterAndLoginAsync($"crumbB_{Guid.NewGuid():N}");
+        SetAuthHeader(tokenB);
+        var response = await Client.GetAsync($"/api/v1/files?folderId={folderId}");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var doc = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var breadcrumbs = doc.RootElement.GetProperty("data").GetProperty("breadcrumbs");
+        breadcrumbs.GetArrayLength().Should().Be(0, "他人目录名不应出现在自己的面包屑里");
+        doc.RootElement.GetProperty("data").GetProperty("items").GetArrayLength().Should().Be(0);
+
+        ClearAuthHeader();
     }
 
     [Fact]

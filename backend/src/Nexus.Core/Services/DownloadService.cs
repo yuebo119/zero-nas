@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.DTOs;
 using Nexus.Core.Entities;
+using Nexus.Core.Exceptions;
 using Nexus.Core.Helpers;
 using Nexus.Core.Interfaces;
 
@@ -126,6 +127,19 @@ public class DownloadService(
             if (!string.IsNullOrEmpty(directory))
             {
                 Directory.CreateDirectory(directory);
+            }
+
+            // 同名防覆盖：目标物理路径若已有活跃文件记录，下载会以 FileMode.Create
+            // 静默截断它（DB 里的大小/MIME 不变）。改为自动追加序号，两个文件都保留。
+            using (var nameScope = _scopeFactory.CreateScope())
+            {
+                var fileRepository = nameScope.ServiceProvider
+                    .GetRequiredService<Nexus.Core.Interfaces.IFileRepository>();
+                if (await fileRepository.ExistsByPhysicalPathAsync(savePath, userId))
+                {
+                    savePath = await MakeUniqueDownloadPathAsync(fileRepository, savePath, userId);
+                    _logger.LogInformation("下载目标已存在同名文件，改用: {Path}", savePath);
+                }
             }
             
             // 创建任务
@@ -455,6 +469,13 @@ public class DownloadService(
             task.TotalSize = response.Content.Headers.ContentLength.Value + task.DownloadedSize;
             _logger.LogInformation("GET 请求获取文件大小: {Size} bytes", task.TotalSize);
         }
+
+        // 配额前置校验：拿到 Content-Length 就能判断，不必等下完才发现超限。
+        // 此前下载中心完全不检查配额，可绕过存储限额往磁盘写任意大小。
+        if (task.TotalSize > 0 && await IsQuotaExceededAsync(task.OwnerId, task.TotalSize, cancellationToken))
+        {
+            throw new QuotaExceededException("存储空间不足：下载已取消");
+        }
         
         // 下载文件
         var fileMode = task.DownloadedSize > 0 ? FileMode.Append : FileMode.Create;
@@ -521,6 +542,54 @@ public class DownloadService(
             taskId, task.SavePath, FormatBytes(task.DownloadedSize));
     }
     
+    /// <summary>
+    /// 存储配额是否会被这次下载突破（负配额表示无限）
+    /// </summary>
+    private async Task<bool> IsQuotaExceededAsync(string userId, long additionalBytes, CancellationToken ct)
+    {
+        using var scope = _scopeFactory.CreateScope();
+        var userRepository = scope.ServiceProvider
+            .GetRequiredService<Nexus.Core.Interfaces.IUserRepository>();
+        var fileRepository = scope.ServiceProvider
+            .GetRequiredService<Nexus.Core.Interfaces.IFileRepository>();
+
+        var user = await userRepository.GetByIdAsync(userId);
+        if (user == null || user.StorageQuota < 0)
+        {
+            return false;
+        }
+
+        var used = await fileRepository.CalculateStorageUsedAsync(userId);
+        return used + additionalBytes > user.StorageQuota;
+    }
+
+    /// <summary>
+    /// 为已存在的目标路径生成不冲突的名字（保留扩展名，追加 (n)）
+    /// </summary>
+    private static async Task<string> MakeUniqueDownloadPathAsync(
+        Nexus.Core.Interfaces.IFileRepository fileRepository,
+        string savePath,
+        string userId,
+        CancellationToken ct = default)
+    {
+        var directory = Path.GetDirectoryName(savePath) ?? string.Empty;
+        var baseName = Path.GetFileNameWithoutExtension(savePath);
+        var extension = Path.GetExtension(savePath);
+
+        for (var counter = 1; counter <= 100; counter++)
+        {
+            var candidate = Path.Combine(directory, $"{baseName} ({counter}){extension}");
+            if (!await fileRepository.ExistsByPhysicalPathAsync(candidate, userId, ct))
+            {
+                return candidate;
+            }
+        }
+
+        var fallback = Path.Combine(
+            directory, $"{baseName}_{DateTime.UtcNow:yyyyMMddHHmmssfff}{extension}");
+        return fallback;
+    }
+
     /// <summary>
     /// 格式化字节大小
     /// </summary>

@@ -146,7 +146,7 @@ public class FileItemColumnOrderTests : RepositoryTestBase
         var file = await CreateTestFileAsync(user.Id, "readme.jpg", "hash-ghi789", parentId: folder.Id);
 
         // Act
-        var breadcrumbs = (await _fileRepository.GetBreadcrumbsAsync(file.Id)).ToList();
+        var breadcrumbs = (await _fileRepository.GetBreadcrumbsAsync(file.Id, file.OwnerId)).ToList();
 
         // Assert
         breadcrumbs.Should().HaveCount(2);

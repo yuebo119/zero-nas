@@ -855,6 +855,14 @@ public class StorageAnalyzerService(
                     continue;
                 }
 
+                // 只删“没有活跃文件记录”的残留：客户端传的是绝对路径，此前不查记录，
+                // 用户可以把它指向自己某个有记录的文件，换来绕过回收站的永久删除。
+                if (await _fileRepository.ExistsByPhysicalPathAsync(fullPath, userId, ct))
+                {
+                    errors.Add($"该路径存在活跃文件记录，已跳过（请走文件删除流程）: {filePath}");
+                    continue;
+                }
+
                 var fileInfo = new FileInfo(fullPath);
                 var fileSize = fileInfo.Length;
 
