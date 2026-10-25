@@ -119,26 +119,32 @@ public class SettingsRepository(DataSessionPool<SqliteProvider> pool, ILogger<Se
         }
 
         await using var db = await _pool.RentAsync(ct);
-        foreach (var setting in settingsList)
+
+        // 批量写入包在一个事务里：逐条自动提交在设置项多时会产生大量 WAL 往返，
+        // 中途失败还会留下“一半已写入”的配置状态
+        await db.WithTransaction(async token =>
         {
-            var existing = await db.From<SystemSetting>().Where($"Key = {setting.Key}").ToListAsync(ct);
-            if (existing.Count > 0)
+            foreach (var setting in settingsList)
             {
-                var row = existing[0];
-                row.Value = setting.Value;
-                row.ValueType = setting.ValueType;
-                row.Description = setting.Description;
-                row.Category = setting.Category;
-                row.IsSensitive = setting.IsSensitive;
-                row.UpdatedAt = now;
-                await db.UpdateAsync(row, ct);
-                setting.Id = row.Id;
+                var existing = await db.From<SystemSetting>().Where($"Key = {setting.Key}").ToListAsync(token);
+                if (existing.Count > 0)
+                {
+                    var row = existing[0];
+                    row.Value = setting.Value;
+                    row.ValueType = setting.ValueType;
+                    row.Description = setting.Description;
+                    row.Category = setting.Category;
+                    row.IsSensitive = setting.IsSensitive;
+                    row.UpdatedAt = now;
+                    await db.UpdateAsync(row, token);
+                    setting.Id = row.Id;
+                }
+                else
+                {
+                    await db.InsertAsync(setting, token);
+                }
             }
-            else
-            {
-                await db.InsertAsync(setting, ct);
-            }
-        }
+        }, null, ct);
 
         _logger.LogDebug("批量更新系统设置: {Count} 项", settingsList.Count);
     }

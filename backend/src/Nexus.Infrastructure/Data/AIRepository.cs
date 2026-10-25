@@ -157,10 +157,14 @@ public class AIRepository(DataSessionPool<SqliteProvider> pool) : IAIRepository
         if (list.Count == 0) return;
 
         await using var db = await _pool.RentAsync(ct);
-        foreach (var person in list)
-        {
-            await db.DeleteAsync<Person>(person.Id, ct);
-        }
+
+        // 孤儿人物清理可能涉及成百条：逐条 DeleteAsync 会带来成百次往返，
+        // 改成一条 IN 语句（与 FileRepository.DeleteManyAsync 同模式）。
+        var placeholders = string.Join(",", Enumerable.Range(0, list.Count).Select(i => $"{{{i}}}"));
+        await db.ExecuteAsync(
+            FormattableStringFactory.Create(
+                $"DELETE FROM Persons WHERE Id IN ({placeholders})",
+                [.. list.Select(p => (object?)p.Id)]));
     }
 
     /// <inheritdoc />

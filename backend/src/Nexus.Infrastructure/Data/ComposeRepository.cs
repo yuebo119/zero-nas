@@ -97,11 +97,13 @@ public class ComposeRepository(DataSessionPool<SqliteProvider> pool) : IComposeR
         if (versionList.Count == 0) return;
 
         await using var db = await _pool.RentAsync(ct);
-        // PalORM 无按实体列表批量删除入口，逐条按主键删
-        foreach (var version in versionList)
-        {
-            await db.DeleteAsync<ComposeVersion>(version.Id, ct);
-        }
+
+        // 版本保留裁剪一次可能删多条：用一条 IN 语句而不是逐条 DeleteAsync
+        var placeholders = string.Join(",", Enumerable.Range(0, versionList.Count).Select(i => $"{{{i}}}"));
+        await db.ExecuteAsync(
+            FormattableStringFactory.Create(
+                $"DELETE FROM ComposeVersions WHERE Id IN ({placeholders})",
+                [.. versionList.Select(v => (object?)v.Id)]));
     }
 
     public async Task<List<ComposeVersion>> GetOldVersionsAsync(string projectId, int keepCount, CancellationToken ct = default)

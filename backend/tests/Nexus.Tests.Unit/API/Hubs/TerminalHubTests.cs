@@ -364,6 +364,36 @@ public class TerminalHubTests : IDisposable
     }
 
     /// <summary>
+    /// 测试 2d: CreateSession —— 会话按连接登记，断开清理只作用于本连接。
+    /// 回归背景：旧实现按 userId 清理全部会话，同一用户多标签页时
+    /// 关掉一个标签会在 60 秒后把另一个标签正在用的终端一起关掉。
+    /// </summary>
+    [Fact]
+    public async Task CreateSession_ShouldRegisterSessionUnderCallerConnectionOnly()
+    {
+        TerminalConnectionSessions.Clear();
+        _mockTerminalService.CreateSessionAsync(
+                Arg.Any<CreateTerminalSessionRequest>(), Arg.Any<Func<string, byte[], Task>>())
+            .Returns(Task.FromResult(new TerminalSessionDto(
+                "sess-of-conn", "container-1", "test-container", "bash", "active",
+                DateTime.UtcNow, TestUserId, TestUserName)));
+
+        await _hub.CreateSession(new CreateTerminalSessionRequest(ContainerId: "container-1"));
+
+        TerminalConnectionSessions.PeekSessions(TestConnectionId).Should().Contain("sess-of-conn",
+            "本连接创建的会话必须登记在自己名下");
+
+        // 另一个连接取自己的会话时不应带走本连接的会话
+        var otherConnectionSessions = TerminalConnectionSessions.TakeSessions("conn-other");
+        otherConnectionSessions.Should().BeEmpty();
+        TerminalConnectionSessions.PeekSessions(TestConnectionId).Should().Contain("sess-of-conn",
+            "清理他人连接不能移除本连接的登记");
+
+        TerminalConnectionSessions.TakeSessions(TestConnectionId).Should().Contain("sess-of-conn");
+        TerminalConnectionSessions.PeekSessions(TestConnectionId).Should().BeEmpty("取出后登记应被移除");
+    }
+
+    /// <summary>
     /// 测试 8c: 他人会话 —— 不允许注入输入（否则管理员之间可互相操作 shell）。
     /// </summary>
     [Fact]

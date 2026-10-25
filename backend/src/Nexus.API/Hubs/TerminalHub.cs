@@ -156,7 +156,7 @@ public class TerminalHub(
                 connectionId, userId);
         }
 
-        // 启动 60 秒延迟清理定时器
+        // 启动 60 秒延迟清理定时器（只清理本连接创建的会话）
         var cleanupCts = new CancellationTokenSource();
 
         // 如果已有该用户的清理定时器，先取消旧的
@@ -168,8 +168,10 @@ public class TerminalHub(
 
         DisconnectCleanupTokens[userId] = cleanupCts;
 
+        var ownedSessionIds = TerminalConnectionSessions.TakeSessions(connectionId);
+
         // 启动后台延迟清理任务
-        _ = DelayedCleanupAsync(userId, cleanupCts.Token);
+        _ = DelayedCleanupAsync(userId, ownedSessionIds, cleanupCts.Token);
 
         await base.OnDisconnectedAsync(exception);
     }
@@ -209,6 +211,9 @@ public class TerminalHub(
             }
 
             var session = await _terminalService.CreateSessionAsync(enrichedRequest, OnOutput);
+
+            // 登记归属：断开时只清理本连接创建的会话，避免多标签页互相误杀
+            TerminalConnectionSessions.Register(connectionId, session.SessionId);
 
             // 通知调用者会话创建成功
             await Clients.Caller.SessionCreated(session);
@@ -345,13 +350,16 @@ public class TerminalHub(
     }
 
     /// <summary>
-    /// 延迟清理用户会话。
-    /// 等待 60 秒后，如果用户未重连（CancellationToken 未被取消），则清理该用户的所有终端会话。
+    /// 延迟清理本连接创建的会话。
+    /// 等待 60 秒后（用户重连会取消等待），关闭该连接创建且仍在运行的会话。
+    /// 只清自己创建的：按 userId 全清会把同一用户另一个标签页的终端一起关掉。
     /// Requirements: 9.4
     /// </summary>
-    /// <param name="userId">用户 ID</param>
+    /// <param name="userId">用户 ID（仅用于日志）</param>
+    /// <param name="ownedSessionIds">断开连接所拥有的会话 ID</param>
     /// <param name="cancellationToken">取消令牌（用户重连时取消）</param>
-    private async Task DelayedCleanupAsync(string userId, CancellationToken cancellationToken)
+    private async Task DelayedCleanupAsync(
+        string userId, IReadOnlyList<string> ownedSessionIds, CancellationToken cancellationToken)
     {
         try
         {
@@ -359,9 +367,22 @@ public class TerminalHub(
             await Task.Delay(60_000, cancellationToken);
 
             // 60 秒内未被取消，执行清理
-            _logger.LogInformation("用户断开超过 60 秒，开始清理终端会话: UserId={UserId}", userId);
+            _logger.LogInformation(
+                "连接断开超过 60 秒，清理该连接的 {Count} 个终端会话: UserId={UserId}",
+                ownedSessionIds.Count, userId);
 
-            await _sessionManager.CleanupUserSessionsAsync(userId);
+            foreach (var sessionId in ownedSessionIds)
+            {
+                try
+                {
+                    await _terminalService.CloseSessionAsync(sessionId, "连接断开");
+                }
+                catch (Exception ex)
+                {
+                    // 单个会话关闭失败不影响其余会话
+                    _logger.LogWarning(ex, "关闭断开连接的终端会话失败: SessionId={SessionId}", sessionId);
+                }
+            }
 
             // 清理完成后移除清理令牌
             DisconnectCleanupTokens.TryRemove(userId, out _);

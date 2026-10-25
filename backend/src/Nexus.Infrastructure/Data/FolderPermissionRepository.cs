@@ -246,11 +246,15 @@ public class FolderPermissionRepository(
         foreach (var p in list) p.UpdatedAt = now;
 
         await using var db = await _pool.RentAsync(ct);
-        // PalORM 无批量更新实体列表的入口，逐条 UpdateAsync（权限批规模小）
-        foreach (var p in list)
+        // PalORM 无批量更新实体列表的入口，逐条 UpdateAsync；包进事务避免
+        // 逐条自动提交的 WAL 往返，并保证批内要么全成功要么全回滚
+        await db.WithTransaction(async token =>
         {
-            await db.UpdateAsync(p, ct);
-        }
+            foreach (var p in list)
+            {
+                await db.UpdateAsync(p, token);
+            }
+        }, null, ct);
 
         foreach (var p in list) InvalidateCache(p.FolderId, p.UserId);
     }

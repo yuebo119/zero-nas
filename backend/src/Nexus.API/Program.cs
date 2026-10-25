@@ -193,54 +193,55 @@ try
     var isTesting = builder.Environment.EnvironmentName == "Testing";
     // 开发环境放宽：dotnet watch 热重载与前端 HMR 会制造瞬时突发，生产档
     // 50 次/秒会把本地开发请求打崩（曾出现一分钟一万多次 429 的风暴）。
-    // Testing 环境本来就无限流，此处只放宽 Development，生产限额不动。
+    // Testing 默认关闭限流（集成测试会高频打端点），但允许用
+    // RateLimiting:Enabled=true 显式打开，用于验证限流策略本身真的会拒绝。
     var isDevelopment = builder.Environment.EnvironmentName == "Development";
-    var globalPermitLimit = isTesting ? int.MaxValue : isDevelopment ? 1000 : 50;
-    var authPermitLimit = isTesting ? int.MaxValue : isDevelopment ? 100 : 10;
-    var anonymousPermitLimit = isTesting ? int.MaxValue : isDevelopment ? 300 : 30;
-    var globalQueueLimit = isTesting ? 0 : 10;
+    var rateLimitEnabled = !isTesting || builder.Configuration.GetValue<bool>("RateLimiting:Enabled");
+    var globalPermitLimit = isDevelopment ? 1000 : 50;
+    var authPermitLimit = isDevelopment ? 100 : 10;
+    var anonymousPermitLimit = isDevelopment ? 300 : 30;
+    var globalQueueLimit = 10;
     builder.Services.AddRateLimiter(options =>
     {
         // 命名策略必须按调用者分区：AddFixedWindowLimiter 注册的是单个全局窗口，
         // 所有客户端共享同一配额——攻击者每分钟 10 次请求即可让全站登录/注册/刷新 429。
-        options.AddPolicy("auth", context => isTesting
-            ? System.Threading.RateLimiting.RateLimitPartition.GetNoLimiter("test")
-            : System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+        options.AddPolicy("auth", context => rateLimitEnabled
+            ? System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
                 ClientIpKey(context),
                 _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
                 {
                     PermitLimit = authPermitLimit,
                     Window = TimeSpan.FromMinutes(1),
                     QueueLimit = 0
-                }));
-        // 匿名端点限流：每 IP 每分钟最多 30 次（测试环境无限制）
-        options.AddPolicy("anonymous", context => isTesting
-            ? System.Threading.RateLimiting.RateLimitPartition.GetNoLimiter("test")
-            : System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+                })
+            : System.Threading.RateLimiting.RateLimitPartition.GetNoLimiter("disabled"));
+        // 匿名端点限流：每 IP 每分钟最多 30 次（关闭时不受限）
+        options.AddPolicy("anonymous", context => rateLimitEnabled
+            ? System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
                 ClientIpKey(context),
                 _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
                 {
                     PermitLimit = anonymousPermitLimit,
                     Window = TimeSpan.FromMinutes(1),
                     QueueLimit = 0
-                }));
+                })
+            : System.Threading.RateLimiting.RateLimitPartition.GetNoLimiter("disabled"));
         // 分享密码校验/下载：按 IP 限流，防止对已知 token 高速穷举弱口令
         // （此前只有全局 50 次/秒/IP，BCrypt 校验本身是 CPU 消耗点）
-        options.AddPolicy("share", context => isTesting
-            ? System.Threading.RateLimiting.RateLimitPartition.GetNoLimiter("test")
-            : System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+        options.AddPolicy("share", context => rateLimitEnabled
+            ? System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
                 ClientIpKey(context),
                 _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
                 {
                     PermitLimit = 20,
                     Window = TimeSpan.FromMinutes(1),
                     QueueLimit = 0
-                }));
-        // 全局默认限流：每 IP 每秒 50 次（测试环境无限制）
+                })
+            : System.Threading.RateLimiting.RateLimitPartition.GetNoLimiter("disabled"));
+        // 全局默认限流：每 IP 每秒 50 次（关闭时不受限）
         options.GlobalLimiter = System.Threading.RateLimiting.PartitionedRateLimiter.Create<HttpContext, string>(
-            context => isTesting
-                ? System.Threading.RateLimiting.RateLimitPartition.GetNoLimiter("test")
-                : System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+            context => rateLimitEnabled
+                ? System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
                     context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                     _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
                     {
@@ -248,7 +249,8 @@ try
                         Window = TimeSpan.FromSeconds(1),
                         // 小队列吸收突发：超限请求排队等下一个窗口而非直接拒绝
                         QueueLimit = globalQueueLimit
-                    }));
+                    })
+                : System.Threading.RateLimiting.RateLimitPartition.GetNoLimiter("disabled"));
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
         // 拒绝时补 Retry-After 头：FixedWindowRateLimiter 的 RetryAfter 元数据
         // 指向下一个窗口边界（.NET 11 起为准确值），让客户端按服务端指定的
