@@ -129,16 +129,21 @@ public class DownloadService(
                 Directory.CreateDirectory(directory);
             }
 
-            // 同名防覆盖：目标物理路径若已有活跃文件记录，下载会以 FileMode.Create
-            // 静默截断它（DB 里的大小/MIME 不变）。改为自动追加序号，两个文件都保留。
+            // 同名防覆盖：物理文件或活跃记录任一存在就追加序号。
+            // 只看 DB 记录不够：上次失败留下的半截文件、WebDAV 放入但未同步的内容
+            // 都没有记录，FileMode.Create 同样会静默截断。
             using (var nameScope = _scopeFactory.CreateScope())
             {
                 var fileRepository = nameScope.ServiceProvider
                     .GetRequiredService<Nexus.Core.Interfaces.IFileRepository>();
-                if (await fileRepository.ExistsByPhysicalPathAsync(savePath, userId))
+                var resolved = await DownloadPathPolicy.ResolveUniquePathAsync(
+                    savePath,
+                    (candidate, token) => fileRepository.ExistsByPhysicalPathAsync(candidate, userId, token),
+                    CancellationToken.None);
+                if (!string.Equals(resolved, savePath, StringComparison.Ordinal))
                 {
-                    savePath = await MakeUniqueDownloadPathAsync(fileRepository, savePath, userId);
-                    _logger.LogInformation("下载目标已存在同名文件，改用: {Path}", savePath);
+                    _logger.LogInformation("下载目标已存在，改用: {Path}", resolved);
+                    savePath = resolved;
                 }
             }
             
@@ -561,33 +566,6 @@ public class DownloadService(
 
         var used = await fileRepository.CalculateStorageUsedAsync(userId);
         return used + additionalBytes > user.StorageQuota;
-    }
-
-    /// <summary>
-    /// 为已存在的目标路径生成不冲突的名字（保留扩展名，追加 (n)）
-    /// </summary>
-    private static async Task<string> MakeUniqueDownloadPathAsync(
-        Nexus.Core.Interfaces.IFileRepository fileRepository,
-        string savePath,
-        string userId,
-        CancellationToken ct = default)
-    {
-        var directory = Path.GetDirectoryName(savePath) ?? string.Empty;
-        var baseName = Path.GetFileNameWithoutExtension(savePath);
-        var extension = Path.GetExtension(savePath);
-
-        for (var counter = 1; counter <= 100; counter++)
-        {
-            var candidate = Path.Combine(directory, $"{baseName} ({counter}){extension}");
-            if (!await fileRepository.ExistsByPhysicalPathAsync(candidate, userId, ct))
-            {
-                return candidate;
-            }
-        }
-
-        var fallback = Path.Combine(
-            directory, $"{baseName}_{DateTime.UtcNow:yyyyMMddHHmmssfff}{extension}");
-        return fallback;
     }
 
     /// <summary>

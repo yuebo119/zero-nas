@@ -178,7 +178,7 @@ public class StorageLayoutMigratorTests : RepositoryTestBase
             .WithMessage("*UNIQUE*", "唯一索引应拒绝同一父目录下的同名活跃记录");
     }
 
-    public new void Dispose()
+    public override void Dispose()
     {
         Environment.SetEnvironmentVariable("NEXUS_DATA_PATH", _previousDataPath);
         try { Directory.Delete(_rootDir, recursive: true); } catch (IOException) { }

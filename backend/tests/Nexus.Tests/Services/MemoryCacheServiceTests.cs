@@ -117,13 +117,13 @@ public class MemoryCacheServiceTests : IDisposable
             }, TimeSpan.FromMinutes(5))
         ).ToArray();
 
-        await Task.WhenAll(tasks);
+        var results = await Task.WhenAll(tasks);
 
         // 雷群保护：即使 10 个并发请求，factory 应只被调用 1 次
         Assert.Equal(1, callCount);
-        foreach (var task in tasks)
+        foreach (var result in results)
         {
-            Assert.Equal("result", task.Result);
+            Assert.Equal("result", result);
         }
     }
 

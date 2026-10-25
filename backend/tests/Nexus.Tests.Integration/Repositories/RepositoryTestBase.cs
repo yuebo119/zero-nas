@@ -131,7 +131,7 @@ public abstract class RepositoryTestBase : IDisposable
         await db.ExecuteAsync(FormattableStringFactory.Create("DELETE FROM Users", []));
     }
 
-    public void Dispose()
+    public virtual void Dispose()
     {
         if (PalormPool is IAsyncDisposable disposable)
         {

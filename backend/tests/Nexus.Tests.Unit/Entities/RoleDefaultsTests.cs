@@ -457,9 +457,12 @@ public class RoleDefaultsTests
         var guestRole = await PalormQuery<Role>(db, "Guest", "Name");
 
         // Assert - Admin 是无限的，所以跳过与 Admin 的比较
-        powerRole.DefaultStorageLimit.Should().BeGreaterThan(userRole.DefaultStorageLimit,
+        powerRole.Should().NotBeNull();
+        userRole.Should().NotBeNull();
+        guestRole.Should().NotBeNull();
+        powerRole!.DefaultStorageLimit.Should().BeGreaterThan(userRole!.DefaultStorageLimit,
             "Power 角色的存储配额应该大于 User 角色");
-        userRole.DefaultStorageLimit.Should().BeGreaterThan(guestRole.DefaultStorageLimit,
+        userRole.DefaultStorageLimit.Should().BeGreaterThan(guestRole!.DefaultStorageLimit,
             "User 角色的存储配额应该大于 Guest 角色");
     }
 
@@ -476,9 +479,12 @@ public class RoleDefaultsTests
         var guestRole = await PalormQuery<Role>(db, "Guest", "Name");
 
         // Assert - Admin 是无限的，所以跳过与 Admin 的比较
-        powerRole.DefaultSingleFileLimit.Should().BeGreaterThan(userRole.DefaultSingleFileLimit,
+        powerRole.Should().NotBeNull();
+        userRole.Should().NotBeNull();
+        guestRole.Should().NotBeNull();
+        powerRole!.DefaultSingleFileLimit.Should().BeGreaterThan(userRole!.DefaultSingleFileLimit,
             "Power 角色的单文件限制应该大于 User 角色");
-        userRole.DefaultSingleFileLimit.Should().BeGreaterThan(guestRole.DefaultSingleFileLimit,
+        userRole.DefaultSingleFileLimit.Should().BeGreaterThan(guestRole!.DefaultSingleFileLimit,
             "User 角色的单文件限制应该大于 Guest 角色");
     }
 

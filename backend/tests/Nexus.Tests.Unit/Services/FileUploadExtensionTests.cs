@@ -40,7 +40,7 @@ public class FileUploadExtensionTests
         };
         _currentUserService.UserId.Returns(_user.Id);
         _currentUserService.IsAuthenticated.Returns(true);
-        _userRepository.GetByIdAsync(_user.Id).Returns(Task.FromResult(_user));
+        _userRepository.GetByIdAsync(_user.Id).Returns(Task.FromResult<User?>(_user));
         _fileRepository.ExistsByNameInParentAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string>(), Arg.Any<string?>())
             .Returns(false);
         _fileRepository.GetBreadcrumbsAsync(Arg.Any<string?>(), Arg.Any<string>())

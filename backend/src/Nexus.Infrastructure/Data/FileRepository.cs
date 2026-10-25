@@ -386,11 +386,17 @@ public class FileRepository(DataSessionPool<SqliteProvider> pool) : IFileReposit
         }
 
         await using var db = await _pool.RentAsync();
-        // PalORM 无按实体列表批量更新入口，逐条更新
-        foreach (var item in itemList)
+
+        // PalORM 无按实体列表批量更新入口，逐条更新；但必须包在一个事务里：
+        // 同步/批量操作可能涉及上千行，逐条自动提交会产生大量 WAL 往返，
+        // 中途失败还会留下“一半已更新”的状态。
+        await db.WithTransaction(async token =>
         {
-            await db.UpdateAsync(item);
-        }
+            foreach (var item in itemList)
+            {
+                await db.UpdateAsync(item, token);
+            }
+        }, null, CancellationToken.None);
     }
 
     /// <summary>
