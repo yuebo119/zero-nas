@@ -120,3 +120,4 @@ forge
 [Oo]ut/
 # --- benchmarks ---
 BenchmarkDotNet.Artifacts/
+.ai/state.md
