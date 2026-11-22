@@ -11,6 +11,10 @@
       "label": "Directory Configuration",
       "shortLabel": "Directories"
     },
+    "database": {
+      "label": "Database Configuration",
+      "shortLabel": "Database"
+    },
     "timezone": {
       "label": "Time Settings",
       "shortLabel": "Time"
@@ -26,6 +30,14 @@
     "preferences": {
       "label": "Personal Preferences",
       "shortLabel": "Preferences"
+    },
+    "remote": {
+      "label": "Remote access",
+      "shortLabel": "Remote"
+    },
+    "profile": {
+      "label": "Profile",
+      "shortLabel": "Profile"
     }
   },
   "directories": {
@@ -104,17 +116,10 @@
   },
   "security": {
     "loadFailed": "Failed to load security settings, please ensure you have admin privileges",
-    "loginProtection": {
-      "title": "Login Protection",
-      "maxLoginAttempts": "Max Login Attempts",
-      "maxLoginAttemptsHint": "Account will be temporarily locked after exceeding this number of consecutive failed login attempts ({min}-{max})",
-      "lockoutDuration": "Lockout Duration (minutes)",
-      "lockoutDurationHint": "Time to wait after account is locked ({min}-{max} minutes, max 24 hours)"
-    },
     "sessionManagement": {
       "title": "Session Management",
-      "sessionTimeout": "Session Timeout (minutes)",
-      "sessionTimeoutHint": "User will need to re-login after being inactive for this duration ({min}-{max} minutes, max 7 days)"
+      "sessionTimeout": "Session lifetime (minutes)",
+      "sessionTimeoutHint": "Lifetime of the access token ({min}-{max} minutes). The frontend renews it automatically with the refresh token when it expires; re-login is only needed once the refresh token expires too."
     },
     "toast": {
       "saved": "Security settings saved",
@@ -132,7 +137,10 @@
       "siteNameRequired": "Site name cannot be empty",
       "siteDescription": "Site Description",
       "siteDescriptionPlaceholder": "Modern Personal Cloud Storage",
-      "saveButton": "Save Site Settings"
+      "saveButton": "Save Site Settings",
+      "logo": "Site logo",
+      "logoPlaceholder": "https://example.com/logo.png",
+      "logoHint": "Image URL shown at the top of the sidebar; save with an empty value to clear it."
     },
     "registration": {
       "title": "Registration Settings",
@@ -147,7 +155,10 @@
       "quotaRangeError": "Quota must be between {min}GB and {max}GB",
       "fileSizeRangeError": "File size limit must be between {min}GB and {max}GB",
       "currentValue": "Current: {value}",
-      "saveButton": "Save Storage Settings"
+      "saveButton": "Save Storage Settings",
+      "allowedFileTypes": "Allowed upload file types",
+      "allowedFileTypesHint": "Comma-separated list of extensions. Once saved, uploads are restricted to this list (both regular and chunked uploads); an empty list blocks all files with an extension.",
+      "allowedFileTypesCount": "{count} types currently"
     },
     "maintenance": {
       "title": "Maintenance Mode",
@@ -197,7 +208,15 @@
       "title": "File Browsing",
       "defaultView": "Default View",
       "listView": "List View",
-      "gridView": "Grid View"
+      "gridView": "Grid View",
+      "defaultSortBy": "Default sort field",
+      "defaultSortOrder": "Default sort direction",
+      "sortName": "Name",
+      "sortSize": "Size",
+      "sortCreatedAt": "Created",
+      "sortUpdatedAt": "Modified",
+      "sortAsc": "Ascending",
+      "sortDesc": "Descending"
     },
     "saveButton": "Save Preferences",
     "saving": "Saving...",
@@ -227,5 +246,106 @@
     "saveSuccess": "Timezone settings saved",
     "saveFailed": "Failed to save timezone settings, please try again",
     "timeRefreshed": "Server time refreshed"
+  },
+  "database": {
+    "loadFailed": "Failed to load database configuration",
+    "nexus": {
+      "title": "Application Database (nexus.db)",
+      "description": "Stores all business data (users, files, albums); accessed via PalORM"
+    },
+    "hangfire": {
+      "title": "Job Queue (hangfire.db)",
+      "description": "Stores background jobs and queue state; kept separate from the main database"
+    },
+    "status": {
+      "path": "File Path",
+      "size": "File Size",
+      "notCreated": "Not created yet",
+      "journalMode": "Journal Mode",
+      "unknown": "Unknown",
+      "source": "Config Source"
+    },
+    "source": {
+      "environment": "Environment Variable",
+      "file": "Config File",
+      "appsettings": "Default"
+    },
+    "connectionString": "Connection String",
+    "envOverride": "Currently overridden by an environment variable; the saved value takes effect only after that variable is removed and the service restarts",
+    "validate": {
+      "button": "Validate connection string",
+      "ok": "Connection string is valid",
+      "okWithWarning": "Connection string is valid (with warnings, please review)",
+      "failed": "Validation failed"
+    },
+    "pragmas": {
+      "title": "Performance Tuning (PRAGMA)",
+      "description": "Per-connection SQLite parameters; applied to new connections and fully on restart. Journal mode is fixed to WAL",
+      "busyTimeout": "busy_timeout (ms)",
+      "busyTimeoutHint": "Write-lock wait limit; 0 returns BUSY immediately. Default 5000",
+      "cacheSize": "cache_size (KB)",
+      "cacheSizeHint": "Per-connection page cache; negative values in KB. Default -65536 (64MB)",
+      "mmapSize": "mmap_size (bytes)",
+      "mmapSizeHint": "Memory-mapped read limit, reduces read syscalls. Default 256MB, 0 disables",
+      "synchronous": "synchronous",
+      "synchronousHint": "NORMAL is recommended under WAL; OFF risks data loss on power failure",
+      "tempStore": "temp_store",
+      "foreignKeys": "foreign_keys",
+      "foreignKeysHint": "Enable foreign key constraint checks"
+    },
+    "applyHint": "Connection string changes take effect after restart; PRAGMA changes apply to new connections",
+    "saved": "Database configuration saved",
+    "saveFailed": "Save failed, please try again",
+    "restartRequired": "Connection string changed; restart the service to apply",
+    "reset": "Reset",
+    "save": "Save",
+    "configFile": "Config file location"
+  },
+  "remoteAccess": {
+    "title": "Remote access (frpc)",
+    "description": "Expose this server to the internet through an frps server when you have no public IP",
+    "statusRunning": "Running",
+    "statusStopped": "Stopped",
+    "serverAddr": "frps server address",
+    "serverPort": "Server port",
+    "token": "Auth token",
+    "tokenPlaceholder": "Must match frps auth.token",
+    "frpcPath": "frpc executable",
+    "localPort": "Local port",
+    "remotePort": "Remote port",
+    "configPath": "Config file",
+    "save": "Save config",
+    "saved": "Saved",
+    "saveFailed": "Failed to save",
+    "start": "Start",
+    "stop": "Stop",
+    "startFailed": "Failed to start",
+    "stopFailed": "Failed to stop",
+    "prerequisite": "Requires an frps server with a public IP, and frpc installed locally."
+  },
+  "profile": {
+    "basicTitle": "Basic profile",
+    "basicDescription": "Changes take effect immediately and update the top navigation and share info",
+    "username": "Username",
+    "usernameRequired": "Username cannot be empty",
+    "email": "Email",
+    "avatar": "Avatar URL",
+    "avatarHint": "Enter an image URL; leave empty to show the initial-letter avatar",
+    "roleLabel": "Current role",
+    "roleAdmin": "Administrator",
+    "roleUser": "Standard user",
+    "profileSaved": "Profile updated",
+    "profileSaveFailed": "Failed to update profile",
+    "passwordTitle": "Change password",
+    "passwordDescription": "After changing, sign in again with the new password",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "confirmPassword": "Confirm new password",
+    "passwordHint": "At least 8 characters",
+    "passwordTooShort": "The new password must be at least 8 characters",
+    "passwordMismatch": "The two new passwords do not match",
+    "changePassword": "Change password",
+    "passwordChanged": "Password changed",
+    "passwordChangeFailed": "Failed to change password. Check that the current password is correct"
   }
 }

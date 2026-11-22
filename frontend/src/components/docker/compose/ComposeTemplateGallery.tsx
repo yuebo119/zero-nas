@@ -5,6 +5,7 @@
 // Requirements: 6.1, 6.2, 6.5
 
 import { useState, useMemo, useCallback } from 'react';
+import { useTranslations } from 'next-intl';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Database,
@@ -30,6 +31,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Pagination } from '@/components/common';
 import { cn } from '@/lib/utils';
 import { useComposeTemplates } from '@/hooks/useComposeTemplates';
 import type { ComposeTemplate, TemplateCategory } from '@/types/compose';
@@ -96,7 +98,7 @@ const CARD_ANIMATION = {
 } as const;
 
 /** 筛选栏按钮动画配置 */
-const FILTER_ANIMATION = {
+const _FILTER_ANIMATION = {
   initial: { opacity: 0, scale: 0.9 },
   animate: { opacity: 1, scale: 1 },
   transition: { duration: 0.15 },
@@ -297,6 +299,8 @@ function TemplateGallerySkeleton() {
 
 /** 无模板时的空状态提示 */
 function EmptyState() {
+  const t = useTranslations('docker');
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
@@ -307,9 +311,9 @@ function EmptyState() {
       <div className="rounded-full bg-muted p-4 mb-4">
         <Layers className="h-8 w-8 text-muted-foreground" />
       </div>
-      <h3 className="text-lg font-medium mb-2">暂无模板</h3>
+      <h3 className="text-lg font-medium mb-2">{t('composeGallery.empty')}</h3>
       <p className="text-sm text-muted-foreground max-w-md">
-        当前分类下没有可用的应用模板。请尝试选择其他分类或查看全部模板。
+        {t('composeGallery.emptyHint')}
       </p>
     </motion.div>
   );
@@ -317,10 +321,12 @@ function EmptyState() {
 
 /** 错误状态 */
 function ErrorState({ message }: { message: string }) {
+  const t = useTranslations('docker');
+
   return (
     <div className="flex flex-col items-center justify-center py-12 text-center">
       <AlertCircle className="h-8 w-8 text-destructive mb-3" />
-      <h3 className="text-lg font-medium mb-1">加载失败</h3>
+      <h3 className="text-lg font-medium mb-1">{t('composeGallery.loadFailed')}</h3>
       <p className="text-sm text-muted-foreground">{message}</p>
     </div>
   );
@@ -344,21 +350,26 @@ function ErrorState({ message }: { message: string }) {
  * Requirements: 6.1, 6.2, 6.5
  */
 export function ComposeTemplateGallery({ onDeploy }: ComposeTemplateGalleryProps) {
+  const t = useTranslations('docker');
   // ---- 状态管理 ----
   const [selectedCategory, setSelectedCategory] = useState<TemplateCategory | null>(null);
+  const [page, setPage] = useState(1);
 
   // ---- 数据获取 ----
   // 使用 useComposeTemplates hook 获取模板列表，传入分类参数进行服务端筛选
   const {
-    data: templates,
+    data: templatesData,
     isLoading,
     isError,
     error,
-  } = useComposeTemplates(selectedCategory ?? undefined);
+  } = useComposeTemplates(selectedCategory ?? undefined, page);
+
+  const templates = templatesData?.items ?? [];
 
   // ---- 分类切换回调 ----
   const handleCategoryChange = useCallback((category: TemplateCategory | null) => {
     setSelectedCategory(category);
+    setPage(1);
   }, []);
 
   // ---- 部署回调 ----
@@ -385,7 +396,7 @@ export function ComposeTemplateGallery({ onDeploy }: ComposeTemplateGalleryProps
           onCategoryChange={handleCategoryChange}
         />
         <ErrorState
-          message={error instanceof Error ? error.message : '获取模板列表时发生错误'}
+          message={error instanceof Error ? error.message : t('composeGallery.loadError')}
         />
       </div>
     );
@@ -417,6 +428,16 @@ export function ComposeTemplateGallery({ onDeploy }: ComposeTemplateGalleryProps
             ))}
           </AnimatePresence>
         </div>
+      )}
+
+      {/* 分页 */}
+      {templatesData && templatesData.pagination.totalPages > 1 && (
+        <Pagination
+          page={templatesData.pagination.page}
+          totalPages={templatesData.pagination.totalPages}
+          total={templatesData.pagination.total}
+          onPageChange={setPage}
+        />
       )}
     </div>
   );

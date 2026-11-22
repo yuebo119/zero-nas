@@ -6,6 +6,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import type {
   ComposeProject,
+  ComposeProjectsResponse,
   ComposeProjectDetail,
   ComposeService,
   ComposeServiceLogs,
@@ -59,19 +60,22 @@ const COMPOSE_API = '/docker/compose';
  *
  * Requirements: 1.1, 10.1, 10.2, 10.3
  */
-export function useComposeProjects(search?: string) {
+export function useComposeProjects(search?: string, page = 1, pageSize = 20) {
   return useQuery({
-    queryKey: COMPOSE_KEYS.projectList(search),
+    queryKey: [...COMPOSE_KEYS.projectList(search), page, pageSize],
     queryFn: async () => {
-      const params: Record<string, string> = {};
+      const params: Record<string, string | number> = {};
       if (search) {
         params.search = search;
       }
-      const { data } = await api.get<ComposeProject[]>(
+      params.page = page;
+      params.pageSize = pageSize;
+      // 后端返回 ApiResponse 包装，需解包到 data.data
+      const { data } = await api.get<{ data: ComposeProjectsResponse }>(
         `${COMPOSE_API}/projects`,
         { params },
       );
-      return data;
+      return data.data;
     },
     staleTime: 30 * 1000, // 30 秒内数据视为新鲜
   });
@@ -89,10 +93,10 @@ export function useComposeProject(id: string) {
   return useQuery({
     queryKey: COMPOSE_KEYS.project(id),
     queryFn: async () => {
-      const { data } = await api.get<ComposeProjectDetail>(
+      const { data } = await api.get<{ data: ComposeProjectDetail }>(
         `${COMPOSE_API}/projects/${id}`,
       );
-      return data;
+      return data.data;
     },
     enabled: !!id, // 仅在 id 有效时启用查询
   });
@@ -111,11 +115,11 @@ export function useCreateComposeProject() {
 
   return useMutation({
     mutationFn: async (request: CreateComposeProjectRequest) => {
-      const { data } = await api.post<ComposeProject>(
+      const { data } = await api.post<{ data: ComposeProject }>(
         `${COMPOSE_API}/projects`,
         request,
       );
-      return data;
+      return data.data;
     },
     onSuccess: () => {
       // 刷新项目列表
@@ -143,11 +147,11 @@ export function useUpdateComposeProject() {
       id: string;
       request: UpdateComposeProjectRequest;
     }) => {
-      const { data } = await api.put<ComposeProject>(
+      const { data } = await api.put<{ data: ComposeProject }>(
         `${COMPOSE_API}/projects/${id}`,
         request,
       );
-      return data;
+      return data.data;
     },
     onSuccess: (_data, variables) => {
       // 刷新项目列表和该项目详情
@@ -171,10 +175,10 @@ export function useDeleteComposeProject() {
 
   return useMutation({
     mutationFn: async (id: string) => {
-      const { data } = await api.delete<DockerOperationResult>(
+      const { data } = await api.delete<{ data: DockerOperationResult }>(
         `${COMPOSE_API}/projects/${id}`,
       );
-      return data;
+      return data.data;
     },
     onSuccess: (_data, id) => {
       // 刷新项目列表
@@ -205,10 +209,10 @@ export function useDeployComposeProject() {
 
   return useMutation({
     mutationFn: async (id: string) => {
-      const { data } = await api.post<DockerOperationResult>(
+      const { data } = await api.post<{ data: DockerOperationResult }>(
         `${COMPOSE_API}/projects/${id}/deploy`,
       );
-      return data;
+      return data.data;
     },
     onSuccess: (_data, id) => {
       // 部署后刷新项目列表、详情、服务状态和版本历史
@@ -233,10 +237,10 @@ export function useStopComposeProject() {
 
   return useMutation({
     mutationFn: async (id: string) => {
-      const { data } = await api.post<DockerOperationResult>(
+      const { data } = await api.post<{ data: DockerOperationResult }>(
         `${COMPOSE_API}/projects/${id}/stop`,
       );
-      return data;
+      return data.data;
     },
     onSuccess: (_data, id) => {
       // 停止后刷新项目列表、详情和服务状态
@@ -260,10 +264,10 @@ export function useRestartComposeProject() {
 
   return useMutation({
     mutationFn: async (id: string) => {
-      const { data } = await api.post<DockerOperationResult>(
+      const { data } = await api.post<{ data: DockerOperationResult }>(
         `${COMPOSE_API}/projects/${id}/restart`,
       );
-      return data;
+      return data.data;
     },
     onSuccess: (_data, id) => {
       // 重启后刷新项目列表、详情和服务状态
@@ -290,10 +294,10 @@ export function useComposeServices(projectId: string) {
   return useQuery({
     queryKey: COMPOSE_KEYS.services(projectId),
     queryFn: async () => {
-      const { data } = await api.get<ComposeService[]>(
+      const { data } = await api.get<{ data: ComposeService[] }>(
         `${COMPOSE_API}/projects/${projectId}/services`,
       );
-      return data;
+      return data.data;
     },
     enabled: !!projectId, // 仅在 projectId 有效时启用查询
     refetchInterval: 10 * 1000, // 每 10 秒自动刷新服务状态
@@ -318,11 +322,11 @@ export function useComposeServiceLogs(
   return useQuery({
     queryKey: COMPOSE_KEYS.serviceLogs(projectId, serviceName, tail),
     queryFn: async () => {
-      const { data } = await api.get<ComposeServiceLogs>(
+      const { data } = await api.get<{ data: ComposeServiceLogs }>(
         `${COMPOSE_API}/projects/${projectId}/services/${serviceName}/logs`,
         { params: { tail } },
       );
-      return data;
+      return data.data;
     },
     enabled: !!projectId && !!serviceName, // 仅在参数有效时启用查询
   });
@@ -350,11 +354,11 @@ export function useScaleComposeService() {
       replicas: number;
     }) => {
       const request: ScaleServiceRequest = { replicas };
-      const { data } = await api.post<DockerOperationResult>(
+      const { data } = await api.post<{ data: DockerOperationResult }>(
         `${COMPOSE_API}/projects/${projectId}/services/${serviceName}/scale`,
         request,
       );
-      return data;
+      return data.data;
     },
     onSuccess: (_data, variables) => {
       // 扩缩容后刷新项目详情和服务列表
@@ -379,10 +383,10 @@ export function useScaleComposeService() {
 export function useValidateComposeFile() {
   return useMutation({
     mutationFn: async (projectId: string) => {
-      const { data } = await api.post<ComposeValidationResult>(
+      const { data } = await api.post<{ data: ComposeValidationResult }>(
         `${COMPOSE_API}/projects/${projectId}/validate`,
       );
-      return data;
+      return data.data;
     },
   });
 }
@@ -403,10 +407,10 @@ export function useComposeEnvironment(projectId: string) {
   return useQuery({
     queryKey: COMPOSE_KEYS.environment(projectId),
     queryFn: async () => {
-      const { data } = await api.get<ComposeEnvVar[]>(
+      const { data } = await api.get<{ data: ComposeEnvVar[] }>(
         `${COMPOSE_API}/projects/${projectId}/env`,
       );
-      return data;
+      return data.data;
     },
     enabled: !!projectId, // 仅在 projectId 有效时启用查询
   });
@@ -517,10 +521,10 @@ export function useComposeVersions(projectId: string) {
   return useQuery({
     queryKey: COMPOSE_KEYS.versions(projectId),
     queryFn: async () => {
-      const { data } = await api.get<ComposeVersion[]>(
+      const { data } = await api.get<{ data: ComposeVersion[] }>(
         `${COMPOSE_API}/projects/${projectId}/versions`,
       );
-      return data;
+      return data.data;
     },
     enabled: !!projectId, // 仅在 projectId 有效时启用查询
   });
@@ -545,10 +549,10 @@ export function useRollbackComposeVersion() {
       projectId: string;
       versionId: string;
     }) => {
-      const { data } = await api.post<DockerOperationResult>(
+      const { data } = await api.post<{ data: DockerOperationResult }>(
         `${COMPOSE_API}/projects/${projectId}/versions/${versionId}/rollback`,
       );
-      return data;
+      return data.data;
     },
     onSuccess: (_data, variables) => {
       // 回滚后刷新项目详情、版本历史、服务列表和环境变量

@@ -157,7 +157,7 @@ public class UserRoleTests
     public void UserRole_TryParse_ShouldHandleVariousInputs(string input, bool shouldSucceed)
     {
         // Arrange & Act
-        var success = Enum.TryParse<UserRole>(input, ignoreCase: true, out var result);
+        var success = Enum.TryParse<UserRole>(input, ignoreCase: true, out _);
 
         // Assert
         success.Should().Be(shouldSucceed,

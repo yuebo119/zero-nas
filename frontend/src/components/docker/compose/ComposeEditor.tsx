@@ -18,6 +18,7 @@ import {
   useMemo,
   memo,
 } from 'react';
+import { useTranslations } from 'next-intl';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Save,
@@ -155,11 +156,12 @@ const ValidationStatus = memo(function ValidationStatus({
   isValidating,
   validationResult,
 }: ValidationStatusProps) {
+  const t = useTranslations('docker');
   if (isValidating) {
     return (
       <div className="flex items-center gap-1.5 text-muted-foreground">
         <Loader2 className="h-3.5 w-3.5 animate-spin" />
-        <span className="text-xs">验证中...</span>
+        <span className="text-xs">{t('composeEditor.validating')}</span>
       </div>
     );
   }
@@ -172,7 +174,7 @@ const ValidationStatus = memo(function ValidationStatus({
     return (
       <div className="flex items-center gap-1.5 text-green-600 dark:text-green-400">
         <CheckCircle2 className="h-3.5 w-3.5" />
-        <span className="text-xs">验证通过</span>
+        <span className="text-xs">{t('composeEditor.valid')}</span>
       </div>
     );
   }
@@ -254,6 +256,8 @@ interface ServicePreviewSummaryProps {
 const ServicePreviewSummary = memo(function ServicePreviewSummary({
   services,
 }: ServicePreviewSummaryProps) {
+  const t = useTranslations('docker');
+
   if (services.length === 0) return null;
 
   return (
@@ -261,7 +265,7 @@ const ServicePreviewSummary = memo(function ServicePreviewSummary({
       <div className="flex items-center gap-2 px-4 py-2 bg-green-500/5">
         <CheckCircle2 className="h-4 w-4 text-green-600 dark:text-green-400 shrink-0" />
         <span className="text-sm font-medium text-green-700 dark:text-green-400">
-          验证通过 · {services.length} 个服务
+          {t('composeEditor.valid')} · {services.length} 个服务
         </span>
       </div>
       <div className="px-4 py-2 flex flex-wrap gap-2">
@@ -281,15 +285,15 @@ const ServicePreviewSummary = memo(function ServicePreviewSummary({
               </TooltipTrigger>
               <TooltipContent side="bottom" className="max-w-xs">
                 <div className="space-y-1 text-xs">
-                  <div><span className="font-medium">镜像:</span> {service.image || '未指定'}</div>
+                  <div><span className="font-medium">{t('composeEditor.image')}:</span> {service.image || '未指定'}</div>
                   {service.ports.length > 0 && (
-                    <div><span className="font-medium">端口:</span> {service.ports.join(', ')}</div>
+                    <div><span className="font-medium">{t('composeEditor.ports')}:</span> {service.ports.join(', ')}</div>
                   )}
                   {service.volumes.length > 0 && (
-                    <div><span className="font-medium">卷:</span> {service.volumes.join(', ')}</div>
+                    <div><span className="font-medium">{t('composeEditor.volumes')}:</span> {service.volumes.join(', ')}</div>
                   )}
                   {service.dependsOn.length > 0 && (
-                    <div><span className="font-medium">依赖:</span> {service.dependsOn.join(', ')}</div>
+                    <div><span className="font-medium">{t('composeEditor.dependsOn')}:</span> {service.dependsOn.join(', ')}</div>
                   )}
                 </div>
               </TooltipContent>
@@ -318,7 +322,7 @@ export interface ComposeEditorProps {
   maxHeight?: string;
   /** 内容变化回调（可选，用于外部控制） */
   onChange?: (content: string) => void;
-  /** 保存成功回调 */
+  /** t('composeEditor.saveSuccess')回调 */
   onSaveSuccess?: () => void;
   /** 自定义类名 */
   className?: string;
@@ -353,6 +357,7 @@ export function ComposeEditor({
   onSaveSuccess,
   className,
 }: ComposeEditorProps) {
+  const t = useTranslations('docker');
   // ---- Store 状态 ----
   const editorContent = useComposeStore((s) => s.editorContent);
   const setEditorContent = useComposeStore((s) => s.setEditorContent);
@@ -418,16 +423,16 @@ export function ComposeEditor({
         request: { composeContent: editorContent },
       });
       markAsSaved();
-      toast.success('保存成功', {
-        description: 'Compose 文件已保存',
+      toast.success(t('composeEditor.saveSuccess'), {
+        description: t('composeEditor.savedDesc'),
       });
       onSaveSuccess?.();
 
       // 保存后触发验证
       triggerValidation();
     } catch (err) {
-      toast.error('保存失败', {
-        description: err instanceof Error ? err.message : '保存 Compose 文件时发生错误',
+      toast.error(t('composeEditor.saveFailed'), {
+        description: err instanceof Error ? err.message : t('composeEditor.saveFailedDesc'),
       });
     } finally {
       setIsSaving(false);
@@ -441,6 +446,7 @@ export function ComposeEditor({
     markAsSaved,
     onSaveSuccess,
     triggerValidation,
+    t,
   ]);
 
   // ---- 点击错误跳转到对应行 ----
@@ -693,13 +699,13 @@ export function ComposeEditor({
                     ) : (
                       <Save className="h-3.5 w-3.5" />
                     )}
-                    <span className="text-xs">保存</span>
+                    <span className="text-xs">{t('composeEditor.save')}</span>
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>
                   {hasUnsavedChanges
-                    ? '保存修改 (Ctrl+S)'
-                    : '没有未保存的修改'}
+                    ? t('composeEditor.saveChanges')
+                    : t('composeEditor.noChanges')}
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>

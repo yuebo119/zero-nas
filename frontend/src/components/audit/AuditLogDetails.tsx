@@ -41,11 +41,12 @@ interface AuditLogDetailsProps {
 
 export function AuditLogDetails({ log, open, onClose }: AuditLogDetailsProps) {
   const t = useTranslations('audit.details');
+  const tAudit = useTranslations('audit');
   const format = useFormatter();
 
   if (!log) return null;
 
-  const resultInfo = formatResult(log.result);
+  const resultInfo = formatResult(log.result, tAudit);
 
   return (
     <Dialog open={open} onOpenChange={(open) => !open && onClose()}>
@@ -132,7 +133,7 @@ export function AuditLogDetails({ log, open, onClose }: AuditLogDetailsProps) {
               <div className="grid grid-cols-2 gap-4 pl-5">
                 <div className="space-y-1">
                   <p className="text-sm text-muted-foreground">{t('objectType')}</p>
-                  <p>{formatEntityType(log.entityType)}</p>
+                  <p>{formatEntityType(log.entityType, tAudit)}</p>
                 </div>
                 <div className="space-y-1">
                   <p className="text-sm text-muted-foreground">{t('objectId')}</p>

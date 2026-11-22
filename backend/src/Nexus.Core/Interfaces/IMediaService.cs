@@ -30,19 +30,19 @@ public interface IMediaService
     Task<AlbumDto> CreateAlbumAsync(string name, string[] photoIds);
 
     /// <summary>
-    /// 获取缩略图
+    /// 删除相册（仅删相册记录与关联，不删照片文件）
     /// </summary>
-    Task<Stream> GetThumbnailAsync(string fileId, ThumbnailSize size);
+    Task DeleteAlbumAsync(string albumId, CancellationToken ct = default);
 
     /// <summary>
     /// 获取视频流
     /// </summary>
-    Task<Stream> GetVideoStreamAsync(string fileId, long? rangeStart, long? rangeEnd);
+    Task<Stream> GetVideoStreamAsync(string fileId, long? rangeStart, long? rangeEnd, CancellationToken ct = default);
 
     /// <summary>
     /// 语义搜索照片
     /// </summary>
-    Task<IEnumerable<PhotoDto>> SemanticSearchAsync(string query, int limit = 20);
+    Task<IEnumerable<PhotoDto>> SemanticSearchAsync(string query, int limit = 20, CancellationToken ct = default);
 
     #endregion
 
@@ -97,15 +97,4 @@ public interface IMediaService
     Task<GroupedMediaResponse> GetGroupedMediaAsync(string groupBy, int page = 1, int pageSize = 50);
 
     #endregion
-}
-
-/// <summary>
-/// 缩略图尺寸枚举
-/// </summary>
-public enum ThumbnailSize
-{
-    Small = 64,
-    Medium = 128,
-    Large = 256,
-    XLarge = 512
 }

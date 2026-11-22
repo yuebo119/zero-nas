@@ -211,7 +211,6 @@ public class LoggingConfigurationTests : IDisposable
         logger.Information("测试日志");
 
         // Assert
-        var logEvent = _inMemorySink.LogEvents.FirstOrDefault();
         // 注意：这里使用新创建的 inMemorySink
         var newLogEvent = inMemorySink.LogEvents.First();
         newLogEvent.Properties.Should().ContainKey("Application");

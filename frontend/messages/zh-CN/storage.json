@@ -10,7 +10,9 @@
   "tabs": {
     "largeFiles": "大文件",
     "duplicates": "重复文件",
-    "tempFiles": "临时文件"
+    "tempFiles": "临时文件",
+    "snapshots": "目录快照",
+    "temperature": "冷热分布"
   },
   "overview": {
     "title": "存储概览",
@@ -100,6 +102,68 @@
       "thumbnail": "缩略图"
     },
     "empty": "没有找到临时文件",
-    "emptyHint": "系统很干净"
+    "emptyHint": "系统很干净",
+    "truncated": "结果已截断",
+    "truncatedHint": "系统临时目录文件过多，已按数量与耗时上限扫描；展示的是部分结果"
+  },
+  "snapshots": {
+    "description": "把目录以硬链接冻结一份，防误删与改名覆盖型勒索",
+    "protectionNote": "注意：硬链接快照不防原地改写（同文件写回），该场景需文件系统 CoW",
+    "create": "创建快照",
+    "createTitle": "创建目录快照",
+    "createDescription": "硬链接方式秒级完成且几乎不占额外空间；跨卷时自动回退为复制",
+    "createFailed": "创建快照失败",
+    "sourcePath": "源目录",
+    "name": "名称（可选）",
+    "namePlaceholder": "例如：照片库快照",
+    "retentionDays": "保留天数",
+    "lockDays": "锁定期（天）",
+    "lockDaysPlaceholder": "留空不锁定",
+    "empty": "还没有快照",
+    "restore": "恢复到源目录",
+    "lock": "锁定",
+    "unlock": "解锁",
+    "lockedUntil": "锁定至 {date}",
+    "lockedForever": "永久锁定",
+    "modeHardLink": "硬链接",
+    "modeCopy": "复制",
+    "meta": "{count} 个文件 · {size} · {date}",
+    "deleteTitle": "删除快照",
+    "deleteDescription": "快照目录与其索引记录将被删除，源目录不受影响。",
+    "deleteLockedWarning": "该快照处于锁定状态，请先解锁再删除。",
+    "viewFiles": "查看文件",
+    "restoreTitle": "恢复快照",
+    "restoreDescription": "将快照「{name}」的内容恢复到目标位置。",
+    "restoreTargetPath": "目标路径（可选）",
+    "restoreTargetPathPlaceholder": "留空则恢复到原位置",
+    "restoreOriginalHint": "留空表示恢复到快照记录的原始位置；填写其他路径可恢复到别处（需已存在）。"
+  },
+  "snapshotFiles": {
+    "title": "快照文件",
+    "description": "该快照冻结的全部文件",
+    "descriptionNamed": "快照「{name}」冻结的全部文件",
+    "filterPlaceholder": "按名称过滤...",
+    "summary": "共 {count} 个文件 · {size}",
+    "empty": "快照内没有文件",
+    "noMatch": "没有匹配「{keyword}」的文件",
+    "loadFailed": "加载快照文件失败"
+  },
+  "temperature": {
+    "description": "按最后访问时间分桶；从未访问的文件按创建时间归桶",
+    "note": "热数据建议保留在快 SSD，冷数据可迁移到低速大容量盘",
+    "hot": "热数据",
+    "hotHint": "30 天内访问",
+    "warm": "温数据",
+    "warmHint": "30 至 90 天未访问",
+    "cold": "冷数据",
+    "coldHint": "90 天以上未访问",
+    "empty": "暂无数据",
+    "total": "文件总计 {size}"
+  },
+  "healthStatus": {
+    "Healthy": "健康",
+    "Warning": "警告",
+    "Critical": "危险",
+    "Unknown": "未知"
   }
 }

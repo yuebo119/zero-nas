@@ -1,5 +1,7 @@
+using System.Net.Http.Json;
 using System.Text.Json;
 using FsCheck.Xunit;
+using Nexus.Core.DTOs;
 using Nexus.Tests.Integration.Fixtures;
 
 namespace Nexus.Tests.Integration.Health;
@@ -16,40 +18,14 @@ namespace Nexus.Tests.Integration.Health;
 /// 
 /// Validates: Requirements 1.1, 1.2, 1.3, 1.4, 6.1, 6.2, 6.4
 /// </summary>
-public class HealthCheckEndpointTests : IntegrationTestBase
+public class HealthCheckEndpointTests(NexusWebApplicationFactory factory) : IntegrationTestBase(factory)
 {
     /// <summary>
     /// 所有健康检查端点（均允许匿名访问）
     /// </summary>
     private static readonly string[] AllEndpoints = ["/health/live", "/health/startup", "/health", "/health/ready"];
 
-    public HealthCheckEndpointTests(NexusWebApplicationFactory factory) : base(factory) { }
-
     #region 辅助方法
-
-    /// <summary>
-    /// 使用种子管理员账号登录并返回 JWT Token
-    /// Program.cs 中种子数据：admin / admin123，角色为 Admin
-    /// </summary>
-    private async Task<string> LoginAsAdminAsync()
-    {
-        var loginResponse = await Client.PostAsJsonAsync("/api/v1/auth/login", new
-        {
-            username = "admin",
-            password = "admin123",
-            rememberMe = false
-        });
-
-        loginResponse.StatusCode.Should().Be(HttpStatusCode.OK,
-            "管理员登录应成功（种子数据：admin / admin123）");
-
-        var result = await loginResponse.Content.ReadFromJsonAsync<ApiResponse<AuthResult>>(JsonOptions);
-        result.Should().NotBeNull();
-        result!.Data.Should().NotBeNull();
-        result.Data!.Tokens.AccessToken.Should().NotBeNullOrEmpty();
-
-        return result.Data.Tokens.AccessToken;
-    }
 
     /// <summary>
     /// 反序列化健康检查 UI 响应（HealthChecks.UI.Client 格式）
@@ -128,8 +104,8 @@ public class HealthCheckEndpointTests : IntegrationTestBase
     }
 
     /// <summary>
-    /// /health/startup 应返回有效的 JSON 健康检查响应，包含 startup 标签的组件
-    /// Validates: Requirements 1.4
+    /// /health/startup 匿名访问只返回聚合状态（组件详情仅管理员可见）
+    /// Validates: Requirements 1.4 + 安全：匿名不泄露组件存在性
     /// </summary>
     [Fact]
     public async Task HealthStartup_ShouldReturnValidJsonWithStartupComponents()
@@ -144,17 +120,8 @@ public class HealthCheckEndpointTests : IntegrationTestBase
         var root = doc.RootElement;
 
         root.TryGetProperty("status", out _).Should().BeTrue("响应应包含 'status' 字段");
-        root.TryGetProperty("entries", out var entries).Should().BeTrue("响应应包含 'entries' 字段");
-
-        // startup 标签的组件：sqlite、ai-model
-        var entryNames = new List<string>();
-        foreach (var entry in entries.EnumerateObject())
-        {
-            entryNames.Add(entry.Name);
-        }
-
-        entryNames.Should().Contain("sqlite", "启动探针应包含 SQLite 检查");
-        entryNames.Should().Contain("ai-model", "启动探针应包含 AI 模型检查");
+        root.TryGetProperty("entries", out _).Should().BeFalse(
+            "匿名响应不应包含组件级详情");
     }
 
     #endregion
@@ -162,7 +129,7 @@ public class HealthCheckEndpointTests : IntegrationTestBase
     #region 匿名访问测试（所有健康端点均允许匿名访问）
 
     /// <summary>
-    /// /health 匿名访问应返回 200 和完整组件状态
+    /// /health 匿名访问应返回 200 和聚合状态（不含组件详情）
     /// Validates: Requirements 1.1
     /// </summary>
     [Fact]
@@ -186,39 +153,48 @@ public class HealthCheckEndpointTests : IntegrationTestBase
         root.TryGetProperty("status", out var statusProp).Should().BeTrue();
         statusProp.GetString().Should().BeOneOf("Healthy", "Degraded", "Unhealthy");
 
-        // 验证 totalDuration 字段
-        root.TryGetProperty("totalDuration", out _).Should().BeTrue(
-            "响应应包含 'totalDuration' 字段");
+        // 验证耗时字段
+        root.TryGetProperty("totalDurationMs", out _).Should().BeTrue(
+            "响应应包含 'totalDurationMs' 字段");
 
-        // 验证 entries 包含所有 5 个组件 + liveness
-        root.TryGetProperty("entries", out var entries).Should().BeTrue();
-        var entryNames = new List<string>();
-        foreach (var entry in entries.EnumerateObject())
-        {
-            entryNames.Add(entry.Name);
-
-            // 每个条目应包含 status 字段
-            entry.Value.TryGetProperty("status", out var entryStatus).Should().BeTrue(
-                $"组件 '{entry.Name}' 应包含 'status' 字段");
-            entryStatus.GetString().Should().BeOneOf("Healthy", "Degraded", "Unhealthy",
-                $"组件 '{entry.Name}' 的状态值应合法");
-
-            // 每个条目应包含 duration 字段
-            entry.Value.TryGetProperty("duration", out _).Should().BeTrue(
-                $"组件 '{entry.Name}' 应包含 'duration' 字段");
-        }
-
-        // 验证所有已注册的健康检查组件都存在
-        entryNames.Should().Contain("sqlite", "应包含 SQLite 健康检查");
-        entryNames.Should().Contain("hangfire", "应包含 Hangfire 健康检查");
-        entryNames.Should().Contain("signalr", "应包含 SignalR 健康检查");
-        entryNames.Should().Contain("disk-space", "应包含磁盘空间健康检查");
-        entryNames.Should().Contain("ai-model", "应包含 AI 模型健康检查");
-        entryNames.Should().Contain("liveness", "应包含存活检查");
+        // 组件详情只对管理员开放
+        root.TryGetProperty("entries", out _).Should().BeFalse(
+            "匿名响应不应包含组件名、状态或错误详情");
     }
 
     /// <summary>
-    /// /health/ready 匿名访问应返回 200 和就绪组件状态
+    /// /health 管理员访问应返回组件级详情
+    /// </summary>
+    [Fact]
+    public async Task Health_AsAdmin_ShouldReturnComponentDetails()
+    {
+        var loginResponse = await Client.PostAsJsonAsync("/api/v1/auth/login", new
+        {
+            username = "admin",
+            password = "admin123",
+            rememberMe = false
+        });
+        var loginResult = await loginResponse.Content.ReadFromJsonAsync<ApiResponse<AuthResult>>(JsonOptions);
+        SetAuthHeader(loginResult!.Data!.Tokens.AccessToken);
+
+        try
+        {
+            var response = await Client.GetAsync("/health");
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+            using var doc = await ParseHealthCheckResponseAsync(response);
+            doc.RootElement.TryGetProperty("entries", out var entries).Should().BeTrue(
+                "管理员应看到组件级详情");
+            entries.EnumerateObject().Select(e => e.Name).Should().Contain("sqlite");
+        }
+        finally
+        {
+            ClearAuthHeader();
+        }
+    }
+
+    /// <summary>
+    /// /health/ready 匿名访问只返回聚合状态
     /// Validates: Requirements 1.2
     /// </summary>
     [Fact]
@@ -238,22 +214,8 @@ public class HealthCheckEndpointTests : IntegrationTestBase
         var root = doc.RootElement;
 
         root.TryGetProperty("status", out _).Should().BeTrue();
-        root.TryGetProperty("entries", out var entries).Should().BeTrue();
-
-        // ready 标签的组件：sqlite、hangfire、disk-space
-        var entryNames = new List<string>();
-        foreach (var entry in entries.EnumerateObject())
-        {
-            entryNames.Add(entry.Name);
-        }
-
-        entryNames.Should().Contain("sqlite", "就绪探针应包含 SQLite 检查");
-        entryNames.Should().Contain("hangfire", "就绪探针应包含 Hangfire 检查");
-        entryNames.Should().Contain("disk-space", "就绪探针应包含磁盘空间检查");
-
-        // 不应包含非 ready 标签的组件
-        entryNames.Should().NotContain("signalr", "就绪探针不应包含 SignalR 检查");
-        entryNames.Should().NotContain("liveness", "就绪探针不应包含存活检查");
+        root.TryGetProperty("entries", out _).Should().BeFalse(
+            "匿名响应不应包含组件级详情");
     }
 
     #endregion

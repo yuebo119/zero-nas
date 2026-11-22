@@ -80,6 +80,18 @@
     <value>账号已被锁定，请联系管理员</value>
     <comment>认证失败：账号被锁定</comment>
   </data>
+  <data name="AUTH_2FA_REQUIRED" xml:space="preserve">
+    <value>该账号已启用两步验证，请输入验证码</value>
+    <comment>认证流程：密码正确但需要第二步验证</comment>
+  </data>
+  <data name="AUTH_2FA_INVALID" xml:space="preserve">
+    <value>两步验证码无效</value>
+    <comment>认证失败：验证码错误或备份码已使用</comment>
+  </data>
+  <data name="AUTH_REGISTRATION_DISABLED" xml:space="preserve">
+    <value>系统已关闭用户注册</value>
+    <comment>注册失败：管理员关闭了自助注册</comment>
+  </data>
   <data name="AUTH_USERNAME_EXISTS" xml:space="preserve">
     <value>用户名已存在</value>
     <comment>注册失败：用户名重复</comment>
@@ -111,6 +123,10 @@
   <data name="FILE_TYPE_NOT_ALLOWED" xml:space="preserve">
     <value>不支持的文件类型</value>
     <comment>文件上传失败：文件类型不允许</comment>
+  </data>
+  <data name="FILE_RESTORE_CONFLICT" xml:space="preserve">
+    <value>同名文件已存在，请先重命名或永久删除后再恢复</value>
+    <comment>回收站恢复失败：目标位置已有活跃的同名文件，恢复会覆盖其内容</comment>
   </data>
 
   <!-- ========================================

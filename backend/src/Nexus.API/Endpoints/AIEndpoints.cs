@@ -74,12 +74,20 @@ public static class AIEndpoints
 
         // 批量处理未处理的照片
         group.MapPost("/process/batch", ProcessBatchAsync)
+            .RequireAuthorization("AdminOnly")
             .WithName("ProcessBatch")
             .WithSummary("批量处理未处理的照片")
             .WithDescription("批量触发所有未处理照片的 AI 分析任务");
 
+        // 单张照片 OCR
+        group.MapPost("/ocr/{fileId}", RunOcrAsync)
+            .WithName("RunOcr")
+            .WithSummary("触发单张照片的 OCR 文字识别")
+            .WithDescription("识别照片中的文字（PP-OCRv6），结果写回媒体元数据并供全文检索");
+
         // 重新聚类人脸
         group.MapPost("/recluster", ReclusterFacesAsync)
+            .RequireAuthorization("AdminOnly")
             .WithName("ReclusterFaces")
             .WithSummary("重新聚类所有人脸")
             .WithDescription("对所有检测到的人脸重新执行聚类算法，更新人物分组");
@@ -99,12 +107,14 @@ public static class AIEndpoints
 
         // 下载所有模型
         group.MapPost("/models/download", DownloadModelsAsync)
+            .RequireAuthorization("AdminOnly")
             .WithName("DownloadModels")
             .WithSummary("下载所有 AI 模型文件")
             .WithDescription("触发下载所有必需的 ONNX 模型文件到本地");
 
         // 下载单个模型
         group.MapPost("/models/download/{modelKey}", DownloadSingleModelAsync)
+            .RequireAuthorization("AdminOnly")
             .WithName("DownloadSingleModel")
             .WithSummary("下载单个 AI 模型文件")
             .WithDescription("按模型 Key 下载指定的单个 ONNX 模型文件");
@@ -123,18 +133,21 @@ public static class AIEndpoints
 
         // 重置下载状态
         group.MapPost("/models/download/reset", ResetDownloadProgressAsync)
+            .RequireAuthorization("AdminOnly")
             .WithName("ResetDownloadProgress")
             .WithSummary("重置模型下载状态")
             .WithDescription("清除所有模型的下载进度缓存，允许重新下载");
 
         // 重新加载 AI 模型
         group.MapPost("/models/reload", ReloadModelsAsync)
+            .RequireAuthorization("AdminOnly")
             .WithName("ReloadModels")
             .WithSummary("重新加载 AI 模型")
             .WithDescription("重新初始化所有 ONNX 推理会话，释放并重新加载模型");
 
         // 重置照片 AI 处理状态
         group.MapPost("/photos/reset", ResetPhotosAIStatusAsync)
+            .RequireAuthorization("AdminOnly")
             .WithName("ResetPhotosAIStatus")
             .WithSummary("重置照片 AI 处理状态")
             .WithDescription("重置所有照片的 AI 处理标记，使其可以重新被 AI 处理");
@@ -248,7 +261,7 @@ public static class AIEndpoints
         person.Name = request.Name;
         person.UpdatedAt = DateTime.UtcNow;
         
-        await aiRepo.SaveChangesAsync();
+        await aiRepo.UpdatePersonAsync(person);
 
         return Results.Ok(new { Success = true, Message = "人物命名成功" });
     }
@@ -290,8 +303,8 @@ public static class AIEndpoints
             f.MediaMetadata != null ? f.MediaMetadata.Width ?? 0 : 0,
             f.MediaMetadata != null ? f.MediaMetadata.Height ?? 0 : 0,
             f.MediaMetadata != null ? f.MediaMetadata.TakenAt : f.CreatedAt,
-            f.MediaMetadata != null ? f.MediaMetadata.Location : null,
-            Array.Empty<string>()
+            f.MediaMetadata?.Location,
+            []
         )).ToList();
 
         return Results.Ok(new
@@ -368,7 +381,9 @@ public static class AIEndpoints
         }
         mainPerson.UpdatedAt = DateTime.UtcNow;
 
-        await aiRepo.SaveChangesAsync();
+        // 逐实体显式回写：PalORM 没有变更跟踪，SaveChanges 是空操作
+        await aiRepo.UpdateFacesAsync(facesToUpdate);
+        await aiRepo.UpdatePersonAsync(mainPerson);
 
         return Results.Ok(new { Success = true, Message = "人物合并成功", Data = new { MergedPersonId = mainPerson.Id } });
     }
@@ -394,16 +409,58 @@ public static class AIEndpoints
             return Results.BadRequest(new { Success = false, Error = new { Code = "AI_NOT_AVAILABLE", Message = "语义搜索功能不可用，请确保 CLIP 模型已加载" } });
         }
 
-        // 简化实现：基于标签匹配
-        var matchingFiles = await aiRepo.SearchPhotosByTagAsync(userId, request.Query, request.Limit);
+        // 混合检索：CLIP 语义向量为主，标签关键词兜底（中文查询主要走标签）
+        var merged = new Dictionary<string, float>();
 
-        var matchingPhotos = matchingFiles.Select(f => new SemanticSearchResultDto(
-            f.Id,
-            f.Name,
-            $"/api/v1/files/{f.Id}/thumbnail",
-            1.0f,
-            f.MediaMetadata?.TakenAt ?? f.CreatedAt
-        )).ToList();
+        var semanticHits = await aiService.RankPhotosBySemanticAsync(userId, request.Query, request.Limit);
+        foreach (var (fileId, score) in semanticHits)
+        {
+            merged[fileId] = score;
+        }
+
+        var keywords = request.Query.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var tagHitCounts = new Dictionary<string, int>();
+        foreach (var keyword in keywords)
+        {
+            var tagged = await aiRepo.SearchPhotosByTagAsync(userId, keyword, request.Limit);
+            foreach (var file in tagged)
+            {
+                tagHitCounts[file.Id] = tagHitCounts.TryGetValue(file.Id, out var count) ? count + 1 : 1;
+            }
+        }
+
+        foreach (var (fileId, hitCount) in tagHitCounts)
+        {
+            var boost = 0.1f * hitCount;
+            merged[fileId] = merged.TryGetValue(fileId, out var existing) ? existing + boost : 0.05f * hitCount;
+        }
+
+        var rankedIds = merged
+            .OrderByDescending(kvp => kvp.Value)
+            .Take(request.Limit)
+            .Select(kvp => kvp.Key)
+            .ToList();
+
+        if (rankedIds.Count == 0)
+        {
+            return Results.Ok(new { Success = true, Data = Array.Empty<SemanticSearchResultDto>() });
+        }
+
+        // 回填文件信息并恢复搜索排序
+        var files = await aiRepo.GetPhotosByIdsPagedAsync(rankedIds, 1, rankedIds.Count);
+        var filesById = files.ToDictionary(f => f.Id);
+
+        var matchingPhotos = rankedIds
+            .Where(filesById.ContainsKey)
+            .Select(id => filesById[id])
+            .Select(f => new SemanticSearchResultDto(
+                f.Id,
+                f.Name,
+                $"/api/v1/files/{f.Id}/thumbnail",
+                1.0f,
+                f.MediaMetadata?.TakenAt ?? f.CreatedAt
+            ))
+            .ToList();
 
         return Results.Ok(new { Success = true, Data = matchingPhotos });
     }
@@ -448,7 +505,8 @@ public static class AIEndpoints
         string fileId,
         HttpContext context,
         IAIRepository aiRepo,
-        IAIService aiService)
+        IAIService aiService,
+        CancellationToken ct)
     {
         var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(userId))
@@ -463,9 +521,45 @@ public static class AIEndpoints
             return Results.NotFound(new { Success = false, Error = new { Code = "FILE_NOT_FOUND", Message = "文件不存在" } });
         }
 
-        await aiService.ProcessNewPhotoAsync(fileId);
+        await aiService.ProcessNewPhotoAsync(fileId, ct);
 
         return Results.Ok(new { Success = true, Message = "照片处理已触发" });
+    }
+
+    /// <summary>
+    /// 触发单张照片的 OCR 文字识别
+    /// </summary>
+    private static async Task<IResult> RunOcrAsync(
+        string fileId,
+        HttpContext context,
+        IAIRepository aiRepo,
+        IAIService aiService,
+        CancellationToken ct)
+    {
+        var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        var file = await aiRepo.GetFileByIdAndOwnerAsync(fileId, userId);
+
+        if (file == null)
+        {
+            return Results.NotFound(new { Success = false, Error = new { Code = "FILE_NOT_FOUND", Message = "文件不存在" } });
+        }
+
+        string text;
+        try
+        {
+            text = await aiService.RunOcrForPhotoAsync(fileId, ct);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(new { Success = false, Error = new { Code = "OCR_FAILED", Message = ex.Message } });
+        }
+
+        return Results.Ok(ApiResponse<object>.Ok(new { text, length = text.Length }, "OCR 识别完成"));
     }
 
     /// <summary>
@@ -474,6 +568,7 @@ public static class AIEndpoints
     private static async Task<IResult> ProcessBatchAsync(
         HttpContext context,
         PhotoProcessingJob processingJob,
+        CancellationToken ct,
         [FromQuery] int batchSize = 10)
     {
         var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -482,7 +577,10 @@ public static class AIEndpoints
             return Results.Unauthorized();
         }
 
-        await processingJob.ProcessPendingPhotosAsync(batchSize);
+        // 上限夹紧：单次请求拉满整库待处理照片会长时间占用推理与内存
+        batchSize = Math.Clamp(batchSize, 1, 200);
+
+        await processingJob.ProcessPendingPhotosAsync(batchSize, ct);
 
         return Results.Ok(new { Success = true, Message = "批量处理已触发" });
     }
@@ -492,7 +590,8 @@ public static class AIEndpoints
     /// </summary>
     private static async Task<IResult> ReclusterFacesAsync(
         HttpContext context,
-        PhotoProcessingJob processingJob)
+        PhotoProcessingJob processingJob,
+        CancellationToken ct)
     {
         var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(userId))
@@ -500,7 +599,7 @@ public static class AIEndpoints
             return Results.Unauthorized();
         }
 
-        await processingJob.ReclusterFacesAsync(userId);
+        await processingJob.ReclusterFacesAsync(userId, ct);
 
         return Results.Ok(new { Success = true, Message = "人脸重新聚类已完成" });
     }
@@ -544,7 +643,7 @@ public static class AIEndpoints
             var tagArray = JsonSerializer.Deserialize<string[]>(file.MediaMetadata.Tags);
             if (tagArray != null)
             {
-                tags = tagArray.Select(t => new ImageTagDto(t, 1.0f)).ToList();
+                tags = [.. tagArray.Select(t => new ImageTagDto(t, 1.0f))];
             }
         }
 
@@ -555,7 +654,8 @@ public static class AIEndpoints
                 fileId,
                 faces,
                 tags,
-                file.MediaMetadata?.IsProcessed ?? false
+                file.MediaMetadata?.IsProcessed ?? false,
+                file.MediaMetadata?.OcrText
             )
         });
     }
@@ -563,16 +663,19 @@ public static class AIEndpoints
     /// <summary>
     /// 获取 AI 模型加载状态
     /// </summary>
-    private static IResult GetModelStatusAsync(OnnxModelManager modelManager)
+    private static IResult GetModelStatusAsync(HttpContext context, OnnxModelManager modelManager)
     {
+        // 模型目录是服务端绝对路径：只对管理员返回，普通登录用户拿到它没有用途
+        var modelsPath = context.User.IsInRole("Admin") ? modelManager.ModelsPath : null;
+
         return Results.Ok(new
         {
             Success = true,
             Data = new
             {
-                IsInitialized = modelManager.IsInitialized,
+                modelManager.IsInitialized,
                 Models = modelManager.GetModelStatus(),
-                ModelsPath = modelManager.ModelsPath
+                ModelsPath = modelsPath
             }
         });
     }
@@ -618,6 +721,16 @@ public static class AIEndpoints
             "https://huggingface.co/Qdrant/clip-ViT-B-32-text/resolve/main/model.onnx",
             "https://huggingface.co/chflame163/ComfyUI_LayerStyle/resolve/main/ComfyUI/models/yolo-world/clip/ViT-B-32/textual.onnx",
             "https://huggingface.co/canavar/clip-ViT-B-32-multilingual-v1-ONNX/resolve/main/model.onnx"
+        ]),
+        // CLIP 分词器词表（openai/clip-vit-base-patch32，与上述 ONNX 导出同源；缺失时语义搜索降级为标签匹配）
+        ["clipVocab"] = new ModelDownloadInfo("vocab.json", "CLIP分词器词表", [
+            "https://huggingface.co/openai/clip-vit-base-patch32/resolve/main/vocab.json",
+            "https://huggingface.co/Xenova/clip-vit-base-patch32/resolve/main/vocab.json"
+        ]),
+        // CLIP 分词器合并规则
+        ["clipMerges"] = new ModelDownloadInfo("merges.txt", "CLIP分词器合并规则", [
+            "https://huggingface.co/openai/clip-vit-base-patch32/resolve/main/merges.txt",
+            "https://huggingface.co/Xenova/clip-vit-base-patch32/resolve/main/merges.txt"
         ])
     };
 
@@ -638,7 +751,7 @@ public static class AIEndpoints
         // 启动所有模型的下载
         foreach (var modelKey in _modelConfigs.Keys)
         {
-            _ = StartSingleModelDownloadAsync(modelKey, modelManager, logger);
+            _ = StartSingleModelDownloadAsync(modelKey, modelManager);
         }
 
         return Results.Ok(new { Success = true, Message = "所有模型下载已开始" });
@@ -669,7 +782,7 @@ public static class AIEndpoints
             return Results.BadRequest(new { Success = false, Error = new { Code = "DOWNLOAD_IN_PROGRESS", Message = $"{_modelConfigs[modelKey].DisplayName} 正在下载中" } });
         }
 
-        _ = StartSingleModelDownloadAsync(modelKey, modelManager, logger);
+        _ = StartSingleModelDownloadAsync(modelKey, modelManager);
 
         return Results.Ok(new { Success = true, Message = $"{_modelConfigs[modelKey].DisplayName} 下载已开始" });
     }
@@ -677,7 +790,7 @@ public static class AIEndpoints
     /// <summary>
     /// 启动单个模型下载任务
     /// </summary>
-    private static async Task StartSingleModelDownloadAsync(string modelKey, OnnxModelManager modelManager, ILogger logger)
+    private static async Task StartSingleModelDownloadAsync(string modelKey, OnnxModelManager modelManager)
     {
         if (!_modelConfigs.TryGetValue(modelKey, out var modelConfig)) return;
 
@@ -697,10 +810,17 @@ public static class AIEndpoints
                 var filePath = Path.Combine(modelsPath, modelConfig.FileName);
                 var tempFilePath = filePath + ".downloading";
 
-                if (File.Exists(filePath))
+                if (File.Exists(filePath) && new FileInfo(filePath).Length > 0)
                 {
                     UpdateSingleProgress(modelKey, modelConfig.DisplayName, 100, "已存在", false);
                     return;
+                }
+
+                // 0 字节或残留半截文件不能当成"已下载"，删掉重下
+                if (File.Exists(filePath))
+                {
+                    UpdateSingleProgress(modelKey, modelConfig.DisplayName, 0, "已有文件不完整，重新下载", true);
+                    try { File.Delete(filePath); } catch { /* 删除失败由后续覆盖兜底 */ }
                 }
 
                 var downloadSuccess = false;
@@ -809,6 +929,14 @@ public static class AIEndpoints
                     $"正在从{sourceLabel}下载... {downloadedBytes / 1024 / 1024}MB / {totalBytes / 1024 / 1024}MB", true, downloadUrl, sourceIndex);
                 lastUpdate = DateTime.UtcNow;
             }
+        }
+
+        // 落盘完整性：声明长度与实际写入不符说明连接中断或服务端截断，
+        // 直接当失败处理（走重试/换源），不把残缺 ONNX 当完整模型加载。
+        if (totalBytes > 0 && downloadedBytes != totalBytes)
+        {
+            throw new InvalidOperationException(
+                $"下载不完整：期望 {totalBytes} 字节，实际 {downloadedBytes} 字节");
         }
     }
 

@@ -78,5 +78,24 @@
     "noSubfolders": "此目录下没有子文件夹",
     "selectCurrent": "可以直接选择当前目录",
     "selectThis": "选择此目录"
+  },
+  "protocols": {
+    "http": "HTTP 下载",
+    "torrent": "BT / PT"
+  },
+  "torrent": {
+    "description": "共 {count} 个 BT 任务",
+    "add": "添加任务",
+    "addTitle": "添加 BT 任务",
+    "addDescription": "粘贴磁力链接，或填写服务器上已有的种子文件路径",
+    "magnet": "磁力链接",
+    "torrentFile": "种子文件",
+    "filePathPlaceholder": "/data/downloads/example.torrent",
+    "empty": "还没有 BT 任务",
+    "pause": "暂停",
+    "resume": "恢复",
+    "remove": "移除任务",
+    "cancel": "取消",
+    "addFailed": "添加任务失败"
   }
 }

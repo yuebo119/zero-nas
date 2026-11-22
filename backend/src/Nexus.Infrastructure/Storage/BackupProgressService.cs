@@ -10,9 +10,9 @@ namespace Nexus.Infrastructure.Storage;
 /// 使用内存存储管理备份/恢复任务的实时进度
 /// 需求: 3.1, 3.2, 3.3, 3.4
 /// </summary>
-public class BackupProgressService : IBackupProgressService
+public class BackupProgressService(ILogger<BackupProgressService> logger) : IBackupProgressService
 {
-    private readonly ILogger<BackupProgressService> _logger;
+    private readonly ILogger<BackupProgressService> _logger = logger;
     
     /// <summary>
     /// 任务进度存储（线程安全）
@@ -33,11 +33,6 @@ public class BackupProgressService : IBackupProgressService
     /// 任务上次更新时间存储（用于计算速度）
     /// </summary>
     private readonly ConcurrentDictionary<string, (DateTime Time, long ProcessedSize)> _lastUpdateInfo = new();
-
-    public BackupProgressService(ILogger<BackupProgressService> logger)
-    {
-        _logger = logger;
-    }
 
     /// <inheritdoc />
     public BackupProgressDto? GetProgress(string taskId)
@@ -105,7 +100,7 @@ public class BackupProgressService : IBackupProgressService
             Speed = 0,
             EstimatedTimeRemaining = 0,
             StartTime = startTime,
-            Errors = new List<string>()
+            Errors = []
         };
         
         _progressStore.TryAdd(taskId, initialProgress);
@@ -144,7 +139,7 @@ public class BackupProgressService : IBackupProgressService
     /// <inheritdoc />
     public List<RunningTaskDto> GetRunningTasks()
     {
-        return _progressStore.Values
+        return [.. _progressStore.Values
             .Where(p => p.Status == BackupStatus.Running)
             .Select(p => new RunningTaskDto
             {
@@ -154,8 +149,7 @@ public class BackupProgressService : IBackupProgressService
                 Progress = p.Progress,
                 StartTime = p.StartTime,
                 Status = p.Status.ToString()
-            })
-            .ToList();
+            })];
     }
 
     /// <inheritdoc />

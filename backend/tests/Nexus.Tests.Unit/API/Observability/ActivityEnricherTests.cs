@@ -24,7 +24,7 @@ public class ActivityEnricherTests : IDisposable
         _listener = new ActivityListener
         {
             ShouldListenTo = _ => true,
-            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded
+            Sample = (ref _) => ActivitySamplingResult.AllDataAndRecorded
         };
         ActivitySource.AddActivityListener(_listener);
     }

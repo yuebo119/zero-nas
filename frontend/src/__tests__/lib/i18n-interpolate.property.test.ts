@@ -170,7 +170,7 @@ describe('Property 3: 变量插值正确性', () => {
         const result = interpolate(template, variables);
 
         // 验证结果包含每个变量值
-        for (const [name, value] of Object.entries(variables)) {
+        for (const [, value] of Object.entries(variables)) {
           expect(result).toContain(value);
         }
       }),

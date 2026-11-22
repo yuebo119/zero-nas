@@ -22,6 +22,9 @@ export { EmptyState } from './EmptyState';
 
 // 用户详情面板组件
 export { UserDetailPanel } from './UserDetailPanel';
+export { RolePermissionSummary } from './RolePermissionSummary';
+export { QuotaWarningsPanel } from './QuotaWarningsPanel';
+export { SystemQuotaStatsBar } from './SystemQuotaStatsBar';
 export { UserProfileHeader } from './UserProfileHeader';
 export { StorageUsageChart } from './StorageUsageChart';
 export { ActivityTimeline } from './ActivityTimeline';
@@ -29,9 +32,6 @@ export { ActivityTimeline } from './ActivityTimeline';
 // 表单组件
 export { PasswordStrengthIndicator } from './PasswordStrengthIndicator';
 export { StorageQuotaSlider } from './StorageQuotaSlider';
-
-// 权限管理组件
-export { PermissionManager } from './PermissionManager';
 
 // 页面头部和统计组件
 export { PageHeader } from './PageHeader';

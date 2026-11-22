@@ -203,7 +203,7 @@ public class ObservabilityOptionsTests
     {
         // Arrange — 空配置
         var config = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>())
+            .AddInMemoryCollection([])
             .Build();
 
         // Act

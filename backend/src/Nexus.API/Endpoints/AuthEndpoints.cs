@@ -174,20 +174,23 @@ public static class AuthEndpoints
     /// Access Token: httpOnly Cookie（不可被 JS 读取）
     /// Refresh Token: httpOnly Cookie（不可被 JS 读取）
     /// CSRF Token: 非 httpOnly Cookie（前端可读，用于 Double Submit）
+    ///
+    /// Secure 按当前请求 scheme 判定，而不是按 ASPNETCORE_ENVIRONMENT：
+    /// 只要环境是 Production 就设 Secure，会让明文 HTTP 部署（compose 默认只暴露
+    /// 5000 端口、无 TLS 终止）下浏览器拒绝保存 Cookie，登录态完全建立不起来。
+    /// 反向代理下 Request.IsHttps 由 ForwardedHeaders（受信代理时）按 X-Forwarded-Proto 改写。
     /// </summary>
-    private static void SetAuthCookies(HttpContext context, TokenResult tokens)
+    internal static void SetAuthCookies(HttpContext context, TokenResult tokens)
     {
-        var isProduction = !string.Equals(
-            Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"),
-            "Development", StringComparison.OrdinalIgnoreCase);
-
         // Access Token Cookie
+        // Path 必须为 "/"：SignalR 协商在 /hubs/*，若 Cookie 限定 /api
+        // 浏览器不会把令牌带到 Hub，跨源实时连接会一直 401。
         context.Response.Cookies.Append(AccessTokenCookie, tokens.AccessToken, new CookieOptions
         {
             HttpOnly = true,
-            Secure = isProduction,
+            Secure = context.Request.IsHttps,
             SameSite = SameSiteMode.Lax,
-            Path = "/api",
+            Path = "/",
             MaxAge = TimeSpan.FromSeconds(tokens.ExpiresIn)
         });
 
@@ -197,7 +200,7 @@ public static class AuthEndpoints
         context.Response.Cookies.Append(RefreshTokenCookie, tokens.RefreshToken, new CookieOptions
         {
             HttpOnly = true,
-            Secure = isProduction,
+            Secure = context.Request.IsHttps,
             SameSite = SameSiteMode.Lax,
             Path = "/api/v1/auth",
             MaxAge = TimeSpan.FromDays(refreshTokenExpDays)
@@ -208,7 +211,7 @@ public static class AuthEndpoints
         context.Response.Cookies.Append(CsrfTokenCookie, csrfToken, new CookieOptions
         {
             HttpOnly = false,
-            Secure = isProduction,
+            Secure = context.Request.IsHttps,
             SameSite = SameSiteMode.Lax,
             Path = "/",
             MaxAge = TimeSpan.FromSeconds(tokens.ExpiresIn)
@@ -220,22 +223,18 @@ public static class AuthEndpoints
     /// </summary>
     private static void ClearAuthCookies(HttpContext context)
     {
-        var isProduction = !string.Equals(
-            Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"),
-            "Development", StringComparison.OrdinalIgnoreCase);
-
         context.Response.Cookies.Append(AccessTokenCookie, "", new CookieOptions
         {
             HttpOnly = true,
-            Secure = isProduction,
+            Secure = context.Request.IsHttps,
             SameSite = SameSiteMode.Lax,
-            Path = "/api",
+            Path = "/",
             Expires = DateTimeOffset.UnixEpoch
         });
         context.Response.Cookies.Append(RefreshTokenCookie, "", new CookieOptions
         {
             HttpOnly = true,
-            Secure = isProduction,
+            Secure = context.Request.IsHttps,
             SameSite = SameSiteMode.Lax,
             Path = "/api/v1/auth",
             Expires = DateTimeOffset.UnixEpoch
@@ -243,7 +242,7 @@ public static class AuthEndpoints
         context.Response.Cookies.Append(CsrfTokenCookie, "", new CookieOptions
         {
             HttpOnly = false,
-            Secure = isProduction,
+            Secure = context.Request.IsHttps,
             SameSite = SameSiteMode.Lax,
             Path = "/",
             Expires = DateTimeOffset.UnixEpoch

@@ -96,7 +96,7 @@ public class BackupProgressServiceTests
             Progress = 50,
             CurrentFile = "test.txt",
             StartTime = DateTime.UtcNow.AddMinutes(-1),
-            Errors = new List<string>()
+            Errors = []
         };
 
         // Act
@@ -329,7 +329,6 @@ public class BackupProgressServiceTests
     {
         // Arrange
         _service.StartTracking("task-001", "plan-001", "测试", 100, 1000);
-        var token = _service.GetCancellationToken("task-001");
 
         // Act
         _service.StopTracking("task-001");

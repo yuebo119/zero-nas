@@ -5,12 +5,8 @@ namespace Nexus.Core.Exceptions;
 /// <summary>
 /// 权限相关异常基类
 /// </summary>
-public class PermissionException : NexusException
+public class PermissionException(string errorCode, string message, int statusCode = 403, object? details = null) : NexusException(errorCode, message, statusCode, details)
 {
-    public PermissionException(string errorCode, string message, int statusCode = 403, object? details = null)
-        : base(errorCode, message, statusCode, details)
-    {
-    }
 }
 
 /// <summary>
@@ -60,45 +56,33 @@ public class ResourcePermissionDeniedException : PermissionException
 /// <summary>
 /// 文件夹不存在异常
 /// </summary>
-public class FolderNotFoundException : PermissionException
+public class FolderNotFoundException(string folderId) : PermissionException(ErrorCodes.FolderNotFound,
+           $"文件夹不存在: {folderId}",
+           404,
+           new { FolderId = folderId })
 {
-    public FolderNotFoundException(string folderId)
-        : base(ErrorCodes.FolderNotFound,
-               $"文件夹不存在: {folderId}",
-               404,
-               new { FolderId = folderId })
-    {
-    }
 }
 
 /// <summary>
 /// 非文件夹所有者异常
 /// 当用户尝试管理不属于自己的文件夹权限时抛出
 /// </summary>
-public class NotFolderOwnerException : PermissionException
+public class NotFolderOwnerException(string folderId) : PermissionException(ErrorCodes.NotFolderOwner,
+           $"您不是文件夹 {folderId} 的所有者，无法管理其权限",
+           403,
+           new { FolderId = folderId })
 {
-    public NotFolderOwnerException(string folderId)
-        : base(ErrorCodes.NotFolderOwner,
-               $"您不是文件夹 {folderId} 的所有者，无法管理其权限",
-               403,
-               new { FolderId = folderId })
-    {
-    }
 }
 
 /// <summary>
 /// 无法撤销所有者权限异常
 /// 当尝试撤销资源所有者的权限时抛出
 /// </summary>
-public class CannotRevokeOwnerPermissionException : PermissionException
+public class CannotRevokeOwnerPermissionException(string resourceId) : PermissionException(ErrorCodes.CannotRevokeOwnerPermission,
+           $"无法撤销资源 {resourceId} 所有者的权限",
+           400,
+           new { ResourceId = resourceId })
 {
-    public CannotRevokeOwnerPermissionException(string resourceId)
-        : base(ErrorCodes.CannotRevokeOwnerPermission,
-               $"无法撤销资源 {resourceId} 所有者的权限",
-               400,
-               new { ResourceId = resourceId })
-    {
-    }
 }
 
 /// <summary>
@@ -121,70 +105,50 @@ public class CannotSetPermissionForSelfException : PermissionException
 /// <summary>
 /// 配额相关异常基类
 /// </summary>
-public class QuotaException : NexusException
+public class QuotaException(string errorCode, string message, int statusCode = 413, object? details = null) : NexusException(errorCode, message, statusCode, details)
 {
-    public QuotaException(string errorCode, string message, int statusCode = 413, object? details = null)
-        : base(errorCode, message, statusCode, details)
-    {
-    }
 }
 
 /// <summary>
 /// 单文件大小超限异常
 /// 当文件大小超过单文件限制时抛出
 /// </summary>
-public class SingleFileLimitExceededException : QuotaException
+public class SingleFileLimitExceededException(long fileSize, long maxAllowedSize) : QuotaException(ErrorCodes.SingleFileLimitExceeded,
+           $"文件大小 {fileSize} 字节超过限制 {maxAllowedSize} 字节",
+           413,
+           new { FileSize = fileSize, MaxAllowedSize = maxAllowedSize })
 {
-    public SingleFileLimitExceededException(long fileSize, long maxAllowedSize)
-        : base(ErrorCodes.SingleFileLimitExceeded,
-               $"文件大小 {fileSize} 字节超过限制 {maxAllowedSize} 字节",
-               413,
-               new { FileSize = fileSize, MaxAllowedSize = maxAllowedSize })
-    {
-    }
 }
 
 /// <summary>
 /// 无效配额值异常
 /// 当配额值无效时抛出（必须为正数或 -1）
 /// </summary>
-public class InvalidQuotaValueException : QuotaException
+public class InvalidQuotaValueException(string fieldName, long value) : QuotaException(ErrorCodes.InvalidQuotaValue,
+           $"配额值无效: {fieldName} = {value}，必须为正数或 -1（无限）",
+           400,
+           new { FieldName = fieldName, Value = value })
 {
-    public InvalidQuotaValueException(string fieldName, long value)
-        : base(ErrorCodes.InvalidQuotaValue,
-               $"配额值无效: {fieldName} = {value}，必须为正数或 -1（无限）",
-               400,
-               new { FieldName = fieldName, Value = value })
-    {
-    }
 }
 
 /// <summary>
 /// 配额记录不存在异常
 /// </summary>
-public class QuotaNotFoundException : QuotaException
+public class QuotaNotFoundException(string userId) : QuotaException(ErrorCodes.QuotaNotFound,
+           $"用户配额记录不存在: {userId}",
+           404,
+           new { UserId = userId })
 {
-    public QuotaNotFoundException(string userId)
-        : base(ErrorCodes.QuotaNotFound,
-               $"用户配额记录不存在: {userId}",
-               404,
-               new { UserId = userId })
-    {
-    }
 }
 
 /// <summary>
 /// 无法将配额设置为低于当前使用量异常
 /// </summary>
-public class CannotReduceQuotaBelowUsedException : QuotaException
+public class CannotReduceQuotaBelowUsedException(long newLimit, long currentUsed) : QuotaException(ErrorCodes.CannotReduceQuotaBelowUsed,
+           $"无法将配额设置为 {newLimit} 字节，当前已使用 {currentUsed} 字节",
+           400,
+           new { NewLimit = newLimit, CurrentUsed = currentUsed })
 {
-    public CannotReduceQuotaBelowUsedException(long newLimit, long currentUsed)
-        : base(ErrorCodes.CannotReduceQuotaBelowUsed,
-               $"无法将配额设置为 {newLimit} 字节，当前已使用 {currentUsed} 字节",
-               400,
-               new { NewLimit = newLimit, CurrentUsed = currentUsed })
-    {
-    }
 }
 
 #endregion

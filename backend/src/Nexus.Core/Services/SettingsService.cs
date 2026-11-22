@@ -11,11 +11,14 @@ namespace Nexus.Core.Services;
 /// 系统设置服务实现
 /// 提供系统配置和用户偏好设置的管理功能
 /// </summary>
-public class SettingsService : ISettingsService
+public class SettingsService(
+    ISettingsRepository settingsRepository,
+    IMemoryCache cache,
+    ILogger<SettingsService> logger) : ISettingsService
 {
-    private readonly ISettingsRepository _settingsRepository;
-    private readonly IMemoryCache _cache;
-    private readonly ILogger<SettingsService> _logger;
+    private readonly ISettingsRepository _settingsRepository = settingsRepository;
+    private readonly IMemoryCache _cache = cache;
+    private readonly ILogger<SettingsService> _logger = logger;
 
     // 缓存键前缀
     private const string CacheKeyPrefix = "settings:";
@@ -34,8 +37,8 @@ public class SettingsService : ISettingsService
     private const int DefaultSessionTimeoutMinutes = 60;
 
     // 默认允许的文件类型
-    private static readonly string[] DefaultAllowedFileTypes = new[]
-    {
+    private static readonly string[] DefaultAllowedFileTypes =
+    [
         // 图片
         ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".svg", ".ico", ".heic", ".heif",
         // 视频
@@ -48,17 +51,7 @@ public class SettingsService : ISettingsService
         ".zip", ".rar", ".7z", ".tar", ".gz", ".bz2",
         // 其他
         ".json", ".xml", ".csv", ".html", ".css", ".js", ".ts"
-    };
-
-    public SettingsService(
-        ISettingsRepository settingsRepository,
-        IMemoryCache cache,
-        ILogger<SettingsService> logger)
-    {
-        _settingsRepository = settingsRepository;
-        _cache = cache;
-        _logger = logger;
-    }
+    ];
 
     #region 系统设置
 
@@ -382,12 +375,7 @@ public class SettingsService : ISettingsService
         _logger.LogInformation("更新用户偏好设置: UserId={UserId}", userId);
 
         // 获取现有设置或创建新设置
-        var preference = await _settingsRepository.GetUserPreferenceAsync(userId);
-        
-        if (preference == null)
-        {
-            preference = new UserPreference { UserId = userId };
-        }
+        var preference = await _settingsRepository.GetUserPreferenceAsync(userId) ?? new UserPreference { UserId = userId };
 
         // 更新字段
         if (request.Theme != null)
@@ -501,6 +489,38 @@ public class SettingsService : ISettingsService
             Path: normalizedPath,
             IsConfigured: true
         );
+    }
+
+    /// <summary>
+    /// 获取各模块目录配置（存储/下载/备份/AI 模型）
+    /// </summary>
+    public async Task<DirectorySettingsResponse> GetDirectorySettingsAsync()
+    {
+        return new DirectorySettingsResponse(
+            StorageRoot: await GetSettingAsync<string?>(SystemSettingKeys.StorageRootDirectory, null),
+            DownloadDirectory: await GetSettingAsync<string?>(SystemSettingKeys.DownloadDirectory, null),
+            BackupDirectory: await GetSettingAsync<string?>(SystemSettingKeys.BackupDirectory, null),
+            AiModelsDirectory: await GetSettingAsync<string?>(SystemSettingKeys.AiModelsDirectory, null)
+        );
+    }
+
+    /// <summary>
+    /// 更新各模块目录配置（null 字段保持原值；空字符串清除该配置）
+    /// </summary>
+    public async Task<DirectorySettingsResponse> UpdateDirectorySettingsAsync(UpdateDirectorySettingsRequest request)
+    {
+        _logger.LogInformation("更新各模块目录配置");
+
+        if (request.StorageRoot != null)
+            await SetSettingAsync(SystemSettingKeys.StorageRootDirectory, request.StorageRoot);
+        if (request.DownloadDirectory != null)
+            await SetSettingAsync(SystemSettingKeys.DownloadDirectory, request.DownloadDirectory);
+        if (request.BackupDirectory != null)
+            await SetSettingAsync(SystemSettingKeys.BackupDirectory, request.BackupDirectory);
+        if (request.AiModelsDirectory != null)
+            await SetSettingAsync(SystemSettingKeys.AiModelsDirectory, request.AiModelsDirectory);
+
+        return await GetDirectorySettingsAsync();
     }
 
     /// <summary>

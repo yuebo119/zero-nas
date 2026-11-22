@@ -26,7 +26,7 @@ import {
   FolderOpen,
   RotateCcw,
 } from 'lucide-react';
-import { useModelStatus, useDownloadSingleModel, useAllModelsDownloadProgress, useResetDownloadProgress } from '@/hooks/useAI';
+import { useModelStatus, useDownloadSingleModel, useDownloadModels, useAllModelsDownloadProgress, useResetDownloadProgress } from '@/hooks/useAI';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 
@@ -51,6 +51,7 @@ export function ModelDownloadDialog({ open, onOpenChange }: ModelDownloadDialogP
   const t = useTranslations('ai');
   const { data: modelStatus, refetch: refetchStatus } = useModelStatus();
   const downloadSingleModel = useDownloadSingleModel();
+  const downloadAllModels = useDownloadModels();
   const resetDownload = useResetDownloadProgress();
   
   // 获取所有模型下载进度
@@ -80,6 +81,18 @@ export function ModelDownloadDialog({ open, onOpenChange }: ModelDownloadDialogP
       refetchProgress();
     } catch (error) {
       console.error('下载失败:', error);
+      toast.error(t('messages.downloadFailed'));
+    }
+  };
+
+  // 一键下载全部缺失模型
+  const handleDownloadAll = async () => {
+    try {
+      const result = await downloadAllModels.mutateAsync();
+      if (result?.message) toast.success(result.message);
+      refetchProgress();
+    } catch (error) {
+      console.error('批量下载失败:', error);
       toast.error(t('messages.downloadFailed'));
     }
   };
@@ -256,9 +269,9 @@ export function ModelDownloadDialog({ open, onOpenChange }: ModelDownloadDialogP
             </Button>
           ) : (
             <>
-              <Button 
-                variant="outline" 
-                onClick={handleReset} 
+              <Button
+                variant="outline"
+                onClick={handleReset}
                 disabled={resetDownload.isPending}
                 className="sm:mr-auto"
               >
@@ -268,6 +281,17 @@ export function ModelDownloadDialog({ open, onOpenChange }: ModelDownloadDialogP
                   <RotateCcw className="mr-2 h-4 w-4" />
                 )}
                 {t('actions.resetStatus')}
+              </Button>
+              <Button
+                onClick={handleDownloadAll}
+                disabled={downloadAllModels.isPending || anyDownloading}
+              >
+                {downloadAllModels.isPending ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <Download className="mr-2 h-4 w-4" />
+                )}
+                {t('actions.downloadAll')}
               </Button>
               <Button variant="outline" onClick={() => onOpenChange(false)}>
                 {t('actions.laterOn')}

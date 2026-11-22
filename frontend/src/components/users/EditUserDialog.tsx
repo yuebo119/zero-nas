@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { useUpdateUser, useUpdateUserRole, useUpdateUserQuota } from '@/hooks/useUsers';
 import { RoleSelector, RoleBadge } from './RoleSelector';
+import { RolePermissionSummary } from './RolePermissionSummary';
 import { QuotaSettings, QuotaSettingsValue, QuotaDisplay } from './QuotaSettings';
 import type { UserListItem, UserRole } from '@/types/user';
 import { DefaultRoleQuotas } from '@/types/user';
@@ -274,6 +275,7 @@ export function EditUserDialog({ isOpen, user, onClose, onSuccess }: EditUserDia
                 onChange={setRole}
                 showQuotaInfo={false}
               />
+              <RolePermissionSummary role={role} className="rounded-md border p-3" />
               {roleChanged && (
                 <Alert>
                   <Info className="h-4 w-4" />

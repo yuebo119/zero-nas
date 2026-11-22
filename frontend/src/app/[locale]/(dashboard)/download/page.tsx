@@ -5,7 +5,7 @@
  * 提供 HTTP/HTTPS 下载任务管理功能
  */
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import { Plus, Pause, Play, Trash2, CheckSquare, Square } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -25,7 +25,9 @@ import {
   DownloadStatsCards,
   DownloadTaskList,
   NewDownloadDialog,
+  TorrentTaskPanel,
 } from '@/components/download';
+import { Pagination } from '@/components/common';
 import {
   useDownloadStats,
   useDownloadTasks,
@@ -43,15 +45,27 @@ export default function DownloadPage() {
   const tc = useTranslations('common.actions');
 
   const [activeTab, setActiveTab] = useState<string>('all');
+  const [protocol, setProtocol] = useState<'http' | 'torrent'>('http');
+  const [page, setPage] = useState(1);
   const [newDownloadOpen, setNewDownloadOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
+  const statusFilter = activeTab === 'all' ? undefined : (activeTab as DownloadStatus);
+
   // 查询
   const { data: stats, isLoading: statsLoading } = useDownloadStats();
-  const { data: tasks = [], isLoading: tasksLoading } = useDownloadTasks(
-    activeTab === 'all' ? undefined : (activeTab as DownloadStatus)
-  );
+  const { data: tasksData, isLoading: tasksLoading, isFetching: isTasksFetching } = useDownloadTasks(statusFilter, page);
+  const tasks = tasksData?.items ?? [];
+
+  // 切换状态筛选时回到第一页；翻页后清空选择
+  useEffect(() => {
+    setPage(1);
+  }, [activeTab]);
+
+  useEffect(() => {
+    setSelectedIds(new Set());
+  }, [page]);
 
   // 操作
   const createDownload = useCreateDownload();
@@ -123,12 +137,26 @@ export default function DownloadPage() {
       {/* 页面标题 */}
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">{t('title')}</h1>
-        <Button onClick={() => setNewDownloadOpen(true)}>
-          <Plus className="h-4 w-4 mr-2" />
-          {t('actions.newDownload')}
-        </Button>
+        {protocol === 'http' && (
+          <Button onClick={() => setNewDownloadOpen(true)}>
+            <Plus className="h-4 w-4 mr-2" />
+            {t('actions.newDownload')}
+          </Button>
+        )}
       </div>
 
+      {/* 协议切换：HTTP 下载 / BT·PT（磁力与种子） */}
+      <Tabs value={protocol} onValueChange={(v) => setProtocol(v as 'http' | 'torrent')}>
+        <TabsList>
+          <TabsTrigger value="http">{t('protocols.http')}</TabsTrigger>
+          <TabsTrigger value="torrent">{t('protocols.torrent')}</TabsTrigger>
+        </TabsList>
+      </Tabs>
+
+      {protocol === 'torrent' && <TorrentTaskPanel />}
+
+      {protocol === 'http' && (
+        <>
       {/* 统计卡片 */}
       <DownloadStatsCards stats={stats} isLoading={statsLoading} />
 
@@ -217,8 +245,21 @@ export default function DownloadPage() {
             onRetry={(id) => retryDownload.mutate(id)}
             onDelete={(id, deleteFile) => deleteDownload.mutate({ id, deleteFile })}
           />
+
+          {/* 分页 */}
+          {tasksData && tasksData.pagination.totalPages > 1 && (
+            <Pagination
+              page={tasksData.pagination.page}
+              totalPages={tasksData.pagination.totalPages}
+              total={tasksData.pagination.total}
+              isFetching={isTasksFetching}
+              onPageChange={setPage}
+            />
+          )}
         </CardContent>
       </Card>
+        </>
+      )}
 
       {/* 批量删除确认对话框 */}
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>

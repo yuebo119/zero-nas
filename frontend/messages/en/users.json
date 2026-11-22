@@ -10,6 +10,8 @@
     "editUser": "Edit User",
     "resetPassword": "Reset Password",
     "deleteUser": "Delete User",
+    "unlock": "Unlock account",
+    "recalculate": "Recalculate storage",
     "batchEnable": "Batch Enable",
     "batchDisable": "Batch Disable",
     "batchDelete": "Batch Delete",
@@ -26,6 +28,20 @@
     "deleteFailed": "Failed to delete user",
     "active": "Active",
     "disabled": "Disabled"
+  },
+  "messages": {
+    "unlockSuccess": "User \"{username}\" unlocked",
+    "unlockFailed": "Failed to unlock user",
+    "recalculateSuccess": "Storage usage recalculated for \"{username}\"",
+    "recalculateFailed": "Failed to recalculate storage"
+  },
+  "quotaWarnings": {
+    "title": "{count} user(s) close to or at their storage limit",
+    "thresholds": "Warning at {warning}%, limit at {critical}%",
+    "percent": "{percent}%",
+    "usage": "{used} used / {limit} limit",
+    "unlimited": "Unlimited",
+    "adjust": "Adjust quota"
   },
   "list": {
     "loadFailed": "Failed to load user list",
@@ -246,6 +262,9 @@
     "number": "Contains number",
     "special": "Contains special character"
   },
+  "rolePermission": {
+    "count": "{granted} of {total} granted"
+  },
   "permission": {
     "selectRole": "Select Role",
     "permissionList": "Permissions",
@@ -268,9 +287,7 @@
   },
   "page": {
     "loadFailed": "Failed to load user list",
-    "retryLater": "Please try again later",
-    "totalUsers": "{total} users total",
-    "pageInfo": "Page {current} / {total}"
+    "retryLater": "Please try again later"
   },
   "batch": {
     "selected": "{count} users selected",
@@ -294,5 +311,13 @@
     "roleChangedSuccess": "Changed role for {count} users",
     "operationFailed": "Operation failed",
     "processing": "Processing..."
+  },
+  "quotaStats": {
+    "totalUsers": "Total users",
+    "usedOfAllocated": "Used / allocated quota",
+    "averageUsage": "Average usage",
+    "unlimitedUsers": "Unlimited quota",
+    "percent": "{percent}%",
+    "summary": "{percent}% of total quota used, {near} near limit, {at} at limit"
   }
 }

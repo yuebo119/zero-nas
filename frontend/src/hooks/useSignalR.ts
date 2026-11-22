@@ -24,8 +24,9 @@ import type {
   UploadFailedNotification,
 } from '@/types/notification';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
-const HUB_URL = `${API_URL}/hubs/notification`;
+import { getHubUrl } from '@/lib/constants';
+
+const HUB_URL = '/hubs/notification';
 
 /**
  * SignalR 连接 Hook
@@ -95,10 +96,9 @@ export function useSignalR() {
   // 处理系统通知
   const handleSystemNotification = useCallback(
     (notification: SystemNotification) => {
-      addNotification({
-        type: 'system',
-        data: notification,
-      });
+      // 系统通知已由服务端持久化（/api/v1/notifications）：刷新持久化列表即可，
+      // 不再写入内存 store，避免同一条通知在 SignalR 与接口两个来源重复显示
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
 
       // 根据级别显示不同的 Toast
       const toastFn = {
@@ -110,7 +110,7 @@ export function useSignalR() {
 
       toastFn(notification.message, { description: notification.title });
     },
-    [addNotification]
+    [queryClient]
   );
 
   // 建立连接
@@ -119,18 +119,11 @@ export function useSignalR() {
       return;
     }
 
-    const accessToken = localStorage.getItem('accessToken');
-    if (!accessToken) {
-      return;
-    }
-
     try {
       setConnectionState('connecting');
 
       const connection = new HubConnectionBuilder()
-        .withUrl(HUB_URL, {
-          accessTokenFactory: () => accessToken,
-        })
+        .withUrl(getHubUrl(HUB_URL), { withCredentials: true })
         .withAutomaticReconnect({
           nextRetryDelayInMilliseconds: (retryContext) => {
             // 重连策略：0s, 2s, 10s, 30s, 然后每 30s 重试

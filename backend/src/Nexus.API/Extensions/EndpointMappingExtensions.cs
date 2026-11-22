@@ -1,5 +1,6 @@
 using Nexus.API.Endpoints;
 using Nexus.API.Hubs;
+using Nexus.API.Middleware;
 using Nexus.Core.DTOs;
 using Nexus.Core.Exceptions;
 
@@ -40,6 +41,7 @@ public static class EndpointMappingExtensions
         app.MapAIEndpoints();
         app.MapStorageEndpoints();
         app.MapSettingsEndpoints();
+        app.MapDatabaseConfigEndpoints();
         app.MapAuditEndpoints();
         app.MapDockerEndpoints();
         app.MapComposeEndpoints();
@@ -47,6 +49,14 @@ public static class EndpointMappingExtensions
         app.MapBackupEndpoints();
         app.MapSecurityEndpoints();
         app.MapSchedulerEndpoints();
+        app.MapSnapshotEndpoints();
+        app.MapNotificationEndpoints();
+        app.MapWebDavEndpoints();
+        app.MapWebAuthnEndpoints();
+        app.MapFullTextSearchEndpoints();
+        app.MapMediaScrapeEndpoints();
+        app.MapRemoteAccessEndpoints();
+        app.MapTorrentEndpoints();
 
         // ========================================
         // 基础设施端点

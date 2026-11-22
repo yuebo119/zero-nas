@@ -54,7 +54,7 @@ public class MoveFilesRequestValidator : AbstractValidator<MoveFilesRequest>
     {
         RuleFor(x => x.ItemIds)
             .NotEmpty().WithMessage("请选择要移动的文件")
-            .Must(ids => ids.Length <= 100).WithMessage("单次最多移动 100 个文件");
+            .Must(ids => ids is null || ids.Length <= 100).WithMessage("单次最多移动 100 个文件");
     }
 }
 
@@ -67,7 +67,7 @@ public class CopyFilesRequestValidator : AbstractValidator<CopyFilesRequest>
     {
         RuleFor(x => x.ItemIds)
             .NotEmpty().WithMessage("请选择要复制的文件")
-            .Must(ids => ids.Length <= 100).WithMessage("单次最多复制 100 个文件");
+            .Must(ids => ids is null || ids.Length <= 100).WithMessage("单次最多复制 100 个文件");
     }
 }
 
@@ -80,7 +80,7 @@ public class BatchDeleteRequestValidator : AbstractValidator<BatchDeleteRequest>
     {
         RuleFor(x => x.FileIds)
             .NotEmpty().WithMessage("请选择要删除的文件")
-            .Must(ids => ids.Count <= 100).WithMessage("单次最多删除 100 个文件");
+            .Must(ids => ids is null || ids.Count <= 100).WithMessage("单次最多删除 100 个文件");
     }
 }
 
@@ -93,6 +93,6 @@ public class BatchDownloadRequestValidator : AbstractValidator<BatchDownloadRequ
     {
         RuleFor(x => x.FileIds)
             .NotEmpty().WithMessage("请选择要下载的文件")
-            .Must(ids => ids.Count <= 50).WithMessage("单次最多下载 50 个文件");
+            .Must(ids => ids is null || ids.Count <= 50).WithMessage("单次最多下载 50 个文件");
     }
 }

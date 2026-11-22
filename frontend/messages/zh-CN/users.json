@@ -10,6 +10,8 @@
     "editUser": "编辑用户",
     "resetPassword": "重置密码",
     "deleteUser": "删除用户",
+    "unlock": "解锁账号",
+    "recalculate": "重算存储",
     "batchEnable": "批量启用",
     "batchDisable": "批量禁用",
     "batchDelete": "批量删除",
@@ -26,6 +28,20 @@
     "deleteFailed": "删除用户失败",
     "active": "激活",
     "disabled": "禁用"
+  },
+  "messages": {
+    "unlockSuccess": "已解锁用户 \"{username}\"",
+    "unlockFailed": "解锁用户失败",
+    "recalculateSuccess": "已重新统计 \"{username}\" 的存储用量",
+    "recalculateFailed": "重算存储失败"
+  },
+  "quotaWarnings": {
+    "title": "{count} 个用户存储接近或已达上限",
+    "thresholds": "预警线 {warning}%，达限线 {critical}%",
+    "percent": "{percent}%",
+    "usage": "已用 {used} / 上限 {limit}",
+    "unlimited": "不限",
+    "adjust": "调整配额"
   },
   "list": {
     "loadFailed": "加载用户列表失败",
@@ -246,6 +262,9 @@
     "number": "包含数字",
     "special": "包含特殊字符"
   },
+  "rolePermission": {
+    "count": "已授权 {granted} / {total} 项"
+  },
   "permission": {
     "selectRole": "选择角色",
     "permissionList": "权限列表",
@@ -268,9 +287,7 @@
   },
   "page": {
     "loadFailed": "加载用户列表失败",
-    "retryLater": "请稍后重试",
-    "totalUsers": "共 {total} 个用户",
-    "pageInfo": "第 {current} / {total} 页"
+    "retryLater": "请稍后重试"
   },
   "batch": {
     "selected": "已选择 {count} 个用户",
@@ -294,5 +311,13 @@
     "roleChangedSuccess": "已修改 {count} 个用户的角色",
     "operationFailed": "操作失败",
     "processing": "处理中..."
+  },
+  "quotaStats": {
+    "totalUsers": "总用户数",
+    "usedOfAllocated": "已用 / 已分配配额",
+    "averageUsage": "平均使用率",
+    "unlimitedUsers": "无限配额用户",
+    "percent": "{percent}%",
+    "summary": "全站配额已用 {percent}%，{near} 人接近上限，{at} 人已达上限"
   }
 }

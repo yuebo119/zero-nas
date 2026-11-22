@@ -1,24 +1,29 @@
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Moq;
 using Nexus.Core.Entities;
 using Nexus.Infrastructure.Data;
-using SqlSugar;
+using PalORM;
+using PalORM.Sqlite;
+using PalSqliteProvider = PalORM.Sqlite.SqliteProvider;
 
 namespace Nexus.Tests.Integration.Repositories;
 
 /// <summary>
 /// Repository 集成测试基类
-/// 提供 SqlSugar + SQLite 内存数据库和通用测试辅助方法
+/// 提供 PalORM 会话池（SQLite 临时文件库）和通用测试辅助方法。
+/// 迁移记录：原 SqlSugar CodeFirst 建表已改为 PalORM DbInitializerPalorm。
 /// </summary>
 public abstract class RepositoryTestBase : IDisposable
 {
     /// <summary>
-    /// SqlSugar 客户端（替代原 EF Core 的 AppDbContext）
+    /// PalORM 会话池（每个测试实例一个独立临时 SQLite 文件）
     /// </summary>
-    protected readonly ISqlSugarClient DbContext;
+    protected readonly DataSessionPool<PalSqliteProvider> PalormPool;
+
     protected readonly IMemoryCache Cache;
-    
+
     // 存储单位常量
     protected const long KB = 1024L;
     protected const long MB = KB * 1024;
@@ -26,19 +31,22 @@ public abstract class RepositoryTestBase : IDisposable
 
     protected RepositoryTestBase()
     {
-        // 创建 SqlSugar 客户端，使用 SQLite 内存数据库
+        // 创建 PalORM 会话池，使用 SQLite 临时文件库
         // 每个测试实例使用独立的唯一文件名实现隔离
         var dbFile = Path.Combine(Path.GetTempPath(), $"nexus_test_{Guid.NewGuid():N}.db");
-        DbContext = new SqlSugarScope(new ConnectionConfig
-        {
-            DbType = DbType.Sqlite,
-            ConnectionString = $"DataSource={dbFile}",
-            IsAutoCloseConnection = true,
-            InitKeyType = InitKeyType.Attribute,
-        });
+        PalormPool = DataSessionPool<PalSqliteProvider>.Create(
+            new DbOptions { ConnectionString = $"DataSource={dbFile}" }, maxIdleSize: 2);
 
-        // CodeFirst 建表（与 DbInitializer 一致）
-        DbInitializer.Initialize(DbContext);
+        // 建表 + 种子（PalORM）
+        var session = PalormPool.RentAsync().GetAwaiter().GetResult();
+        try
+        {
+            DbInitializerPalorm.InitializeAsync(session).GetAwaiter().GetResult();
+        }
+        finally
+        {
+            session.DisposeAsync().GetAwaiter().GetResult();
+        }
 
         // 创建内存缓存
         Cache = new MemoryCache(new MemoryCacheOptions());
@@ -73,7 +81,8 @@ public abstract class RepositoryTestBase : IDisposable
             UpdatedAt = DateTime.UtcNow
         };
 
-        await DbContext.Insertable(user).ExecuteCommandAsync();
+        await using var db = await PalormPool.RentAsync();
+        await db.InsertAsync(user);
 
         return user;
     }
@@ -102,7 +111,8 @@ public abstract class RepositoryTestBase : IDisposable
             UpdatedAt = DateTime.UtcNow
         };
 
-        await DbContext.Insertable(folder).ExecuteCommandAsync();
+        await using var db = await PalormPool.RentAsync();
+        await db.InsertAsync(folder);
 
         return folder;
     }
@@ -113,19 +123,19 @@ public abstract class RepositoryTestBase : IDisposable
     protected async Task CleanupDatabaseAsync()
     {
         // 清理所有非种子数据
-        await DbContext.Deleteable<FolderPermission>().ExecuteCommandAsync();
-        await DbContext.Deleteable<UserQuota>().ExecuteCommandAsync();
-        await DbContext.Deleteable<StorageUsageHistory>().ExecuteCommandAsync();
-        await DbContext.Deleteable<FileItem>().ExecuteCommandAsync();
-        await DbContext.Deleteable<User>().ExecuteCommandAsync();
+        await using var db = await PalormPool.RentAsync();
+        await db.ExecuteAsync(FormattableStringFactory.Create("DELETE FROM FolderPermissions", []));
+        await db.ExecuteAsync(FormattableStringFactory.Create("DELETE FROM UserQuotas", []));
+        await db.ExecuteAsync(FormattableStringFactory.Create("DELETE FROM StorageUsageHistories", []));
+        await db.ExecuteAsync(FormattableStringFactory.Create("DELETE FROM FileItems", []));
+        await db.ExecuteAsync(FormattableStringFactory.Create("DELETE FROM Users", []));
     }
 
-    public void Dispose()
+    public virtual void Dispose()
     {
-        // SqlSugarScope 实现了 IDisposable
-        if (DbContext is IDisposable disposable)
+        if (PalormPool is IAsyncDisposable disposable)
         {
-            disposable.Dispose();
+            disposable.DisposeAsync().GetAwaiter().GetResult();
         }
         Cache.Dispose();
         GC.SuppressFinalize(this);

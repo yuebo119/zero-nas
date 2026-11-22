@@ -5,26 +5,18 @@ namespace Nexus.Core.Exceptions;
 /// <summary>
 /// 分享相关异常基类
 /// </summary>
-public class ShareException : NexusException
+public class ShareException(string errorCode, string message, int statusCode = 400, object? details = null) : NexusException(errorCode, message, statusCode, details)
 {
-    public ShareException(string errorCode, string message, int statusCode = 400, object? details = null)
-        : base(errorCode, message, statusCode, details)
-    {
-    }
 }
 
 /// <summary>
 /// 分享链接已过期异常
 /// </summary>
-public class ShareLinkExpiredException : ShareException
+public class ShareLinkExpiredException(string? token = null) : ShareException(ErrorCodes.ShareLinkExpired, 
+           "分享链接已过期", 
+           410,
+           token != null ? new { Token = token } : null)
 {
-    public ShareLinkExpiredException(string? token = null)
-        : base(ErrorCodes.ShareLinkExpired, 
-               "分享链接已过期", 
-               410,
-               token != null ? new { Token = token } : null)
-    {
-    }
 }
 
 /// <summary>
@@ -41,29 +33,21 @@ public class SharePasswordRequiredException : ShareException
 /// <summary>
 /// 分享已达最大下载次数异常
 /// </summary>
-public class ShareMaxDownloadsException : ShareException
+public class ShareMaxDownloadsException(int maxDownloads) : ShareException(ErrorCodes.ShareMaxDownloads, 
+           $"已达最大下载次数 ({maxDownloads})", 
+           410,
+           new { MaxDownloads = maxDownloads })
 {
-    public ShareMaxDownloadsException(int maxDownloads)
-        : base(ErrorCodes.ShareMaxDownloads, 
-               $"已达最大下载次数 ({maxDownloads})", 
-               410,
-               new { MaxDownloads = maxDownloads })
-    {
-    }
 }
 
 /// <summary>
 /// 分享链接不存在异常
 /// </summary>
-public class ShareNotFoundException : ShareException
+public class ShareNotFoundException(string? token = null) : ShareException(ErrorCodes.ShareNotFound, 
+           "分享链接不存在", 
+           404,
+           token != null ? new { Token = token } : null)
 {
-    public ShareNotFoundException(string? token = null)
-        : base(ErrorCodes.ShareNotFound, 
-               "分享链接不存在", 
-               404,
-               token != null ? new { Token = token } : null)
-    {
-    }
 }
 
 /// <summary>

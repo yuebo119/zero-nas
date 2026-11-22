@@ -202,7 +202,7 @@ public class CreateBatchShareRequestValidatorTests
     public void FileIds_WhenEmpty_ShouldHaveError()
     {
         // Arrange
-        var request = new CreateBatchShareRequest(new List<string>());
+        var request = new CreateBatchShareRequest([]);
 
         // Act
         var result = _validator.TestValidate(request);
@@ -232,7 +232,7 @@ public class CreateBatchShareRequestValidatorTests
     {
         // Arrange
         var request = new CreateBatchShareRequest(
-            new List<string> { "id-1", "id-2" },
+            ["id-1", "id-2"],
             DateTime.UtcNow.AddDays(7),
             "password",
             100);

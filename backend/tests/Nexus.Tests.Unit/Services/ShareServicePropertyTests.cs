@@ -112,7 +112,7 @@ public class ShareServicePropertyTests
             var result = await _shareService.CreateShareLinkAsync(request);
 
             // Assert - Token 应该至少 32 字符长
-            result.Token.Length.Should().BeGreaterOrEqualTo(32,
+            result.Token.Length.Should().BeGreaterThanOrEqualTo(32,
                 $"迭代 {i + 1}: Token 长度应至少 32 字符");
         }
     }
@@ -230,8 +230,7 @@ public class ShareServicePropertyTests
         {
             // 生成随机密码
             var length = random.Next(4, 20);
-            var password = new string(Enumerable.Range(0, length)
-                .Select(_ => chars[random.Next(chars.Length)]).ToArray());
+            var password = new string([.. Enumerable.Range(0, length).Select(_ => chars[random.Next(chars.Length)])]);
 
             // Arrange
             var token = $"test-token-{i}";
@@ -300,8 +299,8 @@ public class ShareServicePropertyTests
 
         _shareRepository.GetByTokenAsync(token).Returns(shareLink);
         _fileRepository.GetByIdAsync(fileId).Returns(file);
-        _shareRepository.IncrementAccessCountAsync(Arg.Any<string>())
-            .Returns(callInfo => { currentAccessCount++; return Task.CompletedTask; });
+        _shareRepository.TryConsumeDownloadAsync(Arg.Any<string>())
+            .Returns(_ => { currentAccessCount++; return true; });
         _storageProvider.ReadAsync(Arg.Any<string>())
             .Returns(new MemoryStream(new byte[100]));
 
@@ -404,7 +403,7 @@ public class ShareServicePropertyTests
         // 使用 GetByTokenAsync 而不是 GetByTokenWithFileAsync
         _shareRepository.GetByTokenAsync(token).Returns(shareLink);
         _fileRepository.GetByIdAsync(fileId).Returns(file);
-        _shareRepository.IncrementAccessCountAsync(Arg.Any<string>()).Returns(Task.CompletedTask);
+        _shareRepository.TryConsumeDownloadAsync(Arg.Any<string>()).Returns(true);
         _storageProvider.ReadAsync(Arg.Any<string>()).Returns(new MemoryStream(new byte[100]));
 
         // Act
@@ -508,7 +507,7 @@ public class ShareServicePropertyTests
         // 使用 GetByTokenAsync 而不是 GetByTokenWithFileAsync
         _shareRepository.GetByTokenAsync(token).Returns(shareLink);
         _fileRepository.GetByIdAsync(fileId).Returns(file);
-        _shareRepository.IncrementAccessCountAsync(Arg.Any<string>()).Returns(Task.CompletedTask);
+        _shareRepository.TryConsumeDownloadAsync(Arg.Any<string>()).Returns(true);
         _storageProvider.ReadAsync(Arg.Any<string>()).Returns(new MemoryStream(new byte[100]));
 
         // Act
@@ -557,7 +556,7 @@ public class ShareServicePropertyTests
         // 使用 GetByTokenAsync 而不是 GetByTokenWithFileAsync
         _shareRepository.GetByTokenAsync(token).Returns(shareLink);
         _fileRepository.GetByIdAsync(fileId).Returns(file);
-        _shareRepository.IncrementAccessCountAsync(Arg.Any<string>()).Returns(Task.CompletedTask);
+        _shareRepository.TryConsumeDownloadAsync(Arg.Any<string>()).Returns(true);
         _storageProvider.ReadAsync(Arg.Any<string>()).Returns(new MemoryStream(new byte[100]));
 
         // Act
@@ -566,6 +565,117 @@ public class ShareServicePropertyTests
         // Assert
         result.Should().NotBeNull();
         result.FileName.Should().Be("test.txt");
+    }
+
+    #endregion
+
+    #region 分享下载文件名（源文件是什么名就下载什么名）
+
+    /// <summary>
+    /// 批量分享里只有一个文件时，必须直接返回原文件，不能打包成 ZIP。
+    /// 回归背景（2026-10-21 实测）：走 /share/batch 创建的单文件分享，
+    /// 分享页显示「年度总结报告.xlsx」，下载却得到 share-XXXXXXXX.zip，
+    /// 扩展名从 .xlsx 变成 .zip，与用户看到的名字不一致。
+    /// </summary>
+    [Fact]
+    public async Task BatchShareWithSingleFile_ShouldReturnOriginalFileNameAndMimeType()
+    {
+        // Arrange
+        var token = "batch-single-token";
+        var fileId = Guid.NewGuid().ToString();
+
+        var file = new FileItem
+        {
+            Id = fileId,
+            Name = "年度总结报告.xlsx",
+            PhysicalPath = "/test/report.xlsx",
+            MimeType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            Size = 4096,
+            OwnerId = _testUser.Id,
+            IsDeleted = false,
+            IsDirectory = false
+        };
+
+        var shareLink = new ShareLink
+        {
+            Id = Guid.NewGuid().ToString(),
+            Token = token,
+            FileId = fileId,
+            ExpiresAt = null,
+            MaxDownloads = null,
+            AccessCount = 0,
+            IsBatch = true, // 走批量端点创建
+        };
+
+        _shareRepository.GetByTokenAsync(token).Returns(shareLink);
+        _fileRepository.GetByIdsAsync(Arg.Any<IEnumerable<string>>()).Returns(new List<FileItem> { file });
+        _shareRepository.TryConsumeDownloadAsync(Arg.Any<string>()).Returns(true);
+        _storageProvider.ReadAsync(Arg.Any<string>()).Returns(new MemoryStream(new byte[4096]));
+
+        // Act
+        var result = await _shareService.DownloadByShareAsync(token);
+
+        // Assert
+        result.FileName.Should().Be("年度总结报告.xlsx");
+        result.ContentType.Should().Be("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    }
+
+    /// <summary>
+    /// 多个项目的批量分享仍打包为 ZIP，但外壳名应可辨识
+    /// （首个项目名 + 等 N 项），不能是无意义的 share-&lt;token 前 8 位&gt;.zip。
+    /// </summary>
+    [Fact]
+    public async Task BatchShareWithMultipleFiles_ShouldUseReadableZipName()
+    {
+        // Arrange
+        var token = "batch-multi-token";
+        var f1 = new FileItem
+        {
+            Id = Guid.NewGuid().ToString(),
+            Name = "年度总结报告.xlsx",
+            PhysicalPath = "/test/a.xlsx",
+            MimeType = "application/vnd.ms-excel",
+            Size = 100,
+            OwnerId = _testUser.Id,
+            IsDeleted = false,
+            IsDirectory = false,
+        };
+        var f2 = new FileItem
+        {
+            Id = Guid.NewGuid().ToString(),
+            Name = "会议纪要.docx",
+            PhysicalPath = "/test/b.docx",
+            MimeType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            Size = 200,
+            OwnerId = _testUser.Id,
+            IsDeleted = false,
+            IsDirectory = false,
+        };
+
+        var shareLink = new ShareLink
+        {
+            Id = Guid.NewGuid().ToString(),
+            Token = token,
+            FileId = $"{f1.Id},{f2.Id}",
+            ExpiresAt = null,
+            MaxDownloads = null,
+            AccessCount = 0,
+            IsBatch = true,
+        };
+
+        _shareRepository.GetByTokenAsync(token).Returns(shareLink);
+        _fileRepository.GetByIdsAsync(Arg.Any<IEnumerable<string>>()).Returns(new List<FileItem> { f1, f2 });
+        _shareRepository.TryConsumeDownloadAsync(Arg.Any<string>()).Returns(true);
+        _storageProvider.ReadAsync(Arg.Any<string>()).Returns(new MemoryStream(new byte[100]));
+
+        // Act
+        var result = await _shareService.DownloadByShareAsync(token);
+
+        // Assert
+        result.ContentType.Should().Be("application/zip");
+        result.FileName.Should().StartWith("年度总结报告.xlsx");
+        result.FileName.Should().Contain("2项");
+        result.FileName.Should().EndWith(".zip");
     }
 
     #endregion

@@ -220,7 +220,7 @@ public class DockerService : IDockerService, IDisposable
                     }
                     else
                     {
-                        ports[portKey] = Array.Empty<PortBindingDto>();
+                        ports[portKey] = [];
                     }
                 }
             }
@@ -435,10 +435,10 @@ public class DockerService : IDockerService, IDisposable
                 {
                     var containerPort = $"{port.ContainerPort}/{port.Protocol}";
                     exposedPorts[containerPort] = default;
-                    portBindings[containerPort] = new List<PortBinding>
-                    {
+                    portBindings[containerPort] =
+                    [
                         new() { HostPort = port.HostPort.ToString() }
-                    };
+                    ];
                 }
             }
             
@@ -519,13 +519,13 @@ public class DockerService : IDockerService, IDisposable
         var images = await _client.Images.ListImagesAsync(
             new ImagesListParameters { All = false });
         
-        return images.Select(i => new ImageDto(
+        return [.. images.Select(i => new ImageDto(
             Id: i.ID[7..19], // 去掉 sha256: 前缀，取短 ID
             RepoTags: (i.RepoTags ?? ["<none>:<none>"]).ToList().AsReadOnly(),
             Size: i.Size,
             Created: i.Created,
             Containers: (int)i.Containers
-        )).ToList();
+        ))];
     }
 
     /// <inheritdoc />
@@ -644,7 +644,7 @@ public class DockerService : IDockerService, IDisposable
         catch (Exception ex)
         {
             _logger.LogError(ex, "获取网络列表失败");
-            return Array.Empty<NetworkDto>();
+            return [];
         }
     }
 
@@ -875,7 +875,7 @@ public class DockerService : IDockerService, IDisposable
         catch (Exception ex)
         {
             _logger.LogError(ex, "获取卷列表失败");
-            return Array.Empty<VolumeDto>();
+            return [];
         }
     }
 
@@ -1020,7 +1020,7 @@ public class DockerService : IDockerService, IDisposable
             if (string.IsNullOrWhiteSpace(term))
             {
                 _logger.LogWarning("镜像搜索关键词为空");
-                return Array.Empty<ImageSearchResultDto>();
+                return [];
             }
             
             // 限制返回结果数量在合理范围内
@@ -1049,7 +1049,7 @@ public class DockerService : IDockerService, IDisposable
         catch (Exception ex)
         {
             _logger.LogError(ex, "搜索镜像 '{Term}' 失败", term);
-            return Array.Empty<ImageSearchResultDto>();
+            return [];
         }
     }
 
@@ -1069,7 +1069,7 @@ public class DockerService : IDockerService, IDisposable
                 TotalCount: 0,
                 SuccessCount: 0,
                 FailedCount: 0,
-                Results: Array.Empty<ContainerOperationResultItem>()
+                Results: []
             );
         }
 
@@ -1085,12 +1085,12 @@ public class DockerService : IDockerService, IDisposable
                 TotalCount: request.ContainerIds.Count,
                 SuccessCount: 0,
                 FailedCount: request.ContainerIds.Count,
-                Results: request.ContainerIds.Select(id => new ContainerOperationResultItem(
+                Results: [.. request.ContainerIds.Select(id => new ContainerOperationResultItem(
                     ContainerId: id,
                     ContainerName: string.Empty,
                     Success: false,
                     Message: $"无效的操作类型: {request.Operation}，支持的操作: start, stop, restart, remove"
-                )).ToList()
+                ))]
             );
         }
 

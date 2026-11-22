@@ -20,6 +20,22 @@ public interface IExecutionLogService
         string taskId, 
         string? level = null, 
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 分页获取指定任务的执行日志
+    /// </summary>
+    /// <param name="taskId">任务 ID</param>
+    /// <param name="level">日志级别筛选（可选，null 表示获取所有级别）</param>
+    /// <param name="page">页码</param>
+    /// <param name="pageSize">每页数量</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>分页执行日志，按时间戳升序排列</returns>
+    Task<PagedResult<ExecutionLogEntryDto>> GetLogsPagedAsync(
+        string taskId,
+        string? level = null,
+        int page = 1,
+        int pageSize = 20,
+        CancellationToken cancellationToken = default);
     
     /// <summary>
     /// 添加执行日志条目

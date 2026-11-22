@@ -12,7 +12,7 @@ public record SecurityStatusDto
     public int BlockedIPs { get; init; }
     public int FailedLoginAttempts { get; init; }
     public DateTime? LastSecurityScan { get; init; }
-    public List<SecurityRecommendation> Recommendations { get; init; } = new();
+    public List<SecurityRecommendation> Recommendations { get; init; } = [];
 }
 
 /// <summary>
@@ -77,7 +77,7 @@ public record LoginProtectionDto
     public int MaxFailedAttempts { get; init; }
     public int LockoutDurationMinutes { get; init; }
     public bool IpWhitelistEnabled { get; init; }
-    public List<string> IpWhitelist { get; init; } = new();
+    public List<string> IpWhitelist { get; init; } = [];
     public bool CaptchaEnabled { get; init; }
     public int CaptchaThreshold { get; init; }
 }
@@ -125,13 +125,21 @@ public record TwoFactorSetupResponse
 {
     public string Secret { get; init; } = string.Empty;
     public string QrCodeUrl { get; init; } = string.Empty;
-    public List<string> BackupCodes { get; init; } = new();
+    public List<string> BackupCodes { get; init; } = [];
 }
 
 /// <summary>
 /// 验证两步验证请求
 /// </summary>
 public record VerifyTwoFactorRequest
+{
+    public string Code { get; init; } = string.Empty;
+}
+
+/// <summary>
+/// 禁用两步验证请求：必须提供当前 TOTP 或未使用的备份码（敏感操作再认证）
+/// </summary>
+public record DisableTwoFactorRequest
 {
     public string Code { get; init; } = string.Empty;
 }

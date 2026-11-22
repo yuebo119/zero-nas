@@ -6,9 +6,6 @@ using Nexus.Core.Entities;
 using Nexus.Core.Exceptions;
 using Nexus.Core.Helpers;
 using Nexus.Core.Interfaces;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats.Jpeg;
-using SixLabors.ImageSharp.Processing;
 using System.Collections.Concurrent;
 
 namespace Nexus.Core.Services;
@@ -17,21 +14,30 @@ namespace Nexus.Core.Services;
 /// 媒体服务实现
 /// 提供照片、视频的管理和处理功能
 /// </summary>
-public class MediaService : IMediaService
+public class MediaService(
+    IMediaRepository mediaRepository,
+    IFileRepository fileRepository,
+    IStorageProvider storageProvider,
+    IHttpContextAccessor httpContextAccessor,
+    IServiceScopeFactory serviceScopeFactory,
+    ILogger<MediaService> logger,
+    ISettingsService? settingsService = null) : IMediaService
 {
-    private readonly IMediaRepository _mediaRepository;
-    private readonly IFileRepository _fileRepository;
-    private readonly IStorageProvider _storageProvider;
-    private readonly IHttpContextAccessor _httpContextAccessor;
-    private readonly ISettingsRepository _settingsRepository;
-    private readonly IServiceScopeFactory _serviceScopeFactory;
-    private readonly ILogger<MediaService> _logger;
-    private readonly MediaMetadataExtractor _metadataExtractor;
+    private readonly IMediaRepository _mediaRepository = mediaRepository;
+    private readonly IFileRepository _fileRepository = fileRepository;
+    private readonly IStorageProvider _storageProvider = storageProvider;
+    private readonly IHttpContextAccessor _httpContextAccessor = httpContextAccessor;
+    private readonly IServiceScopeFactory _serviceScopeFactory = serviceScopeFactory;
+    private readonly ILogger<MediaService> _logger = logger;
+    private readonly ISettingsService? _settingsService = settingsService;
 
     // 媒体扫描任务状态存储（使用线程安全的字典）
     private static readonly ConcurrentDictionary<string, MediaScanStatusResponse> _scanTasks = new();
 
-    // 定期清理已完成超过 1 小时的扫描状态（避免内存泄漏）
+    // 定期清理已完成超过 1 小时的扫描状态（避免内存泄漏）。
+    // 这个字段不会被「读取」，但必须保留引用：定时器靠它存活，
+    // 改成匿名 new Timer(...) 会被 GC 回收导致清理停摆。
+    // （IDE0052 会把它报成未读字段，属误报。）
     private static readonly Timer _scanTasksCleanupTimer = new(_ =>
     {
         var cutoff = DateTime.UtcNow.AddHours(-1);
@@ -45,36 +51,62 @@ public class MediaService : IMediaService
         }
     }, null, TimeSpan.FromMinutes(10), TimeSpan.FromMinutes(10));
 
-    // 支持的图片格式
-    private static readonly HashSet<string> SupportedImageTypes = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "image/jpeg", "image/jpg", "image/png", "image/gif", "image/webp", "image/bmp", "image/tiff"
-    };
-
     // 支持的视频格式
-    private static readonly HashSet<string> SupportedVideoTypes = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "video/mp4", "video/webm", "video/ogg", "video/quicktime", "video/x-msvideo", "video/x-matroska"
-    };
+    private static readonly HashSet<string> SupportedVideoTypes =
+    [
+with(StringComparer.OrdinalIgnoreCase),         "video/mp4", "video/webm", "video/ogg", "video/quicktime", "video/x-msvideo", "video/x-matroska"
+    ];
 
-    public MediaService(
-        IMediaRepository mediaRepository,
-        IFileRepository fileRepository,
-        IStorageProvider storageProvider,
-        IHttpContextAccessor httpContextAccessor,
-        ISettingsRepository settingsRepository,
-        IServiceScopeFactory serviceScopeFactory,
-        ILogger<MediaService> logger,
-        MediaMetadataExtractor metadataExtractor)
+    /// <summary>
+    /// 当前调用者是否为管理员
+    /// </summary>
+    private bool IsCurrentUserAdmin() =>
+        _httpContextAccessor.HttpContext?.User.IsInRole("Admin") == true;
+
+    /// <summary>
+    /// 用户物理根（配置根 / users / {userId}），与 FileService 同一布局。
+    /// </summary>
+    private async Task<string> GetUserRootAsync(string userId)
     {
-        _mediaRepository = mediaRepository;
-        _fileRepository = fileRepository;
-        _storageProvider = storageProvider;
-        _httpContextAccessor = httpContextAccessor;
-        _settingsRepository = settingsRepository;
-        _serviceScopeFactory = serviceScopeFactory;
-        _logger = logger;
-        _metadataExtractor = metadataExtractor;
+        if (_settingsService == null)
+        {
+            return PathHelper.ResolveUserRoot(null, userId);
+        }
+
+        var config = await _settingsService.GetRootDirectoryAsync();
+        return PathHelper.ResolveUserRoot(config.Path, userId);
+    }
+
+    /// <summary>
+    /// 媒体目录路径是否允许：管理员不受限；普通用户必须位于其用户物理根内。
+    /// </summary>
+    private async Task<bool> IsMediaPathAllowedAsync(string fullPath)
+    {
+        if (IsCurrentUserAdmin())
+        {
+            return true;
+        }
+
+        var userRoot = await GetUserRootAsync(GetCurrentUserId());
+        return PathHelper.IsWithinRoot(fullPath, userRoot);
+    }
+
+    /// <summary>
+    /// 不允许时抛出（供写路径调用，错误语义比其他字段错误更明确）
+    /// </summary>
+    private async Task EnsureMediaPathAllowedAsync(string path, string userId)
+    {
+        if (IsCurrentUserAdmin())
+        {
+            return;
+        }
+
+        var fullPath = Path.GetFullPath(path);
+        var userRoot = await GetUserRootAsync(userId);
+        if (!PathHelper.IsWithinRoot(fullPath, userRoot))
+        {
+            throw new ArgumentException("路径超出允许范围（需位于用户存储根内）");
+        }
     }
 
     /// <summary>
@@ -222,63 +254,34 @@ public class MediaService : IMediaService
         );
     }
 
-
     /// <summary>
-    /// 获取缩略图
+    /// 删除相册（不删照片文件本身）
     /// </summary>
-    public async Task<Stream> GetThumbnailAsync(string fileId, ThumbnailSize size)
+    public async Task DeleteAlbumAsync(string albumId, CancellationToken ct = default)
     {
         var userId = GetCurrentUserId();
-        var file = await _fileRepository.GetByIdAsync(fileId);
-        
-        if (file == null)
+        var album = await _mediaRepository.GetAlbumByIdAsync(albumId, ct);
+        if (album == null || album.OwnerId != userId)
         {
-            throw new FileNotFoundException("文件不存在");
+            // 不区分“不存在”与“他人的相册”，避免枚举
+            throw new InvalidOperationException($"相册不存在: {albumId}");
         }
 
-        if (file.OwnerId != userId)
-        {
-            throw new UnauthorizedAccessException("无权访问此文件");
-        }
-
-        // 检查是否有缩略图
-        if (!string.IsNullOrEmpty(file.ThumbnailPath) && File.Exists(file.ThumbnailPath))
-        {
-            return new FileStream(file.ThumbnailPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-        }
-
-        // 如果没有缩略图，尝试生成
-        if (IsImageFile(file.MimeType))
-        {
-            var thumbnailPath = await GenerateThumbnailAsync(file, size);
-            if (!string.IsNullOrEmpty(thumbnailPath) && File.Exists(thumbnailPath))
-            {
-                return new FileStream(thumbnailPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-            }
-        }
-
-        // 返回原始文件流（如果是图片）
-        if (IsImageFile(file.MimeType))
-        {
-            return await _storageProvider.ReadAsync(file.PhysicalPath);
-        }
-
-        throw new FileNotFoundException("缩略图不存在");
+        await _mediaRepository.DeleteAlbumAsync(albumId, ct);
+        _logger.LogInformation("相册已删除: {AlbumId}", albumId);
     }
+
+
 
     /// <summary>
     /// 获取视频流（支持 Range 请求）
     /// </summary>
-    public async Task<Stream> GetVideoStreamAsync(string fileId, long? rangeStart, long? rangeEnd)
+    public async Task<Stream> GetVideoStreamAsync(string fileId, long? rangeStart, long? rangeEnd, CancellationToken ct = default)
     {
-        var userId = GetCurrentUserId();
-        var file = await _fileRepository.GetByIdAsync(fileId);
-        
-        if (file == null)
-        {
-            throw new FileNotFoundException("文件不存在");
-        }
+        ct.ThrowIfCancellationRequested();
 
+        var userId = GetCurrentUserId();
+        var file = await _fileRepository.GetByIdAsync(fileId) ?? throw new FileNotFoundException("文件不存在");
         if (file.OwnerId != userId)
         {
             throw new UnauthorizedAccessException("无权访问此文件");
@@ -289,6 +292,8 @@ public class MediaService : IMediaService
             throw new InvalidOperationException("文件不是视频格式");
         }
 
+        // 返回给调用方的是流本身：后续传输由框架在客户端断开时中止，
+        // 这里只保证「还没开始读盘就已被取消」的请求不做无谓的打开
         var stream = await _storageProvider.ReadAsync(file.PhysicalPath);
         
         // 如果有 Range 请求，定位到指定位置
@@ -301,121 +306,108 @@ public class MediaService : IMediaService
     }
 
     /// <summary>
-    /// 语义搜索照片
+    /// 语义搜索照片（混合模式）
+    ///
+    /// 1. CLIP 语义向量检索：查询文本经文本编码器得嵌入，与用户照片的 CLIP 图像嵌入算余弦相似度
+    ///    （openai CLIP 仅英文语义，中文查询的向量质量有限）
+    /// 2. 标签关键词匹配：按查询词匹配 AI 标签（中文查询的主要兜底）
+    /// 3. 合并排序：语义相似度为主分，标签命中加分；纯标签命中给保底分，保证模型缺失时行为与原标签搜索一致
     /// </summary>
-    public async Task<IEnumerable<PhotoDto>> SemanticSearchAsync(string query, int limit = 20)
+    public async Task<IEnumerable<PhotoDto>> SemanticSearchAsync(string query, int limit = 20, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
+
         var userId = GetCurrentUserId();
         _logger.LogInformation("语义搜索请求: UserId={UserId}, Query={Query}, Limit={Limit}", userId, query, limit);
 
-        // 使用标签匹配实现语义搜索（Tag-based semantic search）
-        // 将查询拆分为关键词，匹配 AI 分类生成的标签
+        // 1. CLIP 语义向量检索（模型/分词器不可用或推理失败时静默降级）
+        var semanticHits = new List<(string FileId, float Score)>();
+        try
+        {
+            using var scope = _serviceScopeFactory.CreateScope();
+            var aiService = scope.ServiceProvider.GetService<IAIService>();
+            if (aiService != null)
+            {
+                // CLIP 文本编码 + 全量照片余弦排序是这条路径上最重的一段
+                semanticHits = await aiService.RankPhotosBySemanticAsync(userId, query, limit, ct);
+                _logger.LogInformation("CLIP 语义命中 {Count} 张照片", semanticHits.Count);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // 取消不能当成「CLIP 失败」降级到标签匹配后继续跑
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "CLIP 语义检索失败，降级为标签匹配");
+        }
+
+        // 2. 标签关键词匹配（按空格拆词，命中数计分）
         var keywords = query.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
-        // 查询含有匹配标签的照片
-        var matchedPhotos = new List<(FileItem File, MediaMetadata Meta, int Score)>();
-
+        var tagHits = new Dictionary<string, int>();
         foreach (var keyword in keywords)
         {
+            // 每个关键词一次数据库查询，长查询串会放大成多次往返
+            ct.ThrowIfCancellationRequested();
+
             var photos = await _mediaRepository.GetPhotosWithTagAsync(userId, keyword, limit);
             foreach (var meta in photos)
             {
                 if (meta.File == null) continue;
-                var existing = matchedPhotos.FindIndex(p => p.File.Id == meta.File.Id);
-                if (existing >= 0)
-                {
-                    // 多个关键词匹配的照片得分更高
-                    var item = matchedPhotos[existing];
-                    matchedPhotos[existing] = (item.File, item.Meta, item.Score + 1);
-                }
-                else
-                {
-                    matchedPhotos.Add((meta.File, meta, 1));
-                }
+                tagHits[meta.File.Id] = tagHits.TryGetValue(meta.File.Id, out var count) ? count + 1 : 1;
             }
         }
 
-        // 按匹配得分降序排列，取 limit 个
-        var results = matchedPhotos
-            .OrderByDescending(p => p.Score)
-            .ThenByDescending(p => p.Meta.TakenAt ?? p.File.CreatedAt)
-            .Take(limit)
-            .Select(p => new PhotoDto(
-                p.File.Id,
-                p.File.Name,
-                $"/api/v1/files/{p.File.Id}/thumbnail",
-                $"/api/v1/files/{p.File.Id}/preview",
-                p.Meta.Width ?? 0,
-                p.Meta.Height ?? 0,
-                p.Meta.TakenAt,
-                p.Meta.Location,
-                ParseTags(p.Meta.Tags)
-            ));
-
-        return results;
-    }
-
-    /// <summary>
-    /// 生成缩略图
-    /// </summary>
-    private async Task<string?> GenerateThumbnailAsync(FileItem file, ThumbnailSize size)
-    {
-        try
+        // 3. 合并排序
+        var merged = new Dictionary<string, float>();
+        foreach (var (fileId, score) in semanticHits)
         {
-            // 缩略图存储目录
-            var thumbnailDir = Path.Combine(
-                Path.GetDirectoryName(file.PhysicalPath) ?? "",
-                ".thumbnails"
-            );
-            
-            Directory.CreateDirectory(thumbnailDir);
-            
-            var thumbnailFileName = $"{Path.GetFileNameWithoutExtension(file.Name)}_{(int)size}.jpg";
-            var thumbnailPath = Path.Combine(thumbnailDir, thumbnailFileName);
-
-            // 如果缩略图已存在，直接返回
-            if (File.Exists(thumbnailPath))
+            var tagBoost = tagHits.TryGetValue(fileId, out var hitCount) ? TagHitBoost * hitCount : 0f;
+            merged[fileId] = score + tagBoost;
+        }
+        foreach (var (fileId, hitCount) in tagHits)
+        {
+            if (!merged.ContainsKey(fileId))
             {
-                return thumbnailPath;
+                merged[fileId] = TagOnlyBaseScore * hitCount;
             }
-
-            // 使用 ImageSharp 生成缩略图
-            using var inputStream = await _storageProvider.ReadAsync(file.PhysicalPath);
-            using var image = await SixLabors.ImageSharp.Image.LoadAsync(inputStream);
-            
-            // 计算缩放比例，保持宽高比
-            var targetSize = (int)size;
-            var ratio = Math.Min((double)targetSize / image.Width, (double)targetSize / image.Height);
-            var newWidth = (int)(image.Width * ratio);
-            var newHeight = (int)(image.Height * ratio);
-
-            // 调整大小
-            image.Mutate(x => x.Resize(newWidth, newHeight));
-
-            // 保存缩略图
-            await image.SaveAsJpegAsync(thumbnailPath);
-
-            // 更新文件记录
-            file.ThumbnailPath = thumbnailPath;
-            await _fileRepository.UpdateAsync(file);
-
-            _logger.LogInformation("生成缩略图成功: {FileId}, 尺寸: {Size}", file.Id, size);
-            return thumbnailPath;
         }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "生成缩略图失败: {FileId}", file.Id);
-            return null;
-        }
+
+        var rankedIds = merged
+            .OrderByDescending(kvp => kvp.Value)
+            .Take(limit)
+            .Select(kvp => kvp.Key)
+            .ToList();
+
+        if (rankedIds.Count == 0) return [];
+
+        // 4. 回填照片详情并按合并分排序（仓储按拍摄时间倒序返回，这里恢复搜索排序）
+        var photosById = (await _mediaRepository.GetPhotosByIdsAsync(rankedIds))
+            .Where(m => m.File != null)
+            .ToDictionary(m => m.File!.Id);
+
+        return rankedIds
+            .Where(photosById.ContainsKey)
+            .Select(id => photosById[id])
+            .Select(m => new PhotoDto(
+                m.File!.Id,
+                m.File.Name,
+                $"/api/v1/files/{m.File.Id}/thumbnail",
+                $"/api/v1/files/{m.File.Id}/preview",
+                m.Width ?? 0,
+                m.Height ?? 0,
+                m.TakenAt,
+                m.Location,
+                ParseTags(m.Tags)
+            ));
     }
 
-    /// <summary>
-    /// 检查是否为图片文件
-    /// </summary>
-    private static bool IsImageFile(string? mimeType)
-    {
-        return !string.IsNullOrEmpty(mimeType) && SupportedImageTypes.Contains(mimeType);
-    }
+    // 标签命中在语义分基础上的加分（每个命中词）
+    private const float TagHitBoost = 0.1f;
+
+    // 纯标签命中（无语义结果）时的保底分，低于语义阈值，保证语义结果优先
+    private const float TagOnlyBaseScore = 0.05f;
 
     /// <summary>
     /// 检查是否为视频文件
@@ -432,16 +424,16 @@ public class MediaService : IMediaService
     {
         if (string.IsNullOrEmpty(tagsJson))
         {
-            return Array.Empty<string>();
+            return [];
         }
 
         try
         {
-            return System.Text.Json.JsonSerializer.Deserialize<string[]>(tagsJson) ?? Array.Empty<string>();
+            return System.Text.Json.JsonSerializer.Deserialize<string[]>(tagsJson) ?? [];
         }
         catch
         {
-            return Array.Empty<string>();
+            return [];
         }
     }
 
@@ -479,6 +471,8 @@ public class MediaService : IMediaService
         {
             throw new ArgumentException(errorMessage ?? "无效的目录路径");
         }
+
+        await EnsureMediaPathAllowedAsync(request.Path, userId);
 
         // 检查是否已存在相同路径
         var existing = await _mediaRepository.GetMediaDirectoriesAsync(userId);
@@ -531,6 +525,7 @@ public class MediaService : IMediaService
             {
                 throw new ArgumentException(errorMessage ?? "无效的目录路径");
             }
+            await EnsureMediaPathAllowedAsync(request.Path, userId);
             directory.Path = request.Path;
         }
 
@@ -571,20 +566,27 @@ public class MediaService : IMediaService
     /// <summary>
     /// 验证目录路径
     /// </summary>
-    public Task<(bool IsValid, string? ErrorMessage)> ValidateDirectoryPathAsync(string path)
+    public async Task<(bool IsValid, string? ErrorMessage)> ValidateDirectoryPathAsync(string path)
     {
         if (string.IsNullOrWhiteSpace(path))
         {
-            return Task.FromResult((false, (string?)"路径不能为空"));
+            return (false, "路径不能为空");
         }
 
         try
         {
             var fullPath = Path.GetFullPath(path);
+
+            // 非管理员只能把用户物理根内的目录加入媒体库：
+            // 否则可把 C:\Users\<他人>\Pictures 之类目录扫描进自己媒体库并流式读取。
+            if (!await IsMediaPathAllowedAsync(fullPath))
+            {
+                return (false, "路径超出允许范围（需位于用户存储根内）");
+            }
             
             if (!Directory.Exists(fullPath))
             {
-                return Task.FromResult((false, (string?)"目录不存在"));
+                return (false, "目录不存在");
             }
 
             // 检查是否可访问
@@ -594,14 +596,14 @@ public class MediaService : IMediaService
             }
             catch (UnauthorizedAccessException)
             {
-                return Task.FromResult((false, (string?)"无权访问该目录"));
+                return (false, "无权访问该目录");
             }
 
-            return Task.FromResult((true, (string?)null));
+            return (true, null);
         }
         catch (Exception ex)
         {
-            return Task.FromResult((false, (string?)$"路径无效: {ex.Message}"));
+            return (false, $"路径无效: {ex.Message}");
         }
     }
 
@@ -628,7 +630,7 @@ public class MediaService : IMediaService
             taskId,
             "pending",
             0, 0, 0, 0,
-            new List<string>(),
+            [],
             DateTime.UtcNow,
             null
         );
@@ -672,7 +674,7 @@ public class MediaService : IMediaService
             // 如果指定了目录 ID，只扫描该目录
             if (!string.IsNullOrEmpty(directoryId))
             {
-                directories = directories.Where(d => d.Id == directoryId).ToList();
+                directories = [.. directories.Where(d => d.Id == directoryId)];
             }
 
             if (directories.Count == 0)
@@ -754,7 +756,7 @@ public class MediaService : IMediaService
                         ProcessedFiles = processedFiles,
                         PhotosFound = photosFound,
                         VideosFound = videosFound,
-                        Errors = errors.Take(100).ToList() // 限制错误数量
+                        Errors = [.. errors.Take(100)] // 限制错误数量
                     });
                 }
             }
@@ -780,7 +782,7 @@ public class MediaService : IMediaService
                 ProcessedFiles = processedFiles,
                 PhotosFound = photosFound,
                 VideosFound = videosFound,
-                Errors = errors.Take(100).ToList(),
+                Errors = [.. errors.Take(100)],
                 CompletedAt = DateTime.UtcNow
             });
 
@@ -795,7 +797,7 @@ public class MediaService : IMediaService
             UpdateScanStatus(taskId, s => s with
             {
                 Status = "failed",
-                Errors = new List<string> { $"扫描失败: {ex.Message}" },
+                Errors = [$"扫描失败: {ex.Message}"],
                 CompletedAt = DateTime.UtcNow
             });
         }
@@ -984,16 +986,6 @@ public class MediaService : IMediaService
         return Task.FromResult(status);
     }
 
-    private static bool IsImageExtension(string ext)
-    {
-        return ext is ".jpg" or ".jpeg" or ".png" or ".gif" or ".webp" or ".bmp" or ".tiff";
-    }
-
-    private static bool IsVideoExtension(string ext)
-    {
-        return ext is ".mp4" or ".webm" or ".ogg" or ".mov" or ".avi" or ".mkv";
-    }
-
     #endregion
 
     /// <summary>
@@ -1033,14 +1025,14 @@ public class MediaService : IMediaService
 
             foreach (var date in allDates)
             {
-                var datePhotos = photosByDate.FirstOrDefault(g => g.Key == date)?.ToList() ?? new List<MediaMetadata>();
-                var dateVideos = videosByDate.FirstOrDefault(g => g.Key == date)?.ToList() ?? new List<MediaMetadata>();
+                var datePhotos = photosByDate.FirstOrDefault(g => g.Key == date)?.ToList() ?? [];
+                var dateVideos = videosByDate.FirstOrDefault(g => g.Key == date)?.ToList() ?? [];
 
                 groups.Add(new MediaGroupDto(
                     date.ToString("yyyy-MM-dd"),
                     date.ToString("yyyy年M月d日"),
-                    datePhotos.Select(ToPhotoDto).ToList(),
-                    dateVideos.Select(ToVideoDto).ToList()
+                    [.. datePhotos.Select(ToPhotoDto)],
+                    [.. dateVideos.Select(ToVideoDto)]
                 ));
             }
         }
@@ -1056,14 +1048,14 @@ public class MediaService : IMediaService
 
             foreach (var folder in allFolders)
             {
-                var folderPhotos = photosByFolder.FirstOrDefault(g => g.Key == folder)?.ToList() ?? new List<MediaMetadata>();
-                var folderVideos = videosByFolder.FirstOrDefault(g => g.Key == folder)?.ToList() ?? new List<MediaMetadata>();
+                var folderPhotos = photosByFolder.FirstOrDefault(g => g.Key == folder)?.ToList() ?? [];
+                var folderVideos = videosByFolder.FirstOrDefault(g => g.Key == folder)?.ToList() ?? [];
 
                 groups.Add(new MediaGroupDto(
                     folder,
                     Path.GetFileName(folder) ?? folder,
-                    folderPhotos.Select(ToPhotoDto).ToList(),
-                    folderVideos.Select(ToVideoDto).ToList()
+                    [.. folderPhotos.Select(ToPhotoDto)],
+                    [.. folderVideos.Select(ToVideoDto)]
                 ));
             }
         }

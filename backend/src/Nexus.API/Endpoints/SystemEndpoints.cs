@@ -127,13 +127,22 @@ public static class SystemEndpoints
     /// <summary>
     /// 接收前端错误上报
     /// </summary>
-    private static IResult ReceiveClientErrorAsync(HttpRequest request)
+    private static async Task<IResult> ReceiveClientErrorAsync(HttpRequest request)
     {
         try
         {
+            // 异步读取并限制 8KB：原实现用 ReadToEndAsync().GetAwaiter().GetResult()
+            // 在请求线程上同步阻塞，且没有长度上限（只有读完之后才比较）。
             using var reader = new StreamReader(request.Body);
-            var body = reader.ReadToEndAsync().GetAwaiter().GetResult();
-            if (string.IsNullOrWhiteSpace(body) || body.Length > 8192) // 限制 8KB
+            var buffer = new char[8192];
+            var read = await reader.ReadBlockAsync(buffer, 0, buffer.Length);
+            if (read <= 0)
+            {
+                return Results.NoContent();
+            }
+
+            var body = new string(buffer, 0, read);
+            if (string.IsNullOrWhiteSpace(body))
             {
                 return Results.NoContent();
             }

@@ -380,7 +380,7 @@ export function PersonGrid({
     setMergeName('');
     setMergeError(null);
     lastSelectedIndexRef.current = null;
-  }, [selectedIds, mergeName, onMerge, setSelectedIds]);
+  }, [selectedIds, mergeName, onMerge, setSelectedIds, t]);
 
   /**
    * 清除所有选择
@@ -410,7 +410,7 @@ export function PersonGrid({
     }
     setMergeError(null);
     setIsMergeDialogOpen(true);
-  }, [canMerge]);
+  }, [canMerge, t]);
 
   /**
    * 关闭合并对话框

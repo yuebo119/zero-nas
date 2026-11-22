@@ -37,6 +37,11 @@ public interface IQuotaRepository
     /// <param name="userId">用户 ID</param>
     /// <returns>是否删除成功</returns>
     Task<bool> DeleteByUserIdAsync(string userId, CancellationToken ct = default);
+
+    /// <summary>
+    /// 原子增减已用存储（单条 SQL，并发上传不丢更新；delta 为负时钳制在 0 以上）
+    /// </summary>
+    Task<int> AdjustStorageUsedAsync(string userId, long deltaBytes, CancellationToken ct = default);
     /// <summary>
     /// 检查用户是否有配额记录
     /// </summary>

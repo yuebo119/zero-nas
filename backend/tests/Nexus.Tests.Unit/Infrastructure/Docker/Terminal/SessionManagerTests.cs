@@ -214,7 +214,7 @@ public class SessionManagerTests : IDisposable
         // Arrange
         var session = CreateSession(sessionId: "unreg-hist");
         _manager.RegisterSession(session);
-        _manager.AppendToHistory("unreg-hist", new byte[] { 1, 2, 3 });
+        _manager.AppendToHistory("unreg-hist", [1, 2, 3]);
 
         // Act
         _manager.UnregisterSession("unreg-hist");
@@ -617,7 +617,7 @@ public class SessionManagerTests : IDisposable
         // Arrange
         var session = CreateSession(sessionId: "hist-001");
         _manager.RegisterSession(session);
-        var data = new byte[] { 0x48, 0x65, 0x6C, 0x6C, 0x6F }; // "Hello"
+        var data = "Hello"u8.ToArray(); // "Hello"
 
         // Act
         _manager.AppendToHistory("hist-001", data);
@@ -633,7 +633,7 @@ public class SessionManagerTests : IDisposable
     public void AppendToHistory_NonExistentSession_ShouldNotThrow()
     {
         // Act
-        var act = () => _manager.AppendToHistory("ghost", new byte[] { 1, 2, 3 });
+        var act = () => _manager.AppendToHistory("ghost", [1, 2, 3]);
 
         // Assert
         act.Should().NotThrow();

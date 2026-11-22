@@ -39,7 +39,6 @@ public class UserServicePropertyTests
     [Fact]
     public async Task UserPermissionIsolation_DifferentUsers_CannotAccessEachOther()
     {
-        var random = new Random(42);
 
         for (int i = 0; i < 100; i++)
         {
@@ -475,26 +474,16 @@ public class UserServicePropertyTests
     private UserService CreateUserService()
     {
         var auditService = Substitute.For<IAuditService>();
+        var dataCleaner = Substitute.For<IUserDataCleaner>();
+        dataCleaner.DeleteAllUserDataAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(0));
         return new UserService(
             _userRepository,
             _fileRepository,
             _httpContextAccessor,
             auditService,
+            dataCleaner,
             _logger);
-    }
-
-    private void SetupCurrentUser(string userId, string role)
-    {
-        var claims = new List<Claim>
-        {
-            new(ClaimTypes.NameIdentifier, userId),
-            new(ClaimTypes.Role, role)
-        };
-        var identity = new ClaimsIdentity(claims, "Test");
-        var principal = new ClaimsPrincipal(identity);
-
-        var httpContext = new DefaultHttpContext { User = principal };
-        _httpContextAccessor.HttpContext.Returns(httpContext);
     }
 
     #endregion

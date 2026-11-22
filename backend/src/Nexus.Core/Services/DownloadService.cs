@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.DTOs;
 using Nexus.Core.Entities;
+using Nexus.Core.Exceptions;
 using Nexus.Core.Helpers;
 using Nexus.Core.Interfaces;
 
@@ -15,11 +16,14 @@ namespace Nexus.Core.Services;
 /// <summary>
 /// 下载服务实现
 /// </summary>
-public class DownloadService : IDownloadService
+public class DownloadService(
+    ILogger<DownloadService> logger,
+    IHttpClientFactory httpClientFactory,
+    IServiceScopeFactory scopeFactory) : IDownloadService
 {
-    private readonly ILogger<DownloadService> _logger;
-    private readonly HttpClient _httpClient;
-    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly ILogger<DownloadService> _logger = logger;
+    private readonly HttpClient _httpClient = httpClientFactory.CreateClient("DownloadClient");
+    private readonly IServiceScopeFactory _scopeFactory = scopeFactory;
     
     // 内存中存储活跃下载任务的运行时状态（速度、取消令牌等）
     private static readonly ConcurrentDictionary<string, DownloadTaskRuntime> _runtimes = new();
@@ -31,16 +35,6 @@ public class DownloadService : IDownloadService
         public long CurrentSpeed { get; set; }
         public DateTime LastSpeedUpdate { get; set; } = DateTime.UtcNow;
         public long LastDownloadedSize { get; set; }
-    }
-
-    public DownloadService(
-        ILogger<DownloadService> logger, 
-        IHttpClientFactory httpClientFactory,
-        IServiceScopeFactory scopeFactory)
-    {
-        _logger = logger;
-        _httpClient = httpClientFactory.CreateClient("DownloadClient");
-        _scopeFactory = scopeFactory;
     }
 
     /// <inheritdoc />
@@ -66,14 +60,14 @@ public class DownloadService : IDownloadService
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<DownloadTaskDto>> GetTasksAsync(string userId, DownloadStatus? status = null)
+    public async Task<PagedResult<DownloadTaskDto>> GetTasksAsync(string userId, DownloadStatus? status = null, int page = 1, int pageSize = 20)
     {
         using var scope = _scopeFactory.CreateScope();
         var repo = scope.ServiceProvider.GetRequiredService<IDownloadRepository>();
-        
-        var tasks = await repo.GetByOwnerAsync(userId, status);
-        
-        return tasks.Select(MapToDto).ToList();
+
+        var (tasks, total) = await repo.GetByOwnerPagedAsync(userId, status, page, pageSize);
+        var items = tasks.Select(MapToDto);
+        return new PagedResult<DownloadTaskDto>(items, PaginationDto.Create(page, pageSize, total));
     }
 
     /// <inheritdoc />
@@ -92,8 +86,8 @@ public class DownloadService : IDownloadService
     {
         try
         {
-            // SSRF 防护：验证 URL 安全性
-            if (!IsUrlSafe(request.Url))
+            // SSRF 防护：验证 URL 安全性（含 DNS 解析，防域名指向内网）
+            if (!await IsUrlSafeAsync(request.Url, CancellationToken.None))
             {
                 return new DownloadOperationResult(false, "不支持的 URL：仅允许 HTTP/HTTPS 外部地址");
             }
@@ -108,18 +102,24 @@ public class DownloadService : IDownloadService
                 fileName = $"download_{DateTime.UtcNow:yyyyMMddHHmmss}";
             }
             
-            // 确定保存路径（路径遍历防护）
+            // 确定保存路径（路径遍历防护）。
+            // 保存根是调用者自己的 users/{userId}（配置根优先），与文件管理同一物理布局。
+            using var settingsScope = _scopeFactory.CreateScope();
+            var settingsService = settingsScope.ServiceProvider
+                .GetRequiredService<Nexus.Core.Interfaces.ISettingsService>();
+            var rootConfig = await settingsService.GetRootDirectoryAsync();
+            var userRoot = PathHelper.ResolveUserRoot(rootConfig.Path, userId);
             var basePath = string.IsNullOrWhiteSpace(request.SavePath) || request.SavePath == "/" || request.SavePath == "\\"
-                ? Path.Combine(PathHelper.StorageRoot, "users", userId, "Downloads")
-                : Path.Combine(PathHelper.StorageRoot, request.SavePath.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
+                ? Path.Combine(userRoot, "Downloads")
+                : Path.Combine(userRoot, request.SavePath.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
             
             var savePath = Path.GetFullPath(Path.Combine(basePath, fileName));
             
-            // 路径遍历防护：确保保存路径在 StorageRoot 内
-            var normalizedRoot = Path.GetFullPath(PathHelper.StorageRoot);
-            if (!savePath.StartsWith(normalizedRoot, StringComparison.OrdinalIgnoreCase))
+            // 按「根 + 分隔符」比较；绝对路径的 SavePath 会在 Path.Combine 时覆盖根，
+            // 随后被这里拒绝。
+            if (!PathHelper.IsWithinRoot(savePath, userRoot))
             {
-                return new DownloadOperationResult(false, "保存路径不合法：超出存储根目录范围");
+                return new DownloadOperationResult(false, "保存路径不合法：超出用户存储目录范围");
             }
             
             // 确保目录存在
@@ -127,6 +127,24 @@ public class DownloadService : IDownloadService
             if (!string.IsNullOrEmpty(directory))
             {
                 Directory.CreateDirectory(directory);
+            }
+
+            // 同名防覆盖：物理文件或活跃记录任一存在就追加序号。
+            // 只看 DB 记录不够：上次失败留下的半截文件、WebDAV 放入但未同步的内容
+            // 都没有记录，FileMode.Create 同样会静默截断。
+            using (var nameScope = _scopeFactory.CreateScope())
+            {
+                var fileRepository = nameScope.ServiceProvider
+                    .GetRequiredService<Nexus.Core.Interfaces.IFileRepository>();
+                var resolved = await DownloadPathPolicy.ResolveUniquePathAsync(
+                    savePath,
+                    (candidate, token) => fileRepository.ExistsByPhysicalPathAsync(candidate, userId, token),
+                    CancellationToken.None);
+                if (!string.Equals(resolved, savePath, StringComparison.Ordinal))
+                {
+                    _logger.LogInformation("下载目标已存在，改用: {Path}", resolved);
+                    savePath = resolved;
+                }
             }
             
             // 创建任务
@@ -441,7 +459,7 @@ public class DownloadService : IDownloadService
             request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(task.DownloadedSize, null);
         }
         
-        using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        using var response = await SendWithSafeRedirectsAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         response.EnsureSuccessStatusCode();
         
         // 如果服务器不支持断点续传，重新开始
@@ -455,6 +473,13 @@ public class DownloadService : IDownloadService
         {
             task.TotalSize = response.Content.Headers.ContentLength.Value + task.DownloadedSize;
             _logger.LogInformation("GET 请求获取文件大小: {Size} bytes", task.TotalSize);
+        }
+
+        // 配额前置校验：拿到 Content-Length 就能判断，不必等下完才发现超限。
+        // 此前下载中心完全不检查配额，可绕过存储限额往磁盘写任意大小。
+        if (task.TotalSize > 0 && await IsQuotaExceededAsync(task.OwnerId, task.TotalSize, cancellationToken))
+        {
+            throw new QuotaExceededException("存储空间不足：下载已取消");
         }
         
         // 下载文件
@@ -523,6 +548,27 @@ public class DownloadService : IDownloadService
     }
     
     /// <summary>
+    /// 存储配额是否会被这次下载突破（负配额表示无限）
+    /// </summary>
+    private async Task<bool> IsQuotaExceededAsync(string userId, long additionalBytes, CancellationToken ct)
+    {
+        using var scope = _scopeFactory.CreateScope();
+        var userRepository = scope.ServiceProvider
+            .GetRequiredService<Nexus.Core.Interfaces.IUserRepository>();
+        var fileRepository = scope.ServiceProvider
+            .GetRequiredService<Nexus.Core.Interfaces.IFileRepository>();
+
+        var user = await userRepository.GetByIdAsync(userId);
+        if (user == null || user.StorageQuota < 0)
+        {
+            return false;
+        }
+
+        var used = await fileRepository.CalculateStorageUsedAsync(userId);
+        return used + additionalBytes > user.StorageQuota;
+    }
+
+    /// <summary>
     /// 格式化字节大小
     /// </summary>
     private static string FormatBytes(long bytes)
@@ -536,6 +582,122 @@ public class DownloadService : IDownloadService
             len /= 1024;
         }
         return $"{len:0.##} {sizes[order]}";
+    }
+
+    /// <summary>
+    /// 发送请求并手动跟随重定向：每一跳都重新做 SSRF 校验。
+    /// 关闭自动重定向后，30x 不再直接打到内网，而是回到这里逐跳检查。
+    /// </summary>
+    private async Task<HttpResponseMessage> SendWithSafeRedirectsAsync(
+        HttpRequestMessage request, HttpCompletionOption completionOption, CancellationToken ct)
+    {
+        const int maxRedirects = 5;
+        var current = request;
+
+        for (var hop = 0; hop <= maxRedirects; hop++)
+        {
+            if (current.RequestUri == null || !await IsUrlSafeAsync(current.RequestUri.ToString(), ct))
+            {
+                current.Dispose();
+                throw new InvalidOperationException("下载地址不安全：请检查 URL 或重定向目标");
+            }
+
+            var response = await _httpClient.SendAsync(current, completionOption, ct);
+            var status = (int)response.StatusCode;
+            if (status is not (301 or 302 or 303 or 307 or 308))
+            {
+                return response;
+            }
+
+            var location = response.Headers.Location;
+            response.Dispose();
+
+            if (location == null)
+            {
+                current.Dispose();
+                throw new InvalidOperationException("下载地址重定向缺少 Location");
+            }
+
+            var nextUri = location.IsAbsoluteUri ? location : new Uri(current.RequestUri, location);
+            var next = new HttpRequestMessage(HttpMethod.Get, nextUri);
+            if (current.Headers.Range != null)
+            {
+                next.Headers.Range = current.Headers.Range;
+            }
+
+            current.Dispose();
+            current = next;
+        }
+
+        current.Dispose();
+        throw new InvalidOperationException("下载地址重定向次数过多");
+    }
+
+    /// <summary>
+    /// URL 安全性（异步）：协议白名单 + 字面 IP 检查 + DNS 解析后检查所有地址。
+    /// 仅做字面 IP 检查时，攻击者用指向 127.0.0.1 的域名即可绕过。
+    /// </summary>
+    private static async Task<bool> IsUrlSafeAsync(string url, CancellationToken ct)
+    {
+        if (!IsUrlSafe(url))
+        {
+            return false;
+        }
+
+        var uri = new Uri(url);
+        if (System.Net.IPAddress.TryParse(uri.Host, out _))
+        {
+            // 字面 IP 已在 IsUrlSafe 中逐段校验
+            return true;
+        }
+
+        try
+        {
+            var addresses = await System.Net.Dns.GetHostAddressesAsync(uri.Host, ct);
+            return addresses.Length > 0 && addresses.All(IsPublicAddress);
+        }
+        catch (Exception ex) when (ex is System.Net.Sockets.SocketException or ArgumentException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// 公网可路由地址判定：拒绝回环、私网、链路本地、ULA、组播、未指定。
+    /// </summary>
+    private static bool IsPublicAddress(System.Net.IPAddress ip)
+    {
+        if (System.Net.IPAddress.IsLoopback(ip)
+            || ip.Equals(System.Net.IPAddress.Any)
+            || ip.Equals(System.Net.IPAddress.IPv6Any)
+            || ip.IsIPv6LinkLocal
+            || ip.IsIPv6Multicast
+            || ip.IsIPv6SiteLocal)
+        {
+            return false;
+        }
+
+        if (ip.IsIPv4MappedToIPv6)
+        {
+            ip = ip.MapToIPv4();
+        }
+
+        var bytes = ip.GetAddressBytes();
+        if (bytes.Length == 4)
+        {
+            if (bytes[0] == 10) return false;
+            if (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31) return false;
+            if (bytes[0] == 192 && bytes[1] == 168) return false;
+            if (bytes[0] == 169 && bytes[1] == 254) return false;
+            if (bytes[0] == 127) return false;
+            if (bytes[0] == 0) return false;
+            if (bytes[0] >= 224) return false; // 组播/保留
+            return true;
+        }
+
+        // IPv6 ULA fc00::/7
+        if ((bytes[0] & 0xFE) == 0xFC) return false;
+        return true;
     }
 
     /// <summary>

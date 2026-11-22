@@ -133,5 +133,15 @@ public interface ISettingsService
     /// <returns>验证结果</returns>
     Task<ValidatePathResponse> ValidatePathAsync(string path);
 
+    /// <summary>
+    /// 获取各模块目录配置（存储/下载/备份/AI 模型）
+    /// </summary>
+    Task<DirectorySettingsResponse> GetDirectorySettingsAsync();
+
+    /// <summary>
+    /// 更新各模块目录配置（null 字段保持原值，空字符串清除）
+    /// </summary>
+    Task<DirectorySettingsResponse> UpdateDirectorySettingsAsync(UpdateDirectorySettingsRequest request);
+
     #endregion
 }

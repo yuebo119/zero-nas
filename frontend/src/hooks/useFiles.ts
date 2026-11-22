@@ -3,6 +3,7 @@
 import { useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
+import { parseContentDispositionFileName } from '@/lib/content-disposition';
 import { useFileStore } from '@/stores/fileStore';
 import type { FileItem, FileListResponse, SyncRequest, SyncStartResponse, SyncStatusResponse, BatchOperationResult } from '@/types/file';
 
@@ -237,13 +238,20 @@ export function useFiles(params: GetFilesParams = {}) {
     try {
       const response = await api.post('/files/batch-download', { fileIds }, {
         responseType: 'blob',
+        timeout: 0,
       });
 
-      // 创建下载链接
+      // 文件名优先取后端 Content-Disposition：单文件下载时后端直接返回原文件，
+      // 用原名与扩展名；多文件时是「首个项目名 等N项.zip」。
+      // 只有响应头缺失时才回退到调用方传的名字或时间戳占位。
+      const serverName = parseContentDispositionFileName(
+        response.headers?.['content-disposition']
+      );
+
       const url = window.URL.createObjectURL(new Blob([response.data]));
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', zipFileName || `files-${Date.now()}.zip`);
+      link.setAttribute('download', serverName || zipFileName || `files-${Date.now()}.zip`);
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -276,13 +284,20 @@ export function useFiles(params: GetFilesParams = {}) {
     try {
       const response = await api.get(`/files/${id}/download`, {
         responseType: 'blob',
+        timeout: 0,
       });
+
+      // 优先用后端 Content-Disposition 里的原名（RFC 5987 编码），
+      // 调用方传的 fileName 只在响应头缺失时兜底，避免前端拼错扩展名。
+      const serverName = parseContentDispositionFileName(
+        response.headers?.['content-disposition']
+      );
 
       // 创建下载链接
       const url = window.URL.createObjectURL(new Blob([response.data]));
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', fileName);
+      link.setAttribute('download', serverName || fileName);
       document.body.appendChild(link);
       link.click();
       link.remove();

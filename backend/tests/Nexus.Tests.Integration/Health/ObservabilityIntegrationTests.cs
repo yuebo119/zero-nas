@@ -20,9 +20,8 @@ namespace Nexus.Tests.Integration.Health;
 ///
 /// Validates: Requirements 1.1, 2.1, 3.1, 3.3, 6.1, 6.2, 6.3
 /// </summary>
-public class ObservabilityIntegrationTests : IntegrationTestBase
+public class ObservabilityIntegrationTests(NexusWebApplicationFactory factory) : IntegrationTestBase(factory)
 {
-    public ObservabilityIntegrationTests(NexusWebApplicationFactory factory) : base(factory) { }
 
     #region 辅助方法
 
@@ -348,7 +347,7 @@ public class ObservabilityIntegrationTests : IntegrationTestBase
         using var listener = new ActivityListener
         {
             ShouldListenTo = source => true,
-            Sample = (ref ActivityCreationOptions<ActivityContext> _) =>
+            Sample = (ref _) =>
                 ActivitySamplingResult.AllDataAndRecorded,
             ActivityStopped = activity =>
             {
@@ -411,7 +410,7 @@ public class ObservabilityIntegrationTests : IntegrationTestBase
         {
             ShouldListenTo = source =>
                 source.Name.Contains("AspNetCore") || source.Name.Contains("Microsoft"),
-            Sample = (ref ActivityCreationOptions<ActivityContext> _) =>
+            Sample = (ref _) =>
                 ActivitySamplingResult.AllDataAndRecorded,
             ActivityStopped = activity =>
             {
@@ -475,17 +474,11 @@ public class ObservabilityIntegrationTests : IntegrationTestBase
 
         // Assert — 验证输出模板包含 TraceId 占位符
         // appsettings.json 中配置了 [{TraceId}] 占位符
-        if (consoleTemplate is not null)
-        {
-            consoleTemplate.Should().Contain("TraceId",
+        consoleTemplate?.Should().Contain("TraceId",
                 "Serilog Console 输出模板应包含 TraceId 占位符");
-        }
 
-        if (fileTemplate is not null)
-        {
-            fileTemplate.Should().Contain("TraceId",
+        fileTemplate?.Should().Contain("TraceId",
                 "Serilog File 输出模板应包含 TraceId 占位符");
-        }
 
         // 至少一个输出模板应包含 TraceId
         var hasTraceId = (consoleTemplate?.Contains("TraceId") ?? false) ||
@@ -509,7 +502,7 @@ public class ObservabilityIntegrationTests : IntegrationTestBase
         using var listener = new ActivityListener
         {
             ShouldListenTo = _ => true,
-            Sample = (ref ActivityCreationOptions<ActivityContext> _) =>
+            Sample = (ref _) =>
                 ActivitySamplingResult.AllDataAndRecorded
         };
         ActivitySource.AddActivityListener(listener);

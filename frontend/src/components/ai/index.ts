@@ -10,5 +10,3 @@ export { WelcomeGuide } from './WelcomeGuide';
 export type { WelcomeGuideProps } from './WelcomeGuide';
 export { EmptyState } from './EmptyState';
 export type { EmptyStateProps, EmptyStateType } from './EmptyState';
-export { PersonDetailView, sortPhotosByDateDesc } from './PersonDetailView';
-export type { PersonDetailViewProps, PhotoViewerItem } from './PersonDetailView';

@@ -169,7 +169,7 @@ export function AIStatusCard({
       const timer = setTimeout(() => setNewPersonNotification(null), 3000);
       return () => clearTimeout(timer);
     }
-  }, [realtimeProgress?.newPersonIds]);
+  }, [realtimeProgress?.newPersonIds, t]);
 
   // 处理启动 AI
   const handleStartAI = async () => {

@@ -465,6 +465,38 @@ public record SetRootDirectoryRequest(
 );
 
 /// <summary>
+/// 各模块目录配置响应（设置页「目录配置」面板）
+/// </summary>
+public record DirectorySettingsResponse(
+    /// <summary>
+    /// 存储管理根目录
+    /// </summary>
+    string? StorageRoot,
+    /// <summary>
+    /// 下载中心目录
+    /// </summary>
+    string? DownloadDirectory,
+    /// <summary>
+    /// 备份还原目录
+    /// </summary>
+    string? BackupDirectory,
+    /// <summary>
+    /// AI 模型目录
+    /// </summary>
+    string? AiModelsDirectory
+);
+
+/// <summary>
+/// 更新各模块目录配置请求（null 字段保持原值）
+/// </summary>
+public record UpdateDirectorySettingsRequest(
+    string? StorageRoot = null,
+    string? DownloadDirectory = null,
+    string? BackupDirectory = null,
+    string? AiModelsDirectory = null
+);
+
+/// <summary>
 /// 验证路径请求
 /// </summary>
 public record ValidatePathRequest(

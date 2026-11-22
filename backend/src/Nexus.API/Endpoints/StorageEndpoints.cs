@@ -53,6 +53,13 @@ public static class StorageEndpoints
             .Produces<ApiResponse<TempFilesResponse>>(StatusCodes.Status200OK)
             .CacheOutput(policy => policy.Expire(TimeSpan.FromSeconds(60)));
 
+        group.MapGet("/temperature", GetTemperatureAsync)
+            .WithName("GetStorageTemperature")
+            .WithSummary("存储冷热分布")
+            .WithDescription("按最后访问时间（未访问按创建时间）分 Hot(30天内)/Warm(30-90天)/Cold(90天以上) 三桶")
+            .Produces<ApiResponse<StorageTemperatureResponse>>(StatusCodes.Status200OK)
+            .CacheOutput(policy => policy.Expire(TimeSpan.FromSeconds(300)));
+
         // POST /api/v1/storage/cleanup - 执行清理（不缓存）
         group.MapPost("/cleanup", CleanupAsync)
             .WithName("CleanupStorage")
@@ -74,7 +81,8 @@ public static class StorageEndpoints
     /// - 22.3: 显示实时读写速度
     /// </remarks>
     private static async Task<IResult> GetStorageStatusAsync(
-        IStorageAnalyzerService storageAnalyzerService)
+        IStorageAnalyzerService storageAnalyzerService,
+        CancellationToken ct)
     {
         var status = await storageAnalyzerService.GetStorageStatusAsync();
         return Results.Ok(ApiResponse<StorageStatusResponse>.Ok(status, "获取存储状态成功"));
@@ -90,6 +98,7 @@ public static class StorageEndpoints
     private static async Task<IResult> GetLargeFilesAsync(
         IStorageAnalyzerService storageAnalyzerService,
         ClaimsPrincipal user,
+        CancellationToken ct,
         long minSize = 100 * 1024 * 1024, // 默认 100MB
         int limit = 50)
     {
@@ -100,7 +109,7 @@ public static class StorageEndpoints
         // 管理员可以查看所有用户的文件，普通用户只能查看自己的
         var targetUserId = isAdmin ? null : userId;
 
-        var result = await storageAnalyzerService.GetLargeFilesAsync(minSize, limit, targetUserId);
+        var result = await storageAnalyzerService.GetLargeFilesAsync(minSize, limit, targetUserId, ct);
         return Results.Ok(ApiResponse<LargeFilesResponse>.Ok(result, "获取大文件列表成功"));
     }
 
@@ -113,7 +122,8 @@ public static class StorageEndpoints
     /// </remarks>
     private static async Task<IResult> GetDuplicateFilesAsync(
         IStorageAnalyzerService storageAnalyzerService,
-        ClaimsPrincipal user)
+        ClaimsPrincipal user,
+        CancellationToken ct)
     {
         // 获取当前用户 ID
         var userId = user.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -122,7 +132,7 @@ public static class StorageEndpoints
         // 管理员可以查看所有用户的文件，普通用户只能查看自己的
         var targetUserId = isAdmin ? null : userId;
 
-        var result = await storageAnalyzerService.GetDuplicateFilesAsync(targetUserId);
+        var result = await storageAnalyzerService.GetDuplicateFilesAsync(targetUserId, ct);
         return Results.Ok(ApiResponse<DuplicatesResponse>.Ok(result, "获取重复文件成功"));
     }
 
@@ -133,10 +143,30 @@ public static class StorageEndpoints
     /// 验收标准:
     /// - 22.6: 识别临时文件和缓存文件
     /// </remarks>
-    private static async Task<IResult> GetTempFilesAsync(
-        IStorageAnalyzerService storageAnalyzerService)
+    private static async Task<IResult> GetTemperatureAsync(
+        HttpContext context,
+        IStorageAnalyzerService storageAnalyzerService,
+        CancellationToken ct)
     {
-        var result = await storageAnalyzerService.GetTempFilesAsync();
+        // 管理员可看全局，普通用户看自己的
+        var userId = context.User.IsInRole("Admin")
+            ? context.Request.Query["userId"].FirstOrDefault()
+            : context.User.FindFirstValue(System.Security.Claims.ClaimTypes.NameIdentifier);
+
+        var result = await storageAnalyzerService.GetTemperatureReportAsync(userId, ct);
+        return Results.Ok(ApiResponse<StorageTemperatureResponse>.Ok(result));
+    }
+
+    private static async Task<IResult> GetTempFilesAsync(
+        HttpContext context,
+        IStorageAnalyzerService storageAnalyzerService,
+        CancellationToken ct)
+    {
+        // 管理员看全局（含系统临时目录），普通用户只看自己的存储根。
+        var userId = context.User.IsInRole("Admin")
+            ? null
+            : context.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var result = await storageAnalyzerService.GetTempFilesAsync(userId, ct);
         return Results.Ok(ApiResponse<TempFilesResponse>.Ok(result, "获取临时文件成功"));
     }
 
@@ -150,7 +180,8 @@ public static class StorageEndpoints
     private static async Task<IResult> CleanupAsync(
         IStorageAnalyzerService storageAnalyzerService,
         ClaimsPrincipal user,
-        CleanupRequest request)
+        CleanupRequest request,
+        CancellationToken ct)
     {
         // 获取当前用户 ID
         var userId = user.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -160,7 +191,7 @@ public static class StorageEndpoints
             return Results.BadRequest(ApiResponse<object>.Fail("AUTH_UNAUTHORIZED", "未授权访问"));
         }
 
-        var result = await storageAnalyzerService.CleanupAsync(request, userId);
+        var result = await storageAnalyzerService.CleanupAsync(request, userId, ct);
         
         var message = result.Success 
             ? $"清理完成，释放 {FormatBytes(result.FreedSpace)} 空间" 
@@ -174,7 +205,7 @@ public static class StorageEndpoints
     /// </summary>
     private static string FormatBytes(long bytes)
     {
-        string[] sizes = { "B", "KB", "MB", "GB", "TB" };
+        string[] sizes = ["B", "KB", "MB", "GB", "TB"];
         double len = bytes;
         int order = 0;
         

@@ -36,7 +36,7 @@ export type ViewMode = 'persons' | 'person-detail' | 'search' | 'tags';
 /**
  * 导航项配置
  */
-interface NavItem {
+interface _NavItem {
   id: ViewMode;
   label: string;
   icon: React.ReactNode;
@@ -252,6 +252,8 @@ export function AIAlbumLayout({
           variant="ghost"
           size="icon"
           onClick={toggleSidebar}
+          aria-label={t('layout.toggleSidebar')}
+          aria-expanded={!sidebarCollapsed}
           className="shrink-0"
         >
           {sidebarCollapsed ? (

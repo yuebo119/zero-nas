@@ -12,7 +12,7 @@ on:
     branches: [master, main]
 
 env:
-  DOTNET_VERSION: '10.0.x'
+  DOTNET_VERSION: '11.0.x'
   NODE_VERSION: '22'
 
 jobs:
@@ -35,13 +35,17 @@ jobs:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
       - name: 恢复依赖
-        run: dotnet restore
+        run: dotnet restore src/Nexus.slnx
 
+      # ImageSharp 4.x 构建期许可强制：直接引用方 Nexus.Core/Nexus.Infrastructure 引用该包，
+      # Release 构建无许可会硬失败。需在 repository secrets 配置 SIXLABORS_LICENSE_KEY
+      # （值为 sixlabors.lic 完整文件内容，申请与说明见 docs/07-部署运维文档.md）。
+      # 许可文件方式在 CI 不适用（glob 不向上遍历，放工作区根无效）。
       - name: 编译
-        run: dotnet build --no-restore --configuration Release
+        run: dotnet build src/Nexus.slnx --no-restore --configuration Release -p:SixLaborsLicenseKey="${{ secrets.SIXLABORS_LICENSE_KEY }}"
 
       - name: 运行单元测试
-        run: dotnet test --no-build --configuration Release --verbosity normal --logger "trx;LogFileName=test-results.trx"
+        run: dotnet test src/Nexus.slnx --no-build --configuration Release --verbosity normal --logger "trx;LogFileName=test-results.trx"
 
       - name: 上传测试结果
         if: always()
@@ -67,26 +71,25 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
 
-      - name: 安装 pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: latest
-
+      # 仓库只维护 package-lock.json；此前用 pnpm --frozen-lockfile 因缺少
+      # pnpm-lock.yaml 必然失败。
       - name: 安装依赖
-        run: pnpm install --frozen-lockfile
+        run: npm ci
 
       - name: TypeScript 类型检查
-        run: pnpm tsc --noEmit
+        run: npx tsc --noEmit
 
       - name: ESLint 检查
-        run: pnpm lint
+        run: npm run lint
 
       - name: 运行测试
-        run: pnpm test -- --passWithNoTests
+        run: npm test -- --watchAll=false
 
       - name: 构建
-        run: pnpm build
+        run: npm run build
 
   # ==========================================
   # Docker 镜像构建

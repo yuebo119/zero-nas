@@ -395,6 +395,28 @@ export function useProcessPhoto() {
 }
 
 /**
+ * 触发单张照片的 OCR 文字识别
+ * 识别结果写回媒体元数据，同时进入全文索引（可被全局搜索搜到）
+ */
+export function useRunOcr() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (fileId: string) => {
+      const { data } = await api.post<{ success: boolean; data: { text: string; length: number } }>(
+        `/ai/ocr/${fileId}`
+      );
+      return data.data;
+    },
+    onSuccess: (_, fileId) => {
+      // OCR 文字已写回，刷新该照片的 AI 信息与全文检索结果
+      queryClient.invalidateQueries({ queryKey: AI_KEYS.photoInfo(fileId) });
+      queryClient.invalidateQueries({ queryKey: ['fulltext'] });
+    },
+  });
+}
+
+/**
  * 批量处理照片
  * 
  * 成功后会使状态和人物列表缓存失效

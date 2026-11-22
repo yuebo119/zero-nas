@@ -20,6 +20,10 @@ obj/
 *.db
 *.db-shm
 *.db-wal
+# Six Labors ImageSharp 许可凭证（含许可密钥，禁止提交；Release 构建需要，
+# 获取与配置方式见 docs/07-部署运维文档.md「ImageSharp 许可配置」）
+sixlabors.lic
+*.lic
 *.user
 .*proj.*.user
 _publish/
@@ -32,6 +36,7 @@ test-results/
 [Bb]uild[Ll]og*
 playwright-report/
 blob-report/
+.playwright-mcp/
 .auth/
 
 # --- Next.js ---
@@ -45,6 +50,8 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
+# 后端 dev 运行时的日志目录（run-dev.bat 输出）
+backend/src/Nexus.API/logs/
 
 # --- env files ---
 .env*
@@ -74,6 +81,33 @@ Desktop.ini
 *.vspscc
 *.vssscc
 
+# --- AI/IDE 工具本机状态（各机器独立生成，不入库）---
+.cortex/
+.serena/
+.zcode/
+.history/
+.cursor/
+*.code-workspace.tmp
+
+# --- .NET 发布与本地包 ---
+artifacts/
+publish/
+*.nupkg
+*.snupkg
+*.tgz
+
+# --- 合并/补丁/备份残留 ---
+*.orig
+*.rej
+*.bak
+*~
+
+# --- 缓存 ---
+.eslintcache
+.turbo/
+.parcel-cache/
+node_modules/.cache/
+
 # --- forge (central workflow system) ---
 forge
 .backup/
@@ -86,3 +120,4 @@ forge
 [Oo]ut/
 # --- benchmarks ---
 BenchmarkDotNet.Artifacts/
+.ai/state.md

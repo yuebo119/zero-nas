@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
@@ -10,41 +10,32 @@
 
   <ItemGroup>
     <!-- 测试框架 -->
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5">
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     
     <!-- ASP.NET Core 集成测试 -->
-    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.2" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.0-rc.2.26504.105" />
     
     <!-- 断言库 -->
-    <PackageReference Include="FluentAssertions" Version="8.8.0" />
-    
-    <!-- 假数据生成 -->
-    <PackageReference Include="Bogus" Version="35.6.5" />
+    <PackageReference Include="FluentAssertions" Version="8.11.0" />
     
     <!-- Mock 框架 -->
-    <PackageReference Include="Moq" Version="4.20.72" />
+    <PackageReference Include="Moq" Version="4.21.0" />
     
     <!-- 属性测试 -->
-    <PackageReference Include="FsCheck" Version="3.0.0" />
-    <PackageReference Include="FsCheck.Xunit" Version="3.0.0" />
-    
-    <!-- SqlSugar 通过 Nexus.API 项目引用传递获取 -->
+    <PackageReference Include="FsCheck" Version="3.4.0" />
+    <PackageReference Include="FsCheck.Xunit" Version="3.4.0" />
     
     <!-- Hangfire 内存存储（测试用） -->
     <PackageReference Include="Hangfire.InMemory" Version="1.0.0" />
     
-    <!-- OpenTelemetry InMemory 导出器（用于追踪 Span 验证） -->
-    <PackageReference Include="OpenTelemetry.Exporter.InMemory" Version="1.15.0" />
-    
     <!-- Serilog（用于测试环境配置） -->
-    <PackageReference Include="Serilog" Version="4.3.0" />
-    <PackageReference Include="Serilog.Sinks.Console" Version="6.1.1" />
-    <PackageReference Include="Serilog.Sinks.InMemory" Version="0.11.0" />
+    <PackageReference Include="Serilog" Version="4.4.0" />
+    <PackageReference Include="Serilog.Sinks.InMemory" Version="2.0.0" />
   </ItemGroup>
 
   <ItemGroup>

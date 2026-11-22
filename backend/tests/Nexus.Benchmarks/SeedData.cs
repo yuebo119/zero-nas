@@ -1,13 +1,19 @@
 using Nexus.Core.DTOs;
 using Nexus.Core.Entities;
 using Nexus.Infrastructure.Data;
-using SqlSugar;
+using PalORM;
+using PalORM.Sqlite;
+using System.Runtime.CompilerServices;
+using PalSqliteProvider = PalORM.Sqlite.SqliteProvider;
 
 namespace Nexus.Benchmarks;
 
 /// <summary>
 /// 确定性基准种子数据生成。所有 Id 与时间戳由固定随机种子推导，
 /// 保证 R1（net10+SqlSugar）/R2（net11+SqlSugar）/R3（net11+PalORM）三次运行数据完全一致。
+/// PalORM 迁移收尾：schema 与灌数据均走 DbInitializerPalorm + BulkInsertAsync，
+/// 与生产初始化同路径（enum 经 EnumStoredAsIntConverter 存整数，索引集 53 个，
+/// 已与旧 SqlSugar 模板库逐一比对一致）。
 /// </summary>
 public static class SeedData
 {
@@ -30,11 +36,9 @@ public static class SeedData
             if (File.Exists(path)) File.Delete(path);
         }
 
-        var db = BenchmarkDb.Create(dbPath);
+        var pool = await BenchmarkDb.CreateAsync(dbPath);
+        await using var session = await pool.RentAsync();
         var startedAt = DateTime.UtcNow;
-
-        // schema + 系统角色 + Compose 模板（与生产初始化同路径）
-        DbInitializer.Initialize(db);
 
         var passwordHash = BCrypt.Net.BCrypt.HashPassword(BenchPassword);
         var users = BuildUsers(passwordHash);
@@ -71,15 +75,15 @@ public static class SeedData
         files.AddRange(loadFiles);
         media.AddRange(loadMedia);
 
-        db.Insertable(users).ExecuteCommand();
-        db.Insertable(quotas).ExecuteCommand();
-        db.Insertable(folders).ExecuteCommand();
-        db.Insertable(files).ExecuteCommand();
-        db.Insertable(media).ExecuteCommand();
-        db.Insertable(settings).ExecuteCommand();
-        db.Insertable(audits).ExecuteCommand();
-        db.Insertable(shares).ExecuteCommand();
-        db.Insertable(downloads).ExecuteCommand();
+        await session.BulkInsertAsync(users, 500, CancellationToken.None);
+        await session.BulkInsertAsync(quotas, 500, CancellationToken.None);
+        await session.BulkInsertAsync(folders, 500, CancellationToken.None);
+        await session.BulkInsertAsync(files, 500, CancellationToken.None);
+        await session.BulkInsertAsync(media, 500, CancellationToken.None);
+        await session.BulkInsertAsync(settings, 500, CancellationToken.None);
+        await session.BulkInsertAsync(audits, 500, CancellationToken.None);
+        await session.BulkInsertAsync(shares, 500, CancellationToken.None);
+        await session.BulkInsertAsync(downloads, 500, CancellationToken.None);
 
         var counts = new (string Table, int Count)[]
         {
@@ -92,9 +96,14 @@ public static class SeedData
             ("SystemSettings", settings.Count)
         };
 
+        // 灌数后 ANALYZE：生成 sqlite_stat1 查询规划统计，与旧 SqlSugar 种子库行为对齐
+        // （旧库种子过程触发 optimize/ANALYZE，缺它查询规划器退化为默认启发式，基准读数失真）
+        await session.ExecuteAsync(FormattableStringFactory.Create("ANALYZE;", []));
+
         // WAL 检查点回主库，再释放连接；连接池（Pooling=True）会延迟释放文件句柄，清池后带重试删除
-        db.Ado.ExecuteCommand("PRAGMA wal_checkpoint(TRUNCATE);");
-        ((SqlSugarScope)db).Dispose();
+        await session.ExecuteAsync(FormattableStringFactory.Create("PRAGMA wal_checkpoint(TRUNCATE);", []));
+        await session.DisposeAsync();
+        if (pool is IAsyncDisposable poolDisposable) await poolDisposable.DisposeAsync();
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
         var cleaned = false;
         for (var attempt = 0; attempt < 10 && !cleaned; attempt++)
@@ -158,9 +167,9 @@ public static class SeedData
     /// </summary>
     private static User BuildLoadUser(string passwordHash, out List<FileItem> folders, out List<FileItem> files, out List<MediaMetadata> media)
     {
-        folders = new List<FileItem>();
-        files = new List<FileItem>();
-        media = new List<MediaMetadata>();
+        folders = [];
+        files = [];
+        media = [];
         var userId = "bench-user-load";
 
         for (var t = 0; t < 20; t++)

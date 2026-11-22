@@ -51,8 +51,15 @@
     "manageDirectories": "Manage Media Directories"
   },
   "albums": {
-    "comingSoon": "Albums feature coming soon",
-    "stayTuned": "Stay tuned"
+    "description": "{count} albums",
+    "create": "New album",
+    "empty": "No albums yet. Create one from the button above",
+    "photoCount": "{count} photos",
+    "delete": "Delete album",
+    "createTitle": "New album",
+    "createDescription": "Give your album a name. You can add photos to it later",
+    "namePlaceholder": "Album name",
+    "cancel": "Cancel"
   },
   "setup": {
     "title": "Configure Media Directories",
@@ -88,7 +95,13 @@
     "completeSetup": "Complete Setup",
     "lastScanned": "Last scanned: {date}",
     "selectMediaDir": "Select Media Directory",
-    "selectMediaDirDesc": "Browse and select a directory containing photos or videos"
+    "selectMediaDirDesc": "Browse and select a directory containing photos or videos",
+    "editDir": "Edit directory",
+    "saveEdit": "Save changes",
+    "updateSuccess": "Directory updated",
+    "updateFailed": "Failed to update directory",
+    "toggleSidebar": "Collapse or expand sidebar",
+    "deleteDirectory": "Delete media directory"
   },
   "photoGrid": {
     "noPhotos": "No Photos",
@@ -104,7 +117,63 @@
     "dimensions": "Dimensions",
     "takenAt": "Taken At",
     "location": "Location",
-    "tags": "Tags"
+    "tags": "Tags",
+    "reprocess": "Re-run AI analysis",
+    "reprocessQueued": "Re-analysis submitted; the view refreshes when it finishes",
+    "reprocessFailed": "Failed to submit re-analysis",
+    "ocrText": "Text in image",
+    "ocrRun": "Recognize text",
+    "ocrRunning": "Recognizing...",
+    "ocrLoading": "Loading...",
+    "ocrDone": "Recognized {count} characters; now searchable via global search",
+    "ocrNoText": "No text found in this photo",
+    "ocrFailed": "Text recognition failed",
+    "zoomOut": "Zoom out",
+    "zoomIn": "Zoom in",
+    "rotate": "Rotate 90 degrees",
+    "download": "Download original",
+    "toggleInfo": "Toggle info panel",
+    "close": "Close viewer",
+    "previous": "Previous photo",
+    "next": "Next photo",
+    "viewerLabel": "Photo viewer"
   },
-  "loading": "Loading..."
+  "loading": "Loading...",
+  "scrape": {
+    "entry": "Scrape metadata",
+    "title": "Scrape metadata",
+    "dialogDescription": "Parse title and year from the file name, search TMDB, then write poster and overview",
+    "description": "Pick a candidate to write movie metadata (poster, overview, rating)",
+    "target": "Current target: {name}",
+    "batch": "Batch scrape",
+    "batchDone": "Scraped {count} videos",
+    "searchPlaceholder": "Search by title",
+    "searchFailed": "Search failed",
+    "parsed": "Parsed: {title} ({year})",
+    "noResults": "No matching titles found",
+    "movie": "Movie",
+    "tv": "TV",
+    "apply": "Apply",
+    "applied": "Applied",
+    "selectVideoFirst": "Select a video from the list first",
+    "notConfigured": "TMDB API key is not configured. Paste and save one below (admin).",
+    "close": "Close",
+    "apiKeyPlaceholder": "Paste your TMDB API key (v3)",
+    "saveKey": "Save key",
+    "apiKeyHint": "Get a free API key at themoviedb.org; once saved you can search and write metadata."
+  },
+  "player": {
+    "close": "Close player",
+    "play": "Play",
+    "pause": "Pause",
+    "back10": "Back 10 seconds",
+    "forward10": "Forward 10 seconds",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "fullscreen": "Fullscreen",
+    "exitFullscreen": "Exit fullscreen",
+    "seek": "Playback position",
+    "volume": "Volume",
+    "videoLabel": "Video player"
+  }
 }

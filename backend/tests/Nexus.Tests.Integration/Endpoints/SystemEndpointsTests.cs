@@ -6,9 +6,8 @@ namespace Nexus.Tests.Integration.Endpoints;
 /// 系统端点集成测试
 /// 测试健康检查和系统信息端点
 /// </summary>
-public class SystemEndpointsTests : IntegrationTestBase
+public class SystemEndpointsTests(NexusWebApplicationFactory factory) : IntegrationTestBase(factory)
 {
-    public SystemEndpointsTests(NexusWebApplicationFactory factory) : base(factory) { }
 
     #region 健康检查测试
 

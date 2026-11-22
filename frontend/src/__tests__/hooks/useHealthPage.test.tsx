@@ -18,6 +18,8 @@ jest.mock('sonner', () => ({
 }));
 
 jest.mock('recharts', () => {
+  // jest.mock 工厂被提升到 import 之前，无法引用模块作用域的绑定，require 是此处唯一正确写法
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const R = require('react');
   return {
     ResponsiveContainer: ({ children }: { children: React.ReactNode }) =>
@@ -35,6 +37,9 @@ jest.mock('recharts', () => {
 import HealthPage from '@/app/[locale]/(dashboard)/health/page';
 
 function getMockApi() {
+  // 经 require 取 jest.mock 的 mock 实例（any 类型，测试需要 mockReturnValue 等方法）；
+  // 顶层 import 会带入真实 axios 方法类型导致 TS2339
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { api } = require('@/lib/api');
   return api;
 }
@@ -173,10 +178,12 @@ describe('HealthPage 健康检查仪表盘页面', () => {
     it('应显示组件的描述信息', async () => {
       getMockApi().get.mockResolvedValueOnce({ data: healthyData });
       renderPage();
+      // 组件描述走 i18n（health.componentDescriptions），按组件 key 解析，
+      // 不再直接透传后端返回的中文描述
       await waitFor(() => {
         expect(screen.getByText('SQLite 数据库连接正常')).toBeInTheDocument();
       });
-      expect(screen.getByText('Hangfire 后台任务服务正常')).toBeInTheDocument();
+      expect(screen.getByText('Hangfire 后台任务服务运行正常')).toBeInTheDocument();
     });
 
     it('Degraded 状态应正确显示', async () => {

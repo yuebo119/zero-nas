@@ -52,7 +52,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { Checkbox } from '@/components/ui/checkbox';
-import { cn } from '@/lib/utils';
+import { cn , formatStorageSize } from '@/lib/utils';
 import type { DownloadTask, DownloadStatus } from '@/types/download';
 
 interface DownloadTaskListProps {
@@ -68,19 +68,12 @@ interface DownloadTaskListProps {
 }
 
 // 格式化字节大小
-function formatBytes(bytes: number): string {
-  if (bytes === 0) return '0 B';
-  if (!bytes || isNaN(bytes)) return '-';
-  const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
-}
+
 
 // 格式化速度
 function formatSpeed(bytesPerSecond: number): string {
   if (!bytesPerSecond || bytesPerSecond <= 0) return '-';
-  return `${formatBytes(bytesPerSecond)}/s`;
+  return `${formatStorageSize(bytesPerSecond)}/s`;
 }
 
 // 获取状态配置（使用翻译函数）
@@ -294,7 +287,7 @@ function DownloadTaskCard({
                     {/* 已下载/总大小 */}
                     <span className="flex items-center gap-1 text-muted-foreground">
                       <HardDrive className="h-3 w-3" />
-                      {formatBytes(task.downloadedSize)} / {formatBytes(task.totalSize)}
+                      {formatStorageSize(task.downloadedSize)} / {formatStorageSize(task.totalSize)}
                     </span>
                     
                     {/* 下载速度 */}

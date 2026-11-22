@@ -73,11 +73,10 @@ public class ErrorMessagesPropertyTests : IDisposable
     /// </summary>
     private static string[] GetAllErrorCodeValues()
     {
-        return typeof(ErrorCodes)
+        return [.. typeof(ErrorCodes)
             .GetFields(BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)
             .Where(f => f.IsLiteral && !f.IsInitOnly && f.FieldType == typeof(string))
-            .Select(f => (string)f.GetRawConstantValue()!)
-            .ToArray();
+            .Select(f => (string)f.GetRawConstantValue()!)];
     }
 
     /// <summary>

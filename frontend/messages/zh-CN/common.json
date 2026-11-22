@@ -68,7 +68,10 @@
     "more": "更多",
     "goHome": "返回首页",
     "goBack": "返回上一页",
-    "switchAccount": "切换账号"
+    "switchAccount": "切换账号",
+    "expand": "展开",
+    "collapse": "收起",
+    "copySecret": "复制密钥"
   },
   "status": {
     "loading": "加载中...",
@@ -104,6 +107,7 @@
     "total": "共 {count} 项",
     "previousPage": "上一页",
     "nextPage": "下一页",
+    "goToPage": "第 {page} 页",
     "selected": "已选 {count} 项"
   },
   "user": {
@@ -111,7 +115,8 @@
     "logout": "退出登录",
     "storageSpace": "存储空间",
     "currentUser": "当前登录用户",
-    "userRole": "用户角色"
+    "userRole": "用户角色",
+    "unlimited": "无限制"
   },
   "search": {
     "placeholder": "搜索文件、设置... (Ctrl+K)",
@@ -130,7 +135,11 @@
     "popular": "热门",
     "navigate": "导航",
     "select": "选择",
-    "closeSearch": "关闭"
+    "closeSearch": "关闭",
+    "reindex": "重建索引",
+    "reindexHint": "文件新增或修改后，重建索引让全文检索能搜到最新内容",
+    "reindexDone": "索引重建完成，已索引 {count} 个文件",
+    "reindexFailed": "索引重建失败"
   },
   "searchTypes": {
     "file": "文件",
@@ -157,11 +166,13 @@
   "offline": {
     "title": "您已离线",
     "description": "无法连接到服务器。请检查您的网络连接后重试。",
-    "cachedContent": "部分已缓存的内容可能仍然可用"
+    "cachedHint": "部分已缓存的内容可能仍然可用"
   },
   "accessDenied": {
     "title": "访问被拒绝",
     "description": "您没有权限访问此页面",
+    "currentUser": "当前登录用户",
+    "userRole": "用户角色",
     "contactAdmin": "如果您认为这是一个错误，请联系系统管理员。"
   },
   "confirm": {

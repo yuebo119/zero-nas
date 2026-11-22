@@ -55,7 +55,7 @@ public class RingBufferTests
         var buffer = new RingBuffer(16);
 
         // Act
-        buffer.Write(new byte[] { 0xAB });
+        buffer.Write([0xAB]);
 
         // Assert
         buffer.Count.Should().Be(1);
@@ -68,7 +68,7 @@ public class RingBufferTests
         var buffer = new RingBuffer(16);
 
         // Act
-        buffer.Write(new byte[] { 0xAB });
+        buffer.Write([0xAB]);
 
         // Assert
         buffer.ToArray().Should().Equal(0xAB);
@@ -164,8 +164,8 @@ public class RingBufferTests
         var buffer = new RingBuffer(8);
 
         // Act - 分两次写入，总共 6 字节，未超过容量
-        buffer.Write(new byte[] { 1, 2, 3 });
-        buffer.Write(new byte[] { 4, 5, 6 });
+        buffer.Write([1, 2, 3]);
+        buffer.Write([4, 5, 6]);
 
         // Assert
         buffer.Count.Should().Be(6);
@@ -179,9 +179,9 @@ public class RingBufferTests
         var buffer = new RingBuffer(5);
 
         // Act - 分三次写入，总共 9 字节，超过容量
-        buffer.Write(new byte[] { 1, 2, 3 });  // 缓冲区: [1, 2, 3, _, _]
-        buffer.Write(new byte[] { 4, 5, 6 });  // 缓冲区: [6, 2, 3, 4, 5] -> 环绕，count=5
-        buffer.Write(new byte[] { 7, 8, 9 });  // 缓冲区: [6, 7, 8, 9, 5] -> 环绕，count=5
+        buffer.Write([1, 2, 3]);  // 缓冲区: [1, 2, 3, _, _]
+        buffer.Write([4, 5, 6]);  // 缓冲区: [6, 2, 3, 4, 5] -> 环绕，count=5
+        buffer.Write([7, 8, 9]);  // 缓冲区: [6, 7, 8, 9, 5] -> 环绕，count=5
 
         // Assert - 应保留最后 5 字节：5, 6, 7, 8, 9
         buffer.Count.Should().Be(5);
@@ -195,9 +195,9 @@ public class RingBufferTests
         var buffer = new RingBuffer(6);
 
         // Act - 分三次写入，恰好填满
-        buffer.Write(new byte[] { 1, 2 });
-        buffer.Write(new byte[] { 3, 4 });
-        buffer.Write(new byte[] { 5, 6 });
+        buffer.Write([1, 2]);
+        buffer.Write([3, 4]);
+        buffer.Write([5, 6]);
 
         // Assert
         buffer.Count.Should().Be(6);
@@ -213,7 +213,7 @@ public class RingBufferTests
         // Act - 写入 8 个字节，每次 1 个
         for (byte i = 1; i <= 8; i++)
         {
-            buffer.Write(new byte[] { i });
+            buffer.Write([i]);
         }
 
         // Assert - 应保留最后 4 字节：5, 6, 7, 8
@@ -230,7 +230,7 @@ public class RingBufferTests
     {
         // Arrange
         var buffer = new RingBuffer(16);
-        buffer.Write(new byte[] { 1, 2, 3, 4, 5 });
+        buffer.Write([1, 2, 3, 4, 5]);
 
         // Act
         buffer.Clear();
@@ -244,7 +244,7 @@ public class RingBufferTests
     {
         // Arrange
         var buffer = new RingBuffer(16);
-        buffer.Write(new byte[] { 1, 2, 3, 4, 5 });
+        buffer.Write([1, 2, 3, 4, 5]);
 
         // Act
         buffer.Clear();
@@ -258,7 +258,7 @@ public class RingBufferTests
     {
         // Arrange
         var buffer = new RingBuffer(256);
-        buffer.Write(new byte[] { 1, 2, 3 });
+        buffer.Write([1, 2, 3]);
 
         // Act
         buffer.Clear();
@@ -276,11 +276,11 @@ public class RingBufferTests
     {
         // Arrange
         var buffer = new RingBuffer(8);
-        buffer.Write(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
+        buffer.Write([1, 2, 3, 4, 5, 6, 7, 8]);
         buffer.Clear();
 
         // Act - Clear 后重新写入
-        buffer.Write(new byte[] { 10, 20, 30 });
+        buffer.Write([10, 20, 30]);
 
         // Assert
         buffer.Count.Should().Be(3);
@@ -292,11 +292,11 @@ public class RingBufferTests
     {
         // Arrange
         var buffer = new RingBuffer(4);
-        buffer.Write(new byte[] { 1, 2, 3, 4 });
+        buffer.Write([1, 2, 3, 4]);
         buffer.Clear();
 
         // Act - Clear 后写入超过容量的数据
-        buffer.Write(new byte[] { 10, 20, 30, 40, 50, 60 });
+        buffer.Write([10, 20, 30, 40, 50, 60]);
 
         // Assert - 应保留最后 4 字节
         buffer.Count.Should().Be(4);
@@ -310,11 +310,11 @@ public class RingBufferTests
         var buffer = new RingBuffer(4);
 
         // Act - 多次 Clear 和写入循环
-        buffer.Write(new byte[] { 1, 2, 3 });
+        buffer.Write([1, 2, 3]);
         buffer.Clear();
-        buffer.Write(new byte[] { 4, 5 });
+        buffer.Write([4, 5]);
         buffer.Clear();
-        buffer.Write(new byte[] { 6, 7, 8, 9 });
+        buffer.Write([6, 7, 8, 9]);
 
         // Assert
         buffer.Count.Should().Be(4);
@@ -377,7 +377,7 @@ public class RingBufferTests
         var buffer = new RingBuffer(16);
 
         // Act
-        buffer.Write(ReadOnlySpan<byte>.Empty);
+        buffer.Write([]);
 
         // Assert
         buffer.Count.Should().Be(0);
@@ -389,10 +389,10 @@ public class RingBufferTests
     {
         // Arrange
         var buffer = new RingBuffer(16);
-        buffer.Write(new byte[] { 1, 2, 3 });
+        buffer.Write([1, 2, 3]);
 
         // Act
-        buffer.Write(ReadOnlySpan<byte>.Empty);
+        buffer.Write([]);
 
         // Assert - 状态不应改变
         buffer.Count.Should().Be(3);
@@ -404,10 +404,10 @@ public class RingBufferTests
     {
         // Arrange
         var buffer = new RingBuffer(16);
-        buffer.Write(new byte[] { 5, 10 });
+        buffer.Write([5, 10]);
 
         // Act
-        buffer.Write(Array.Empty<byte>());
+        buffer.Write([]);
 
         // Assert
         buffer.Count.Should().Be(2);
@@ -425,11 +425,11 @@ public class RingBufferTests
         var buffer = new RingBuffer(1);
 
         // Act
-        buffer.Write(new byte[] { 42 });
+        buffer.Write([42]);
 
         // Assert
         buffer.Count.Should().Be(1);
-        buffer.ToArray().Should().Equal(42);
+        buffer.ToArray().Should().Equal("*"u8.ToArray());
     }
 
     [Fact]
@@ -439,7 +439,7 @@ public class RingBufferTests
         var buffer = new RingBuffer(1);
 
         // Act
-        buffer.Write(new byte[] { 1, 2, 3 });
+        buffer.Write([1, 2, 3]);
 
         // Assert - 容量为 1，只保留最后 1 字节
         buffer.Count.Should().Be(1);
@@ -453,9 +453,9 @@ public class RingBufferTests
         var buffer = new RingBuffer(1);
 
         // Act
-        buffer.Write(new byte[] { 10 });
-        buffer.Write(new byte[] { 20 });
-        buffer.Write(new byte[] { 30 });
+        buffer.Write([10]);
+        buffer.Write([20]);
+        buffer.Write([30]);
 
         // Assert
         buffer.Count.Should().Be(1);

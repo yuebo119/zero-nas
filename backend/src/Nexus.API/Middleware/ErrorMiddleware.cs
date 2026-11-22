@@ -13,12 +13,23 @@ namespace Nexus.API.Middleware;
 /// 全局异常处理中间件
 /// 捕获所有未处理的异常，转换为统一的 API 响应格式
 /// </summary>
-public class ErrorMiddleware
+/// <remarks>
+/// 创建异常处理中间件实例
+/// </remarks>
+/// <param name="next">下一个中间件</param>
+/// <param name="logger">日志记录器</param>
+/// <param name="environment">环境信息</param>
+/// <param name="localizer">错误消息本地化服务</param>
+public class ErrorMiddleware(
+    RequestDelegate next,
+    ILogger<ErrorMiddleware> logger,
+    IHostEnvironment environment,
+    IStringLocalizer<ErrorMessages> localizer)
 {
-    private readonly RequestDelegate _next;
-    private readonly ILogger<ErrorMiddleware> _logger;
-    private readonly IHostEnvironment _environment;
-    private readonly IStringLocalizer<ErrorMessages> _localizer;
+    private readonly RequestDelegate _next = next;
+    private readonly ILogger<ErrorMiddleware> _logger = logger;
+    private readonly IHostEnvironment _environment = environment;
+    private readonly IStringLocalizer<ErrorMessages> _localizer = localizer;
 
     // JSON 序列化选项
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -27,25 +38,6 @@ public class ErrorMiddleware
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         WriteIndented = false
     };
-
-    /// <summary>
-    /// 创建异常处理中间件实例
-    /// </summary>
-    /// <param name="next">下一个中间件</param>
-    /// <param name="logger">日志记录器</param>
-    /// <param name="environment">环境信息</param>
-    /// <param name="localizer">错误消息本地化服务</param>
-    public ErrorMiddleware(
-        RequestDelegate next,
-        ILogger<ErrorMiddleware> logger,
-        IHostEnvironment environment,
-        IStringLocalizer<ErrorMessages> localizer)
-    {
-        _next = next;
-        _logger = logger;
-        _environment = environment;
-        _localizer = localizer;
-    }
 
     /// <summary>
     /// 中间件执行方法
@@ -184,8 +176,8 @@ public class ErrorMiddleware
                 null
             ),
 
-            // 数据库相关异常（SqlSugar 数据库操作异常）
-            _ when exception.GetType().FullName?.StartsWith("SqlSugar.") == true => (
+            // 数据库相关异常（PalORM 数据库操作异常，含唯一约束冲突）
+            _ when exception.GetType().FullName?.StartsWith("PalORM.") == true => (
                 (int)HttpStatusCode.Conflict,
                 "DATABASE_ERROR",
                 GetLocalizedMessage("DATABASE_ERROR", "数据库操作失败"),
@@ -241,7 +233,7 @@ public class ErrorMiddleware
         {
             Original = originalDetails,
             ExceptionType = exception.GetType().Name,
-            StackTrace = exception.StackTrace,
+            exception.StackTrace,
             InnerException = exception.InnerException?.Message
         };
     }

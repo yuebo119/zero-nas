@@ -7,21 +7,14 @@ namespace Nexus.Infrastructure.Jobs;
 /// 配额重新计算后台任务
 /// 定期重新计算所有用户的存储使用量，确保配额数据准确
 /// </summary>
-public class QuotaRecalculationJob
+public class QuotaRecalculationJob(
+    IQuotaService quotaService,
+    IUserRepository userRepository,
+    ILogger<QuotaRecalculationJob> logger)
 {
-    private readonly IQuotaService _quotaService;
-    private readonly IUserRepository _userRepository;
-    private readonly ILogger<QuotaRecalculationJob> _logger;
-
-    public QuotaRecalculationJob(
-        IQuotaService quotaService,
-        IUserRepository userRepository,
-        ILogger<QuotaRecalculationJob> logger)
-    {
-        _quotaService = quotaService;
-        _userRepository = userRepository;
-        _logger = logger;
-    }
+    private readonly IQuotaService _quotaService = quotaService;
+    private readonly IUserRepository _userRepository = userRepository;
+    private readonly ILogger<QuotaRecalculationJob> _logger = logger;
 
     /// <summary>
     /// 执行配额重新计算

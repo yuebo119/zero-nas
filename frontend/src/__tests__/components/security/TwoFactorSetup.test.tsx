@@ -9,11 +9,13 @@
  */
 
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import type { TwoFactorMethod } from '@/types/security';
 import userEvent from '@testing-library/user-event';
 import { TwoFactorSetup } from '@/components/security/TwoFactorSetup';
 import type { TwoFactorSettings } from '@/types/security';
+
+const mockDisableTwoFactor = jest.fn();
 
 // Mock hooks
 jest.mock('@/hooks/useSecurity', () => ({
@@ -30,7 +32,7 @@ jest.mock('@/hooks/useSecurity', () => ({
     isPending: false,
   }),
   useDisableTwoFactor: () => ({
-    mutateAsync: jest.fn().mockResolvedValue(undefined),
+    mutateAsync: mockDisableTwoFactor.mockResolvedValue(undefined),
     isPending: false,
   }),
 }));
@@ -83,6 +85,21 @@ describe('TwoFactorSetup 组件', () => {
       render(<TwoFactorSetup settings={enabledSettings} isLoading={false} />);
       
       expect(screen.getByText('禁用')).toBeInTheDocument();
+    });
+
+    it('禁用前必须输入验证码或备份码', async () => {
+      mockDisableTwoFactor.mockClear();
+      const user = userEvent.setup();
+      render(<TwoFactorSetup settings={enabledSettings} isLoading={false} />);
+
+      await user.click(screen.getByText('禁用'));
+      const codeInput = await screen.findByPlaceholderText('6 位验证码或备份码');
+      await user.type(codeInput, '123456');
+      await user.click(screen.getByText('确认禁用'));
+
+      await waitFor(() => {
+        expect(mockDisableTwoFactor).toHaveBeenCalledWith('123456');
+      });
     });
 
     it('应该显示启用时间', () => {

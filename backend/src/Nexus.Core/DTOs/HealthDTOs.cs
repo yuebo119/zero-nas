@@ -53,7 +53,7 @@ public record HealthStatusDto
     /// <summary>
     /// 各项检查结果
     /// </summary>
-    public List<HealthCheckDto> Checks { get; init; } = new();
+    public List<HealthCheckDto> Checks { get; init; } = [];
     
     /// <summary>
     /// 最后检查时间

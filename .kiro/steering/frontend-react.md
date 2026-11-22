@@ -7,11 +7,11 @@ fileMatchPattern: "**/*.tsx,**/*.ts,**/frontend/**"
 
 ## 技术栈版本
 
-- Next.js 15 (App Router)
+- Next.js 16 (App Router)
 - React 19
-- TypeScript 5
+- TypeScript 6
 - shadcn/ui (最新)
-- Tailwind CSS 3
+- Tailwind CSS 4
 - Zustand 4
 - TanStack Query 5
 - Framer Motion 11

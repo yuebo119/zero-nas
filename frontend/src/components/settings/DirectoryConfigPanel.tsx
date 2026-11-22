@@ -32,6 +32,8 @@ import {
   useRootDirectory,
   useSetRootDirectory,
   useValidatePath,
+  useDirectories,
+  useUpdateDirectories,
 } from "@/hooks/useSettings";
 import { useMediaDirectories } from "@/hooks/useMedia";
 import { useModelStatus } from "@/hooks/useAI";
@@ -67,6 +69,10 @@ export function DirectoryConfigPanel() {
   // 文件管理根目录
   const { data: rootDirData, isLoading: isLoadingRootDir } = useRootDirectory();
   const setRootDirectory = useSetRootDirectory();
+
+  // 各模块目录配置（服务端持久化）
+  const { data: directoriesData } = useDirectories();
+  const updateDirectories = useUpdateDirectories();
   
   // 媒体目录（AI相册）
   const { data: mediaDirData, isLoading: isLoadingMediaDir } = useMediaDirectories();
@@ -99,23 +105,19 @@ export function DirectoryConfigPanel() {
     }
   }, [rootDirData]);
 
-  // 从 localStorage 加载其他目录配置
+  // 从服务端加载各模块目录配置；服务端没有值时回退读取历史 localStorage 值
+  // （一次性迁移：保存后以服务端为准，localStorage 不再写入）
   useEffect(() => {
-    const savedStorage = localStorage.getItem("nexus_storage_root");
-    const savedDownload = localStorage.getItem("nexus_download_dir");
-    const savedBackup = localStorage.getItem("nexus_backup_dir");
-    const savedAiModel = localStorage.getItem("nexus_ai_model_path");
-    
-    if (savedStorage) setStoragePath(savedStorage);
-    if (savedDownload) setDownloadPath(savedDownload);
-    if (savedBackup) setBackupPath(savedBackup);
-    if (savedAiModel) setAiModelPath(savedAiModel);
-  }, []);
+    if (!directoriesData) return;
+    setStoragePath(directoriesData.storageRoot ?? localStorage.getItem("nexus_storage_root") ?? "");
+    setDownloadPath(directoriesData.downloadDirectory ?? localStorage.getItem("nexus_download_dir") ?? "");
+    setBackupPath(directoriesData.backupDirectory ?? localStorage.getItem("nexus_backup_dir") ?? "");
+    setAiModelPath(directoriesData.aiModelsDirectory ?? localStorage.getItem("nexus_ai_model_path") ?? "");
+  }, [directoriesData]);
 
-  // AI模型路径：如果没有保存的值，使用后端返回的默认路径
+  // AI模型路径：如果服务端与历史记录都没有值，使用后端返回的默认路径
   useEffect(() => {
-    const savedAiModel = localStorage.getItem("nexus_ai_model_path");
-    if (!savedAiModel && modelStatusData?.modelsPath && !aiModelPath) {
+    if (!aiModelPath && modelStatusData?.modelsPath) {
       setAiModelPath(modelStatusData.modelsPath);
     }
   }, [modelStatusData?.modelsPath, aiModelPath]);
@@ -180,9 +182,13 @@ export function DirectoryConfigPanel() {
     const isValid = await handleValidate("storage", path);
     if (!isValid) return;
 
-    localStorage.setItem("nexus_storage_root", path.trim());
-    toast.success(t('directories.toast.storageSaved'));
-  }, [handleValidate, t]);
+    try {
+      await updateDirectories.mutateAsync({ storageRoot: path.trim() });
+      toast.success(t('directories.toast.storageSaved'));
+    } catch {
+      toast.error(t('directories.toast.saveFailed'));
+    }
+  }, [handleValidate, updateDirectories, t]);
 
   /**
    * 保存下载中心目录
@@ -191,9 +197,13 @@ export function DirectoryConfigPanel() {
     const isValid = await handleValidate("download", path);
     if (!isValid) return;
 
-    localStorage.setItem("nexus_download_dir", path.trim());
-    toast.success(t('directories.toast.downloadSaved'));
-  }, [handleValidate, t]);
+    try {
+      await updateDirectories.mutateAsync({ downloadDirectory: path.trim() });
+      toast.success(t('directories.toast.downloadSaved'));
+    } catch {
+      toast.error(t('directories.toast.saveFailed'));
+    }
+  }, [handleValidate, updateDirectories, t]);
 
   /**
    * 保存备份还原目录
@@ -202,9 +212,13 @@ export function DirectoryConfigPanel() {
     const isValid = await handleValidate("backup", path);
     if (!isValid) return;
 
-    localStorage.setItem("nexus_backup_dir", path.trim());
-    toast.success(t('directories.toast.backupSaved'));
-  }, [handleValidate, t]);
+    try {
+      await updateDirectories.mutateAsync({ backupDirectory: path.trim() });
+      toast.success(t('directories.toast.backupSaved'));
+    } catch {
+      toast.error(t('directories.toast.saveFailed'));
+    }
+  }, [handleValidate, updateDirectories, t]);
 
   /**
    * 保存AI模型目录
@@ -213,9 +227,13 @@ export function DirectoryConfigPanel() {
     const isValid = await handleValidate("aiModel", path);
     if (!isValid) return;
 
-    localStorage.setItem("nexus_ai_model_path", path.trim());
-    toast.success(t('directories.toast.aiModelSaved'));
-  }, [handleValidate, t]);
+    try {
+      await updateDirectories.mutateAsync({ aiModelsDirectory: path.trim() });
+      toast.success(t('directories.toast.aiModelSaved'));
+    } catch {
+      toast.error(t('directories.toast.saveFailed'));
+    }
+  }, [handleValidate, updateDirectories, t]);
 
   /**
    * 打开目录选择器

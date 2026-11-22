@@ -1,4 +1,4 @@
-using SqlSugar;
+using PalORM;
 
 namespace Nexus.Core.Entities;
 
@@ -6,14 +6,14 @@ namespace Nexus.Core.Entities;
 /// 存储使用历史记录实体
 /// 用于记录用户存储使用量的历史数据，支持趋势统计
 /// </summary>
-[SugarTable("StorageUsageHistories")]
-[SugarIndex("IX_StorageUsageHistories_UserId_RecordedAt", nameof(UserId), OrderByType.Asc, nameof(RecordedAt), OrderByType.Desc)]
-public class StorageUsageHistory
+[Table("StorageUsageHistories")]
+[Index("IX_StorageUsageHistories_UserId_RecordedAt", nameof(UserId), nameof(RecordedAt))]
+public partial class StorageUsageHistory
 {
     /// <summary>
     /// 记录唯一标识
     /// </summary>
-    [SugarColumn(IsPrimaryKey = true, Length = 36)]
+    [Key(AutoIncrement = false)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
@@ -36,7 +36,7 @@ public class StorageUsageHistory
     /// <summary>
     /// 关联的用户
     /// </summary>
-    [SugarColumn(IsIgnore = true)]
+    [NotMapped]
     public User User { get; set; } = null!;
 
     #endregion

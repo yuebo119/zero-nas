@@ -135,6 +135,61 @@ public static class PathHelper
     }
 
     /// <summary>
+    /// 解析用户物理根：配置根（或默认 StorageRoot）下的 users/{userId}。
+    /// 所有用户文件都必须落在这棵子树内，从物理层面消除跨用户路径碰撞。
+    /// </summary>
+    public static string ResolveUserRoot(string? configuredRoot, string userId)
+    {
+        var root = string.IsNullOrWhiteSpace(configuredRoot) ? StorageRoot : configuredRoot;
+        return Path.GetFullPath(Path.Combine(root, "users", userId));
+    }
+
+    /// <summary>
+    /// 把虚拟路径安全地组合到用户根之下（拒绝遍历与越界）。
+    /// </summary>
+    public static string CombineUnderUserRoot(string userRoot, string virtualPath)
+    {
+        if (ContainsPathTraversal(virtualPath))
+        {
+            throw new SecurityException("检测到目录遍历攻击");
+        }
+
+        var normalized = virtualPath.TrimStart('/').TrimStart('\\');
+        var fullPath = Path.GetFullPath(Path.Combine(userRoot, normalized));
+        if (!IsWithinRoot(fullPath, userRoot))
+        {
+            throw new SecurityException("路径超出用户目录范围");
+        }
+
+        return fullPath;
+    }
+
+    /// <summary>
+    /// 判断一个已归一化的完整路径是否位于指定根目录之内（含根目录本身）。
+    ///
+    /// 必须按「根 + 分隔符」比较前缀，不能只比根字符串：
+    /// 根为 C:\data\Storage 时，C:\data\StorageEvil\x 也会 StartsWith 通过。
+    /// 大小写规则随平台走：Windows 文件系统不区分大小写、Linux 区分，
+    /// 统一用 OrdinalIgnoreCase 会在 Linux 上把 /data/STORAGE 误判为同一目录。
+    /// </summary>
+    public static bool IsWithinRoot(string fullPath, string root)
+    {
+        var normalizedFull = Path.GetFullPath(fullPath);
+        var normalizedRoot = Path.GetFullPath(root)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+
+        var comparison = IsWindows ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+        if (string.Equals(normalizedFull, normalizedRoot, comparison))
+        {
+            return true;
+        }
+
+        return normalizedFull.StartsWith(
+            normalizedRoot + Path.DirectorySeparatorChar, comparison);
+    }
+
+    /// <summary>
     /// 将用户虚拟路径转换为物理路径
     /// 格式: {StorageRoot}/users/{userId}/{virtualPath}
     /// </summary>
@@ -155,7 +210,7 @@ public static class PathHelper
 
         // 确保路径在用户目录内
         var userRoot = Path.GetFullPath(Path.Combine(StorageRoot, "users", userId));
-        if (!fullPath.StartsWith(userRoot, StringComparison.OrdinalIgnoreCase))
+        if (!IsWithinRoot(fullPath, userRoot))
         {
             throw new SecurityException("路径超出用户目录范围");
         }
@@ -174,7 +229,7 @@ public static class PathHelper
         var userRoot = Path.GetFullPath(Path.Combine(StorageRoot, "users", userId));
         var fullPhysicalPath = Path.GetFullPath(physicalPath);
 
-        if (!fullPhysicalPath.StartsWith(userRoot, StringComparison.OrdinalIgnoreCase))
+        if (!IsWithinRoot(fullPhysicalPath, userRoot))
         {
             throw new SecurityException("路径超出用户目录范围");
         }
@@ -202,14 +257,59 @@ public static class PathHelper
     }
 
     /// <summary>
-    /// 清理文件名中的非法字符
+    /// 缩略图缓存目录（生成与清理必须用同一处，否则清理端扫错目录永远 0 命中）
+    /// </summary>
+    public static string ThumbnailCacheDirectory =>
+        Path.Combine(Path.GetTempPath(), "nexus-thumbnails");
+
+    /// <summary>
+    /// Windows 保留设备名：作为文件名（含带扩展名形式）时会被解析为设备而不是普通文件
+    /// </summary>
+    private static readonly HashSet<string> ReservedDeviceNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "CON", "PRN", "AUX", "NUL",
+        "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
+    };
+
+    /// <summary>
+    /// 清理文件名中的非法字符，并按目标平台语义归一化。
+    ///
+    /// Windows 的关键差异（不做归一会让两条 DB 记录指向同一物理文件，
+    /// 后上传静默覆盖前者；删除任一记录会连带删掉另一条的物理文件）：
+    /// - 文件名大小写不敏感
+    /// - 尾随点与尾随空格被忽略（"a.txt." 与 "a.txt" 是同一个文件）
+    /// - CON/NUL/COM1 等设备名不能作为普通文件名
     /// </summary>
     /// <param name="fileName">原始文件名</param>
     /// <returns>清理后的文件名</returns>
     public static string SanitizeFileName(string fileName)
     {
+        if (string.IsNullOrWhiteSpace(fileName))
+        {
+            return string.Empty;
+        }
+
         var invalidChars = Path.GetInvalidFileNameChars();
-        return string.Join("_", fileName.Split(invalidChars, StringSplitOptions.RemoveEmptyEntries));
+        var name = string.Join("_", fileName.Split(invalidChars, StringSplitOptions.RemoveEmptyEntries));
+
+        if (IsWindows)
+        {
+            // 先去掉尾随点/空格：Windows 文件系统会忽略它们，保留就会与不带尾随的
+            // 同名文件发生静默碰撞。全为点/空格的名称（"."、".."）会变成空串。
+            name = name.TrimEnd('.', ' ');
+
+            if (name.Length > 0)
+            {
+                var stem = Path.GetFileNameWithoutExtension(name);
+                if (ReservedDeviceNames.Contains(stem))
+                {
+                    name = "_" + name;
+                }
+            }
+        }
+
+        return name;
     }
 
     /// <summary>

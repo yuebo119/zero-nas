@@ -122,24 +122,16 @@ export function useCleanup() {
 
 /**
  * 格式化字节数为可读字符串
+ * 统一走 lib/utils 的 formatStorageSize，避免各页单位/小数位不一致
  */
-export function formatBytes(bytes: number, decimals = 2): string {
-  if (bytes === 0) return '0 B';
-
-  const k = 1024;
-  const dm = decimals < 0 ? 0 : decimals;
-  const sizes = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
-
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-
-  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(dm))} ${sizes[i]}`;
-}
+import { formatStorageSize } from '@/lib/utils';
+export const formatBytes = formatStorageSize;
 
 /**
  * 格式化速度为可读字符串
  */
 export function formatSpeed(bytesPerSecond: number): string {
-  return `${formatBytes(bytesPerSecond)}/s`;
+  return `${formatStorageSize(bytesPerSecond)}/s`;
 }
 
 /**
@@ -175,17 +167,20 @@ export function getHealthStatusBgColor(status: string): string {
 }
 
 /**
- * 获取健康状态中文名称
+ * 获取健康状态名称
+ *
+ * 传入 t（useTranslations('storage')）时按当前语言输出；
+ * 不传则保持中文，兼容既有调用方。
  */
-export function getHealthStatusLabel(status: string): string {
+export function getHealthStatusLabel(status: string, t?: (key: string) => string): string {
   switch (status) {
     case 'Healthy':
-      return '健康';
+      return t ? t('healthStatus.Healthy') : '健康';
     case 'Warning':
-      return '警告';
+      return t ? t('healthStatus.Warning') : '警告';
     case 'Critical':
-      return '危险';
+      return t ? t('healthStatus.Critical') : '危险';
     default:
-      return '未知';
+      return t ? t('healthStatus.Unknown') : '未知';
   }
 }

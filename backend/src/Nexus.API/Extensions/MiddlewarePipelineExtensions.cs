@@ -1,5 +1,7 @@
 using Hangfire;
+using Microsoft.Extensions.DependencyInjection;
 using Nexus.API.Middleware;
+using Nexus.Core.Interfaces;
 using Scalar.AspNetCore;
 using Serilog;
 
@@ -23,6 +25,29 @@ public static class MiddlewarePipelineExtensions
 
         // 全局异常处理中间件
         app.UseErrorHandling();
+
+        // IP 防火墙：必须在认证之前，被阻断的来源不应进入认证流程。
+        // 放在并发闸门之前，避免被封 IP 也去占用闸门槽位。
+        app.UseIpFirewall();
+
+        // 请求并发闸门：SQLite 并发天花板的缓解（见 Program.cs 注册处注释）。
+        // 放在异常处理之后、业务管道之前：等待期间被取消的请求也能走统一错误响应。
+        var gate = app.Services.GetService<SemaphoreSlim>();
+        if (gate != null)
+        {
+            app.Use(async (context, next) =>
+            {
+                await gate.WaitAsync(context.RequestAborted);
+                try
+                {
+                    await next();
+                }
+                finally
+                {
+                    gate.Release();
+                }
+            });
+        }
 
         // CORS 必须尽早放置，确保所有响应（包括错误/压缩/缓存）都携带 CORS 头
         app.UseCors();
@@ -85,12 +110,20 @@ public static class MiddlewarePipelineExtensions
             app.UseHangfireDashboard(hangfirePath, new DashboardOptions
             {
                 DashboardTitle = "Nexus NAS 后台任务",
-                Authorization = new[] { new Nexus.API.Filters.HangfireAuthorizationFilter() }
+                Authorization = [new Nexus.API.Filters.HangfireAuthorizationFilter()]
             });
         }
 
-        // 注册 Hangfire 定时任务
-        app.RegisterHangfireJobs();
+        // 注册 Hangfire 定时任务（暂停状态与 cron 覆盖来自系统设置；
+        // ISettingsService 是 Scoped，须从 scope 解析而非根容器）。
+        // 用 DI 的 IRecurringJobManager 而不是静态 RecurringJob：静态 API 依赖
+        // JobStorage.Current，而它此前只由仪表盘中间件初始化，导致关闭仪表盘时启动崩溃。
+        using (var jobScope = app.Services.CreateScope())
+        {
+            var settingsServiceForJobs = jobScope.ServiceProvider.GetRequiredService<ISettingsService>();
+            var recurringJobManager = jobScope.ServiceProvider.GetRequiredService<IRecurringJobManager>();
+            HangfireJobExtensions.RegisterHangfireJobs(settingsServiceForJobs, recurringJobManager);
+        }
 
         return app;
     }

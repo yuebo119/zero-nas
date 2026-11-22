@@ -50,7 +50,7 @@ export interface EmptyStateProps {
 /**
  * 空状态配置
  */
-interface EmptyStateConfig {
+interface _EmptyStateConfig {
   icon: typeof ImageOff;
   title: string;
   description: string;

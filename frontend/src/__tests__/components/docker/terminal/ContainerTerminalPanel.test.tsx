@@ -94,8 +94,8 @@ jest.mock('@/hooks/useTerminalHub', () => ({
 // ---- 模拟 TerminalView（xterm.js 在 jsdom 中无法工作） ----
 jest.mock('@/components/docker/terminal/TerminalView', () => ({
   TerminalView: jest.fn().mockImplementation(
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    ({ onData, onResize, theme, autoFocus, ...rest }: Record<string, unknown>) => (
+     
+    ({ _onData, _onResize, _theme, _autoFocus, ...rest }: Record<string, unknown>) => (
       <div data-testid="terminal-view" {...rest}>
         模拟终端视图
       </div>

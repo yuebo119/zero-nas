@@ -1,21 +1,21 @@
 // Nexus.Core/Entities/ComposeTemplate.cs
 // Docker Compose 模板实体
 
-using SqlSugar;
+using PalORM;
 
 namespace Nexus.Core.Entities;
 
 /// <summary>
 /// Docker Compose 模板实体
 /// </summary>
-[SugarTable("ComposeTemplates")]
-[SugarIndex("IX_ComposeTemplates_Category", nameof(Category), OrderByType.Asc)]
-public class ComposeTemplate
+[Table("ComposeTemplates")]
+[Index("IX_ComposeTemplates_Category", nameof(Category))]
+public partial class ComposeTemplate
 {
     /// <summary>
     /// 模板唯一标识（GUID）
     /// </summary>
-    [SugarColumn(IsPrimaryKey = true, Length = 36)]
+    [Key(AutoIncrement = false)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
@@ -46,13 +46,11 @@ public class ComposeTemplate
     /// <summary>
     /// 默认环境变量（JSON 格式）
     /// </summary>
-    [SugarColumn(IsNullable = true)]
     public string? DefaultEnv { get; set; }
 
     /// <summary>
     /// 可配置参数定义（JSON 格式）
     /// </summary>
-    [SugarColumn(IsNullable = true)]
     public string? Parameters { get; set; }
 
     /// <summary>

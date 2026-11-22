@@ -23,7 +23,7 @@ public class SlowRequestEnricherTests : IDisposable
         _listener = new ActivityListener
         {
             ShouldListenTo = source => source.Name == _activitySource.Name,
-            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded
+            Sample = (ref _) => ActivitySamplingResult.AllDataAndRecorded
         };
         ActivitySource.AddActivityListener(_listener);
     }

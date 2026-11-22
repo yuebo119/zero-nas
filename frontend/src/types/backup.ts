@@ -1,5 +1,7 @@
 // 备份恢复类型定义
 
+import type { Pagination } from './file';
+
 export type BackupType = 'Full' | 'Incremental';
 export type BackupStatus = 'Pending' | 'Running' | 'Completed' | 'Failed' | 'Cancelled';
 export type RestoreStatus = 'Pending' | 'Running' | 'Completed' | 'Failed' | 'Cancelled';
@@ -284,4 +286,28 @@ export interface HealthSummary {
   warningCount: number;
   failCount: number;
   totalCount: number;
+}
+
+/**
+ * 备份历史分页响应（后端 GET /backup/history 返回 PagedResult）
+ */
+export interface BackupHistoryResponse {
+  items: BackupHistory[];
+  pagination: Pagination;
+}
+
+/**
+ * 备份计划分页响应（后端 GET /backup/plans 返回 PagedResult）
+ */
+export interface BackupPlansResponse {
+  items: BackupPlan[];
+  pagination: Pagination;
+}
+
+/**
+ * 执行日志分页响应（后端 GET /backup/tasks/{taskId}/logs 返回 PagedResult）
+ */
+export interface ExecutionLogsResponse {
+  items: ExecutionLogEntry[];
+  pagination: Pagination;
 }

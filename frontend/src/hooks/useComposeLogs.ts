@@ -40,11 +40,10 @@ import { COMPOSE_KEYS } from './useCompose';
 // 常量定义
 // ============================================
 
-/** API 基础 URL */
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+import { getHubUrl } from '@/lib/constants';
 
-/** Compose Hub URL */
-const COMPOSE_HUB_URL = `${API_URL}/hubs/compose`;
+/** Compose Hub 路径（源站由 getHubUrl 解析，不能拼 /api/v1） */
+const COMPOSE_HUB_URL = '/hubs/compose';
 
 /** 日志缓冲区最大行数，防止内存溢出 */
 const MAX_LOG_LINES = 5000;
@@ -186,20 +185,12 @@ export function useComposeHub(options: UseComposeHubOptions = {}): UseComposeHub
     }
 
     // 获取访问令牌
-    const accessToken = localStorage.getItem('accessToken');
-    if (!accessToken) {
-      console.warn('Compose Hub: 未找到访问令牌，无法连接');
-      return;
-    }
-
     try {
       setConnectionState('connecting');
 
       // 创建 SignalR 连接
       const connection = new HubConnectionBuilder()
-        .withUrl(COMPOSE_HUB_URL, {
-          accessTokenFactory: () => accessToken,
-        })
+        .withUrl(getHubUrl(COMPOSE_HUB_URL), { withCredentials: true })
         .withAutomaticReconnect({
           nextRetryDelayInMilliseconds: (retryContext) => {
             // 指数退避重连策略：1s, 2s, 4s, 8s, 最大 30s

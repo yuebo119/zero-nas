@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Pagination } from '@/components/common';
 import {
   Tooltip,
   TooltipContent,
@@ -24,8 +25,6 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import {
-  ChevronLeft,
-  ChevronRight,
   Eye,
   User,
   FileText,
@@ -85,6 +84,8 @@ export function AuditLogList({
 }: AuditLogListProps) {
   const t = useTranslations('audit.table');
   const tDetails = useTranslations('audit.details');
+  const tActions = useTranslations('audit.actionNames');
+  const tAudit = useTranslations('audit');
   const format = useFormatter();
 
   return (
@@ -121,7 +122,7 @@ export function AuditLogList({
               </TableRow>
             ) : (
               logs.map((log) => {
-                const resultInfo = formatResult(log.result);
+                const resultInfo = formatResult(log.result, tAudit);
                 return (
                   <TableRow key={log.id}>
                     <TableCell className="font-mono text-sm">
@@ -151,13 +152,13 @@ export function AuditLogList({
                     </TableCell>
                     <TableCell>
                       <span className={`font-medium ${getActionColor(log.action)}`}>
-                        {log.actionDisplayName}
+                        {resolveActionName(log.action, log.actionDisplayName, tActions)}
                       </span>
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1.5">
                         {getEntityIcon(log.entityType)}
-                        <span>{formatEntityType(log.entityType)}</span>
+                        <span>{formatEntityType(log.entityType, tAudit)}</span>
                       </div>
                     </TableCell>
                     <TableCell className="font-mono text-sm text-muted-foreground">
@@ -187,36 +188,27 @@ export function AuditLogList({
 
       {/* 分页 */}
       {pagination.totalPages > 1 && (
-        <div className="flex items-center justify-between">
-          <p className="text-sm text-muted-foreground">
-            {t('totalRecords', {
-              total: pagination.total,
-              page: pagination.page,
-              totalPages: pagination.totalPages,
-            })}
-          </p>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => onPageChange(pagination.page - 1)}
-              disabled={pagination.page <= 1}
-            >
-              <ChevronLeft className="h-4 w-4" />
-              {t('previousPage')}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => onPageChange(pagination.page + 1)}
-              disabled={pagination.page >= pagination.totalPages}
-            >
-              {t('nextPage')}
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
+        <Pagination
+          page={pagination.page}
+          totalPages={pagination.totalPages}
+          total={pagination.total}
+          isFetching={isLoading}
+          onPageChange={onPageChange}
+        />
       )}
     </div>
   );
+}
+
+/**
+ * 审计动作名：优先按 action 常量查前端翻译（audit.actions 组），
+ * 命中不到时回退后端给的中文 displayName，避免英文界面整片露中文。
+ */
+function resolveActionName(
+  action: string,
+  fallback: string,
+  t: ReturnType<typeof useTranslations>
+): string {
+  const resolved = t(action as Parameters<typeof t>[0]);
+  return resolved === action ? fallback : resolved;
 }

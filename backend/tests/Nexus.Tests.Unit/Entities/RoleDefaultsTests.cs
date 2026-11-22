@@ -2,7 +2,10 @@ namespace Nexus.Tests.Unit.Entities;
 
 using Nexus.Core.Entities;
 using Nexus.Tests.Unit.Helpers;
-using SqlSugar;
+using System.Runtime.CompilerServices;
+using PalORM;
+using PalORM.Sqlite;
+using PalSqliteProvider = PalORM.Sqlite.SqliteProvider;
 
 /// <summary>
 /// 角色默认配额测试
@@ -40,9 +43,24 @@ public class RoleDefaultsTests
     /// <summary>
     /// 创建内存数据库用于测试
     /// </summary>
-    private static ISqlSugarClient CreateInMemoryDb()
+    private static DataSessionPool<PalSqliteProvider> CreateInMemoryDb()
     {
         return TestDbHelper.CreateMemoryDb();
+    }
+
+    /// <summary>
+    /// PalORM 单列等值查询（替代原 SqlSugar Queryable().FirstAsync 模式）
+    /// </summary>
+    private static async Task<T?> PalormQuery<T>(DataSessionPool<PalSqliteProvider> pool, string value, string column)
+        where T : class, new()
+    {
+        // 注意：列名必须拼进 format 字面量，不能作为插值孔（否则会被参数化成
+        // 「@p0 = @p1」比较两个字符串常量，恒不命中）
+        await using var db = await pool.RentAsync();
+        var rows = await db.From<T>()
+            .Where(FormattableStringFactory.Create(column + " = {0}", value))
+            .ToListAsync();
+        return rows.FirstOrDefault();
     }
 
     #endregion
@@ -56,7 +74,7 @@ public class RoleDefaultsTests
         var db = CreateInMemoryDb();
 
         // Act
-        var adminRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Admin");
+        var adminRole = await PalormQuery<Role>(db, "Admin", "Name");
 
         // Assert
         adminRole.Should().NotBeNull("Admin 角色应该存在");
@@ -71,7 +89,7 @@ public class RoleDefaultsTests
         var db = CreateInMemoryDb();
 
         // Act
-        var adminRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Admin");
+        var adminRole = await PalormQuery<Role>(db, "Admin", "Name");
 
         // Assert
         adminRole.Should().NotBeNull();
@@ -86,7 +104,7 @@ public class RoleDefaultsTests
         var db = CreateInMemoryDb();
 
         // Act
-        var adminRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Admin");
+        var adminRole = await PalormQuery<Role>(db, "Admin", "Name");
 
         // Assert
         adminRole.Should().NotBeNull();
@@ -101,7 +119,7 @@ public class RoleDefaultsTests
         var db = CreateInMemoryDb();
 
         // Act
-        var adminRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Admin");
+        var adminRole = await PalormQuery<Role>(db, "Admin", "Name");
 
         // Assert
         adminRole.Should().NotBeNull();
@@ -115,7 +133,7 @@ public class RoleDefaultsTests
         var db = CreateInMemoryDb();
 
         // Act
-        var adminRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Admin");
+        var adminRole = await PalormQuery<Role>(db, "Admin", "Name");
 
         // Assert
         adminRole.Should().NotBeNull();
@@ -133,7 +151,7 @@ public class RoleDefaultsTests
         var db = CreateInMemoryDb();
 
         // Act
-        var powerRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Power");
+        var powerRole = await PalormQuery<Role>(db, "Power", "Name");
 
         // Assert
         powerRole.Should().NotBeNull("Power 角色应该存在");
@@ -148,7 +166,7 @@ public class RoleDefaultsTests
         var db = CreateInMemoryDb();
 
         // Act
-        var powerRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Power");
+        var powerRole = await PalormQuery<Role>(db, "Power", "Name");
 
         // Assert
         powerRole.Should().NotBeNull();
@@ -163,7 +181,7 @@ public class RoleDefaultsTests
         var db = CreateInMemoryDb();
 
         // Act
-        var powerRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Power");
+        var powerRole = await PalormQuery<Role>(db, "Power", "Name");
 
         // Assert
         powerRole.Should().NotBeNull();
@@ -178,7 +196,7 @@ public class RoleDefaultsTests
         var db = CreateInMemoryDb();
 
         // Act
-        var powerRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Power");
+        var powerRole = await PalormQuery<Role>(db, "Power", "Name");
 
         // Assert
         powerRole.Should().NotBeNull();
@@ -192,7 +210,7 @@ public class RoleDefaultsTests
         var db = CreateInMemoryDb();
 
         // Act
-        var powerRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Power");
+        var powerRole = await PalormQuery<Role>(db, "Power", "Name");
 
         // Assert
         powerRole.Should().NotBeNull();
@@ -210,7 +228,7 @@ public class RoleDefaultsTests
         var db = CreateInMemoryDb();
 
         // Act
-        var userRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "User");
+        var userRole = await PalormQuery<Role>(db, "User", "Name");
 
         // Assert
         userRole.Should().NotBeNull("User 角色应该存在");
@@ -225,7 +243,7 @@ public class RoleDefaultsTests
         var db = CreateInMemoryDb();
 
         // Act
-        var userRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "User");
+        var userRole = await PalormQuery<Role>(db, "User", "Name");
 
         // Assert
         userRole.Should().NotBeNull();
@@ -240,7 +258,7 @@ public class RoleDefaultsTests
         var db = CreateInMemoryDb();
 
         // Act
-        var userRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "User");
+        var userRole = await PalormQuery<Role>(db, "User", "Name");
 
         // Assert
         userRole.Should().NotBeNull();
@@ -255,7 +273,7 @@ public class RoleDefaultsTests
         var db = CreateInMemoryDb();
 
         // Act
-        var userRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "User");
+        var userRole = await PalormQuery<Role>(db, "User", "Name");
 
         // Assert
         userRole.Should().NotBeNull();
@@ -269,7 +287,7 @@ public class RoleDefaultsTests
         var db = CreateInMemoryDb();
 
         // Act
-        var userRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "User");
+        var userRole = await PalormQuery<Role>(db, "User", "Name");
 
         // Assert
         userRole.Should().NotBeNull();
@@ -287,7 +305,7 @@ public class RoleDefaultsTests
         var db = CreateInMemoryDb();
 
         // Act
-        var guestRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Guest");
+        var guestRole = await PalormQuery<Role>(db, "Guest", "Name");
 
         // Assert
         guestRole.Should().NotBeNull("Guest 角色应该存在");
@@ -302,7 +320,7 @@ public class RoleDefaultsTests
         var db = CreateInMemoryDb();
 
         // Act
-        var guestRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Guest");
+        var guestRole = await PalormQuery<Role>(db, "Guest", "Name");
 
         // Assert
         guestRole.Should().NotBeNull();
@@ -317,7 +335,7 @@ public class RoleDefaultsTests
         var db = CreateInMemoryDb();
 
         // Act
-        var guestRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Guest");
+        var guestRole = await PalormQuery<Role>(db, "Guest", "Name");
 
         // Assert
         guestRole.Should().NotBeNull();
@@ -332,7 +350,7 @@ public class RoleDefaultsTests
         var db = CreateInMemoryDb();
 
         // Act
-        var guestRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Guest");
+        var guestRole = await PalormQuery<Role>(db, "Guest", "Name");
 
         // Assert
         guestRole.Should().NotBeNull();
@@ -346,7 +364,7 @@ public class RoleDefaultsTests
         var db = CreateInMemoryDb();
 
         // Act
-        var guestRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Guest");
+        var guestRole = await PalormQuery<Role>(db, "Guest", "Name");
 
         // Assert
         guestRole.Should().NotBeNull();
@@ -364,12 +382,13 @@ public class RoleDefaultsTests
         var db = CreateInMemoryDb();
 
         // Act
-        var roles = await db.Queryable<Role>().Where(r => r.IsSystem).ToListAsync();
+        await using var sdb = await db.RentAsync();
+        var roles = await sdb.From<Role>().Where($"IsSystem = {true}").ToListAsync();
 
         // Assert
         roles.Should().HaveCount(4, "应该有 4 个系统内置角色");
         roles.Select(r => r.Name).Should().BeEquivalentTo(
-            new[] { "Admin", "Power", "User", "Guest" },
+            ["Admin", "Power", "User", "Guest"],
             "系统角色应该包含 Admin、Power、User、Guest");
     }
 
@@ -380,7 +399,8 @@ public class RoleDefaultsTests
         var db = CreateInMemoryDb();
 
         // Act
-        var roles = await db.Queryable<Role>().Where(r => r.IsSystem).ToListAsync();
+        await using var sdb = await db.RentAsync();
+        var roles = await sdb.From<Role>().Where($"IsSystem = {true}").ToListAsync();
         var ids = roles.Select(r => r.Id).ToList();
 
         // Assert
@@ -394,7 +414,8 @@ public class RoleDefaultsTests
         var db = CreateInMemoryDb();
 
         // Act
-        var roles = await db.Queryable<Role>().Where(r => r.IsSystem).ToListAsync();
+        await using var sdb = await db.RentAsync();
+        var roles = await sdb.From<Role>().Where($"IsSystem = {true}").ToListAsync();
         var names = roles.Select(r => r.Name).ToList();
 
         // Assert
@@ -408,7 +429,8 @@ public class RoleDefaultsTests
         var db = CreateInMemoryDb();
 
         // Act
-        var roles = await db.Queryable<Role>().Where(r => r.IsSystem).ToListAsync();
+        await using var sdb = await db.RentAsync();
+        var roles = await sdb.From<Role>().Where($"IsSystem = {true}").ToListAsync();
 
         // Assert
         foreach (var role in roles)
@@ -429,15 +451,18 @@ public class RoleDefaultsTests
         var db = CreateInMemoryDb();
 
         // Act
-        var adminRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Admin");
-        var powerRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Power");
-        var userRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "User");
-        var guestRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Guest");
+        _ = await PalormQuery<Role>(db, "Admin", "Name");
+        var powerRole = await PalormQuery<Role>(db, "Power", "Name");
+        var userRole = await PalormQuery<Role>(db, "User", "Name");
+        var guestRole = await PalormQuery<Role>(db, "Guest", "Name");
 
         // Assert - Admin 是无限的，所以跳过与 Admin 的比较
-        powerRole.DefaultStorageLimit.Should().BeGreaterThan(userRole.DefaultStorageLimit,
+        powerRole.Should().NotBeNull();
+        userRole.Should().NotBeNull();
+        guestRole.Should().NotBeNull();
+        powerRole!.DefaultStorageLimit.Should().BeGreaterThan(userRole!.DefaultStorageLimit,
             "Power 角色的存储配额应该大于 User 角色");
-        userRole.DefaultStorageLimit.Should().BeGreaterThan(guestRole.DefaultStorageLimit,
+        userRole.DefaultStorageLimit.Should().BeGreaterThan(guestRole!.DefaultStorageLimit,
             "User 角色的存储配额应该大于 Guest 角色");
     }
 
@@ -448,15 +473,18 @@ public class RoleDefaultsTests
         var db = CreateInMemoryDb();
 
         // Act
-        var adminRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Admin");
-        var powerRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Power");
-        var userRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "User");
-        var guestRole = await db.Queryable<Role>().FirstAsync(r => r.Name == "Guest");
+        _ = await PalormQuery<Role>(db, "Admin", "Name");
+        var powerRole = await PalormQuery<Role>(db, "Power", "Name");
+        var userRole = await PalormQuery<Role>(db, "User", "Name");
+        var guestRole = await PalormQuery<Role>(db, "Guest", "Name");
 
         // Assert - Admin 是无限的，所以跳过与 Admin 的比较
-        powerRole.DefaultSingleFileLimit.Should().BeGreaterThan(userRole.DefaultSingleFileLimit,
+        powerRole.Should().NotBeNull();
+        userRole.Should().NotBeNull();
+        guestRole.Should().NotBeNull();
+        powerRole!.DefaultSingleFileLimit.Should().BeGreaterThan(userRole!.DefaultSingleFileLimit,
             "Power 角色的单文件限制应该大于 User 角色");
-        userRole.DefaultSingleFileLimit.Should().BeGreaterThan(guestRole.DefaultSingleFileLimit,
+        userRole.DefaultSingleFileLimit.Should().BeGreaterThan(guestRole!.DefaultSingleFileLimit,
             "User 角色的单文件限制应该大于 Guest 角色");
     }
 
@@ -476,7 +504,7 @@ public class RoleDefaultsTests
         var db = CreateInMemoryDb();
 
         // Act
-        var role = await db.Queryable<Role>().FirstAsync(r => r.Name == roleName);
+        var role = await PalormQuery<Role>(db, roleName, "Name");
 
         // Assert
         role.Should().NotBeNull($"角色 {roleName} 应该存在");

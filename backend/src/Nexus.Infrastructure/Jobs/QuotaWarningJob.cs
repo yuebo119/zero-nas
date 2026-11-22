@@ -7,31 +7,22 @@ namespace Nexus.Infrastructure.Jobs;
 /// 配额警告通知后台任务
 /// 定期检查所有用户的配额使用情况，发送警告通知
 /// </summary>
-public class QuotaWarningJob
+public class QuotaWarningJob(
+    IQuotaService quotaService,
+    IUserRepository userRepository,
+    IAuditService auditService,
+    INotificationService notificationService,
+    ILogger<QuotaWarningJob> logger)
 {
-    private readonly IQuotaService _quotaService;
-    private readonly IUserRepository _userRepository;
-    private readonly IAuditService _auditService;
-    private readonly INotificationService _notificationService;
-    private readonly ILogger<QuotaWarningJob> _logger;
+    private readonly IQuotaService _quotaService = quotaService;
+    private readonly IUserRepository _userRepository = userRepository;
+    private readonly IAuditService _auditService = auditService;
+    private readonly INotificationService _notificationService = notificationService;
+    private readonly ILogger<QuotaWarningJob> _logger = logger;
 
     // 警告阈值
     private const double WarningThreshold = 80.0;  // 80% 警告
     private const double CriticalThreshold = 95.0; // 95% 紧急警告
-
-    public QuotaWarningJob(
-        IQuotaService quotaService,
-        IUserRepository userRepository,
-        IAuditService auditService,
-        INotificationService notificationService,
-        ILogger<QuotaWarningJob> logger)
-    {
-        _quotaService = quotaService;
-        _userRepository = userRepository;
-        _auditService = auditService;
-        _notificationService = notificationService;
-        _logger = logger;
-    }
 
     /// <summary>
     /// 执行配额警告检查

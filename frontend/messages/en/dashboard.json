@@ -51,6 +51,10 @@
       "minutesAgo": "{count} min ago",
       "hoursAgo": "{count} hr ago",
       "daysAgo": "{count} days ago"
+    },
+    "activityText": {
+      "folder_created": "Created folder {name}",
+      "file_uploaded": "Uploaded file {name}"
     }
   },
   "systemHealth": {
@@ -82,7 +86,13 @@
     "used": "Used",
     "loadFailed": "Load Failed",
     "cannotGetData": "Unable to get storage distribution data",
-    "noDistribution": "No file type distribution data"
+    "noDistribution": "No file type distribution data",
+    "categories": {
+      "images": "Images",
+      "videos": "Videos",
+      "documents": "Documents",
+      "others": "Others"
+    }
   },
   "resourceAlerts": {
     "cpu": "CPU",
@@ -97,5 +107,17 @@
     "memoryWarning": "Memory usage is high ({value}%), consider freeing memory",
     "diskDanger": "Disk space is critically low ({value}%), please clean up immediately",
     "diskWarning": "Disk space is low ({value}%), consider cleaning up files"
+  },
+  "storageCategories": {
+    "images": "Images",
+    "videos": "Videos",
+    "documents": "Documents",
+    "others": "Others"
+  },
+  "uptime": {
+    "days": "{n}d",
+    "hours": "{n}h",
+    "minutes": "{n}m",
+    "justStarted": "just started"
   }
 }

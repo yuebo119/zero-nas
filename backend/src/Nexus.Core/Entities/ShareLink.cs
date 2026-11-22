@@ -1,21 +1,21 @@
-using SqlSugar;
+using PalORM;
 
 namespace Nexus.Core.Entities;
 
 /// <summary>
 /// 分享链接实体
 /// </summary>
-[SugarTable("ShareLinks")]
-[SugarIndex("UK_ShareLinks_Token", nameof(Token), OrderByType.Asc, true)]
-[SugarIndex("IX_ShareLinks_FileId", nameof(FileId), OrderByType.Asc)]
-[SugarIndex("IX_ShareLinks_CreatedAt", nameof(CreatedAt), OrderByType.Desc)]
-[SugarIndex("IX_ShareLinks_CreatedBy", nameof(CreatedBy), OrderByType.Asc)]
-public class ShareLink
+[Table("ShareLinks")]
+[Index("UK_ShareLinks_Token", nameof(Token), Unique = true)]
+[Index("IX_ShareLinks_FileId", nameof(FileId))]
+[Index("IX_ShareLinks_CreatedAt", nameof(CreatedAt))]
+[Index("IX_ShareLinks_CreatedBy", nameof(CreatedBy))]
+public partial class ShareLink
 {
     /// <summary>
     /// 分享链接唯一标识
     /// </summary>
-    [SugarColumn(IsPrimaryKey = true, Length = 36)]
+    [Key(AutoIncrement = false)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
@@ -31,19 +31,16 @@ public class ShareLink
     /// <summary>
     /// 访问密码（可选）
     /// </summary>
-    [SugarColumn(IsNullable = true)]
     public string? Password { get; set; }
 
     /// <summary>
     /// 过期时间（可选）
     /// </summary>
-    [SugarColumn(IsNullable = true)]
     public DateTime? ExpiresAt { get; set; }
 
     /// <summary>
     /// 最大下载次数（可选）
     /// </summary>
-    [SugarColumn(IsNullable = true)]
     public int? MaxDownloads { get; set; }
 
     /// <summary>
@@ -67,37 +64,38 @@ public class ShareLink
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     // 导航属性
-    [SugarColumn(IsIgnore = true)]
+    [NotMapped]
     public FileItem? File { get; set; }
 
     /// <summary>
     /// 批量分享关联文件集合（第一范式关联表）
     /// </summary>
-    [SugarColumn(IsIgnore = true)]
-    public ICollection<ShareLinkFile> ShareFiles { get; set; } = new List<ShareLinkFile>();
+    [NotMapped]
+    public ICollection<ShareLinkFile> ShareFiles { get; set; } = [];
 
     /// <summary>
     /// 获取所有关联文件 ID 列表（统一封装逗号分隔逻辑）
     /// </summary>
-    [SugarColumn(IsIgnore = true)]
+    [NotMapped]
     public string[] FileIds => IsBatch
-        ? FileId.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(id => id.Trim()).ToArray()
+        ? [.. FileId.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(id => id.Trim())]
         : string.IsNullOrEmpty(FileId) ? [] : [FileId];
 }
 
 /// <summary>
-/// 分享链接文件关联实体（第一范式）
-/// 每个分享链接可关联多个文件，替代 ShareLink.FileId 的逗号分隔存储
+/// 分享链接文件关联实体（第一范式，预留未启用）。
+/// 本意是替代 ShareLink.FileId 的逗号分隔存储，但批量分享链路（创建/读取/打包下载）
+/// 目前仍走逗号分隔且工作正常——FileId 均为 GUID，不存在分隔符碰撞，
+/// 接线需改动约 5 处在线链路，收益仅规范化，按 YAGNI 暂不迁移。
+/// 表由 DbInitializerPalorm 创建、删用户/删分享时随主子表清理，非死数据。
 /// </summary>
-[SugarTable("ShareLinkFiles")]
-[SugarIndex("IX_ShareLinkFiles_ShareLinkId", nameof(ShareLinkId), OrderByType.Asc)]
-[SugarIndex("IX_ShareLinkFiles_FileId", nameof(FileId), OrderByType.Asc)]
-public class ShareLinkFile
+[Table("ShareLinkFiles")]
+public partial class ShareLinkFile
 {
     /// <summary>
     /// 关联记录唯一标识
     /// </summary>
-    [SugarColumn(IsPrimaryKey = true, Length = 36)]
+    [Key(AutoIncrement = false)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
@@ -121,8 +119,9 @@ public class ShareLinkFile
     public DateTime AddedAt { get; set; } = DateTime.UtcNow;
 
     // 导航属性
-    [SugarColumn(IsIgnore = true)]
+    [NotMapped]
     public ShareLink ShareLink { get; set; } = null!;
-    [SugarColumn(IsIgnore = true)]
+
+    [NotMapped]
     public FileItem File { get; set; } = null!;
 }

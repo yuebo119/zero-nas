@@ -214,4 +214,3 @@ export function RoleLabel({
   );
 }
 
-export default RoleSelector;

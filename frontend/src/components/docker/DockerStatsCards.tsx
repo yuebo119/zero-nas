@@ -5,6 +5,7 @@
 import { Box, Play, Pause, Square, Image } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { formatStorageSize } from '@/lib/utils';
 import type { DockerStats } from '@/types/docker';
 
 interface DockerStatsCardsProps {
@@ -14,13 +15,7 @@ interface DockerStatsCardsProps {
 }
 
 // 格式化字节大小
-function formatBytes(bytes: number): string {
-  if (bytes === 0) return '0 B';
-  const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(2))} ${sizes[i]}`;
-}
+
 
 export function DockerStatsCards({ stats, isLoading, onCardClick }: DockerStatsCardsProps) {
   const t = useTranslations('docker');
@@ -31,7 +26,7 @@ export function DockerStatsCards({ stats, isLoading, onCardClick }: DockerStatsC
     { title: t('stats.stopped'), value: stats?.stoppedContainers ?? 0, icon: Square, color: 'text-gray-500', bgColor: 'bg-gray-500/10', filter: 'exited' },
     { title: t('stats.total'), value: stats?.totalContainers ?? 0, icon: Box, color: 'text-blue-500', bgColor: 'bg-blue-500/10', filter: 'all' },
     { title: t('stats.imageCount'), value: stats?.totalImages ?? 0, icon: Image, color: 'text-purple-500', bgColor: 'bg-purple-500/10', filter: 'images' },
-    { title: t('stats.imageSize'), value: formatBytes(stats?.totalImageSize ?? 0), icon: Image, color: 'text-indigo-500', bgColor: 'bg-indigo-500/10', isText: true, filter: 'images' },
+    { title: t('stats.imageSize'), value: formatStorageSize(stats?.totalImageSize ?? 0), icon: Image, color: 'text-indigo-500', bgColor: 'bg-indigo-500/10', isText: true, filter: 'images' },
   ];
 
   return (

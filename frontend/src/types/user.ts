@@ -352,6 +352,11 @@ export interface LoginRequest {
   password: string;
   /** 记住我 */
   rememberMe?: boolean;
+  /**
+   * 两步验证码。账号启用 2FA 时必填：
+   * 首次请求不带，服务端返回 AUTH_2FA_REQUIRED，前端补传后重新提交。
+   */
+  twoFactorCode?: string;
 }
 
 /**
@@ -388,6 +393,8 @@ export interface AuthResult {
   user: User;
   /** Token 信息 */
   tokens: TokenInfo;
+  /** 完整权限信息（登录/注册响应携带） */
+  permissions?: UserPermissionInfo | null;
 }
 
 /**
@@ -406,14 +413,13 @@ export interface UpdateUserRequest {
 
 /**
  * 修改密码请求
+ * 与后端 ChangePasswordRequest 对齐：确认密码只在前端做一致性校验，不下发
  */
 export interface ChangePasswordRequest {
   /** 当前密码 */
   currentPassword: string;
   /** 新密码 */
   newPassword: string;
-  /** 确认新密码 */
-  confirmPassword: string;
 }
 
 /**

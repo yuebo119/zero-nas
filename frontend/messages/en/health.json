@@ -42,5 +42,13 @@
   "actions": {
     "refresh": "Refresh",
     "retry": "Retry"
+  },
+  "componentDescriptions": {
+    "sqlite": "SQLite database connection is healthy",
+    "hangfire": "Hangfire background job service is running",
+    "signalr": "SignalR hub service is running",
+    "disk_space": "Disk space is sufficient",
+    "ai_model": "AI model service is running",
+    "liveness": "Process is alive"
   }
 }

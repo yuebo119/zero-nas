@@ -37,7 +37,8 @@
     "move": "Move",
     "startUse": "Start Using",
     "laterOn": "Later",
-    "resetStatus": "Reset Status"
+    "resetStatus": "Reset Status",
+    "downloadAll": "Download all missing"
   },
   "status": {
     "connected": "Connected",
@@ -114,7 +115,8 @@
     "searchPhotos": "Semantic photo search",
     "browseTags": "Browse by tags",
     "albumSettings": "AI Album Settings",
-    "album": "AI Album"
+    "album": "AI Album",
+    "toggleSidebar": "Collapse or expand sidebar"
   },
   "statusCard": {
     "title": "AI Processing Status",
@@ -281,8 +283,6 @@
   },
   "page": {
     "loading": "Loading...",
-    "loadDataFailed": "Failed to load data",
-    "prevPage": "Previous",
-    "nextPage": "Next"
+    "loadDataFailed": "Failed to load data"
   }
 }

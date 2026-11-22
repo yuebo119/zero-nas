@@ -1,4 +1,5 @@
-using SqlSugar;
+using PalORM;
+using Nexus.Core.Converters;
 
 namespace Nexus.Core.Entities;
 
@@ -6,14 +7,14 @@ namespace Nexus.Core.Entities;
 /// 媒体目录实体
 /// 用于配置媒体文件扫描目录
 /// </summary>
-[SugarTable("MediaDirectories")]
-[SugarIndex("IX_MediaDirectories_OwnerId", nameof(OwnerId), OrderByType.Asc)]
-public class MediaDirectory
+[Table("MediaDirectories")]
+[Index("IX_MediaDirectories_OwnerId", nameof(OwnerId))]
+public partial class MediaDirectory
 {
     /// <summary>
     /// 目录唯一标识
     /// </summary>
-    [SugarColumn(IsPrimaryKey = true, Length = 36)]
+    [Key(AutoIncrement = false)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
@@ -24,7 +25,6 @@ public class MediaDirectory
     /// <summary>
     /// 目录名称（可选，用于显示）
     /// </summary>
-    [SugarColumn(IsNullable = true)]
     public string? Name { get; set; }
 
     /// <summary>
@@ -35,6 +35,7 @@ public class MediaDirectory
     /// <summary>
     /// 目录类型：photos, videos, all
     /// </summary>
+    [Converter(typeof(MediaDirectoryTypeConverter))]
     public MediaDirectoryType Type { get; set; } = MediaDirectoryType.All;
 
     /// <summary>
@@ -45,7 +46,6 @@ public class MediaDirectory
     /// <summary>
     /// 最后扫描时间
     /// </summary>
-    [SugarColumn(IsNullable = true)]
     public DateTime? LastScannedAt { get; set; }
 
     /// <summary>
@@ -59,7 +59,7 @@ public class MediaDirectory
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
     // 导航属性
-    [SugarColumn(IsIgnore = true)]
+    [NotMapped]
     public User Owner { get; set; } = null!;
 }
 

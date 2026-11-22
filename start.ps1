@@ -43,7 +43,7 @@ try {
     $dotnetVersion = dotnet --version 2>$null
     Write-Success ".NET SDK $dotnetVersion 已安装"
 } catch {
-    Write-Error "未找到 .NET SDK，请先安装 .NET 10 SDK"
+    Write-Error "未找到 .NET SDK，请先安装 .NET 11 SDK"
     Write-Host "      下载地址: https://dotnet.microsoft.com/download" -ForegroundColor Gray
     exit 1
 }
@@ -87,7 +87,7 @@ Write-Host "  启动服务中..." -ForegroundColor White
 Write-Host "══════════════════════════════════════════════════════════════" -ForegroundColor Cyan
 Write-Host ""
 Write-Host "  后端 API:  " -NoNewline; Write-Host "http://localhost:5000" -ForegroundColor Green
-Write-Host "  前端应用:  " -NoNewline; Write-Host "http://localhost:3000" -ForegroundColor Green
+Write-Host "  前端应用:  " -NoNewline; Write-Host "http://localhost:3200" -ForegroundColor Green
 Write-Host "  API 文档:  " -NoNewline; Write-Host "http://localhost:5000/scalar" -ForegroundColor Green
 Write-Host ""
 Write-Host "  按 Ctrl+C 停止所有服务" -ForegroundColor Gray
@@ -108,7 +108,7 @@ Start-Sleep -Seconds 5
 
 # 打开浏览器
 Write-Info "正在打开浏览器..."
-Start-Process "http://localhost:3000"
+Start-Process "http://localhost:3200"
 
 Write-Host ""
 Write-Host "服务已启动！" -ForegroundColor Green

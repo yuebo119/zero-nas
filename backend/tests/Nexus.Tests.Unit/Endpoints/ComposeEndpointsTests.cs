@@ -168,10 +168,11 @@ public class ComposeEndpointsTests
 
         // Assert
         GetStatusCode(result).Should().Be(StatusCodes.Status200OK);
-        var data = GetResponseData<List<ComposeProjectDto>>(result);
-        data.Should().HaveCount(2);
-        data![0].Name.Should().Be("Web应用");
-        data[1].Name.Should().Be("数据库集群");
+        var data = GetResponseData<PagedResult<ComposeProjectDto>>(result);
+        data!.Items.Should().HaveCount(2);
+        data.Items.First().Name.Should().Be("Web应用");
+        data.Items.Last().Name.Should().Be("数据库集群");
+        data.Pagination.Total.Should().Be(2);
     }
 
     /// <summary>
@@ -1491,10 +1492,11 @@ public class ComposeEndpointsTests
 
         // Assert
         GetStatusCode(result).Should().Be(StatusCodes.Status200OK);
-        var data = GetResponseData<List<ComposeTemplateDto>>(result);
-        data.Should().HaveCount(2);
-        data![0].Name.Should().Be("Nginx");
-        data[1].Category.Should().Be("数据库");
+        var data = GetResponseData<PagedResult<ComposeTemplateDto>>(result);
+        data!.Items.Should().HaveCount(2);
+        data.Items.First().Name.Should().Be("Nginx");
+        data.Items.Last().Category.Should().Be("数据库");
+        data.Pagination.Total.Should().Be(2);
     }
 
     /// <summary>
@@ -1519,9 +1521,9 @@ public class ComposeEndpointsTests
 
         // Assert
         GetStatusCode(result).Should().Be(StatusCodes.Status200OK);
-        var data = GetResponseData<List<ComposeTemplateDto>>(result);
-        data.Should().HaveCount(1);
-        data![0].Category.Should().Be("数据库");
+        var data = GetResponseData<PagedResult<ComposeTemplateDto>>(result);
+        data!.Items.Should().HaveCount(1);
+        data.Items.First().Category.Should().Be("数据库");
     }
 
     /// <summary>
@@ -1538,6 +1540,47 @@ public class ComposeEndpointsTests
 
         // Assert
         GetStatusCode(result).Should().Be(StatusCodes.Status500InternalServerError);
+    }
+
+    /// <summary>
+    /// 获取模板详情：存在时返回 200 与模板数据
+    /// </summary>
+    [Fact]
+    public async Task GetTemplate_存在时返回模板详情()
+    {
+        // Arrange
+        var template = new ComposeTemplateDto(
+            "tpl-001", "Nginx", "高性能 Web 服务器", "Web 服务器", "🌐",
+            "version: '3'\nservices:\n  nginx:\n    image: nginx",
+            new List<TemplateParameterDto>
+            {
+                new("PORT", "端口", "HTTP 监听端口", "80", "port")
+            }.AsReadOnly());
+        _templateService.GetTemplateAsync("tpl-001").Returns(template);
+
+        // Act
+        var result = await InvokeEndpoint("GetTemplate", "tpl-001", _templateService);
+
+        // Assert
+        GetStatusCode(result).Should().Be(StatusCodes.Status200OK);
+        var data = GetResponseData<ComposeTemplateDto>(result);
+        data!.Name.Should().Be("Nginx");
+    }
+
+    /// <summary>
+    /// 获取模板详情：不存在时返回 404
+    /// </summary>
+    [Fact]
+    public async Task GetTemplate_不存在时返回404()
+    {
+        // Arrange
+        _templateService.GetTemplateAsync("not-exist").Returns((ComposeTemplateDto?)null);
+
+        // Act
+        var result = await InvokeEndpoint("GetTemplate", "not-exist", _templateService);
+
+        // Assert
+        GetStatusCode(result).Should().Be(StatusCodes.Status404NotFound);
     }
 
     #endregion

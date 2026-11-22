@@ -557,3 +557,89 @@ export function resolveLocaleWithSavedPreference(
     defaultLocale
   );
 }
+
+// ============================================================================
+// 日期格式化（locale 感知）
+// ============================================================================
+
+/**
+ * 按语言区域格式化日期
+ *
+ * 用途：替换散落在组件里的 `toLocaleDateString('zh-CN')` 硬编码，
+ * 否则英文界面会显示「2026年9月5日」这类中文日期。
+ *
+ * @param value - 日期对象或可解析的日期字符串；null/undefined/非法值返回 fallback
+ * @param locale - 语言区域标识符（如 'zh-CN'、'en'）
+ * @param options - Intl.DateTimeFormat 选项，默认只输出年月日
+ * @param fallback - 无效日期时的占位符，默认 '-'
+ *
+ * @example
+ * formatDateByLocale('2026-09-05T00:00:00Z', 'en')    // => 'Sep 5, 2026'
+ * formatDateByLocale(null, 'en')                       // => '-'
+ */
+export function formatDateByLocale(
+  value: Date | string | null | undefined,
+  locale: string,
+  options: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'short', day: 'numeric' },
+  fallback = '-'
+): string {
+  if (value === null || value === undefined || value === '') return fallback;
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return fallback;
+  return new Intl.DateTimeFormat(locale, options).format(date);
+}
+
+/**
+ * 按语言区域格式化日期时间（含时分）
+ *
+ * @example
+ * formatDateTimeByLocale('2026-09-05T12:30:00Z', 'en')  // => 'Sep 5, 2026, 08:30 PM'
+ */
+export function formatDateTimeByLocale(
+  value: Date | string | null | undefined,
+  locale: string,
+  options: Intl.DateTimeFormatOptions = {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  },
+  fallback = '-'
+): string {
+  return formatDateByLocale(value, locale, options, fallback);
+}
+
+/**
+ * 按语言区域格式化相对时间（如「3 小时前」/「3 hours ago」）
+ *
+ * 用 Intl.RelativeTimeFormat，避免各页面各自拼中文「X 分钟前」。
+ * 超过 30 天回退为绝对日期，避免「1 年前」这类信息量过低的输出。
+ *
+ * @example
+ * formatRelativeTimeByLocale(Date.now() - 3_600_000, 'en')  // => '1 hour ago'
+ */
+export function formatRelativeTimeByLocale(
+  value: Date | string | null | undefined,
+  locale: string,
+  fallback = '-'
+): string {
+  if (value === null || value === undefined || value === '') return fallback;
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return fallback;
+
+  const diffMs = date.getTime() - Date.now();
+  const absMs = Math.abs(diffMs);
+  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+
+  const MINUTE = 60_000;
+  const HOUR = 60 * MINUTE;
+  const DAY = 24 * HOUR;
+
+  if (absMs < MINUTE) return rtf.format(Math.round(diffMs / 1000), 'second');
+  if (absMs < HOUR) return rtf.format(Math.round(diffMs / MINUTE), 'minute');
+  if (absMs < DAY) return rtf.format(Math.round(diffMs / HOUR), 'hour');
+  if (absMs < 30 * DAY) return rtf.format(Math.round(diffMs / DAY), 'day');
+
+  return formatDateByLocale(date, locale, undefined, fallback);
+}

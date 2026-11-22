@@ -27,11 +27,23 @@ jest.mock('framer-motion', () => ({
   AnimatePresence: ({ children }: React.PropsWithChildren) => <>{children}</>,
 }));
 
-// Mock useBackupHistory hook
+// Mock useBackup hook（组件展开计划时会拉取版本链）
 jest.mock('@/hooks/useBackup', () => ({
   useBackupHistory: jest.fn(() => ({
-    data: [],
+    data: { items: [], pagination: { page: 1, pageSize: 5, total: 0, totalPages: 0 } },
     isLoading: false,
+  })),
+  useBackupVersions: jest.fn(() => ({
+    data: [] as unknown[],
+    isLoading: false,
+  })),
+  useDeleteVersion: jest.fn(() => ({
+    mutate: jest.fn(),
+    mutateAsync: jest.fn(),
+  })),
+  useCompareVersions: jest.fn(() => ({
+    mutate: jest.fn(),
+    mutateAsync: jest.fn(),
   })),
 }));
 

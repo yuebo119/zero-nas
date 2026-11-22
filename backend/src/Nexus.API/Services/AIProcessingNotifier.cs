@@ -7,14 +7,9 @@ namespace Nexus.API.Services;
 /// AI 处理通知器实现
 /// 将 Core 层的通知接口桥接到 SignalR Hub
 /// </summary>
-public class AIProcessingNotifier : IAIProcessingNotifier
+public class AIProcessingNotifier(IAIProcessingNotificationService notificationService) : IAIProcessingNotifier
 {
-    private readonly IAIProcessingNotificationService _notificationService;
-
-    public AIProcessingNotifier(IAIProcessingNotificationService notificationService)
-    {
-        _notificationService = notificationService;
-    }
+    private readonly IAIProcessingNotificationService _notificationService = notificationService;
 
     public Task NotifyProcessingStartedAsync(string userId, int totalPhotos)
     {

@@ -1,10 +1,11 @@
 'use client';
 
-import { memo, useMemo } from 'react';
+import { memo, useMemo, useCallback } from 'react';
 import { useTranslations } from 'next-intl';
 import { Link, usePathname } from '@/i18n/navigation';
 import { useAuthStore } from '@/stores/authStore';
 import { usePermissionStore } from '@/stores/permissionStore';
+import { usePublicSiteSettings } from '@/hooks/useSettings';
 import { ROUTES } from '@/lib/constants';
 import { FeaturePermission, UserRole } from '@/types/user';
 
@@ -289,12 +290,15 @@ const StorageUsage = memo(function StorageUsage() {
 
   if (!user) return null;
 
+  const unlimited = user.storageQuota < 0;
+
   return (
     <div className="mb-3 px-3">
       <div className="flex items-center justify-between text-xs text-sidebar-foreground/60 mb-1">
         <span>{t('user.storageSpace')}</span>
         <span>
-          {formatStorage(user.storageUsed)} / {formatStorage(user.storageQuota)}
+          {formatStorage(user.storageUsed)} /{' '}
+          {unlimited ? t('user.unlimited') : formatStorage(user.storageQuota)}
         </span>
       </div>
       <div className="h-1.5 bg-sidebar-accent rounded-full overflow-hidden">
@@ -341,6 +345,7 @@ export const DashboardSidebar = memo(function DashboardSidebar({
   const pathname = usePathname();
   const user = useAuthStore((state) => state.user);
   const { hasAnyPermission } = usePermissionStore();
+  const { data: siteSettings } = usePublicSiteSettings();
   const isAdmin = user?.role === 'admin';
   const userRole = user?.role || 'guest';
   const t = useTranslations('common.nav');
@@ -348,43 +353,46 @@ export const DashboardSidebar = memo(function DashboardSidebar({
   /**
    * 检查导航项是否可见
    */
-  const isNavItemVisible = (item: NavItemConfig): boolean => {
-    // 管理员可以看到所有项
-    if (isAdmin) return true;
+  const isNavItemVisible = useCallback(
+    (item: NavItemConfig): boolean => {
+      // 管理员可以看到所有项
+      if (isAdmin) return true;
 
-    // 检查 adminOnly（向后兼容）
-    if (item.adminOnly && !isAdmin) return false;
+      // 检查 adminOnly（向后兼容）
+      if (item.adminOnly && !isAdmin) return false;
 
-    // 检查角色列表
-    if (item.roles && item.roles.length > 0) {
-      if (!item.roles.includes(userRole)) return false;
-    }
+      // 检查角色列表
+      if (item.roles && item.roles.length > 0) {
+        if (!item.roles.includes(userRole)) return false;
+      }
 
-    // 检查最低角色级别
-    if (item.minRole) {
-      const userLevel = ROLE_LEVEL[userRole];
-      const requiredLevel = ROLE_LEVEL[item.minRole];
-      if (userLevel > requiredLevel) return false;
-    }
+      // 检查最低角色级别
+      if (item.minRole) {
+        const userLevel = ROLE_LEVEL[userRole];
+        const requiredLevel = ROLE_LEVEL[item.minRole];
+        if (userLevel > requiredLevel) return false;
+      }
 
-    // 检查权限
-    if (item.permissions && item.permissions.length > 0) {
-      if (!hasAnyPermission(item.permissions)) return false;
-    }
+      // 检查权限
+      if (item.permissions && item.permissions.length > 0) {
+        if (!hasAnyPermission(item.permissions)) return false;
+      }
 
-    return true;
-  };
+      return true;
+    },
+    [isAdmin, userRole, hasAnyPermission]
+  );
 
   // 使用 useMemo 缓存过滤后的主导航项
   const filteredMainNavItems = useMemo(
     () => mainNavItems.filter(isNavItemVisible),
-    [isAdmin, userRole, hasAnyPermission]
+    [isNavItemVisible]
   );
 
   // 使用 useMemo 缓存过滤后的系统导航项
   const filteredSystemNavItems = useMemo(
     () => systemNavItems.filter(isNavItemVisible),
-    [isAdmin, userRole, hasAnyPermission]
+    [isNavItemVisible]
   );
 
   return (
@@ -394,24 +402,34 @@ export const DashboardSidebar = memo(function DashboardSidebar({
       }`}
     >
       <div className="flex h-full flex-col">
-        {/* Logo */}
+        {/* Logo 与站点名（来自公开站点设置，未配置时回退默认） */}
         <div className="flex h-16 items-center gap-2 border-b border-sidebar-border px-6">
-          <div className="w-8 h-8 rounded-lg bg-sidebar-primary flex items-center justify-center">
-            <svg
-              className="w-5 h-5 text-sidebar-primary-foreground"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"
-              />
-            </svg>
-          </div>
-          <span className="font-semibold text-sidebar-foreground">Nexus NAS</span>
+          {siteSettings?.logo ? (
+            <img
+              src={siteSettings.logo}
+              alt={siteSettings.name || 'logo'}
+              className="w-8 h-8 rounded-lg object-cover"
+            />
+          ) : (
+            <div className="w-8 h-8 rounded-lg bg-sidebar-primary flex items-center justify-center">
+              <svg
+                className="w-5 h-5 text-sidebar-primary-foreground"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"
+                />
+              </svg>
+            </div>
+          )}
+          <span className="font-semibold text-sidebar-foreground truncate">
+            {siteSettings?.name || 'Nexus NAS'}
+          </span>
           {/* 移动端关闭按钮 */}
           <button
             className="ml-auto lg:hidden p-1 hover:bg-sidebar-accent rounded text-sidebar-foreground"

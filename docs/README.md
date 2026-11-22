@@ -65,9 +65,9 @@
 ## 技术栈
 
 ### 后端
-- **.NET 10** - 运行时和框架
+- **.NET 11** - 运行时和框架
 - **ASP.NET Core Minimal API** - API 框架
-- **EF Core + Dapper** - 数据访问
+- **PalORM** - 数据访问（ORM）
 - **SQLite** - 数据库
 - **SignalR** - 实时通信
 - **Hangfire** - 后台任务
@@ -75,7 +75,7 @@
 - **Scalar** - API 文档
 
 ### 前端
-- **Next.js 15** - React 框架
+- **Next.js 16** - React 框架
 - **React 19** - UI 库
 - **TypeScript** - 类型安全
 - **shadcn/ui** - 组件库
@@ -94,7 +94,7 @@
 
 ```
 nas/
-├── backend/                    # .NET 10 API
+├── backend/                    # .NET 11 API
 │   ├── src/
 │   │   ├── Nexus.API/          # API 入口
 │   │   ├── Nexus.Core/         # 核心业务
@@ -103,7 +103,7 @@ nas/
 │   │   └── Nexus.Shared/       # 共享库
 │   └── tests/
 │
-├── frontend/                   # Next.js 15
+├── frontend/                   # Next.js 16
 │   ├── src/
 │   │   ├── app/                # App Router
 │   │   ├── components/         # 组件
@@ -126,7 +126,7 @@ nas/
 ## 快速开始
 
 ### 环境要求
-- .NET 10 SDK
+- .NET 11 SDK
 - Node.js 20+
 - Docker (可选)
 
@@ -232,7 +232,7 @@ MIT License
 ```
 Week 1-2: Phase 1 - 基础架构搭建
 ├── 后端: .NET 10 + Minimal API + EF Core 配置
-├── 前端: Next.js 15 + shadcn/ui 初始化
+├── 前端: Next.js 16 + shadcn/ui 初始化
 ├── 数据库: SQLite 迁移脚本执行
 └── 主题系统: 三种主题切换实现
 

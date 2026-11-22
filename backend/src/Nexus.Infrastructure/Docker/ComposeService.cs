@@ -40,8 +40,12 @@ public class ComposeService : IComposeService
         _envManager = envManager;
         _logger = logger;
 
-        // 设置 Compose 工作目录
-        _composeWorkDir = Path.Combine(Path.GetTempPath(), "nexus-compose");
+        // 工作目录放在数据目录（挂载卷）而不是系统临时目录：
+        // 临时目录被系统清理或容器重建后，compose.yaml 与 .env 消失，
+        // 按名字管理的旧容器就再也 down 不掉，只能手工清理。
+        var dataRoot = Environment.GetEnvironmentVariable("NEXUS_DATA_PATH")
+            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "NexusData");
+        _composeWorkDir = Path.Combine(dataRoot, "compose");
         Directory.CreateDirectory(_composeWorkDir);
     }
 
@@ -173,12 +177,7 @@ public class ComposeService : IComposeService
     /// <inheritdoc />
     public async Task<ComposeProjectDto> UpdateProjectAsync(string projectId, UpdateComposeProjectRequest request)
     {
-        var project = await _composeRepository.GetProjectByIdAsync(projectId);
-
-        if (project == null)
-        {
-            throw new KeyNotFoundException($"项目不存在: {projectId}");
-        }
+        var project = await _composeRepository.GetProjectByIdAsync(projectId) ?? throw new KeyNotFoundException($"项目不存在: {projectId}");
 
         // 更新名称
         if (!string.IsNullOrWhiteSpace(request.Name))
@@ -189,6 +188,25 @@ public class ComposeService : IComposeService
             if (existingProject != null)
             {
                 throw new InvalidOperationException($"项目名称已存在: {normalizedName}");
+            }
+
+            // 改名时必须先用旧名字 down：compose 用 -p <name> 标识容器，
+            // 只改库里的名字会让旧容器继续运行并占用端口（无人能停）。
+            if (!string.Equals(normalizedName, project.Name, StringComparison.Ordinal)
+                && project.Status is "running" or "deploying")
+            {
+                var renameWorkDir = GetProjectWorkDir(projectId);
+                if (Directory.Exists(renameWorkDir))
+                {
+                    var downResult = await _executor.DownAsync(renameWorkDir, project.Name);
+                    if (!downResult.Success)
+                    {
+                        throw new InvalidOperationException(
+                            $"改名失败：无法停止旧项目名的容器（{project.Name}）：{downResult.Error}");
+                    }
+                }
+
+                project.Status = "stopped";
             }
 
             project.Name = normalizedName;
@@ -214,7 +232,7 @@ public class ComposeService : IComposeService
         }
 
         project.UpdatedAt = DateTime.UtcNow;
-        await _composeRepository.SaveChangesAsync();
+        await _composeRepository.UpdateProjectAsync(project);
 
         _logger.LogInformation("更新 Compose 项目: {ProjectName} (ID: {ProjectId})", project.Name, project.Id);
 
@@ -249,7 +267,7 @@ public class ComposeService : IComposeService
             return new DockerOperationResult(false, "无法删除运行中的项目，请先停止项目");
         }
 
-        // 删除关联数据（Repository 内部处理级联删除）
+        // 删除关联数据（DeleteProjectAsync 内连带删 ComposeVersions/ComposeEnvironments）
         await _composeRepository.DeleteProjectAsync(project);
 
         // 清理工作目录
@@ -315,7 +333,7 @@ public class ComposeService : IComposeService
                 project.Status = "running";
                 project.LastDeployedAt = DateTime.UtcNow;
                 project.UpdatedAt = DateTime.UtcNow;
-                await _composeRepository.SaveChangesAsync();
+                await _composeRepository.UpdateProjectAsync(project);
 
                 onProgress?.Invoke(new ComposeDeployProgressDto(projectId, "completed", "部署完成", 100));
                 _logger.LogInformation("Compose 项目部署成功: {ProjectName}", project.Name);
@@ -326,7 +344,7 @@ public class ComposeService : IComposeService
             {
                 project.Status = "error";
                 project.UpdatedAt = DateTime.UtcNow;
-                await _composeRepository.SaveChangesAsync();
+                await _composeRepository.UpdateProjectAsync(project);
 
                 onProgress?.Invoke(new ComposeDeployProgressDto(projectId, "failed", result.Error, 100));
                 _logger.LogWarning("Compose 项目部署失败: {ProjectName}, 错误: {Error}", project.Name, result.Error);
@@ -363,7 +381,7 @@ public class ComposeService : IComposeService
             // 工作目录不存在，直接更新状态
             project.Status = "stopped";
             project.UpdatedAt = DateTime.UtcNow;
-            await _composeRepository.SaveChangesAsync();
+            await _composeRepository.UpdateProjectAsync(project);
             return new DockerOperationResult(true, "项目已停止");
         }
 
@@ -373,7 +391,7 @@ public class ComposeService : IComposeService
         {
             project.Status = "stopped";
             project.UpdatedAt = DateTime.UtcNow;
-            await _composeRepository.SaveChangesAsync();
+            await _composeRepository.UpdateProjectAsync(project);
 
             _logger.LogInformation("Compose 项目已停止: {ProjectName}", project.Name);
             return new DockerOperationResult(true, "项目已停止");
@@ -415,14 +433,14 @@ public class ComposeService : IComposeService
 
         if (project == null)
         {
-            return Array.Empty<ComposeServiceDto>();
+            return [];
         }
 
         // 从 Compose 文件解析服务定义
         var servicePreviews = _validator.ParseServicePreviews(project.ComposeContent);
         if (servicePreviews == null)
         {
-            return Array.Empty<ComposeServiceDto>();
+            return [];
         }
 
         // 如果项目未部署，返回基本信息
@@ -449,7 +467,7 @@ public class ComposeService : IComposeService
         {
             var containers = ParsePsOutput(psResult.Output);
             
-            return servicePreviews.Select(preview =>
+            return [.. servicePreviews.Select(preview =>
             {
                 var container = containers.FirstOrDefault(c => c.Service == preview.Name);
                 return new ComposeServiceDto(
@@ -462,7 +480,7 @@ public class ComposeService : IComposeService
                     CpuPercent: null,
                     MemoryUsage: null
                 );
-            }).ToList();
+            })];
         }
         catch (Exception ex)
         {
@@ -562,34 +580,22 @@ public class ComposeService : IComposeService
     /// <inheritdoc />
     public async Task UpdateEnvironmentAsync(string projectId, IReadOnlyList<ComposeEnvVarDto> variables)
     {
-        var project = await _composeRepository.GetProjectByIdAsync(projectId);
-
-        if (project == null)
-        {
-            throw new KeyNotFoundException($"项目不存在: {projectId}");
-        }
-
+        var project = await _composeRepository.GetProjectByIdAsync(projectId) ?? throw new KeyNotFoundException($"项目不存在: {projectId}");
         await _envManager.SetEnvironmentVariablesAsync(projectId, variables);
 
         project.UpdatedAt = DateTime.UtcNow;
-        await _composeRepository.SaveChangesAsync();
+        await _composeRepository.UpdateProjectAsync(project);
     }
 
     /// <inheritdoc />
     public async Task ImportEnvironmentAsync(string projectId, string envFileContent)
     {
-        var project = await _composeRepository.GetProjectByIdAsync(projectId);
-
-        if (project == null)
-        {
-            throw new KeyNotFoundException($"项目不存在: {projectId}");
-        }
-
+        var project = await _composeRepository.GetProjectByIdAsync(projectId) ?? throw new KeyNotFoundException($"项目不存在: {projectId}");
         var variables = _envManager.ParseEnvFile(envFileContent);
         await _envManager.SetEnvironmentVariablesAsync(projectId, variables);
 
         project.UpdatedAt = DateTime.UtcNow;
-        await _composeRepository.SaveChangesAsync();
+        await _composeRepository.UpdateProjectAsync(project);
     }
 
     /// <inheritdoc />
@@ -608,12 +614,12 @@ public class ComposeService : IComposeService
     {
         var versions = await _composeRepository.GetVersionsByProjectIdAsync(projectId);
 
-        return versions.Select(v => new ComposeVersionDto(
+        return [.. versions.Select(v => new ComposeVersionDto(
             Id: v.Id,
             VersionNumber: v.VersionNumber,
             ChangeSummary: v.ChangeSummary,
             CreatedAt: v.CreatedAt
-        )).ToList();
+        ))];
     }
 
     /// <inheritdoc />
@@ -651,7 +657,7 @@ public class ComposeService : IComposeService
                 await _envManager.RestoreFromSnapshotAsync(projectId, version.EnvSnapshot);
             }
 
-            await _composeRepository.SaveChangesAsync();
+            await _composeRepository.UpdateProjectAsync(project);
 
             // 重新部署
             return await DeployProjectAsync(projectId, onProgress, cancellationToken);
@@ -720,7 +726,7 @@ public class ComposeService : IComposeService
 
         // 更新项目版本号
         project.CurrentVersion++;
-        await _composeRepository.SaveChangesAsync();
+        await _composeRepository.UpdateProjectAsync(project);
 
         // 清理旧版本（保留最近 20 个）
         var oldVersions = await _composeRepository.GetOldVersionsAsync(project.Id, MaxVersionHistory);
@@ -739,7 +745,7 @@ public class ComposeService : IComposeService
     private static IReadOnlyList<ComposeServiceDto> BuildDefaultServiceDtos(
         IEnumerable<ComposeServicePreview> previews, string status)
     {
-        return previews.Select(s => new ComposeServiceDto(
+        return [.. previews.Select(s => new ComposeServiceDto(
             Name: s.Name,
             Image: s.Image,
             Status: status,
@@ -748,7 +754,7 @@ public class ComposeService : IComposeService
             Ports: s.Ports,
             CpuPercent: null,
             MemoryUsage: null
-        )).ToList();
+        ))];
     }
 
     /// <summary>

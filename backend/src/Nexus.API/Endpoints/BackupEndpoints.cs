@@ -22,7 +22,8 @@ public static class BackupEndpoints
         group.MapGet("/plans", GetPlans)
             .WithName("GetBackupPlans")
             .WithSummary("获取备份计划列表")
-            .WithDescription("获取当前用户的所有备份计划配置");
+            .WithDescription("获取当前用户的所有备份计划配置，支持分页")
+            .Produces<ApiResponse<PagedResult<BackupPlanDto>>>(StatusCodes.Status200OK);
         
         // 备份任务进度相关端点（需求: 3.1, 8.1, 8.3）
         group.MapGet("/tasks/{taskId}/progress", GetTaskProgress)
@@ -90,7 +91,8 @@ public static class BackupEndpoints
         group.MapGet("/history", GetHistory)
             .WithName("GetBackupHistory")
             .WithSummary("获取备份历史")
-            .WithDescription("获取备份执行历史记录，支持分页和筛选");
+            .WithDescription("获取备份执行历史记录，支持分页和筛选")
+            .Produces<ApiResponse<PagedResult<BackupHistoryDto>>>(StatusCodes.Status200OK);
 
         group.MapGet("/history/{id}", GetHistoryById)
             .WithName("GetBackupHistoryById")
@@ -159,20 +161,33 @@ public static class BackupEndpoints
             .WithDescription("手动触发备份系统的全面健康检查");
     }
 
+    /// <summary>
+    /// 委托角色作用域：管理员返回 null（整存储根 + 全量计划），
+    /// 其他角色返回自己的用户 ID（只能访问自己创建的计划与自己的用户子树）。
+    /// </summary>
+    private static string? CallerOwnerScope(ClaimsPrincipal user) =>
+        user.IsInRole("Admin") ? null : user.FindFirstValue(ClaimTypes.NameIdentifier);
+
     private static async Task<IResult> GetPlans(
+        ClaimsPrincipal user,
         IBackupService backupService,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20)
     {
-        var plans = await backupService.GetPlansAsync(cancellationToken);
-        return Results.Ok(ApiResponse<List<BackupPlanDto>>.Ok(plans));
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        var plans = await backupService.GetPlansAsync(page, pageSize, CallerOwnerScope(user), cancellationToken);
+        return Results.Ok(ApiResponse<PagedResult<BackupPlanDto>>.Ok(plans));
     }
 
     private static async Task<IResult> GetPlanById(
         string id,
+        ClaimsPrincipal user,
         IBackupService backupService,
         CancellationToken cancellationToken)
     {
-        var plan = await backupService.GetPlanByIdAsync(id, cancellationToken);
+        var plan = await backupService.GetPlanByIdAsync(id, CallerOwnerScope(user), cancellationToken);
         if (plan == null)
             return Results.NotFound(ApiResponse<object>.Fail("BACKUP_PLAN_NOT_FOUND", "备份计划不存在"));
         
@@ -186,19 +201,20 @@ public static class BackupEndpoints
         CancellationToken cancellationToken)
     {
         var userId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
-        var plan = await backupService.CreatePlanAsync(request, userId, cancellationToken);
+        var plan = await backupService.CreatePlanAsync(request, userId, CallerOwnerScope(user), cancellationToken);
         return Results.Created($"/api/v1/backup/plans/{plan.Id}", ApiResponse<BackupPlanDto>.Ok(plan, "备份计划创建成功"));
     }
 
     private static async Task<IResult> UpdatePlan(
         string id,
         [FromBody] UpdateBackupPlanRequest request,
+        ClaimsPrincipal user,
         IBackupService backupService,
         CancellationToken cancellationToken)
     {
         try
         {
-            var plan = await backupService.UpdatePlanAsync(id, request, cancellationToken);
+            var plan = await backupService.UpdatePlanAsync(id, request, CallerOwnerScope(user), cancellationToken);
             return Results.Ok(ApiResponse<BackupPlanDto>.Ok(plan));
         }
         catch (InvalidOperationException ex)
@@ -209,22 +225,24 @@ public static class BackupEndpoints
 
     private static async Task<IResult> DeletePlan(
         string id,
+        ClaimsPrincipal user,
         IBackupService backupService,
         CancellationToken cancellationToken)
     {
-        await backupService.DeletePlanAsync(id, cancellationToken);
+        await backupService.DeletePlanAsync(id, CallerOwnerScope(user), cancellationToken);
         return Results.Ok(ApiResponse<object>.Ok(null!, "备份计划已删除"));
     }
 
     private static async Task<IResult> TogglePlan(
         string id,
         [FromQuery] bool enabled,
+        ClaimsPrincipal user,
         IBackupService backupService,
         CancellationToken cancellationToken)
     {
         try
         {
-            var plan = await backupService.TogglePlanAsync(id, enabled, cancellationToken);
+            var plan = await backupService.TogglePlanAsync(id, enabled, CallerOwnerScope(user), cancellationToken);
             return Results.Ok(ApiResponse<BackupPlanDto>.Ok(plan));
         }
         catch (InvalidOperationException ex)
@@ -235,12 +253,13 @@ public static class BackupEndpoints
 
     private static async Task<IResult> RunBackup(
         string id,
+        ClaimsPrincipal user,
         IBackupService backupService,
         CancellationToken cancellationToken)
     {
         try
         {
-            var history = await backupService.RunBackupAsync(id, cancellationToken);
+            var history = await backupService.RunBackupAsync(id, CallerOwnerScope(user), cancellationToken);
             return Results.Ok(ApiResponse<BackupHistoryDto>.Ok(history));
         }
         catch (InvalidOperationException ex)
@@ -250,6 +269,7 @@ public static class BackupEndpoints
     }
 
     private static async Task<IResult> GetHistory(
+        ClaimsPrincipal user,
         [FromQuery] string? planId,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
@@ -258,16 +278,17 @@ public static class BackupEndpoints
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
-        var history = await backupService.GetHistoryAsync(planId, page, pageSize, cancellationToken);
-        return Results.Ok(ApiResponse<List<BackupHistoryDto>>.Ok(history));
+        var history = await backupService.GetHistoryAsync(planId, page, pageSize, CallerOwnerScope(user), cancellationToken);
+        return Results.Ok(ApiResponse<PagedResult<BackupHistoryDto>>.Ok(history));
     }
 
     private static async Task<IResult> GetHistoryById(
         string id,
+        ClaimsPrincipal user,
         IBackupService backupService,
         CancellationToken cancellationToken)
     {
-        var history = await backupService.GetHistoryByIdAsync(id, cancellationToken);
+        var history = await backupService.GetHistoryByIdAsync(id, CallerOwnerScope(user), cancellationToken);
         if (history == null)
             return Results.NotFound(ApiResponse<object>.Fail("BACKUP_HISTORY_NOT_FOUND", "备份历史不存在"));
         
@@ -276,20 +297,22 @@ public static class BackupEndpoints
 
     private static async Task<IResult> DeleteHistory(
         string id,
+        ClaimsPrincipal user,
         [FromQuery] bool deleteFiles = false,
         IBackupService backupService = null!,
         CancellationToken cancellationToken = default)
     {
-        await backupService.DeleteHistoryAsync(id, deleteFiles, cancellationToken);
+        await backupService.DeleteHistoryAsync(id, deleteFiles, CallerOwnerScope(user), cancellationToken);
         return Results.Ok(ApiResponse<object>.Ok(null!, "备份历史已删除"));
     }
 
     private static async Task<IResult> GetVersions(
         string planId,
+        ClaimsPrincipal user,
         IBackupService backupService,
         CancellationToken cancellationToken)
     {
-        var versions = await backupService.GetVersionsAsync(planId, cancellationToken);
+        var versions = await backupService.GetVersionsAsync(planId, CallerOwnerScope(user), cancellationToken);
         return Results.Ok(ApiResponse<List<BackupVersionDto>>.Ok(versions));
     }
 
@@ -299,12 +322,13 @@ public static class BackupEndpoints
     /// </summary>
     private static async Task<IResult> GetVersionFiles(
         string versionId,
+        ClaimsPrincipal user,
         IBackupService backupService,
         CancellationToken cancellationToken)
     {
         try
         {
-            var fileTree = await backupService.GetVersionFilesAsync(versionId, cancellationToken);
+            var fileTree = await backupService.GetVersionFilesAsync(versionId, CallerOwnerScope(user), cancellationToken);
             return Results.Ok(ApiResponse<BackupFileTreeDto>.Ok(fileTree));
         }
         catch (InvalidOperationException ex)
@@ -323,12 +347,13 @@ public static class BackupEndpoints
     /// </summary>
     private static async Task<IResult> DeleteVersion(
         string versionId,
+        ClaimsPrincipal user,
         IBackupService backupService,
         CancellationToken cancellationToken)
     {
         try
         {
-            await backupService.DeleteVersionAsync(versionId, cancellationToken);
+            await backupService.DeleteVersionAsync(versionId, CallerOwnerScope(user), cancellationToken);
             return Results.Ok(ApiResponse<object>.Ok(null!, "备份版本已删除"));
         }
         catch (InvalidOperationException ex)
@@ -344,6 +369,7 @@ public static class BackupEndpoints
     private static async Task<IResult> CompareVersions(
         [FromQuery] string v1,
         [FromQuery] string v2,
+        ClaimsPrincipal user,
         IBackupService backupService,
         CancellationToken cancellationToken)
     {
@@ -354,7 +380,7 @@ public static class BackupEndpoints
 
         try
         {
-            var comparison = await backupService.CompareVersionsAsync(v1, v2, cancellationToken);
+            var comparison = await backupService.CompareVersionsAsync(v1, v2, CallerOwnerScope(user), cancellationToken);
             return Results.Ok(ApiResponse<VersionComparisonDto>.Ok(comparison));
         }
         catch (InvalidOperationException ex)
@@ -369,12 +395,13 @@ public static class BackupEndpoints
 
     private static async Task<IResult> Restore(
         [FromBody] RestoreRequest request,
+        ClaimsPrincipal user,
         IBackupService backupService,
         CancellationToken cancellationToken)
     {
         try
         {
-            var progress = await backupService.RestoreAsync(request, cancellationToken);
+            var progress = await backupService.RestoreAsync(request, CallerOwnerScope(user), cancellationToken);
             return Results.Ok(ApiResponse<RestoreProgressDto>.Ok(progress));
         }
         catch (Exception ex)
@@ -479,7 +506,9 @@ public static class BackupEndpoints
         string taskId,
         [FromQuery] string? level,
         IExecutionLogService executionLogService,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20)
     {
         // 验证任务 ID
         if (string.IsNullOrEmpty(taskId))
@@ -495,9 +524,11 @@ public static class BackupEndpoints
             return Results.BadRequest(
                 ApiResponse<object>.Fail("INVALID_LOG_LEVEL", "无效的日志级别，有效值为：info, warning, error"));
         }
-        
-        var logs = await executionLogService.GetLogsAsync(taskId, level, cancellationToken);
-        return Results.Ok(ApiResponse<List<ExecutionLogEntryDto>>.Ok(logs));
+
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        var logs = await executionLogService.GetLogsPagedAsync(taskId, level, page, pageSize, cancellationToken);
+        return Results.Ok(ApiResponse<PagedResult<ExecutionLogEntryDto>>.Ok(logs));
     }
 
     /// <summary>

@@ -86,7 +86,7 @@ describe('LanguageSwitcher', () => {
     });
 
     it('full 变体应显示 Globe 图标和 ChevronDown 箭头', () => {
-      const { container } = render(<LanguageSwitcher variant="full" />);
+      const { container: _container } = render(<LanguageSwitcher variant="full" />);
 
       // 验证按钮存在且包含 SVG 图标
       const button = screen.getByRole('button');

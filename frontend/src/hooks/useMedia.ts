@@ -8,11 +8,11 @@ import { api } from '@/lib/api';
  * 提供照片、视频、相册管理功能
  */
 
-// 照片类型
+// 照片类型（对应后端 PhotoDto：ThumbnailUrl/FullUrl，无 url 字段）
 interface Photo {
   id: string;
   name: string;
-  url: string;
+  fullUrl: string;
   thumbnailUrl: string;
   width: number;
   height: number;
@@ -26,11 +26,11 @@ interface Photo {
   createdAt: string;
 }
 
-// 视频类型
+// 视频类型（对应后端 VideoDto：ThumbnailUrl/StreamUrl，无 url 字段）
 interface Video {
   id: string;
   name: string;
-  url: string;
+  streamUrl: string;
   thumbnailUrl: string;
   duration: number;
   width: number;
@@ -144,12 +144,6 @@ export function getThumbnailUrl(fileId: string, size: 'small' | 'medium' | 'larg
   return `${baseUrl}/files/${fileId}/thumbnail?size=${size}`;
 }
 
-// 获取视频流 URL
-export function getVideoStreamUrl(fileId: string): string {
-  const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
-  return `${baseUrl}/media/stream/${fileId}`;
-}
-
 
 // ==================== 媒体目录管理 ====================
 
@@ -187,6 +181,16 @@ export interface AddMediaDirectoryRequest {
   path: string;
   /** 目录类型 */
   type: 'photos' | 'videos' | 'all';
+}
+
+/**
+ * 更新媒体目录请求（路径与类型均为可选，只传要改的字段）
+ */
+export interface UpdateMediaDirectoryRequest {
+  /** 目录路径 */
+  path?: string;
+  /** 目录类型 */
+  type?: 'photos' | 'videos' | 'all';
 }
 
 /**
@@ -245,6 +249,23 @@ export function useDeleteMediaDirectory() {
   return useMutation({
     mutationFn: async (id: string): Promise<void> => {
       await api.delete(`/media/directories/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: MEDIA_DIRECTORY_KEYS.directories() });
+    },
+  });
+}
+
+/**
+ * 更新媒体目录（路径与类型可改）
+ */
+export function useUpdateMediaDirectory() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: UpdateMediaDirectoryRequest }): Promise<MediaDirectory> => {
+      const response = await api.put<{ data: MediaDirectory }>(`/media/directories/${id}`, data);
+      return response.data.data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: MEDIA_DIRECTORY_KEYS.directories() });

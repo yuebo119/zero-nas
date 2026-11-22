@@ -1,7 +1,7 @@
 'use client';
 
 import { memo, useCallback } from 'react';
-import { useTranslations } from 'next-intl';
+import { useTranslations, useLocale } from 'next-intl';
 import { FileIcon } from './FileIcon';
 import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/lib/utils';
@@ -44,6 +44,7 @@ export const FileListItem = memo(function FileListItem({
   onCheckboxChange,
 }: FileListItemProps) {
   const t = useTranslations('files');
+  const locale = useLocale();
 
   // 处理复选框点击
   const handleCheckboxClick = useCallback((e: React.MouseEvent) => {
@@ -108,7 +109,7 @@ export const FileListItem = memo(function FileListItem({
 
       {/* 修改时间 */}
       <div className="hidden md:block w-32 text-sm text-muted-foreground text-right">
-        {formatRelativeTime(file.updatedAt)}
+        {formatRelativeTime(file.updatedAt, locale)}
       </div>
 
       {/* 更多操作按钮 */}

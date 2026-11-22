@@ -2,19 +2,23 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
-using SqlSugar;
+using PalORM;
+using PalORM.Sqlite;
 
 namespace Nexus.Infrastructure.Data;
 
 /// <summary>
-/// 角色仓储实现
+/// 角色仓储实现（PalORM）
 /// 提供角色数据的持久化操作，支持缓存
 /// </summary>
-public class RoleRepository : IRoleRepository
+public class RoleRepository(
+    DataSessionPool<SqliteProvider> pool,
+    IMemoryCache cache,
+    ILogger<RoleRepository> logger) : IRoleRepository
 {
-    private readonly ISqlSugarClient _db;
-    private readonly IMemoryCache _cache;
-    private readonly ILogger<RoleRepository> _logger;
+    private readonly DataSessionPool<SqliteProvider> _pool = pool;
+    private readonly IMemoryCache _cache = cache;
+    private readonly ILogger<RoleRepository> _logger = logger;
 
     // 缓存键
     private const string AllRolesCacheKey = "repo:roles:all";
@@ -30,16 +34,6 @@ public class RoleRepository : IRoleRepository
     private const long MB = KB * 1024;
     private const long GB = MB * 1024;
 
-    public RoleRepository(
-        ISqlSugarClient db,
-        IMemoryCache cache,
-        ILogger<RoleRepository> logger)
-    {
-        _db = db;
-        _cache = cache;
-        _logger = logger;
-    }
-
     /// <summary>
     /// 获取所有角色定义
     /// </summary>
@@ -51,9 +45,8 @@ public class RoleRepository : IRoleRepository
             return cachedRoles;
         }
 
-        var roles = await _db.Queryable<Role>()
-            .OrderBy(r => r.Name)
-            .ToListAsync();
+        await using var db = await _pool.RentAsync(ct);
+        var roles = await db.From<Role>().OrderBy(r => r.Name).ToListAsync(ct);
 
         _cache.Set(AllRolesCacheKey, roles, CacheExpiration);
         _logger.LogDebug("从数据库获取所有角色: Count={Count}", roles.Count);
@@ -74,8 +67,9 @@ public class RoleRepository : IRoleRepository
             return cachedRole;
         }
 
-        var role = await _db.Queryable<Role>()
-            .FirstAsync(r => r.Id == id);
+        await using var db = await _pool.RentAsync(ct);
+        var rows = await db.From<Role>().Where($"Id = {id}").ToListAsync(ct);
+        var role = rows.FirstOrDefault();
 
         if (role != null)
         {
@@ -99,8 +93,9 @@ public class RoleRepository : IRoleRepository
             return cachedRole;
         }
 
-        var role = await _db.Queryable<Role>()
-            .FirstAsync(r => r.Name.ToLower() == name.ToLower());
+        await using var db = await _pool.RentAsync(ct);
+        var rows = await db.From<Role>().Where($"lower(Name) = {name.ToLower()}").ToListAsync(ct);
+        var role = rows.FirstOrDefault();
 
         if (role != null)
         {
@@ -125,8 +120,9 @@ public class RoleRepository : IRoleRepository
         }
 
         var roleName = role.ToString();
-        var roleEntity = await _db.Queryable<Role>()
-            .FirstAsync(r => r.Name == roleName);
+        await using var db = await _pool.RentAsync(ct);
+        var rows = await db.From<Role>().Where($"Name = {roleName}").ToListAsync(ct);
+        var roleEntity = rows.FirstOrDefault();
 
         if (roleEntity != null)
         {
@@ -145,7 +141,8 @@ public class RoleRepository : IRoleRepository
         role.CreatedAt = DateTime.UtcNow;
         role.UpdatedAt = DateTime.UtcNow;
 
-        await _db.Insertable(role).ExecuteCommandAsync();
+        await using var db = await _pool.RentAsync(ct);
+        await db.InsertAsync(role, ct);
 
         InvalidateCache();
         _logger.LogInformation("创建角色: Id={Id}, Name={Name}", role.Id, role.Name);
@@ -160,7 +157,8 @@ public class RoleRepository : IRoleRepository
     {
         role.UpdatedAt = DateTime.UtcNow;
 
-        await _db.Updateable(role).ExecuteCommandAsync();
+        await using var db = await _pool.RentAsync(ct);
+        await db.UpdateAsync(role, ct);
 
         InvalidateCache();
         _logger.LogInformation("更新角色: Id={Id}, Name={Name}", role.Id, role.Name);
@@ -171,8 +169,9 @@ public class RoleRepository : IRoleRepository
     /// </summary>
     public async Task<bool> DeleteAsync(string id, CancellationToken ct = default)
     {
-        var role = await _db.Queryable<Role>()
-            .FirstAsync(r => r.Id == id);
+        await using var db = await _pool.RentAsync(ct);
+        var rows = await db.From<Role>().Where($"Id = {id}").ToListAsync(ct);
+        var role = rows.FirstOrDefault();
 
         if (role == null)
         {
@@ -186,7 +185,7 @@ public class RoleRepository : IRoleRepository
             return false;
         }
 
-        await _db.Deleteable<Role>().In(id).ExecuteCommandAsync();
+        await db.DeleteAsync<Role>(id, ct);
 
         InvalidateCache();
         _logger.LogInformation("删除角色: Id={Id}, Name={Name}", id, role.Name);
@@ -199,7 +198,8 @@ public class RoleRepository : IRoleRepository
     /// </summary>
     public async Task<bool> ExistsAsync(string id, CancellationToken ct = default)
     {
-        return await _db.Queryable<Role>().AnyAsync(r => r.Id == id);
+        await using var db = await _pool.RentAsync(ct);
+        return await db.CountAsync<Role>($"Id = {id}", ct) > 0;
     }
 
     /// <summary>
@@ -207,14 +207,14 @@ public class RoleRepository : IRoleRepository
     /// </summary>
     public async Task<bool> NameExistsAsync(string name, string? excludeId = null, CancellationToken ct = default)
     {
-        var query = _db.Queryable<Role>().Where(r => r.Name == name);
-
+        await using var db = await _pool.RentAsync(ct);
+        var query = db.From<Role>().Where($"Name = {name}");
         if (!string.IsNullOrEmpty(excludeId))
         {
-            query = query.Where(r => r.Id != excludeId);
+            query = query.Where($"Id != {excludeId}");
         }
-
-        return await query.AnyAsync();
+        var rows = await query.ToListAsync(ct);
+        return rows.Count > 0;
     }
 
     /// <summary>
@@ -222,10 +222,11 @@ public class RoleRepository : IRoleRepository
     /// </summary>
     public async Task<IEnumerable<Role>> GetSystemRolesAsync(CancellationToken ct = default)
     {
-        return await _db.Queryable<Role>()
-            .Where(r => r.IsSystem)
+        await using var db = await _pool.RentAsync(ct);
+        return await db.From<Role>()
+            .Where($"IsSystem = {true}")
             .OrderBy(r => r.Name)
-            .ToListAsync();
+            .ToListAsync(ct);
     }
 
     /// <summary>
@@ -237,12 +238,13 @@ public class RoleRepository : IRoleRepository
 
         var systemRoles = GetDefaultSystemRoles();
 
+        await using var db = await _pool.RentAsync(ct);
         foreach (var role in systemRoles)
         {
-            var existingRole = await _db.Queryable<Role>().FirstAsync(r => r.Name == role.Name);
-            if (existingRole == null)
+            var existing = await db.From<Role>().Where($"Name = {role.Name}").ToListAsync(ct);
+            if (existing.Count == 0)
             {
-                await _db.Insertable(role).ExecuteCommandAsync();
+                await db.InsertAsync(role, ct);
                 _logger.LogInformation("创建系统角色: Name={Name}", role.Name);
             }
             else
@@ -262,8 +264,8 @@ public class RoleRepository : IRoleRepository
     /// </summary>
     private static List<Role> GetDefaultSystemRoles()
     {
-        return new List<Role>
-        {
+        return
+        [
             new Role
             {
                 Id = "role-admin",
@@ -301,14 +303,14 @@ public class RoleRepository : IRoleRepository
             {
                 Id = "role-guest",
                 Name = "Guest",
-                DisplayName = "访客",
+                DisplayName = "访客用户",
                 Description = "访客用户，只读权限",
                 Permissions = FeaturePermission.GuestUser,
                 DefaultStorageLimit = 1 * GB,
                 DefaultSingleFileLimit = 100 * MB,
                 IsSystem = true
             }
-        };
+        ];
     }
 
     /// <summary>

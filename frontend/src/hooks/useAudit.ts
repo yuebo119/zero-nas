@@ -157,7 +157,7 @@ export function useExportAuditLogs() {
       const queryString = searchParams.toString();
       const url = `/audit/logs/export${queryString ? `?${queryString}` : ''}`;
 
-      const response = await api.get(url, { responseType: 'blob' });
+      const response = await api.get(url, { responseType: 'blob', timeout: 0 });
 
       const blob = new Blob([response.data], { type: 'text/csv;charset=utf-8' });
       const downloadUrl = window.URL.createObjectURL(blob);
@@ -176,13 +176,19 @@ export function useExportAuditLogs() {
 
 /**
  * 格式化操作结果
+ *
+ * 传入 t（useTranslations('audit')）时按当前语言输出；
+ * 不传则保持中文，兼容既有调用方。
  */
-export function formatResult(result: string): { label: string; variant: 'default' | 'destructive' | 'secondary' } {
+export function formatResult(
+  result: string,
+  t?: (key: string) => string
+): { label: string; variant: 'default' | 'destructive' | 'secondary' } {
   switch (result) {
     case 'success':
-      return { label: '成功', variant: 'default' };
+      return { label: t ? t('results.success') : '成功', variant: 'default' };
     case 'failure':
-      return { label: '失败', variant: 'destructive' };
+      return { label: t ? t('results.failure') : '失败', variant: 'destructive' };
     default:
       return { label: result, variant: 'secondary' };
   }
@@ -190,9 +196,11 @@ export function formatResult(result: string): { label: string; variant: 'default
 
 /**
  * 格式化实体类型
+ *
+ * 传入 t 时按当前语言输出；不传则保持中文兜底。
  */
-export function formatEntityType(entityType: string): string {
-  const typeMap: Record<string, string> = {
+export function formatEntityType(entityType: string, t?: (key: string) => string): string {
+  const fallbackMap: Record<string, string> = {
     User: '用户',
     File: '文件',
     ShareLink: '分享链接',
@@ -203,7 +211,14 @@ export function formatEntityType(entityType: string): string {
     AI: 'AI',
     Storage: '存储',
   };
-  return typeMap[entityType] || entityType;
+
+  if (t && fallbackMap[entityType]) {
+    const resolved = t(`entityTypes.${entityType}`);
+    // next-intl 对缺失 key 返回 key 本身，此时回退中文
+    if (resolved !== `entityTypes.${entityType}`) return resolved;
+  }
+
+  return fallbackMap[entityType] || entityType;
 }
 
 /**

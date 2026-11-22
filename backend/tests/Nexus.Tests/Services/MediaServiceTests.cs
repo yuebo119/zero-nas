@@ -20,10 +20,8 @@ public class MediaServiceTests
     private readonly Mock<IFileRepository> _fileRepoMock = new();
     private readonly Mock<IStorageProvider> _storageProviderMock = new();
     private readonly Mock<IHttpContextAccessor> _httpContextAccessorMock = new();
-    private readonly Mock<ISettingsRepository> _settingsRepoMock = new();
     private readonly Mock<IServiceScopeFactory> _scopeFactoryMock = new();
     private readonly Mock<ILogger<MediaService>> _loggerMock = new();
-    private readonly MediaMetadataExtractor _metadataExtractor = new(new Mock<ILogger<MediaMetadataExtractor>>().Object);
 
     private MediaService CreateService(string userId = "user1")
     {
@@ -38,10 +36,8 @@ public class MediaServiceTests
             _fileRepoMock.Object,
             _storageProviderMock.Object,
             _httpContextAccessorMock.Object,
-            _settingsRepoMock.Object,
             _scopeFactoryMock.Object,
-            _loggerMock.Object,
-            _metadataExtractor);
+            _loggerMock.Object);
     }
 
     [Fact]
@@ -54,13 +50,13 @@ public class MediaServiceTests
             {
                 Id = "a1", Name = "旅行", OwnerId = "user1",
                 CoverPhotoId = "p1",
-                Photos = new List<AlbumPhoto> { new() { AlbumId = "a1", PhotoId = "p1" } }
+                Photos = [new() { AlbumId = "a1", PhotoId = "p1" }]
             },
             new()
             {
                 Id = "a2", Name = "家庭", OwnerId = "user1",
                 CoverPhotoId = null,
-                Photos = new List<AlbumPhoto>()
+                Photos = []
             }
         };
         _mediaRepoMock.Setup(r => r.GetAlbumsByOwnerAsync("user1")).ReturnsAsync(albums);
@@ -83,14 +79,14 @@ public class MediaServiceTests
     {
         // Arrange
         _mediaRepoMock.Setup(r => r.CreateAlbumAsync(It.IsAny<Album>()))
-            .ReturnsAsync((Album a) => a);
+            .ReturnsAsync((Album a, CancellationToken _) => a);
         _mediaRepoMock.Setup(r => r.AddPhotosToAlbumAsync(It.IsAny<string>(), It.IsAny<IEnumerable<AlbumPhoto>>()))
             .Returns(Task.CompletedTask);
         _mediaRepoMock.Setup(r => r.GetAlbumPhotoCountAsync(It.IsAny<string>())).ReturnsAsync(3);
         var svc = CreateService();
 
         // Act
-        var result = await svc.CreateAlbumAsync("新相册", new[] { "p1", "p2", "p3" });
+        var result = await svc.CreateAlbumAsync("新相册", ["p1", "p2", "p3"]);
 
         // Assert
         result.Name.Should().Be("新相册");
@@ -104,7 +100,7 @@ public class MediaServiceTests
     {
         var svc = CreateService();
 
-        await svc.Invoking(s => s.CreateAlbumAsync("", Array.Empty<string>()))
+        await svc.Invoking(s => s.CreateAlbumAsync("", []))
             .Should().ThrowAsync<ArgumentException>()
             .WithMessage("*不能为空*");
     }
@@ -114,12 +110,12 @@ public class MediaServiceTests
     {
         // Arrange
         _mediaRepoMock.Setup(r => r.CreateAlbumAsync(It.IsAny<Album>()))
-            .ReturnsAsync((Album a) => a);
+            .ReturnsAsync((Album a, CancellationToken _) => a);
         _mediaRepoMock.Setup(r => r.GetAlbumPhotoCountAsync(It.IsAny<string>())).ReturnsAsync(0);
         var svc = CreateService();
 
         // Act
-        var result = await svc.CreateAlbumAsync("空相册", Array.Empty<string>());
+        var result = await svc.CreateAlbumAsync("空相册", []);
 
         // Assert
         result.PhotoCount.Should().Be(0);

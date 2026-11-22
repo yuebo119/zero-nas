@@ -1,52 +1,67 @@
-using System.Collections.Concurrent;
 using System.Security.Cryptography;
-using System.Text;
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.DTOs;
+using Nexus.Core.Entities;
 using Nexus.Core.Helpers;
 using Nexus.Core.Interfaces;
+using OtpNet;
 
 namespace Nexus.Core.Services;
 
 /// <summary>
-/// 安全服务实现
+/// 安全服务实现。
+/// 登录保护策略走 SystemSettings（数据库）；防火墙规则、2FA 凭据、安全事件、
+/// 活跃会话四类数据走 SecurityRepository（数据库）。原实现把这四类放在
+/// static ConcurrentDictionary 里，重启即丢：防火墙规则消失、2FA 状态消失
+/// （用户被静默降级为单因素）、事件与会话列表清空。
 /// </summary>
-public class SecurityService : ISecurityService
+public class SecurityService(
+    ILogger<SecurityService> logger,
+    ISettingsService settingsService,
+    ISecurityRepository securityRepository) : ISecurityService
 {
-    private readonly ILogger<SecurityService> _logger;
-    
-    // 内存存储（生产环境应使用数据库）
-    private static readonly ConcurrentDictionary<string, FirewallRuleDto> _firewallRules = new();
-    private static readonly ConcurrentDictionary<string, SecurityEventDto> _securityEvents = new();
-    private static readonly ConcurrentDictionary<string, TwoFactorData> _twoFactorData = new();
-    private static readonly ConcurrentDictionary<string, List<FailedLoginAttempt>> _failedLogins = new();
-    private static readonly ConcurrentDictionary<string, ActiveSessionDto> _activeSessions = new();
-    
-    private static LoginProtectionDto _loginProtection = new()
-    {
-        IsEnabled = true,
-        MaxFailedAttempts = 5,
-        LockoutDurationMinutes = 15,
-        IpWhitelistEnabled = false,
-        IpWhitelist = new List<string>(),
-        CaptchaEnabled = false,
-        CaptchaThreshold = 3
-    };
+    private readonly ILogger<SecurityService> _logger = logger;
+    private readonly ISettingsService _settingsService = settingsService;
+    private readonly ISecurityRepository _repository = securityRepository;
 
-    public SecurityService(ILogger<SecurityService> logger)
+    /// <summary>
+    /// 命中计数写库节流：同一规则 10 秒内最多累加一次，
+    /// 否则攻击流量会把每个被拒请求转换成一次数据库写。
+    /// 这里只放「上次写库时刻」，丢了也只是多写一次，不影响拦截判定。
+    /// </summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTime> LastHitWrite = new();
+
+    /// <summary>
+    /// 从系统设置加载登录保护策略（默认值与历史内存默认一致）
+    /// </summary>
+    private async Task<LoginProtectionDto> LoadLoginProtectionAsync(CancellationToken ct = default)
     {
-        _logger = logger;
+        return new LoginProtectionDto
+        {
+            IsEnabled = await _settingsService.GetSettingAsync(SystemSettingKeys.LoginProtectionEnabled, true),
+            MaxFailedAttempts = await _settingsService.GetSettingAsync(SystemSettingKeys.MaxLoginAttempts, 5),
+            LockoutDurationMinutes = await _settingsService.GetSettingAsync(SystemSettingKeys.LockoutDuration, 15),
+            IpWhitelistEnabled = await _settingsService.GetSettingAsync(SystemSettingKeys.IpWhitelistEnabled, false),
+            IpWhitelist = await _settingsService.GetSettingAsync(SystemSettingKeys.IpWhitelist, new List<string>()),
+            CaptchaEnabled = await _settingsService.GetSettingAsync(SystemSettingKeys.CaptchaEnabled, false),
+            CaptchaThreshold = await _settingsService.GetSettingAsync(SystemSettingKeys.CaptchaThreshold, 3)
+        };
     }
 
-    public Task<SecurityStatusDto> GetSecurityStatusAsync(string userId, CancellationToken cancellationToken = default)
+    public async Task<SecurityStatusDto> GetSecurityStatusAsync(string userId, CancellationToken cancellationToken = default)
     {
-        var twoFactorEnabled = _twoFactorData.TryGetValue(userId, out var tf) && tf.IsEnabled;
-        var blockedIps = _firewallRules.Values.Count(r => r.Type == FirewallRuleType.Block && r.IsEnabled);
-        var failedAttempts = _failedLogins.Values.Sum(l => l.Count);
-        var activeSessions = _activeSessions.Values.Count(s => s.UserId == userId);
+        var twoFactor = await _repository.GetTwoFactorAsync(userId, cancellationToken);
+        var twoFactorEnabled = twoFactor?.IsEnabled == true;
+        var rules = await _repository.GetEnabledFirewallRulesAsync(cancellationToken);
+        var blockedIps = rules.Count(r => r.Type == FirewallRuleType.Block);
+        var firewallEnabled = rules.Count > 0;
+        var activeSessions = await _repository.CountActiveSessionsAsync(userId, cancellationToken);
+        var failedAttempts = await _repository.GetUserFailedLoginAttemptsAsync(userId, cancellationToken);
+        var loginProtection = await LoadLoginProtectionAsync(cancellationToken);
 
         var recommendations = new List<SecurityRecommendation>();
-        
+
         if (!twoFactorEnabled)
         {
             recommendations.Add(new SecurityRecommendation
@@ -59,7 +74,7 @@ public class SecurityService : ISecurityService
             });
         }
 
-        if (!_loginProtection.IsEnabled)
+        if (!loginProtection.IsEnabled)
         {
             recommendations.Add(new SecurityRecommendation
             {
@@ -74,37 +89,45 @@ public class SecurityService : ISecurityService
         // 计算安全评分
         var score = 100;
         if (!twoFactorEnabled) score -= 30;
-        if (!_loginProtection.IsEnabled) score -= 20;
+        if (!loginProtection.IsEnabled) score -= 20;
         if (blockedIps == 0) score -= 10;
         score = Math.Max(0, score);
 
-        return Task.FromResult(new SecurityStatusDto
+        return new SecurityStatusDto
         {
             SecurityScore = score,
             TwoFactorEnabled = twoFactorEnabled,
-            FirewallEnabled = _firewallRules.Values.Any(r => r.IsEnabled),
+            FirewallEnabled = firewallEnabled,
             ActiveSessions = activeSessions,
             BlockedIPs = blockedIps,
+            // 取 Users 表的真实计数（AuthService 在登录失败时递增、
+            // 登录成功时清零），不再维护第二份内存计数
             FailedLoginAttempts = failedAttempts,
             LastSecurityScan = DateTime.UtcNow.AddHours(-1),
             Recommendations = recommendations
-        });
+        };
     }
 
-    public Task<List<FirewallRuleDto>> GetFirewallRulesAsync(CancellationToken cancellationToken = default)
+    #region 防火墙规则
+
+    public async Task<PagedResult<FirewallRuleDto>> GetFirewallRulesAsync(int page = 1, int pageSize = 20, CancellationToken cancellationToken = default)
     {
-        return Task.FromResult(_firewallRules.Values.OrderByDescending(r => r.CreatedAt).ToList());
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        var (items, total) = await _repository.GetFirewallRulesPagedAsync(page, pageSize, cancellationToken);
+        return new PagedResult<FirewallRuleDto>(
+            items.Select(ToDto).ToList(), PaginationDto.Create(page, pageSize, total));
     }
 
-    public Task<FirewallRuleDto?> GetFirewallRuleByIdAsync(string id, CancellationToken cancellationToken = default)
+    public async Task<FirewallRuleDto?> GetFirewallRuleByIdAsync(string id, CancellationToken cancellationToken = default)
     {
-        _firewallRules.TryGetValue(id, out var rule);
-        return Task.FromResult(rule);
+        var rule = await _repository.GetFirewallRuleByIdAsync(id, cancellationToken);
+        return rule == null ? null : ToDto(rule);
     }
 
-    public Task<FirewallRuleDto> CreateFirewallRuleAsync(CreateFirewallRuleRequest request, CancellationToken cancellationToken = default)
+    public async Task<FirewallRuleDto> CreateFirewallRuleAsync(CreateFirewallRuleRequest request, CancellationToken cancellationToken = default)
     {
-        var rule = new FirewallRuleDto
+        var rule = new FirewallRule
         {
             Id = Guid.NewGuid().ToString(),
             Name = request.Name,
@@ -114,345 +137,495 @@ public class SecurityService : ISecurityService
             IsEnabled = true,
             Description = request.Description,
             CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow,
             HitCount = 0
         };
 
-        _firewallRules[rule.Id] = rule;
+        await _repository.CreateFirewallRuleAsync(rule, cancellationToken);
         _logger.LogInformation("创建防火墙规则: {RuleName}, IP: {IpAddress}", rule.Name, rule.IpAddress);
-        
-        return Task.FromResult(rule);
+        return ToDto(rule);
     }
 
-    public Task<FirewallRuleDto> UpdateFirewallRuleAsync(string id, UpdateFirewallRuleRequest request, CancellationToken cancellationToken = default)
+    public async Task<FirewallRuleDto> UpdateFirewallRuleAsync(string id, UpdateFirewallRuleRequest request, CancellationToken cancellationToken = default)
     {
-        if (!_firewallRules.TryGetValue(id, out var existing))
-        {
-            throw new InvalidOperationException($"防火墙规则不存在: {id}");
-        }
+        var existing = await _repository.GetFirewallRuleByIdAsync(id, cancellationToken)
+            ?? throw new InvalidOperationException($"防火墙规则不存在: {id}");
 
-        var updated = existing with
-        {
-            Name = request.Name ?? existing.Name,
-            Type = request.Type ?? existing.Type,
-            IpAddress = request.IpAddress ?? existing.IpAddress,
-            IpRange = request.IpRange ?? existing.IpRange,
-            IsEnabled = request.IsEnabled ?? existing.IsEnabled,
-            Description = request.Description ?? existing.Description
-        };
+        existing.Name = request.Name ?? existing.Name;
+        existing.Type = request.Type ?? existing.Type;
+        existing.IpAddress = request.IpAddress ?? existing.IpAddress;
+        existing.IpRange = request.IpRange ?? existing.IpRange;
+        existing.IsEnabled = request.IsEnabled ?? existing.IsEnabled;
+        existing.Description = request.Description ?? existing.Description;
 
-        _firewallRules[id] = updated;
+        await _repository.UpdateFirewallRuleAsync(existing, cancellationToken);
         _logger.LogInformation("更新防火墙规则: {RuleId}", id);
-        
-        return Task.FromResult(updated);
+        return ToDto(existing);
     }
 
-    public Task DeleteFirewallRuleAsync(string id, CancellationToken cancellationToken = default)
+    public async Task DeleteFirewallRuleAsync(string id, CancellationToken cancellationToken = default)
     {
-        _firewallRules.TryRemove(id, out _);
+        await _repository.DeleteFirewallRuleAsync(id, cancellationToken);
         _logger.LogInformation("删除防火墙规则: {RuleId}", id);
-        return Task.CompletedTask;
     }
 
-    public Task<bool> IsIpAllowedAsync(string ipAddress, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// 判定某 IP 是否放行。语义：任一启用的 Block 规则命中即拒；
+    /// 存在 Allow 规则时，必须至少命中一条 Allow 才放行（白名单模式）。
+    /// 命中 Block 的规则会累加 HitCount（节流写库），便于管理员确认规则确实在生效。
+    /// </summary>
+    public async Task<bool> IsIpAllowedAsync(string ipAddress, CancellationToken cancellationToken = default)
     {
-        var rules = _firewallRules.Values.Where(r => r.IsEnabled).ToList();
-        
-        // 检查是否被阻止
-        var blocked = rules.Any(r => r.Type == FirewallRuleType.Block && MatchIp(r, ipAddress));
-        if (blocked) return Task.FromResult(false);
-        
-        // 如果有允许规则，检查是否在允许列表中
+        var rules = await _repository.GetEnabledFirewallRulesAsync(cancellationToken);
+
+        foreach (var rule in rules.Where(r => r.Type == FirewallRuleType.Block))
+        {
+            if (MatchIp(rule, ipAddress))
+            {
+                await TryIncrementHitCountAsync(rule.Id, cancellationToken);
+                return false;
+            }
+        }
+
         var allowRules = rules.Where(r => r.Type == FirewallRuleType.Allow).ToList();
-        if (allowRules.Any())
+        if (allowRules.Count > 0)
         {
-            return Task.FromResult(allowRules.Any(r => MatchIp(r, ipAddress)));
+            return allowRules.Any(r => MatchIp(r, ipAddress));
         }
-        
-        return Task.FromResult(true);
+
+        return true;
     }
 
-    private bool MatchIp(FirewallRuleDto rule, string ipAddress)
+    private async Task TryIncrementHitCountAsync(string ruleId, CancellationToken ct)
     {
-        if (rule.IpAddress == ipAddress) return true;
-        if (rule.IpAddress == "*") return true;
-        
-        // 简单的 CIDR 匹配
-        if (!string.IsNullOrEmpty(rule.IpRange) && ipAddress.StartsWith(rule.IpRange.Split('/')[0].TrimEnd('.')))
+        var now = DateTime.UtcNow;
+        var last = LastHitWrite.GetOrAdd(ruleId, DateTime.MinValue);
+        if (now - last < TimeSpan.FromSeconds(10))
         {
-            return true;
+            return;
         }
-        
+
+        LastHitWrite[ruleId] = now;
+        try
+        {
+            await _repository.IncrementFirewallHitCountAsync(ruleId, ct);
+        }
+        catch (Exception ex)
+        {
+            // 计数失败不影响拦截判定
+            _logger.LogDebug(ex, "防火墙命中计数写入失败: {RuleId}", ruleId);
+        }
+    }
+
+    private static bool MatchIp(FirewallRule rule, string ipAddress)
+    {
+        if (rule.IpAddress == "*") return true;
+        if (rule.IpAddress == ipAddress) return true;
+
+        if (!string.IsNullOrEmpty(rule.IpRange) &&
+            System.Net.IPNetwork.TryParse(rule.IpRange, out var network))
+        {
+            return System.Net.IPAddress.TryParse(ipAddress, out var ip) && network.Contains(ip);
+        }
+
         return false;
     }
 
-    public Task<LoginProtectionDto> GetLoginProtectionAsync(CancellationToken cancellationToken = default)
+    private static FirewallRuleDto ToDto(FirewallRule rule) => new()
     {
-        return Task.FromResult(_loginProtection);
+        Id = rule.Id,
+        Name = rule.Name,
+        Type = rule.Type,
+        IpAddress = rule.IpAddress,
+        IpRange = rule.IpRange,
+        IsEnabled = rule.IsEnabled,
+        Description = rule.Description,
+        CreatedAt = rule.CreatedAt,
+        HitCount = rule.HitCount
+    };
+
+    #endregion
+
+    #region 登录保护
+
+    public async Task<LoginProtectionDto> GetLoginProtectionAsync(CancellationToken cancellationToken = default)
+    {
+        return await LoadLoginProtectionAsync(cancellationToken);
     }
 
-    public Task<LoginProtectionDto> UpdateLoginProtectionAsync(UpdateLoginProtectionRequest request, CancellationToken cancellationToken = default)
+    public async Task<LoginProtectionDto> UpdateLoginProtectionAsync(UpdateLoginProtectionRequest request, CancellationToken cancellationToken = default)
     {
-        _loginProtection = _loginProtection with
+        var current = await LoadLoginProtectionAsync(cancellationToken);
+
+        // 合并：请求里为 null 的字段保持原值
+        var merged = current with
         {
-            IsEnabled = request.IsEnabled ?? _loginProtection.IsEnabled,
-            MaxFailedAttempts = request.MaxFailedAttempts ?? _loginProtection.MaxFailedAttempts,
-            LockoutDurationMinutes = request.LockoutDurationMinutes ?? _loginProtection.LockoutDurationMinutes,
-            IpWhitelistEnabled = request.IpWhitelistEnabled ?? _loginProtection.IpWhitelistEnabled,
-            IpWhitelist = request.IpWhitelist ?? _loginProtection.IpWhitelist,
-            CaptchaEnabled = request.CaptchaEnabled ?? _loginProtection.CaptchaEnabled,
-            CaptchaThreshold = request.CaptchaThreshold ?? _loginProtection.CaptchaThreshold
+            IsEnabled = request.IsEnabled ?? current.IsEnabled,
+            MaxFailedAttempts = request.MaxFailedAttempts ?? current.MaxFailedAttempts,
+            LockoutDurationMinutes = request.LockoutDurationMinutes ?? current.LockoutDurationMinutes,
+            IpWhitelistEnabled = request.IpWhitelistEnabled ?? current.IpWhitelistEnabled,
+            IpWhitelist = request.IpWhitelist ?? current.IpWhitelist,
+            CaptchaEnabled = request.CaptchaEnabled ?? current.CaptchaEnabled,
+            CaptchaThreshold = request.CaptchaThreshold ?? current.CaptchaThreshold
         };
 
+        await _settingsService.SetSettingAsync(SystemSettingKeys.LoginProtectionEnabled, merged.IsEnabled);
+        await _settingsService.SetSettingAsync(SystemSettingKeys.MaxLoginAttempts, merged.MaxFailedAttempts);
+        await _settingsService.SetSettingAsync(SystemSettingKeys.LockoutDuration, merged.LockoutDurationMinutes);
+        await _settingsService.SetSettingAsync(SystemSettingKeys.IpWhitelistEnabled, merged.IpWhitelistEnabled);
+        await _settingsService.SetSettingAsync(SystemSettingKeys.IpWhitelist, merged.IpWhitelist);
+        await _settingsService.SetSettingAsync(SystemSettingKeys.CaptchaEnabled, merged.CaptchaEnabled);
+        await _settingsService.SetSettingAsync(SystemSettingKeys.CaptchaThreshold, merged.CaptchaThreshold);
+
         _logger.LogInformation("更新登录保护设置");
-        return Task.FromResult(_loginProtection);
+        return merged;
     }
 
-    public Task RecordFailedLoginAsync(string ipAddress, string? username, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// 记录一次登录失败（仅记安全事件）。
+    /// 失败计数与账号锁定由 AuthService + Users.FailedLoginAttempts 承担，
+    /// 这里不再维护第二份内存计数——两份事实源必然漂移。
+    /// </summary>
+    public async Task RecordFailedLoginAsync(string ipAddress, string? username, CancellationToken cancellationToken = default)
     {
-        var attempts = _failedLogins.GetOrAdd(ipAddress, _ => new List<FailedLoginAttempt>());
-        attempts.Add(new FailedLoginAttempt
-        {
-            IpAddress = ipAddress,
-            Username = username,
-            Timestamp = DateTime.UtcNow
-        });
-
-        // 清理过期记录
-        var cutoff = DateTime.UtcNow.AddMinutes(-_loginProtection.LockoutDurationMinutes);
-        attempts.RemoveAll(a => a.Timestamp < cutoff);
-
-        // 记录安全事件
-        SafeFireAndForget.Observe(RecordSecurityEventAsync(
+        var loginProtection = await LoadLoginProtectionAsync(cancellationToken);
+        await RecordSecurityEventAsync(
             SecurityEventType.FailedLogin,
             $"登录失败: {username ?? "未知用户"}",
             ipAddress,
             null,
-            attempts.Count >= _loginProtection.MaxFailedAttempts ? SecurityLevel.High : SecurityLevel.Low,
-            cancellationToken), _logger, "RecordSecurityEvent:FailedLogin");
-
-        return Task.CompletedTask;
+            loginProtection.MaxFailedAttempts <= 1 ? SecurityLevel.High : SecurityLevel.Low,
+            cancellationToken);
     }
 
-    public Task<bool> IsLoginAllowedAsync(string ipAddress, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// 登录前的 IP 级拦截：检查启用中的 Block 规则与 IP 白名单。
+    /// 账号级失败锁定由 AuthService 负责，两者互补。
+    /// </summary>
+    public async Task<bool> IsLoginAllowedAsync(string ipAddress, CancellationToken cancellationToken = default)
     {
-        if (!_loginProtection.IsEnabled) return Task.FromResult(true);
+        var loginProtection = await LoadLoginProtectionAsync(cancellationToken);
 
-        // 检查 IP 白名单
-        if (_loginProtection.IpWhitelistEnabled && _loginProtection.IpWhitelist.Contains(ipAddress))
+        // IP 白名单启用时，白名单内直接放行（不受防火墙阻断影响）
+        if (loginProtection.IpWhitelistEnabled && loginProtection.IpWhitelist.Contains(ipAddress))
         {
-            return Task.FromResult(true);
+            return true;
         }
 
-        // 检查失败次数
-        if (_failedLogins.TryGetValue(ipAddress, out var attempts))
-        {
-            var cutoff = DateTime.UtcNow.AddMinutes(-_loginProtection.LockoutDurationMinutes);
-            var recentAttempts = attempts.Count(a => a.Timestamp >= cutoff);
-            
-            if (recentAttempts >= _loginProtection.MaxFailedAttempts)
-            {
-                return Task.FromResult(false);
-            }
-        }
-
-        return Task.FromResult(true);
+        // 防火墙规则与登录保护开关无关：规则存在即生效
+        return await IsIpAllowedAsync(ipAddress, cancellationToken);
     }
 
-    public Task<TwoFactorSettingsDto> GetTwoFactorSettingsAsync(string userId, CancellationToken cancellationToken = default)
+    #endregion
+
+    #region 两步验证
+
+    public async Task<TwoFactorSettingsDto> GetTwoFactorSettingsAsync(string userId, CancellationToken cancellationToken = default)
     {
-        if (_twoFactorData.TryGetValue(userId, out var data))
+        var data = await _repository.GetTwoFactorAsync(userId, cancellationToken);
+        if (data == null)
         {
-            return Task.FromResult(new TwoFactorSettingsDto
+            return new TwoFactorSettingsDto
             {
-                IsEnabled = data.IsEnabled,
-                Method = data.Method,
-                Email = data.Email,
-                PhoneNumber = data.PhoneNumber,
-                EnabledAt = data.EnabledAt
-            });
+                IsEnabled = false,
+                Method = TwoFactorMethod.Authenticator
+            };
         }
 
-        return Task.FromResult(new TwoFactorSettingsDto
+        return new TwoFactorSettingsDto
         {
-            IsEnabled = false,
-            Method = TwoFactorMethod.Authenticator
-        });
+            IsEnabled = data.IsEnabled,
+            Method = data.Method,
+            Email = data.Email,
+            PhoneNumber = data.PhoneNumber,
+            EnabledAt = data.EnabledAt
+        };
     }
 
-    public Task<TwoFactorSetupResponse> EnableTwoFactorAsync(string userId, EnableTwoFactorRequest request, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// 用户是否已启用 2FA。登录流程据此决定是否要求第二步验证。
+    /// </summary>
+    public async Task<bool> IsTwoFactorEnabledAsync(string userId, CancellationToken cancellationToken = default)
+    {
+        var data = await _repository.GetTwoFactorAsync(userId, cancellationToken);
+        return data?.IsEnabled == true;
+    }
+
+    public async Task<TwoFactorSetupResponse> EnableTwoFactorAsync(string userId, EnableTwoFactorRequest request, CancellationToken cancellationToken = default)
     {
         var secret = GenerateSecret();
         var backupCodes = Enumerable.Range(0, 10).Select(_ => GenerateBackupCode()).ToList();
 
-        _twoFactorData[userId] = new TwoFactorData
+        await _repository.UpsertTwoFactorAsync(new TwoFactorCredential
         {
             UserId = userId,
             IsEnabled = false, // 需要验证后才启用
             Method = request.Method,
             Secret = secret,
-            BackupCodes = backupCodes,
+            BackupCodes = JsonSerializer.Serialize(backupCodes),
             Email = request.Email,
             PhoneNumber = request.PhoneNumber
-        };
+        }, cancellationToken);
 
         _logger.LogInformation("用户 {UserId} 开始设置两步验证", userId);
 
-        return Task.FromResult(new TwoFactorSetupResponse
+        return new TwoFactorSetupResponse
         {
             Secret = secret,
             QrCodeUrl = $"otpauth://totp/NexusNAS:{userId}?secret={secret}&issuer=NexusNAS",
             BackupCodes = backupCodes
-        });
+        };
     }
 
-    public Task DisableTwoFactorAsync(string userId, CancellationToken cancellationToken = default)
+    public async Task DisableTwoFactorAsync(string userId, CancellationToken cancellationToken = default)
     {
-        _twoFactorData.TryRemove(userId, out _);
-        
-        SafeFireAndForget.Observe(RecordSecurityEventAsync(
+        await _repository.DeleteTwoFactorAsync(userId, cancellationToken);
+
+        await RecordSecurityEventAsync(
             SecurityEventType.TwoFactorDisabled,
             "两步验证已禁用",
             null,
             userId,
             SecurityLevel.Medium,
-            cancellationToken), _logger, "RecordSecurityEvent:TwoFactorDisabled");
+            cancellationToken);
 
         _logger.LogInformation("用户 {UserId} 禁用两步验证", userId);
-        return Task.CompletedTask;
     }
 
-    public Task<bool> VerifyTwoFactorCodeAsync(string userId, string code, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// 校验 2FA 验证码。先试 TOTP，再试备份码；备份码用掉即从库中移除（一次性）。
+    /// 首次校验通过时顺带把凭据标记为已启用。
+    /// </summary>
+    public async Task<bool> VerifyTwoFactorCodeAsync(string userId, string code, CancellationToken cancellationToken = default)
     {
-        if (!_twoFactorData.TryGetValue(userId, out var data))
+        var data = await _repository.GetTwoFactorAsync(userId, cancellationToken);
+        if (data == null || string.IsNullOrWhiteSpace(code))
         {
-            return Task.FromResult(false);
+            return false;
         }
 
-        // 检查备份码
-        if (data.BackupCodes.Contains(code))
+        var trimmed = code.Trim();
+
+        // TOTP 优先：正常路径不应消耗备份码
+        if (await VerifyTotpCodeAsync(userId, data.Secret, trimmed, cancellationToken))
         {
-            data.BackupCodes.Remove(code);
-            return Task.FromResult(true);
+            if (!data.IsEnabled)
+            {
+                await _repository.MarkTwoFactorEnabledAsync(userId, DateTime.UtcNow, cancellationToken);
+                await RecordSecurityEventAsync(
+                    SecurityEventType.TwoFactorEnabled,
+                    "两步验证已启用",
+                    null,
+                    userId,
+                    SecurityLevel.Low,
+                    cancellationToken);
+            }
+            return true;
         }
 
-        // 简化的 TOTP 验证（生产环境应使用专业库）
-        var expectedCode = GenerateTotpCode(data.Secret);
-        var isValid = code == expectedCode;
-
-        if (isValid && !data.IsEnabled)
+        // 备份码：原子消耗，失败即该码无效/已被用过
+        var consumed = await _repository.ConsumeBackupCodeAsync(userId, trimmed, cancellationToken);
+        if (!consumed)
         {
-            data.IsEnabled = true;
-            data.EnabledAt = DateTime.UtcNow;
-            
-            SafeFireAndForget.Observe(RecordSecurityEventAsync(
-                SecurityEventType.TwoFactorEnabled,
-                "两步验证已启用",
-                null,
-                userId,
-                SecurityLevel.Low,
-                cancellationToken), _logger, "RecordSecurityEvent:TwoFactorEnabled");
+            return false;
         }
 
-        return Task.FromResult(isValid);
+        if (!data.IsEnabled)
+        {
+            await _repository.MarkTwoFactorEnabledAsync(userId, DateTime.UtcNow, cancellationToken);
+        }
+        return true;
     }
 
-    public Task<List<SecurityEventDto>> GetSecurityEventsAsync(int page = 1, int pageSize = 50, CancellationToken cancellationToken = default)
-    {
-        var events = _securityEvents.Values
-            .OrderByDescending(e => e.OccurredAt)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToList();
+    #endregion
 
-        return Task.FromResult(events);
+    #region 安全事件
+
+    public async Task<PagedResult<SecurityEventDto>> GetSecurityEventsAsync(int page = 1, int pageSize = 50, CancellationToken cancellationToken = default)
+    {
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        var (items, total) = await _repository.GetSecurityEventsPagedAsync(page, pageSize, cancellationToken);
+        return new PagedResult<SecurityEventDto>(
+            items.Select(ToDto).ToList(), PaginationDto.Create(page, pageSize, total));
     }
 
-    public Task RecordSecurityEventAsync(SecurityEventType type, string description, string? ipAddress = null, string? userId = null, SecurityLevel level = SecurityLevel.Low, CancellationToken cancellationToken = default)
+    public async Task RecordSecurityEventAsync(SecurityEventType type, string description, string? ipAddress = null, string? userId = null, SecurityLevel level = SecurityLevel.Low, CancellationToken cancellationToken = default)
     {
-        var evt = new SecurityEventDto
+        try
         {
-            Id = Guid.NewGuid().ToString(),
-            Type = type,
-            Description = description,
-            IpAddress = ipAddress,
-            UserId = userId,
-            Username = userId,
-            Level = level,
-            OccurredAt = DateTime.UtcNow,
-            IsResolved = false
-        };
+            await _repository.CreateSecurityEventAsync(new SecurityEvent
+            {
+                Id = Guid.NewGuid().ToString(),
+                Type = type,
+                Description = description,
+                IpAddress = ipAddress,
+                UserId = userId,
+                Username = userId,
+                Level = level,
+                OccurredAt = DateTime.UtcNow,
+                IsResolved = false
+            }, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            // 安全事件落库失败不应影响被审计的业务动作本身
+            _logger.LogWarning(ex, "安全事件落库失败: {Type}", type);
+        }
 
-        _securityEvents[evt.Id] = evt;
-        
         if (level >= SecurityLevel.High)
         {
             _logger.LogWarning("安全事件: {Type} - {Description}", type, description);
         }
-
-        return Task.CompletedTask;
     }
 
-    public Task<List<ActiveSessionDto>> GetActiveSessionsAsync(string userId, CancellationToken cancellationToken = default)
+    private static SecurityEventDto ToDto(SecurityEvent e) => new()
     {
-        var sessions = _activeSessions.Values
-            .Where(s => s.UserId == userId)
-            .OrderByDescending(s => s.LastActivityTime)
-            .ToList();
+        Id = e.Id,
+        Type = e.Type,
+        Description = e.Description,
+        IpAddress = e.IpAddress,
+        UserId = e.UserId,
+        Username = e.Username,
+        Level = e.Level,
+        OccurredAt = e.OccurredAt,
+        IsResolved = e.IsResolved
+    };
 
-        return Task.FromResult(sessions);
-    }
+    #endregion
 
-    public Task TerminateSessionAsync(string sessionId, string userId, CancellationToken cancellationToken = default)
+    #region 活跃会话
+
+    public async Task<List<ActiveSessionDto>> GetActiveSessionsAsync(string userId, CancellationToken cancellationToken = default)
     {
-        if (_activeSessions.TryRemove(sessionId, out var session) && session.UserId == userId)
+        var sessions = await _repository.GetActiveSessionsAsync(userId, cancellationToken);
+        return sessions.Select(s => new ActiveSessionDto
         {
-            SafeFireAndForget.Observe(RecordSecurityEventAsync(
-                SecurityEventType.SessionTerminated,
-                "会话已终止",
-                session.IpAddress,
-                userId,
-                SecurityLevel.Low,
-                cancellationToken), _logger, "RecordSecurityEvent:SessionTerminated");
+            Id = s.Id,
+            UserId = s.UserId,
+            Username = s.Username,
+            IpAddress = s.IpAddress,
+            UserAgent = s.UserAgent,
+            LoginTime = s.LoginTime,
+            LastActivityTime = s.LastActivityTime,
+            // 「当前会话」需要 access token 的 sid claim，服务层拿不到请求上下文；
+            // 由 SecurityEndpoints.GetActiveSessions 在返回前用 with 补齐。
+            IsCurrent = false
+        }).ToList();
+    }
+
+    /// <summary>
+    /// 登录成功后登记会话，供安全中心的会话列表展示与「踢下线」使用。
+    /// </summary>
+    public async Task<ActiveSessionDto> RegisterSessionAsync(
+        string userId,
+        string username,
+        string ipAddress,
+        string userAgent,
+        DateTime expiresAt,
+        string? tokenFamilyId = null,
+        CancellationToken cancellationToken = default)
+    {
+        var session = new ActiveSession
+        {
+            Id = Guid.NewGuid().ToString(),
+            UserId = userId,
+            Username = username,
+            IpAddress = ipAddress,
+            UserAgent = userAgent,
+            LoginTime = DateTime.UtcNow,
+            LastActivityTime = DateTime.UtcNow,
+            ExpiresAt = expiresAt,
+            TokenFamilyId = tokenFamilyId
+        };
+
+        // 顺手淘汰过期会话行：登录频率天然高于会话过期的速度，
+        // 不必为此单独挂一个定时作业。
+        await _repository.DeleteExpiredSessionsAsync(DateTime.UtcNow, cancellationToken);
+        await _repository.CreateSessionAsync(session, cancellationToken);
+
+        return new ActiveSessionDto
+        {
+            Id = session.Id,
+            UserId = session.UserId,
+            Username = session.Username,
+            IpAddress = session.IpAddress,
+            UserAgent = session.UserAgent,
+            LoginTime = session.LoginTime,
+            LastActivityTime = session.LastActivityTime,
+            IsCurrent = false
+        };
+    }
+
+    public async Task TerminateSessionAsync(string sessionId, string userId, CancellationToken cancellationToken = default)
+    {
+        var session = await _repository.GetSessionAsync(sessionId, cancellationToken);
+        if (session == null || session.UserId != userId)
+        {
+            return;
         }
 
-        return Task.CompletedTask;
-    }
-
-    public Task TerminateAllSessionsAsync(string userId, string? exceptSessionId = null, CancellationToken cancellationToken = default)
-    {
-        var sessionsToRemove = _activeSessions.Values
-            .Where(s => s.UserId == userId && s.Id != exceptSessionId)
-            .Select(s => s.Id)
-            .ToList();
-
-        foreach (var sessionId in sessionsToRemove)
+        // 归属校验已在仓储的 WHERE 里再做一次，防止上面的读与删之间被换人
+        if (!await _repository.DeleteSessionAsync(sessionId, userId, cancellationToken))
         {
-            _activeSessions.TryRemove(sessionId, out _);
+            return;
         }
 
-        if (sessionsToRemove.Any())
+        await RecordSecurityEventAsync(
+            SecurityEventType.SessionTerminated,
+            "会话已终止",
+            session.IpAddress,
+            userId,
+            SecurityLevel.Low,
+            cancellationToken);
+    }
+
+    public async Task<bool> IsSessionValidAsync(string sessionId, string userId, CancellationToken cancellationToken = default)
+    {
+        var session = await _repository.GetSessionAsync(sessionId, cancellationToken);
+        return session != null
+            && string.Equals(session.UserId, userId, StringComparison.Ordinal)
+            && session.ExpiresAt > DateTime.UtcNow;
+    }
+
+    public async Task<string?> GetSessionIdByFamilyAsync(string tokenFamilyId, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrEmpty(tokenFamilyId))
         {
-            SafeFireAndForget.Observe(RecordSecurityEventAsync(
-                SecurityEventType.SessionTerminated,
-                $"终止了 {sessionsToRemove.Count} 个会话",
-                null,
-                userId,
-                SecurityLevel.Low,
-                cancellationToken), _logger, "RecordSecurityEvent:BatchSessionTerminated");
+            return null;
         }
 
-        return Task.CompletedTask;
+        var session = await _repository.GetSessionByFamilyIdAsync(tokenFamilyId, cancellationToken);
+        return session?.Id;
     }
 
-    private string GenerateSecret()
+    public async Task TerminateAllSessionsAsync(string userId, string? exceptSessionId = null, CancellationToken cancellationToken = default)
     {
-        var bytes = new byte[20];
-        using var rng = RandomNumberGenerator.Create();
-        rng.GetBytes(bytes);
-        return Convert.ToBase64String(bytes).Replace("+", "").Replace("/", "").Replace("=", "")[..16].ToUpper();
+        var removed = await _repository.DeleteAllSessionsAsync(userId, exceptSessionId, cancellationToken);
+        if (removed <= 0)
+        {
+            return;
+        }
+
+        await RecordSecurityEventAsync(
+            SecurityEventType.SessionTerminated,
+            $"终止了 {removed} 个会话",
+            null,
+            userId,
+            SecurityLevel.Low,
+            cancellationToken);
     }
 
-    private string GenerateBackupCode()
+    #endregion
+
+    private static string GenerateSecret()
+    {
+        // RFC 4226 推荐 160 位共享密钥，Base32 编码（otpauth URL 标准格式，
+        // Google Authenticator / 1Password / 微软 Authenticator 等可直接识别）
+        return Base32Encoding.ToString(KeyGeneration.GenerateRandomKey(20));
+    }
+
+    private static string GenerateBackupCode()
     {
         var bytes = new byte[4];
         using var rng = RandomNumberGenerator.Create();
@@ -460,30 +633,33 @@ public class SecurityService : ISecurityService
         return BitConverter.ToUInt32(bytes, 0).ToString("D8")[..8];
     }
 
-    private string GenerateTotpCode(string secret)
+    /// <summary>
+    /// 校验用户输入的 TOTP 验证码。容忍 ±1 个时间步（RFC 6238 网络延迟容差，
+    /// 即前后各 30 秒），防止客户端与服务端时钟偏差导致误拒。
+    /// 时间步通过数据库条件更新原子接受：同一验证码跨进程/重启也只能成功一次。
+    /// </summary>
+    private async Task<bool> VerifyTotpCodeAsync(
+        string userId, string secret, string code, CancellationToken cancellationToken)
     {
-        // 简化的 TOTP 实现（生产环境应使用 OtpNet 等库）
-        var counter = DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 30;
-        var hash = Convert.ToInt32(counter % 1000000);
-        return hash.ToString("D6");
-    }
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            return false;
+        }
 
-    private class TwoFactorData
-    {
-        public string UserId { get; set; } = string.Empty;
-        public bool IsEnabled { get; set; }
-        public TwoFactorMethod Method { get; set; }
-        public string Secret { get; set; } = string.Empty;
-        public List<string> BackupCodes { get; set; } = new();
-        public string? Email { get; set; }
-        public string? PhoneNumber { get; set; }
-        public DateTime? EnabledAt { get; set; }
-    }
+        try
+        {
+            var totp = new Totp(Base32Encoding.ToBytes(secret));
+            if (!totp.VerifyTotp(code.Trim(), out var matchedStep, new VerificationWindow(previous: 1, future: 1)))
+            {
+                return false;
+            }
 
-    private class FailedLoginAttempt
-    {
-        public string IpAddress { get; set; } = string.Empty;
-        public string? Username { get; set; }
-        public DateTime Timestamp { get; set; }
+            return await _repository.TryAcceptTotpStepAsync(userId, matchedStep, cancellationToken);
+        }
+        catch (Exception)
+        {
+            // 非法 Base32 密钥或格式错误的输入一律按校验失败处理
+            return false;
+        }
     }
 }

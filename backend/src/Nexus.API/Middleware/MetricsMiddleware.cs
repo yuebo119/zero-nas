@@ -10,10 +10,10 @@ namespace Nexus.API.Middleware;
 /// 自动收集 HTTP 请求指标：方法、路径模板、状态码、耗时
 /// 使用路径模板（而非具体路径）避免高基数问题
 /// </summary>
-public class MetricsMiddleware
+public class MetricsMiddleware(RequestDelegate next, ILogger<MetricsMiddleware> logger)
 {
-    private readonly RequestDelegate _next;
-    private readonly ILogger<MetricsMiddleware> _logger;
+    private readonly RequestDelegate _next = next;
+    private readonly ILogger<MetricsMiddleware> _logger = logger;
 
     /// <summary>
     /// 需要排除指标记录的内部端点路径前缀
@@ -24,12 +24,6 @@ public class MetricsMiddleware
         "/health",
         "/metrics"
     ];
-
-    public MetricsMiddleware(RequestDelegate next, ILogger<MetricsMiddleware> logger)
-    {
-        _next = next;
-        _logger = logger;
-    }
 
     /// <summary>
     /// 中间件执行方法

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter, usePathname } from "@/i18n/navigation";
 import { useAuthStore } from "@/stores/authStore";
@@ -131,34 +131,55 @@ export function AuthGuard({
   // 本地加载状态，用于首次检查
   const [isChecking, setIsChecking] = useState(true);
 
+  // next-intl 的 router 与 useCallback 链上的 router 依赖在渲染间不保证稳定，
+  // 用 ref 持有最新引用，避免它们进入 effect 依赖导致 effect 每次渲染都重跑
+  const routerRef = useRef(router);
+  routerRef.current = router;
+  const checkAuthRef = useRef(checkAuth);
+  checkAuthRef.current = checkAuth;
+
   useEffect(() => {
+    let cancelled = false;
+
     const verifyAuth = async () => {
       // 如果已经认证且不在加载中，直接完成检查
       if (isAuthenticated && !isLoading) {
         setIsChecking(false);
         return;
       }
-      
+
       // 执行认证检查（带超时）
       const timeoutId = setTimeout(() => {
         // 超时后直接重定向到登录页
         const redirectUrl = encodeURIComponent(pathname);
-        router.replace(`${ROUTES.LOGIN}?redirect=${redirectUrl}`);
+        routerRef.current.replace(`${ROUTES.LOGIN}?redirect=${redirectUrl}`);
       }, 3000);
-      
-      const isValid = await checkAuth();
+
+      const isValid = await checkAuthRef.current();
       clearTimeout(timeoutId);
-      
+
+      // 检查期间组件已卸载或路由已变化，丢弃过期结果
+      if (cancelled) return;
+
       if (!isValid) {
         const redirectUrl = encodeURIComponent(pathname);
-        router.replace(`${ROUTES.LOGIN}?redirect=${redirectUrl}`);
+        routerRef.current.replace(`${ROUTES.LOGIN}?redirect=${redirectUrl}`);
       }
-      
+
       setIsChecking(false);
     };
 
     verifyAuth();
-  }, [isAuthenticated, isLoading, checkAuth, router, pathname]);
+
+    return () => {
+      cancelled = true;
+    };
+    // 依赖只保留 pathname 与 isAuthenticated。曾把 isLoading 列入依赖，
+    // 而 checkAuth 内部会切换 isLoading，未登录时 effect 无限重跑、
+    // 每分钟打出两万多次 /users/me 请求；checkAuth 现已做在途去重，
+    // router 与 checkAuth 经 ref 读取，不进依赖。
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- isLoading/checkAuth/router 的取舍见上方说明
+  }, [pathname, isAuthenticated]);
 
   // 正在检查认证状态
   if (isChecking || isLoading) {
@@ -208,4 +229,3 @@ export function withAuth<P extends object>(
   };
 }
 
-export default AuthGuard;

@@ -6,9 +6,8 @@ namespace Nexus.Tests.Integration.Endpoints;
 /// 配额端点集成测试
 /// 测试 /api/v1/quota/* 端点
 /// </summary>
-public class QuotaEndpointsTests : IntegrationTestBase
+public class QuotaEndpointsTests(NexusWebApplicationFactory factory) : IntegrationTestBase(factory)
 {
-    public QuotaEndpointsTests(NexusWebApplicationFactory factory) : base(factory) { }
 
     #region 获取当前用户配额测试
 

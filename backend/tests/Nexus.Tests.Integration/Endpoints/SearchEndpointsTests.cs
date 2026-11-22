@@ -6,9 +6,8 @@ namespace Nexus.Tests.Integration.Endpoints;
 /// 搜索端点集成测试
 /// 测试 /api/v1/search/* 端点
 /// </summary>
-public class SearchEndpointsTests : IntegrationTestBase
+public class SearchEndpointsTests(NexusWebApplicationFactory factory) : IntegrationTestBase(factory)
 {
-    public SearchEndpointsTests(NexusWebApplicationFactory factory) : base(factory) { }
 
     #region 认证测试
 

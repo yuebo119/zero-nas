@@ -13,11 +13,20 @@ public static class ErrorCodes
     public const string AuthEmailExists = "AUTH_EMAIL_EXISTS";
     public const string AuthWeakPassword = "AUTH_WEAK_PASSWORD";
     public const string AuthUnauthorized = "AUTH_UNAUTHORIZED";
+    /// <summary>密码正确但账号启用了两步验证，需要客户端补传验证码</summary>
+    public const string AuthTwoFactorRequired = "AUTH_2FA_REQUIRED";
+    /// <summary>两步验证码无效（TOTP 错误或备份码已用）</summary>
+    public const string AuthTwoFactorInvalid = "AUTH_2FA_INVALID";
+
+    /// <summary>管理员已关闭自助注册</summary>
+    public const string AuthRegistrationDisabled = "AUTH_REGISTRATION_DISABLED";
 
     // 文件相关错误码 (FILE_*)
     public const string FileNotFound = "FILE_NOT_FOUND";
     public const string FileTooLarge = "FILE_TOO_LARGE";
     public const string FileTypeNotAllowed = "FILE_TYPE_NOT_ALLOWED";
+    /// <summary>回收站恢复被同名活跃文件阻塞</summary>
+    public const string FileRestoreConflict = "FILE_RESTORE_CONFLICT";
 
     // 存储相关错误码 (STORAGE_*)
     public const string StorageQuotaExceeded = "STORAGE_QUOTA_EXCEEDED";

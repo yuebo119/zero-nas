@@ -30,6 +30,7 @@ import { routing } from './routing';
  * - security: 安全中心页面文本
  * - recycleBin: 回收站页面文本
  * - health: 健康检查页面文本
+ * - scheduler: 计划任务页面文本
  */
 export default getRequestConfig(async ({ requestLocale }) => {
   // 获取请求中检测到的 locale（由 middleware 或路由参数提供）
@@ -60,6 +61,7 @@ export default getRequestConfig(async ({ requestLocale }) => {
     security,
     recycleBin,
     health,
+    scheduler,
   ] = await Promise.all([
     import(`../../messages/${locale}/common.json`),
     import(`../../messages/${locale}/auth.json`),
@@ -79,6 +81,7 @@ export default getRequestConfig(async ({ requestLocale }) => {
     import(`../../messages/${locale}/security.json`),
     import(`../../messages/${locale}/recycleBin.json`),
     import(`../../messages/${locale}/health.json`),
+    import(`../../messages/${locale}/scheduler.json`),
   ]);
 
   return {
@@ -102,6 +105,7 @@ export default getRequestConfig(async ({ requestLocale }) => {
       security: security.default,
       recycleBin: recycleBin.default,
       health: health.default,
+      scheduler: scheduler.default,
     },
   };
 });

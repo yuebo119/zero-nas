@@ -60,6 +60,13 @@ public class TerminalHubTests : IDisposable
         _mockSessionManager = Substitute.For<ITerminalSessionManager>();
         _logger = NullLogger<TerminalHub>.Instance;
 
+        // 会话归属：默认让被请求的会话都属于当前测试用户，
+        // 既有用例继续聚焦“转发/错误处理”；越权路径由专门用例覆盖。
+        _mockTerminalService.GetSessionAsync(Arg.Any<string>())
+            .Returns(ci => Task.FromResult<TerminalSessionDto?>(new TerminalSessionDto(
+                ci.ArgAt<string>(0), "container-1", "test-container", "bash", "active",
+                DateTime.UtcNow, TestUserId, TestUserName)));
+
         // 创建 Hub 实例
         _hub = new TerminalHub(_mockTerminalService, _mockSessionManager, _logger);
 
@@ -307,7 +314,7 @@ public class TerminalHubTests : IDisposable
     public async Task SendInput_ValidBase64_ShouldDecodeAndCallWriteInput()
     {
         // Arrange
-        var originalData = new byte[] { 0x6C, 0x73, 0x0A }; // "ls\n"
+        var originalData = "ls\n"u8.ToArray(); // "ls\n"
         var base64Data = Convert.ToBase64String(originalData);
         var sessionId = "session-001";
 
@@ -357,6 +364,60 @@ public class TerminalHubTests : IDisposable
     }
 
     /// <summary>
+    /// 测试 2d: CreateSession —— 会话按连接登记，断开清理只作用于本连接。
+    /// 回归背景：旧实现按 userId 清理全部会话，同一用户多标签页时
+    /// 关掉一个标签会在 60 秒后把另一个标签正在用的终端一起关掉。
+    /// </summary>
+    [Fact]
+    public async Task CreateSession_ShouldRegisterSessionUnderCallerConnectionOnly()
+    {
+        TerminalConnectionSessions.Clear();
+        _mockTerminalService.CreateSessionAsync(
+                Arg.Any<CreateTerminalSessionRequest>(), Arg.Any<Func<string, byte[], Task>>())
+            .Returns(Task.FromResult(new TerminalSessionDto(
+                "sess-of-conn", "container-1", "test-container", "bash", "active",
+                DateTime.UtcNow, TestUserId, TestUserName)));
+
+        await _hub.CreateSession(new CreateTerminalSessionRequest(ContainerId: "container-1"));
+
+        TerminalConnectionSessions.PeekSessions(TestConnectionId).Should().Contain("sess-of-conn",
+            "本连接创建的会话必须登记在自己名下");
+
+        // 另一个连接取自己的会话时不应带走本连接的会话
+        var otherConnectionSessions = TerminalConnectionSessions.TakeSessions("conn-other");
+        otherConnectionSessions.Should().BeEmpty();
+        TerminalConnectionSessions.PeekSessions(TestConnectionId).Should().Contain("sess-of-conn",
+            "清理他人连接不能移除本连接的登记");
+
+        TerminalConnectionSessions.TakeSessions(TestConnectionId).Should().Contain("sess-of-conn");
+        TerminalConnectionSessions.PeekSessions(TestConnectionId).Should().BeEmpty("取出后登记应被移除");
+    }
+
+    /// <summary>
+    /// 测试 8c: 他人会话 —— 不允许注入输入（否则管理员之间可互相操作 shell）。
+    /// </summary>
+    [Fact]
+    public async Task SendInput_WithOtherUsersSession_ShouldBeRejectedAndNotForwarded()
+    {
+        // Arrange
+        var sessionId = "session-of-other-admin";
+        var base64Data = Convert.ToBase64String("rm -rf /\n"u8.ToArray());
+        _mockTerminalService.GetSessionAsync(sessionId)
+            .Returns(Task.FromResult<TerminalSessionDto?>(new TerminalSessionDto(
+                sessionId, "container-9", "other-container", "bash", "active",
+                DateTime.UtcNow, "another-user", "another-admin")));
+
+        // Act
+        await _hub.SendInput(sessionId, base64Data);
+
+        // Assert
+        await _mockTerminalService.DidNotReceive().WriteInputAsync(
+            Arg.Any<string>(), Arg.Any<byte[]>(), Arg.Any<CancellationToken>());
+        await _mockCallerClient.Received(1).SessionError(
+            sessionId, Arg.Is<string>(msg => msg.Contains("无权")));
+    }
+
+    /// <summary>
     /// 测试 8b: SendInput - WriteInputAsync 抛出异常时调用 SessionError。
     /// Requirements: 2.1
     /// </summary>
@@ -365,7 +426,7 @@ public class TerminalHubTests : IDisposable
     {
         // Arrange
         var sessionId = "session-001";
-        var base64Data = Convert.ToBase64String(new byte[] { 0x41 });
+        var base64Data = Convert.ToBase64String("A"u8.ToArray());
         var errorMessage = "终端会话不存在 (TERM_003)";
 
         _mockTerminalService.WriteInputAsync(
@@ -545,7 +606,7 @@ public class TerminalHubTests : IDisposable
         // Arrange
         _mockTerminalService.GetActiveSessionsAsync()
             .Returns(Task.FromResult<IReadOnlyList<TerminalSessionDto>>(
-                Array.Empty<TerminalSessionDto>()));
+                []));
 
         // Act
         await _hub.GetSessions();
@@ -609,7 +670,7 @@ public class TerminalHubTests : IDisposable
         capturedOnOutput.Should().NotBeNull();
 
         // 模拟终端输出
-        var outputData = new byte[] { 0x48, 0x65, 0x6C, 0x6C, 0x6F }; // "Hello"
+        var outputData = "Hello"u8.ToArray(); // "Hello"
         var expectedBase64 = Convert.ToBase64String(outputData);
 
         await capturedOnOutput!("session-001", outputData);

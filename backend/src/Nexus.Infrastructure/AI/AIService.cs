@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Drawing;
 using System.Text.Json;
 using MathNet.Numerics.LinearAlgebra;
@@ -15,11 +16,39 @@ namespace Nexus.Infrastructure.AI;
 /// <summary>
 /// AI 服务实现 - 提供人脸检测、识别、聚类和语义搜索功能
 /// </summary>
-public class AIService : IAIService
+public class AIService(
+    ILogger<AIService> logger,
+    OnnxModelManager modelManager,
+    IAIRepository aiRepository,
+    IOcrService ocrService,
+    IFileRepository fileRepository,
+    IFullTextSearchService? fullTextSearchService = null) : IAIService
 {
-    private readonly ILogger<AIService> _logger;
-    private readonly OnnxModelManager _modelManager;
-    private readonly IAIRepository _aiRepository;
+    private readonly ILogger<AIService> _logger = logger;
+    private readonly OnnxModelManager _modelManager = modelManager;
+    private readonly IAIRepository _aiRepository = aiRepository;
+    private readonly IOcrService _ocrService = ocrService;
+    private readonly IFileRepository _fileRepository = fileRepository;
+    private readonly IFullTextSearchService? _fullTextSearchService = fullTextSearchService;
+    private ClipTokenizer? _tokenizer;
+
+    // 场景标签嵌入缓存（标签名 -> 归一化嵌入，进程内常驻）
+    private readonly ConcurrentDictionary<string, float[]> _labelEmbeddingCache = new();
+
+    // 场景分类候选标签（中文名 + 英文提示词；openai CLIP 对英文提示词语义最稳）
+    private static readonly (string Label, string[] Prompts)[] SceneLabels =
+    [
+        ("人物", ["a photo of a person", "a photo of people", "a portrait of a human face"]),
+        ("风景", ["a photo of a landscape", "a photo of mountains and nature", "a beautiful scenic view"]),
+        ("美食", ["a photo of food", "a photo of a delicious meal", "a plate of food"]),
+        ("宠物", ["a photo of a cat", "a photo of a dog", "a photo of a cute pet"]),
+        ("文档", ["a photo of a document", "a screenshot of text", "a scanned page of paper"]),
+        ("建筑", ["a photo of a city building", "a photo of architecture", "a photo of a street with buildings"]),
+        ("植物", ["a photo of flowers", "a photo of green plants and trees", "a photo of a garden"]),
+        ("海洋", ["a photo of the sea and ocean", "a photo of a beach", "a photo of waves and water"]),
+        ("夜景", ["a photo taken at night", "a photo of a night city", "a dark evening scene"]),
+        ("交通", ["a photo of a car", "a photo of a vehicle", "a photo of a train or airplane"]),
+    ];
     
     // 人脸检测参数
     private const int FaceDetectionInputSize = 640;
@@ -28,25 +57,13 @@ public class AIService : IAIService
     
     // 人脸识别参数
     private const int FaceRecognitionInputSize = 112;
-    private const int FaceEmbeddingDimension = 512;
-    
+
     // CLIP 参数
     private const int ClipImageSize = 224;
-    private const int ClipEmbeddingDimension = 512;
     
     // 聚类参数
     private const float ClusteringEpsilon = 0.6f;
     private const int ClusteringMinSamples = 2;
-
-    public AIService(
-        ILogger<AIService> logger,
-        OnnxModelManager modelManager,
-        IAIRepository aiRepository)
-    {
-        _logger = logger;
-        _modelManager = modelManager;
-        _aiRepository = aiRepository;
-    }
 
     /// <summary>
     /// 检测人脸
@@ -56,7 +73,12 @@ public class AIService : IAIService
         if (!_modelManager.IsFaceDetectionAvailable)
         {
             _logger.LogWarning("人脸检测模型不可用");
-            return Array.Empty<FaceDetectionResult>();
+            return [];
+        }
+
+        if (!ImageDecodeGuard.IsWithinLimit(imageData))
+        {
+            throw new InvalidOperationException("图像尺寸超出可解码上限，跳过人脸检测");
         }
 
         try
@@ -84,19 +106,21 @@ public class AIService : IAIService
             
             // 对每个检测到的人脸提取特征向量
             var faceResults = new List<FaceDetectionResult>();
-            foreach (var face in faces)
+            foreach (var (BoundingBox, Confidence) in faces)
             {
-                var embedding = await ExtractFaceEmbeddingFromImageAsync(imageData, face.BoundingBox);
-                faceResults.Add(new FaceDetectionResult(face.BoundingBox, face.Confidence, embedding));
+                var embedding = await ExtractFaceEmbeddingFromImageAsync(imageData, BoundingBox);
+                faceResults.Add(new FaceDetectionResult(BoundingBox, Confidence, embedding));
             }
             
             _logger.LogInformation("检测到 {Count} 个人脸", faceResults.Count);
-            return faceResults.ToArray();
+            return [.. faceResults];
         }
         catch (Exception ex)
         {
+            // 不再吞掉后返回空数组：空数组与"这张照片没有人脸"不可区分，
+            // 调用方会把它当成处理成功并写入 IsProcessed=true，模型故障被永久跳过。
             _logger.LogError(ex, "人脸检测失败");
-            return Array.Empty<FaceDetectionResult>();
+            throw;
         }
     }
 
@@ -108,7 +132,7 @@ public class AIService : IAIService
         if (!_modelManager.IsFaceRecognitionAvailable)
         {
             _logger.LogWarning("人脸识别模型不可用");
-            return Array.Empty<float>();
+            return [];
         }
 
         try
@@ -133,25 +157,28 @@ public class AIService : IAIService
             var output = results.First().AsTensor<float>();
             
             // 归一化特征向量
-            var embedding = NormalizeEmbedding(output.ToArray());
+            var embedding = NormalizeEmbedding([.. output]);
             
             return embedding;
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "人脸特征提取失败");
-            return Array.Empty<float>();
+            return [];
         }
     }
 
     /// <summary>
-    /// 人脸聚类 - 使用 DBSCAN 算法
+    /// 人脸聚类 - 使用 DBSCAN 算法。
+    /// ownerId 决定人物归属：只与同一用户已有的人物比对，新人物归该用户。
+    /// 此前用全库人物做匹配，会把他人的人脸并进自己的人物（或反之），
+    /// 新人物归 "system" 后无人可见。
     /// </summary>
-    public async Task<string[]> ClusterFacesAsync(List<FaceEmbedding> faces)
+    public async Task<string[]> ClusterFacesAsync(List<FaceEmbedding> faces, string ownerId)
     {
         if (faces.Count == 0)
         {
-            return Array.Empty<string>();
+            return [];
         }
 
         try
@@ -182,7 +209,7 @@ public class AIService : IAIService
             foreach (var label in labels.Distinct().Where(l => l >= 0))
             {
                 var clusterFaces = faces.Where((f, i) => labels[i] == label).ToList();
-                var personId = await GetOrCreatePersonForClusterAsync(clusterFaces);
+                var personId = await GetOrCreatePersonForClusterAsync(clusterFaces, ownerId);
                 clusterToPersonId[label] = personId;
             }
             
@@ -209,45 +236,162 @@ public class AIService : IAIService
     }
 
     /// <summary>
-    /// 图像分类
+    /// 图像分类（CLIP zero-shot）
+    ///
+    /// 用候选场景标签的英文提示词经文本编码器得到标签嵌入（多提示词取均值），
+    /// 与图像嵌入算余弦相似度后过 softmax（CLIP logit scale 约 100）取高置信标签。
+    /// 模型或分词器不可用时返回空数组：宁可无标签，也不输出启发式伪标签污染搜索。
     /// </summary>
     public async Task<string[]> ClassifyImageAsync(byte[] imageData)
     {
-        // 简化实现：返回基于图像特征的标签
-        // 实际应用中可以使用专门的分类模型
-        var tags = new List<string>();
-        
-        try
+        var imageEmbedding = await GetImageEmbeddingAsync(imageData);
+        return await ClassifyImageAsync(imageEmbedding);
+    }
+
+    /// <summary>
+    /// 图像分类（基于已算出的图像嵌入，避免二次推理）
+    /// </summary>
+    public async Task<string[]> ClassifyImageAsync(float[] imageEmbedding)
+    {
+        if (imageEmbedding.Length == 0) return [];
+
+        var labelEmbeddings = await GetSceneLabelEmbeddingsAsync();
+        if (labelEmbeddings.Count == 0)
         {
-            using var image = Image.Load<Rgb24>(imageData);
-            
-            // 基于图像尺寸判断
-            if (image.Width > image.Height * 1.5)
+            _logger.LogWarning("场景标签嵌入不可用（CLIP 文本模型或分词器缺失），跳过自动分类");
+            return [];
+        }
+
+        var similarities = new float[SceneLabels.Length];
+        for (var i = 0; i < SceneLabels.Length; i++)
+        {
+            if (!labelEmbeddings.TryGetValue(SceneLabels[i].Label, out var labelEmbedding)
+                || labelEmbedding.Length != imageEmbedding.Length)
             {
-                tags.Add("风景");
+                similarities[i] = 0f;
+                continue;
             }
-            else if (image.Height > image.Width * 1.5)
+
+            var similarity = 0f;
+            for (var d = 0; d < imageEmbedding.Length; d++)
             {
-                tags.Add("人像");
+                similarity += imageEmbedding[d] * labelEmbedding[d];
             }
-            
-            // 基于颜色分析
-            var dominantColor = AnalyzeDominantColor(image);
-            if (dominantColor.B > dominantColor.R && dominantColor.B > dominantColor.G)
+            similarities[i] = similarity;
+        }
+
+        return [.. SelectSceneLabels(similarities)];
+    }
+
+    /// <summary>
+    /// 计算场景标签嵌入（多提示词嵌入取均值后归一化，带缓存）
+    /// </summary>
+    private async Task<Dictionary<string, float[]>> GetSceneLabelEmbeddingsAsync()
+    {
+        var result = new Dictionary<string, float[]>();
+        var changed = false;
+
+        foreach (var (label, prompts) in SceneLabels)
+        {
+            if (_labelEmbeddingCache.TryGetValue(label, out var cached))
             {
-                tags.Add("蓝色调");
+                result[label] = cached;
+                continue;
             }
-            else if (dominantColor.G > dominantColor.R && dominantColor.G > dominantColor.B)
+
+            var promptEmbeddings = new List<float[]>();
+            foreach (var prompt in prompts)
             {
-                tags.Add("绿色调");
+                var embedding = await GetTextEmbeddingAsync(prompt);
+                if (embedding.Length > 0) promptEmbeddings.Add(embedding);
+            }
+
+            if (promptEmbeddings.Count == 0) continue;
+
+            var averaged = AverageAndNormalize(promptEmbeddings);
+            _labelEmbeddingCache[label] = averaged;
+            result[label] = averaged;
+            changed = true;
+        }
+
+        if (changed)
+        {
+            _logger.LogInformation("场景标签嵌入计算完成，共 {Count} 个标签", result.Count);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// 从相似度向量选取场景标签（纯函数，便于测试）
+    ///
+    /// 规则：
+    /// 1. 最高相似度低于绝对地板（0.20）时不输出任何标签（无可匹配场景）
+    /// 2. 与最高分差距在边际（0.01）内的标签一并输出（海滩照片可同时得 海洋+风景）
+    /// 3. 最多输出 3 个标签，按相似度降序
+    /// 不用 softmax：logit scale 100 会把接近的第二名概率摊薄到阈值下，丢掉本应出现的标签
+    /// </summary>
+    internal static List<string> SelectSceneLabels(float[] similarities)
+    {
+        if (similarities.Length != SceneLabels.Length) return [];
+
+        const float minTopSimilarity = 0.20f; // 绝对相关性地板
+        const float relativeMargin = 0.01f;   // 与最高分的相对边际
+        const int maxTags = 3;
+
+        var bySimilarity = Enumerable.Range(0, similarities.Length)
+            .OrderByDescending(i => similarities[i])
+            .ToList();
+
+        var topSimilarity = similarities[bySimilarity[0]];
+        if (topSimilarity < minTopSimilarity) return [];
+
+        var tags = new List<string>(maxTags);
+        foreach (var index in bySimilarity)
+        {
+            if (tags.Count >= maxTags) break;
+            if (similarities[index] >= topSimilarity - relativeMargin)
+            {
+                tags.Add(SceneLabels[index].Label);
             }
         }
-        catch (Exception ex)
+
+        return tags;
+    }
+
+    /// <summary>
+    /// 多个嵌入向量取均值并归一化（纯函数）
+    /// </summary>
+    internal static float[] AverageAndNormalize(List<float[]> embeddings)
+    {
+        if (embeddings.Count == 0) return [];
+
+        var dimension = embeddings[0].Length;
+        var averaged = new float[dimension];
+        foreach (var embedding in embeddings)
         {
-            _logger.LogError(ex, "图像分类失败");
+            if (embedding.Length != dimension) continue;
+            for (var d = 0; d < dimension; d++)
+            {
+                averaged[d] += embedding[d];
+            }
         }
-        
-        return await Task.FromResult(tags.ToArray());
+
+        for (var d = 0; d < dimension; d++)
+        {
+            averaged[d] /= embeddings.Count;
+        }
+
+        var norm = (float)Math.Sqrt(averaged.Sum(x => x * x));
+        if (norm > 0)
+        {
+            for (var d = 0; d < dimension; d++)
+            {
+                averaged[d] /= norm;
+            }
+        }
+
+        return averaged;
     }
 
     /// <summary>
@@ -258,7 +402,13 @@ public class AIService : IAIService
         if (!_modelManager.IsSemanticSearchAvailable)
         {
             _logger.LogWarning("语义搜索模型不可用");
-            return Array.Empty<float>();
+            return [];
+        }
+
+        if (!ImageDecodeGuard.IsWithinLimit(imageData))
+        {
+            _logger.LogWarning("图像尺寸超出可解码上限，跳过图像编码");
+            return [];
         }
 
         try
@@ -282,16 +432,271 @@ public class AIService : IAIService
             using var results = session.Run(inputs);
             var output = results.First().AsTensor<float>();
             
-            // 归一化
-            var embedding = NormalizeEmbedding(output.ToArray());
+            // 输出形状兼容：[1, dim] 直接取池化结果；[1, seq, dim] 取 CLS 位（首 token）
+            var dimensions = output.Dimensions.ToArray();
+            float[] embedding;
+            if (dimensions.Length == 3)
+            {
+                var clsRow = ExtractTokenRow(output, 0);
+                if (clsRow is null)
+                {
+                    _logger.LogWarning("CLIP 图像模型输出形状无法解析: [{Dims}]", string.Join(", ", dimensions));
+                    return [];
+                }
+                embedding = clsRow;
+            }
+            else
+            {
+                embedding = [.. output];
+            }
             
-            return embedding;
+            // 归一化
+            return NormalizeEmbedding(embedding);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "图像嵌入提取失败");
-            return Array.Empty<float>();
+            return [];
         }
+    }
+
+    /// <summary>
+    /// 获取文本嵌入向量（CLIP 文本编码器）
+    ///
+    /// 输入签名通过 session.InputMetadata 运行时自省适配：
+    /// input_ids 必选，attention_mask / position_ids 存在时自动构造，
+    /// 元素类型按模型声明（Int64/Int32）转换，不硬编码具体导出的张量名。
+    /// 输出优先取 pooler，否则取 last_hidden_state 的 EOS 位（与 HF CLIPTextModel.pooler_output 语义一致）。
+    /// </summary>
+    public async Task<float[]> GetTextEmbeddingAsync(string text)
+    {
+        var session = _modelManager.ClipTextSession;
+        if (session == null)
+        {
+            _logger.LogWarning("CLIP 文本编码器不可用，无法计算文本嵌入");
+            return [];
+        }
+
+        var tokenizer = _tokenizer ??= ClipTokenizer.TryLoad(_modelManager.ModelsPath, _logger);
+        if (tokenizer == null)
+        {
+            // 分词器文件缺失：语义搜索降级为标签匹配（由调用方处理）
+            return [];
+        }
+
+        if (string.IsNullOrWhiteSpace(text)) return [];
+
+        try
+        {
+            var (inputIds, attentionMask, length) = tokenizer.Encode(text);
+
+            var inputs = new List<NamedOnnxValue>();
+            foreach (var input in session.InputMetadata)
+            {
+                var name = input.Key.ToLowerInvariant();
+                try
+                {
+                    if (name.Contains("input_ids") || name.Contains("inputid"))
+                    {
+                        inputs.Add(BuildIntInput(input.Key, inputIds, input.Value.ElementDataType));
+                    }
+                    else if (name.Contains("attention"))
+                    {
+                        inputs.Add(BuildIntInput(input.Key, attentionMask, input.Value.ElementDataType));
+                    }
+                    else if (name.Contains("position"))
+                    {
+                        inputs.Add(BuildIntInput(input.Key, BuildPositionIds(length), input.Value.ElementDataType));
+                    }
+                    else
+                    {
+                        _logger.LogWarning("CLIP 文本模型存在未处理的输入 {Name}，跳过", input.Key);
+                    }
+                }
+                catch (NotSupportedException ex)
+                {
+                    _logger.LogError(ex, "CLIP 文本模型输入 {Name} 元素类型不受支持: {Type}", input.Key, input.Value.ElementDataType);
+                    return [];
+                }
+            }
+
+            if (inputs.Count == 0)
+            {
+                _logger.LogError("CLIP 文本模型无可用输入（InputMetadata 为空）");
+                return [];
+            }
+
+            using var results = session.Run(inputs);
+
+            var embedding = ExtractTextEmbedding(results, length);
+            if (embedding is null || embedding.Length == 0)
+            {
+                _logger.LogWarning("CLIP 文本模型输出格式无法解析");
+                return [];
+            }
+
+            return NormalizeEmbedding(embedding);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "CLIP 文本嵌入提取失败");
+            return [];
+        }
+    }
+
+    /// <summary>
+    /// 按文本语义对用户照片排序（余弦相似度）
+    /// </summary>
+    public async Task<List<(string FileId, float Score)>> RankPhotosBySemanticAsync(
+        string userId, string query, int limit, CancellationToken ct = default)
+    {
+        var queryEmbedding = await GetTextEmbeddingAsync(query);
+        if (queryEmbedding.Length == 0) return [];
+
+        List<ImageEmbedding> embeddings;
+        try
+        {
+            embeddings = await _aiRepository.GetImageEmbeddingsByOwnerAsync(userId, ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "获取用户图像嵌入失败: UserId={UserId}", userId);
+            return [];
+        }
+
+        return RankByCosine(queryEmbedding, embeddings, IAIService.SemanticSimilarityThreshold, limit);
+    }
+
+    /// <summary>
+    /// 余弦相似度排序（纯函数，便于测试；两侧向量均已归一化，点积即余弦相似度）
+    /// </summary>
+    internal static List<(string FileId, float Score)> RankByCosine(
+        float[] queryEmbedding,
+        List<ImageEmbedding> candidates,
+        float threshold,
+        int limit)
+    {
+        var scored = new List<(string FileId, float Score)>(candidates.Count);
+
+        foreach (var candidate in candidates)
+        {
+            if (string.IsNullOrEmpty(candidate.Embedding)) continue;
+
+            float[]? embedding;
+            try
+            {
+                embedding = JsonSerializer.Deserialize<float[]>(candidate.Embedding);
+            }
+            catch (JsonException)
+            {
+                continue;
+            }
+
+            if (embedding is null || embedding.Length != queryEmbedding.Length) continue;
+
+            var similarity = 0f;
+            for (var i = 0; i < queryEmbedding.Length; i++)
+            {
+                similarity += queryEmbedding[i] * embedding[i];
+            }
+
+            if (similarity >= threshold)
+            {
+                scored.Add((candidate.FileId, similarity));
+            }
+        }
+
+        return scored
+            .OrderByDescending(x => x.Score)
+            .Take(limit)
+            .ToList();
+    }
+
+    /// <summary>
+    /// 从文本模型输出提取嵌入向量
+    /// </summary>
+    private static float[]? ExtractTextEmbedding(
+        IDisposableReadOnlyCollection<DisposableNamedOnnxValue> results, int realLength)
+    {
+        // 优先 pooler 输出；否则 last_hidden_state 取 EOS 位；都没有则取第一个输出
+        var chosen = results.FirstOrDefault(r => r.Name.Contains("pooler", StringComparison.OrdinalIgnoreCase))
+                     ?? results.FirstOrDefault(r => r.Name.Contains("last_hidden", StringComparison.OrdinalIgnoreCase))
+                     ?? results.FirstOrDefault();
+
+        if (chosen is null) return null;
+
+        var tensor = chosen.AsTensor<float>();
+        var dimensions = tensor.Dimensions.ToArray();
+
+        if (dimensions.Length == 2)
+        {
+            // [1, dim] 已是池化结果
+            return [.. tensor];
+        }
+
+        if (dimensions.Length == 3)
+        {
+            // [1, seq, dim]：取 EOS 位（真实长度末位）
+            var seqLength = dimensions[1];
+            var eosIndex = Math.Min(Math.Max(realLength - 1, 0), seqLength - 1);
+            return ExtractTokenRow(tensor, eosIndex);
+        }
+
+        if (dimensions.Length == 1)
+        {
+            return [.. tensor];
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// 从 [1, seq, dim] 张量取第 tokenIndex 行（图像侧为 CLS 位 0，文本侧为 EOS 位）
+    /// </summary>
+    internal static float[]? ExtractTokenRow(Tensor<float> tensor, int tokenIndex)
+    {
+        var dimensions = tensor.Dimensions.ToArray();
+        if (dimensions.Length != 3) return null;
+
+        var seqLength = dimensions[1];
+        var dim = dimensions[2];
+        if (tokenIndex < 0 || tokenIndex >= seqLength) return null;
+
+        var row = new float[dim];
+        for (var d = 0; d < dim; d++)
+        {
+            row[d] = tensor[0, tokenIndex, d];
+        }
+
+        return row;
+    }
+
+    private static long[] BuildPositionIds(int length)
+    {
+        var ids = new long[ClipTokenizer.ContextLength];
+        for (var i = 0; i < length && i < ids.Length; i++) ids[i] = i;
+        return ids;
+    }
+
+    private static NamedOnnxValue BuildIntInput(string name, long[] values, TensorElementType elementType)
+    {
+        return elementType switch
+        {
+            TensorElementType.Int64 => NamedOnnxValue.CreateFromTensor(name, BuildIntTensor<long>(values)),
+            TensorElementType.Int32 => NamedOnnxValue.CreateFromTensor(name, BuildIntTensor<int>(values)),
+            _ => throw new NotSupportedException($"不支持的输入元素类型: {elementType}")
+        };
+    }
+
+    private static DenseTensor<T> BuildIntTensor<T>(long[] values)
+    {
+        var tensor = new DenseTensor<T>([1, values.Length]);
+        for (var i = 0; i < values.Length; i++)
+        {
+            tensor[0, i] = (T)Convert.ChangeType(values[i], typeof(T));
+        }
+
+        return tensor;
     }
 
     /// <summary>
@@ -307,20 +712,30 @@ public class AIService : IAIService
     /// 
     /// 注意：只有在人脸检测模型可用时才会将照片标记为已处理
     /// </summary>
-    public async Task ProcessNewPhotoAsync(string fileId)
+    public bool IsPhotoProcessingAvailable =>
+        _modelManager.IsFaceDetectionAvailable || _modelManager.ClipImageSession != null;
+
+    public async Task ProcessNewPhotoAsync(string fileId, CancellationToken ct = default)
     {
         try
         {
             _logger.LogInformation("========== 开始处理照片: {FileId} ==========", fileId);
+
+            // 单张照片要跑人脸检测 + CLIP 编码 + OCR 三步推理，客户端断开后
+            // 应在步骤边界停下，而不是把整条流水线跑完。
+            ct.ThrowIfCancellationRequested();
             
-            // 检查人脸检测模型是否可用
-            if (!_modelManager.IsFaceDetectionAvailable)
+            // 检查模型可用性：人脸检测或 CLIP 图像编码器任一可用即继续处理
+            // （仅装 CLIP 模型的部署也要能建语义索引，不能因无人脸模型整张跳过）
+            var faceAvailable = _modelManager.IsFaceDetectionAvailable;
+            var clipAvailable = _modelManager.ClipImageSession != null;
+            if (!faceAvailable && !clipAvailable)
             {
-                _logger.LogWarning("人脸检测模型不可用，跳过照片处理: {FileId}", fileId);
+                _logger.LogWarning("人脸检测与 CLIP 模型均不可用，跳过照片处理: {FileId}", fileId);
                 return;
             }
             
-            _logger.LogDebug("人脸检测模型可用，继续处理");
+            _logger.LogDebug("模型状态: 人脸检测={FaceAvailable}, CLIP={ClipAvailable}", faceAvailable, clipAvailable);
             
             var file = await _aiRepository.GetFileWithMetadataAsync(fileId);
             
@@ -341,6 +756,18 @@ public class AIService : IAIService
             
             var imageData = await File.ReadAllBytesAsync(file.PhysicalPath);
             _logger.LogDebug("读取图像数据成功，大小: {Size} 字节", imageData.Length);
+
+            // 尺寸护栏：超限图片直接返回且不写 IsProcessed，
+            // 保留"未处理"状态以便日后人工处理或调整上限后重试。
+            if (!ImageDecodeGuard.IsWithinLimit(imageData))
+            {
+                _logger.LogWarning(
+                    "图像尺寸超出可解码上限（>{MaxPixels} 像素），跳过处理且保持未处理状态: {Path}",
+                    ImageDecodeGuard.MaxPixels, file.PhysicalPath);
+                return;
+            }
+
+            ct.ThrowIfCancellationRequested();
             
             // 1. 检测人脸
             _logger.LogInformation("开始检测人脸: {FileName}", file.Name);
@@ -374,8 +801,7 @@ public class AIService : IAIService
                 }
             }
             
-            // 先保存人脸记录，以便后续更新 PersonId
-            await _aiRepository.SaveChangesAsync();
+            // 人脸记录已由 AddFaceAsync 逐条持久化（PalORM 无变更跟踪）
             
             // 3. 自动执行增量聚类（核心修复：确保每次处理照片后都能正确创建或更新 Person 记录）
             if (faceEmbeddingsForClustering.Count > 0)
@@ -399,8 +825,8 @@ public class AIService : IAIService
                         }
                     }
                     
-                    // 保存 PersonId 更新
-                    await _aiRepository.SaveChangesAsync();
+                    // 显式回写 PersonId（PalORM 无变更跟踪，改属性不会自动落库）
+                    await _aiRepository.UpdateFacesAsync(faceEntities);
                     
                     var associatedCount = personIds.Count(id => !string.IsNullOrEmpty(id));
                     _logger.LogInformation("增量聚类完成，照片: {FileId}, 关联人物数: {AssociatedCount}/{TotalFaces}", 
@@ -430,6 +856,8 @@ public class AIService : IAIService
                 if (existing != null)
                 {
                     existing.Embedding = embeddingEntity.Embedding;
+                    // PalORM 无变更跟踪：改属性必须显式落库，否则重算的向量永远不生效
+                    await _aiRepository.UpdateImageEmbeddingAsync(existing);
                 }
                 else
                 {
@@ -437,10 +865,15 @@ public class AIService : IAIService
                 }
             }
             
-            // 5. 图像分类
-            var tags = await ClassifyImageAsync(imageData);
-            
-            // 6. 更新媒体元数据
+            // 5. 图像分类（复用已算出的图像嵌入，避免二次推理；模型缺失时返回空标签）
+            var tags = imageEmbedding.Length > 0
+                ? await ClassifyImageAsync(imageEmbedding)
+                : [];
+
+            // 6. OCR 识别图中文字（模型不可用或识别失败时留空，不影响其他步骤）
+            var ocrText = await RecognizeTextSafelyAsync(imageData);
+
+            // 7. 更新媒体元数据
             if (file.MediaMetadata != null)
             {
                 file.MediaMetadata.Faces = JsonSerializer.Serialize(faces.Select(f => new
@@ -452,16 +885,100 @@ public class AIService : IAIService
                     f.Confidence
                 }));
                 file.MediaMetadata.Tags = JsonSerializer.Serialize(tags);
+                file.MediaMetadata.OcrText = string.IsNullOrWhiteSpace(ocrText) ? null : ocrText;
                 file.MediaMetadata.IsProcessed = true;
+                await _aiRepository.UpdateMediaMetadataAsync(file.MediaMetadata);
             }
-            
-            await _aiRepository.SaveChangesAsync();
-            
-            _logger.LogInformation("照片处理完成: {FileId}, 检测到 {FaceCount} 个人脸", fileId, faces.Length);
+
+            await ReindexAfterOcrAsync(fileId, ocrText);
+
+            _logger.LogInformation(
+                "照片处理完成: {FileId}, 检测到 {FaceCount} 个人脸, OCR 文字 {OcrLength} 字符",
+                fileId, faces.Length, ocrText?.Length ?? 0);
+        }
+        catch (OperationCanceledException)
+        {
+            // 取消不是处理失败，必须向上抛，否则端点会把中止当成「处理完成」
+            throw;
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "处理照片失败: {FileId}", fileId);
+        }
+    }
+
+    /// <summary>
+    /// 识别图片文字，异常与模型缺失都降级为空串（OCR 是增强能力，不阻断主流程）
+    /// </summary>
+    private async Task<string> RecognizeTextSafelyAsync(byte[] imageData)
+    {
+        try
+        {
+            var ocr = await _ocrService.RecognizeAsync(imageData);
+            return ocr.Text;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "OCR 识别异常，按无文字处理");
+            return string.Empty;
+        }
+    }
+    /// <summary>
+    /// 对已入库的照片单独执行 OCR 并写回元数据，供手动触发端点使用。
+    /// 返回识别到的文字；文件不存在时抛异常，识别失败返回空串。
+    /// 识别成功后同步刷新全文索引，使 OCR 文字立即可被检索。
+    /// </summary>
+    public async Task<string> RunOcrForPhotoAsync(string fileId, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+
+        var file = await _aiRepository.GetFileWithMetadataAsync(fileId)
+            ?? throw new InvalidOperationException($"文件不存在: {fileId}");
+
+        if (!File.Exists(file.PhysicalPath))
+        {
+            throw new InvalidOperationException($"物理文件不存在: {file.PhysicalPath}");
+        }
+
+        var imageData = await File.ReadAllBytesAsync(file.PhysicalPath, ct);
+
+        // OCR 推理本身不可中断（单次推理秒级），在推理前后各检查一次
+        ct.ThrowIfCancellationRequested();
+        var ocrText = await RecognizeTextSafelyAsync(imageData);
+        ct.ThrowIfCancellationRequested();
+
+        if (file.MediaMetadata != null)
+        {
+            file.MediaMetadata.OcrText = string.IsNullOrWhiteSpace(ocrText) ? null : ocrText;
+            // PalORM 每次操作自动提交，改实体属性本身不落库，必须显式 Update
+            await _aiRepository.UpdateMediaMetadataAsync(file.MediaMetadata);
+        }
+
+        await ReindexAfterOcrAsync(fileId, ocrText);
+
+        return ocrText;
+    }
+
+    /// <summary>
+    /// OCR 写回后刷新该文件的全文索引。失败只记警告：夜间重建任务会兜底，
+    /// 不应让索引问题把已经成功的 OCR 判失败。
+    /// </summary>
+    private async Task ReindexAfterOcrAsync(string fileId, string ocrText)
+    {
+        if (_fullTextSearchService is null) return;
+
+        try
+        {
+            var fileItem = await _fileRepository.GetByIdAsync(fileId);
+            if (fileItem is null || fileItem.IsDirectory) return;
+
+            _fullTextSearchService.IndexFile(
+                fileItem,
+                string.IsNullOrWhiteSpace(ocrText) ? null : ocrText);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "OCR 后刷新全文索引失败: {FileId}", fileId);
         }
     }
 
@@ -481,7 +998,7 @@ public class AIService : IAIService
     {
         if (newFaces.Count == 0)
         {
-            return Array.Empty<string>();
+            return [];
         }
 
         try
@@ -527,14 +1044,14 @@ public class AIService : IAIService
                 }
 
                 // 查找最匹配的现有人物
-                var matchResult = FindBestMatchingPerson(newFace.Embedding, personEmbeddings);
+                var (HasMatch, PersonId, Distance) = FindBestMatchingPerson(newFace.Embedding, personEmbeddings);
 
-                if (matchResult.HasMatch)
+                if (HasMatch)
                 {
                     // 关联到现有人物
-                    personIds[i] = matchResult.PersonId!;
+                    personIds[i] = PersonId!;
                     _logger.LogDebug("人脸 {Index} 匹配到现有人物 {PersonId}，距离: {Distance:F4}", 
-                        i, matchResult.PersonId, matchResult.Distance);
+                        i, PersonId, Distance);
                 }
                 else
                 {
@@ -548,8 +1065,6 @@ public class AIService : IAIService
                     _logger.LogDebug("人脸 {Index} 创建新人物 {PersonId}", i, newPerson.Id);
                 }
             }
-
-            await _aiRepository.SaveChangesAsync();
 
             var matchedCount = personIds.Count(id => !string.IsNullOrEmpty(id));
             var newPersonCount = personIds.Distinct().Count(id => !string.IsNullOrEmpty(id) && 
@@ -636,7 +1151,7 @@ public class AIService : IAIService
         // 调整大小
         image.Mutate(x => x.Resize(FaceDetectionInputSize, FaceDetectionInputSize));
         
-        var tensor = new DenseTensor<float>(new[] { 1, 3, FaceDetectionInputSize, FaceDetectionInputSize });
+        var tensor = new DenseTensor<float>([1, 3, FaceDetectionInputSize, FaceDetectionInputSize]);
         
         for (int y = 0; y < FaceDetectionInputSize; y++)
         {
@@ -654,7 +1169,7 @@ public class AIService : IAIService
 
     private DenseTensor<float> PreprocessImageForRecognition(Image<Rgb24> image)
     {
-        var tensor = new DenseTensor<float>(new[] { 1, 3, FaceRecognitionInputSize, FaceRecognitionInputSize });
+        var tensor = new DenseTensor<float>([1, 3, FaceRecognitionInputSize, FaceRecognitionInputSize]);
         
         for (int y = 0; y < FaceRecognitionInputSize; y++)
         {
@@ -673,7 +1188,7 @@ public class AIService : IAIService
 
     private DenseTensor<float> PreprocessImageForClip(Image<Rgb24> image)
     {
-        var tensor = new DenseTensor<float>(new[] { 1, 3, ClipImageSize, ClipImageSize });
+        var tensor = new DenseTensor<float>([1, 3, ClipImageSize, ClipImageSize]);
         
         // CLIP 标准化参数
         var mean = new[] { 0.48145466f, 0.4578275f, 0.40821073f };
@@ -888,7 +1403,7 @@ public class AIService : IAIService
         catch (Exception ex)
         {
             _logger.LogError(ex, "从图像提取人脸特征失败");
-            return Array.Empty<float>();
+            return [];
         }
     }
 
@@ -998,7 +1513,7 @@ public class AIService : IAIService
         return neighbors;
     }
 
-    private async Task<string> GetOrCreatePersonForClusterAsync(List<FaceEmbedding> clusterFaces)
+    private async Task<string> GetOrCreatePersonForClusterAsync(List<FaceEmbedding> clusterFaces, string ownerId)
     {
         // 计算聚类的代表性嵌入向量（平均值）
         var embeddingLength = clusterFaces.First().Embedding.Length;
@@ -1019,8 +1534,9 @@ public class AIService : IAIService
         
         avgEmbedding = NormalizeEmbedding(avgEmbedding);
         
-        // 查找是否有匹配的现有人物
-        var existingPersons = await _aiRepository.GetAllPersonsWithEmbeddingAsync();
+        // 查找是否有匹配的现有人物：只在该用户自己的人物里找，
+        // 用全库匹配会把他人人脸并进本用户人物（跨用户人脸聚合）
+        var existingPersons = await _aiRepository.GetPersonsByOwnerWithEmbeddingAsync(ownerId);
         
         foreach (var person in existingPersons)
         {
@@ -1038,38 +1554,14 @@ public class AIService : IAIService
         // 创建新人物
         var newPerson = new Person
         {
-            OwnerId = "system", // 需要从上下文获取实际用户 ID
+            OwnerId = ownerId,
             CoverPhotoId = clusterFaces.First().PhotoId,
             RepresentativeEmbedding = JsonSerializer.Serialize(avgEmbedding)
         };
         
         await _aiRepository.AddPersonAsync(newPerson);
-        await _aiRepository.SaveChangesAsync();
         
         return newPerson.Id;
-    }
-
-    private Rgb24 AnalyzeDominantColor(Image<Rgb24> image)
-    {
-        long totalR = 0, totalG = 0, totalB = 0;
-        var pixelCount = image.Width * image.Height;
-        
-        for (int y = 0; y < image.Height; y++)
-        {
-            for (int x = 0; x < image.Width; x++)
-            {
-                var pixel = image[x, y];
-                totalR += pixel.R;
-                totalG += pixel.G;
-                totalB += pixel.B;
-            }
-        }
-        
-        return new Rgb24(
-            (byte)(totalR / pixelCount),
-            (byte)(totalG / pixelCount),
-            (byte)(totalB / pixelCount)
-        );
     }
 
     #endregion

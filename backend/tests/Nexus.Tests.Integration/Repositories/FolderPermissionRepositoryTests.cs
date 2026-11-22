@@ -13,7 +13,7 @@ public class FolderPermissionRepositoryTests : RepositoryTestBase
 
     public FolderPermissionRepositoryTests()
     {
-        _repository = new FolderPermissionRepository(DbContext, Cache, CreateLogger<FolderPermissionRepository>());
+        _repository = new FolderPermissionRepository(PalormPool, Cache, CreateLogger<FolderPermissionRepository>());
     }
 
     #region GetByIdAsync 测试
@@ -466,22 +466,19 @@ public class FolderPermissionRepositoryTests : RepositoryTestBase
 
         var permissions = new List<FolderPermission>
         {
-            new FolderPermission
-            {
+            new() {
                 FolderId = folder.Id,
                 UserId = user1.Id,
                 Permission = ResourcePermission.Read,
                 GrantedBy = owner.Id
             },
-            new FolderPermission
-            {
+            new() {
                 FolderId = folder.Id,
                 UserId = user2.Id,
                 Permission = ResourcePermission.ReadWrite,
                 GrantedBy = owner.Id
             },
-            new FolderPermission
-            {
+            new() {
                 FolderId = folder.Id,
                 UserId = user3.Id,
                 Permission = ResourcePermission.Full,
@@ -527,7 +524,7 @@ public class FolderPermissionRepositoryTests : RepositoryTestBase
         // Act
         permission1.Permission = ResourcePermission.Full;
         permission2.Permission = ResourcePermission.Full;
-        await _repository.UpdateBatchAsync(new[] { permission1, permission2 });
+        await _repository.UpdateBatchAsync([permission1, permission2]);
 
         // Assert
         var updatedPermission1 = await _repository.GetByFolderAndUserAsync(folder.Id, user1.Id);
@@ -563,7 +560,7 @@ public class FolderPermissionRepositoryTests : RepositoryTestBase
         });
 
         // Act
-        var deletedCount = await _repository.DeleteBatchAsync(new[] { permission1.Id, permission2.Id });
+        var deletedCount = await _repository.DeleteBatchAsync([permission1.Id, permission2.Id]);
 
         // Assert
         deletedCount.Should().Be(2);

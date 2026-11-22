@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
-import { Shield, Lock, Clock, AlertCircle } from "lucide-react";
+import { Clock, AlertCircle } from "lucide-react";
 import {
   useSystemSettings,
   useUpdateSystemSettings,
@@ -16,13 +16,13 @@ import type { UpdateSystemSettingsRequest } from "@/types/settings";
 import {
   validateRange,
   VALIDATION_RULES,
-  getSecuritySettingLabel,
   type ValidationResult,
 } from "@/lib/settings-validation";
 
 /**
  * 安全设置面板（管理员）
- * 提供登录保护、会话管理等安全相关设置
+ * 登录失败锁定策略在安全中心「登录保护」面板配置（单一入口，避免同功能两个入口）；
+ * 本面板负责会话时长：写入 security.session_timeout，由认证服务在签发访问令牌时读取。
  */
 export function SecuritySettingsPanel() {
   const t = useTranslations('settings');
@@ -30,8 +30,6 @@ export function SecuritySettingsPanel() {
   const updateSettings = useUpdateSystemSettings();
 
   // 表单状态
-  const [maxLoginAttempts, setMaxLoginAttempts] = useState("5");
-  const [lockoutDuration, setLockoutDuration] = useState("15");
   const [sessionTimeout, setSessionTimeout] = useState("60");
 
   // 验证状态
@@ -40,67 +38,37 @@ export function SecuritySettingsPanel() {
   // 初始化表单数据
   useEffect(() => {
     if (settings) {
-      setMaxLoginAttempts(settings.security.maxLoginAttempts.toString());
-      setLockoutDuration(settings.security.lockoutDurationMinutes.toString());
       setSessionTimeout(settings.security.sessionTimeoutMinutes.toString());
     }
   }, [settings]);
 
   // 验证单个字段
-  const validateField = useCallback((
-    field: 'maxLoginAttempts' | 'lockoutDuration' | 'sessionTimeout',
-    value: string
-  ): ValidationResult => {
-    const rule = VALIDATION_RULES[field];
-    return validateRange(value, rule);
+  const validateField = useCallback((value: string): ValidationResult => {
+    return validateRange(value, VALIDATION_RULES.sessionTimeout);
   }, []);
 
   // 处理字段变更并验证
-  const handleFieldChange = useCallback((
-    field: 'maxLoginAttempts' | 'lockoutDuration' | 'sessionTimeout',
-    value: string,
-    setter: (value: string) => void
-  ) => {
-    setter(value);
-    const result = validateField(field, value);
-    setValidationErrors(prev => ({
-      ...prev,
-      [field]: result.valid ? '' : result.error || '',
-    }));
+  const handleFieldChange = useCallback((value: string) => {
+    setSessionTimeout(value);
+    const result = validateField(value);
+    setValidationErrors({ sessionTimeout: result.valid ? '' : result.error || '' });
   }, [validateField]);
 
   // 计算表单是否有效
   const isFormValid = useMemo(() => {
-    const maxLoginResult = validateField('maxLoginAttempts', maxLoginAttempts);
-    const lockoutResult = validateField('lockoutDuration', lockoutDuration);
-    const sessionResult = validateField('sessionTimeout', sessionTimeout);
-    return maxLoginResult.valid && lockoutResult.valid && sessionResult.valid;
-  }, [maxLoginAttempts, lockoutDuration, sessionTimeout, validateField]);
+    return validateField(sessionTimeout).valid;
+  }, [sessionTimeout, validateField]);
 
   // 保存安全设置
   const handleSaveSecuritySettings = useCallback(async () => {
-    const maxLoginResult = validateField('maxLoginAttempts', maxLoginAttempts);
-    if (!maxLoginResult.valid) {
-      toast.error(`${getSecuritySettingLabel('maxLoginAttempts')}: ${maxLoginResult.error}`);
-      return;
-    }
-
-    const lockoutResult = validateField('lockoutDuration', lockoutDuration);
-    if (!lockoutResult.valid) {
-      toast.error(`${getSecuritySettingLabel('lockoutDuration')}: ${lockoutResult.error}`);
-      return;
-    }
-
-    const sessionResult = validateField('sessionTimeout', sessionTimeout);
+    const sessionResult = validateField(sessionTimeout);
     if (!sessionResult.valid) {
-      toast.error(`${getSecuritySettingLabel('sessionTimeout')}: ${sessionResult.error}`);
+      toast.error(`${t('security.sessionManagement.sessionTimeout')}: ${sessionResult.error}`);
       return;
     }
 
     const request: UpdateSystemSettingsRequest = {
       security: {
-        maxLoginAttempts: parseInt(maxLoginAttempts),
-        lockoutDurationMinutes: parseInt(lockoutDuration),
         sessionTimeoutMinutes: parseInt(sessionTimeout),
       },
     };
@@ -111,7 +79,7 @@ export function SecuritySettingsPanel() {
     } catch {
       toast.error(t('security.toast.saveFailed'));
     }
-  }, [maxLoginAttempts, lockoutDuration, sessionTimeout, validateField, updateSettings, t]);
+  }, [sessionTimeout, validateField, updateSettings, t]);
 
   if (isLoading) {
     return (
@@ -131,65 +99,6 @@ export function SecuritySettingsPanel() {
 
   return (
     <div className="space-y-6">
-      {/* 登录保护 */}
-      <Card className="p-6">
-        <div className="flex items-center gap-2 mb-4">
-          <Shield className="h-5 w-5 text-primary" />
-          <h3 className="text-lg font-semibold">{t('security.loginProtection.title')}</h3>
-        </div>
-        <div className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="maxLoginAttempts">{t('security.loginProtection.maxLoginAttempts')}</Label>
-            <Input
-              id="maxLoginAttempts"
-              type="number"
-              min={VALIDATION_RULES.maxLoginAttempts.min}
-              max={VALIDATION_RULES.maxLoginAttempts.max}
-              value={maxLoginAttempts}
-              onChange={(e) => handleFieldChange('maxLoginAttempts', e.target.value, setMaxLoginAttempts)}
-              placeholder="5"
-              className={validationErrors.maxLoginAttempts ? "border-destructive" : ""}
-            />
-            {validationErrors.maxLoginAttempts ? (
-              <p className="text-sm text-destructive flex items-center gap-1">
-                <AlertCircle className="h-3 w-3" />
-                {validationErrors.maxLoginAttempts}
-              </p>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                {t('security.loginProtection.maxLoginAttemptsHint', { min: VALIDATION_RULES.maxLoginAttempts.min, max: VALIDATION_RULES.maxLoginAttempts.max })}
-              </p>
-            )}
-          </div>
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <Lock className="h-4 w-4 text-muted-foreground" />
-              <Label htmlFor="lockoutDuration">{t('security.loginProtection.lockoutDuration')}</Label>
-            </div>
-            <Input
-              id="lockoutDuration"
-              type="number"
-              min={VALIDATION_RULES.lockoutDuration.min}
-              max={VALIDATION_RULES.lockoutDuration.max}
-              value={lockoutDuration}
-              onChange={(e) => handleFieldChange('lockoutDuration', e.target.value, setLockoutDuration)}
-              placeholder="15"
-              className={validationErrors.lockoutDuration ? "border-destructive" : ""}
-            />
-            {validationErrors.lockoutDuration ? (
-              <p className="text-sm text-destructive flex items-center gap-1">
-                <AlertCircle className="h-3 w-3" />
-                {validationErrors.lockoutDuration}
-              </p>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                {t('security.loginProtection.lockoutDurationHint', { min: VALIDATION_RULES.lockoutDuration.min, max: VALIDATION_RULES.lockoutDuration.max })}
-              </p>
-            )}
-          </div>
-        </div>
-      </Card>
-
       {/* 会话管理 */}
       <Card className="p-6">
         <div className="flex items-center gap-2 mb-4">
@@ -205,7 +114,7 @@ export function SecuritySettingsPanel() {
               min={VALIDATION_RULES.sessionTimeout.min}
               max={VALIDATION_RULES.sessionTimeout.max}
               value={sessionTimeout}
-              onChange={(e) => handleFieldChange('sessionTimeout', e.target.value, setSessionTimeout)}
+              onChange={(e) => handleFieldChange(e.target.value)}
               placeholder="60"
               className={validationErrors.sessionTimeout ? "border-destructive" : ""}
             />

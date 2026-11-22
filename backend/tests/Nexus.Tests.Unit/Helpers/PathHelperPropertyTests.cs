@@ -236,6 +236,48 @@ public class PathHelperPropertyTests
     }
 
     /// <summary>
+    /// Windows 平台语义归一：尾随点/空格与保留设备名。
+    /// 归一是必需的，否则两条 DB 记录会指向同一物理文件，后上传静默覆盖前者。
+    /// </summary>
+    [Theory]
+    [InlineData("a.txt.", "a.txt")]
+    [InlineData("a.txt ", "a.txt")]
+    [InlineData("a.txt . ", "a.txt")]
+    [InlineData("CON", "_CON")]
+    [InlineData("con.txt", "_con.txt")]
+    [InlineData("NUL.log", "_NUL.log")]
+    [InlineData("COM7", "_COM7")]
+    [InlineData("report.txt", "report.txt")]
+    public void SanitizeFileName_OnWindows_ShouldNormalizePlatformSemantics(string input, string expected)
+    {
+        var result = PathHelper.SanitizeFileName(input);
+
+        if (OperatingSystem.IsWindows())
+        {
+            result.Should().Be(expected, $"文件名 '{input}' 在 Windows 上应归一化为 '{expected}'");
+        }
+        else
+        {
+            // 非 Windows 不做尾随点/空格与设备名归一，只保证不抛异常
+            result.Should().NotBeNull();
+        }
+    }
+
+    /// <summary>
+    /// 全是点/空格的名称归一后为空串，调用方据此拒绝，避免 "."、".." 落到文件系统
+    /// </summary>
+    [Theory]
+    [InlineData(".")]
+    [InlineData("..")]
+    [InlineData("   ")]
+    public void SanitizeFileName_WithOnlyDotsOrSpaces_ShouldReturnEmpty(string input)
+    {
+        var result = PathHelper.SanitizeFileName(input);
+
+        result.Should().BeEmpty($"'{input}' 归一化后应为空，由调用方拒绝");
+    }
+
+    /// <summary>
     /// 验证清理后的文件名不包含非法字符 - 100 次迭代
     /// </summary>
     [Fact]
@@ -269,7 +311,7 @@ public class PathHelperPropertyTests
             var sanitized = PathHelper.SanitizeFileName(fileName);
 
             // Assert
-            sanitized.Should().NotContainAny(invalidChars.Select(c => c.ToString()).ToArray(),
+            sanitized.Should().NotContainAny([.. invalidChars.Select(c => c.ToString())],
                 $"迭代 {i + 1}: 清理后的文件名不应包含非法字符");
         }
     }

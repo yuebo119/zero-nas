@@ -13,18 +13,13 @@ namespace Nexus.Infrastructure.Docker;
 /// Docker Compose CLI 执行器实现
 /// 封装 docker compose 命令行调用
 /// </summary>
-public class ComposeExecutor : IComposeExecutor
+public class ComposeExecutor(ILogger<ComposeExecutor> logger) : IComposeExecutor
 {
-    private readonly ILogger<ComposeExecutor> _logger;
+    private readonly ILogger<ComposeExecutor> _logger = logger;
     
     // docker compose 命令（新版 Docker 使用 docker compose，旧版使用 docker-compose）
     private const string DockerComposeCommand = "docker";
     private static readonly string[] ComposeSubCommand = ["compose"];
-
-    public ComposeExecutor(ILogger<ComposeExecutor> logger)
-    {
-        _logger = logger;
-    }
 
     /// <inheritdoc />
     public async Task<bool> IsAvailableAsync()
@@ -56,7 +51,7 @@ public class ComposeExecutor : IComposeExecutor
         CancellationToken cancellationToken = default)
     {
         var args = new List<string> { "-p", projectName, "up", "-d", "--remove-orphans" };
-        return await ExecuteAsync(workingDirectory, args.ToArray(), onOutput, cancellationToken);
+        return await ExecuteAsync(workingDirectory, [.. args], onOutput, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -67,14 +62,14 @@ public class ComposeExecutor : IComposeExecutor
         CancellationToken cancellationToken = default)
     {
         var args = new List<string> { "-p", projectName, "down", "--remove-orphans" };
-        return await ExecuteAsync(workingDirectory, args.ToArray(), onOutput, cancellationToken);
+        return await ExecuteAsync(workingDirectory, [.. args], onOutput, cancellationToken);
     }
 
     /// <inheritdoc />
     public async Task<ComposeExecutionResult> PsAsync(string workingDirectory, string projectName)
     {
         var args = new List<string> { "-p", projectName, "ps", "--format", "json" };
-        return await ExecuteAsync(workingDirectory, args.ToArray());
+        return await ExecuteAsync(workingDirectory, [.. args]);
     }
 
     /// <inheritdoc />
@@ -85,7 +80,7 @@ public class ComposeExecutor : IComposeExecutor
         int tail = 100)
     {
         var args = new List<string> { "-p", projectName, "logs", "--tail", tail.ToString(), serviceName };
-        return await ExecuteAsync(workingDirectory, args.ToArray());
+        return await ExecuteAsync(workingDirectory, [.. args]);
     }
 
     /// <inheritdoc />
@@ -98,14 +93,14 @@ public class ComposeExecutor : IComposeExecutor
         CancellationToken cancellationToken = default)
     {
         var args = new List<string> { "-p", projectName, "up", "-d", "--scale", $"{serviceName}={replicas}" };
-        return await ExecuteAsync(workingDirectory, args.ToArray(), onOutput, cancellationToken);
+        return await ExecuteAsync(workingDirectory, [.. args], onOutput, cancellationToken);
     }
 
     /// <inheritdoc />
     public async Task<ComposeExecutionResult> ConfigAsync(string workingDirectory)
     {
         var args = new List<string> { "config", "--quiet" };
-        return await ExecuteAsync(workingDirectory, args.ToArray());
+        return await ExecuteAsync(workingDirectory, [.. args]);
     }
 
     /// <inheritdoc />
@@ -128,31 +123,16 @@ public class ComposeExecutor : IComposeExecutor
 
         // 构建完整的命令参数：docker compose [arguments]
         var fullArgs = ComposeSubCommand.Concat(arguments).ToArray();
-        var argsString = string.Join(" ", fullArgs);
+        var argsForLog = FormatArgsForLog(fullArgs);
 
         _logger.LogDebug("执行命令: {Command} {Args} 在目录: {WorkingDirectory}", 
-            DockerComposeCommand, argsString, workingDirectory);
+            DockerComposeCommand, argsForLog, workingDirectory);
 
         try
         {
             using var process = new Process
             {
-                StartInfo = new ProcessStartInfo
-                {
-                    FileName = DockerComposeCommand,
-                    Arguments = argsString,
-                    WorkingDirectory = workingDirectory,
-                    UseShellExecute = false,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    CreateNoWindow = true,
-                    // 设置环境变量以确保输出不使用颜色代码
-                    Environment =
-                    {
-                        ["DOCKER_CLI_HINTS"] = "false",
-                        ["COMPOSE_ANSI"] = "never"
-                    }
-                },
+                StartInfo = CreateStartInfo(workingDirectory, fullArgs),
                 EnableRaisingEvents = true
             };
 
@@ -209,12 +189,12 @@ public class ComposeExecutor : IComposeExecutor
             if (!success)
             {
                 _logger.LogWarning("命令执行失败: {Command} {Args}, 退出码: {ExitCode}, 错误: {Error}",
-                    DockerComposeCommand, argsString, exitCode, error);
+                    DockerComposeCommand, argsForLog, exitCode, error);
             }
             else
             {
                 _logger.LogDebug("命令执行成功: {Command} {Args}, 耗时: {Duration}ms",
-                    DockerComposeCommand, argsString, stopwatch.ElapsedMilliseconds);
+                    DockerComposeCommand, argsForLog, stopwatch.ElapsedMilliseconds);
             }
 
             return new ComposeExecutionResult(
@@ -228,7 +208,7 @@ public class ComposeExecutor : IComposeExecutor
         catch (OperationCanceledException)
         {
             stopwatch.Stop();
-            _logger.LogInformation("命令被取消: {Command} {Args}", DockerComposeCommand, argsString);
+            _logger.LogInformation("命令被取消: {Command} {Args}", DockerComposeCommand, argsForLog);
             
             return new ComposeExecutionResult(
                 Success: false,
@@ -241,7 +221,7 @@ public class ComposeExecutor : IComposeExecutor
         catch (Exception ex)
         {
             stopwatch.Stop();
-            _logger.LogError(ex, "执行命令时发生异常: {Command} {Args}", DockerComposeCommand, argsString);
+            _logger.LogError(ex, "执行命令时发生异常: {Command} {Args}", DockerComposeCommand, argsForLog);
             
             return new ComposeExecutionResult(
                 Success: false,
@@ -256,6 +236,55 @@ public class ComposeExecutor : IComposeExecutor
     #region 辅助方法
 
     /// <summary>
+    /// 构造进程启动信息。
+    ///
+    /// 必须用 <see cref="ProcessStartInfo.ArgumentList"/> 逐个传参，不能把参数拼成一个
+    /// 字符串塞进 <see cref="ProcessStartInfo.Arguments"/>：后者由运行时按空格重新切分，
+    /// 服务名/项目名里出现空格就能注入额外的 docker compose 参数
+    /// （例如 serviceName="web --remove-orphans"）。
+    /// ArgumentList 会按系统规则逐参数转义，传入值原样成为一个 argv 元素。
+    /// </summary>
+    internal static ProcessStartInfo CreateStartInfo(string workingDirectory, IReadOnlyList<string> fullArgs)
+    {
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = DockerComposeCommand,
+            WorkingDirectory = workingDirectory,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true
+        };
+
+        // 确保 docker 输出不使用颜色代码
+        startInfo.Environment["DOCKER_CLI_HINTS"] = "false";
+        startInfo.Environment["COMPOSE_ANSI"] = "never";
+
+        foreach (var arg in fullArgs)
+        {
+            startInfo.ArgumentList.Add(arg);
+        }
+
+        return startInfo;
+    }
+
+    /// <summary>
+    /// 生成用于日志的参数串：控制字符（换行、回车等）替换为空格，
+    /// 含空白的参数加引号，整体截断到 300 字符，避免日志被注入换行或被超长参数淹没。
+    /// </summary>
+    internal static string FormatArgsForLog(IReadOnlyList<string> fullArgs)
+    {
+        var parts = fullArgs.Select(arg =>
+        {
+            var cleaned = new string([.. arg.Select(c => char.IsControl(c) ? ' ' : c)]);
+            return cleaned.Any(char.IsWhiteSpace) ? $"\"{cleaned}\"" : cleaned;
+        });
+
+        var text = string.Join(' ', parts);
+        return text.Length <= 300 ? text : text[..300] + "...";
+    }
+
+    /// <summary>
     /// 构建项目特定的命令参数
     /// </summary>
     /// <param name="projectName">项目名称</param>
@@ -266,7 +295,7 @@ public class ComposeExecutor : IComposeExecutor
     {
         var args = new List<string> { "-p", projectName, command };
         args.AddRange(additionalArgs);
-        return args.ToArray();
+        return [.. args];
     }
 
     /// <summary>
@@ -299,7 +328,7 @@ public class ComposeExecutor : IComposeExecutor
             .Replace('_', '-');
 
         // 移除非法字符
-        normalized = new string(normalized.Where(c => char.IsLetterOrDigit(c) || c == '-').ToArray());
+        normalized = new string([.. normalized.Where(c => char.IsLetterOrDigit(c) || c == '-')]);
 
         // 移除连续的连字符
         while (normalized.Contains("--"))

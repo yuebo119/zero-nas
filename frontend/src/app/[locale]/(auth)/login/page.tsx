@@ -37,9 +37,21 @@ function LoginContent() {
     rememberMe: false,
   });
   const [error, setError] = useState<string | null>(null);
+  // 账号启用 2FA 时后端返回 AUTH_2FA_REQUIRED，此开关切换到第二步输入
+  const [needsTwoFactor, setNeedsTwoFactor] = useState(false);
+  const [twoFactorCode, setTwoFactorCode] = useState("");
 
-  // 获取重定向地址
-  const redirectTo = searchParams.get("redirect") || "/dashboard";
+  // 获取重定向地址。
+  // 只接受站内绝对路径：外部 URL、协议相对 //evil、含反斜杠的变体一律回退到 dashboard。
+  // 直接 router.replace(searchParams.get("redirect")) 会形成登录后的开放重定向。
+  const rawRedirect = searchParams.get("redirect");
+  const redirectTo =
+    rawRedirect &&
+    rawRedirect.startsWith("/") &&
+    !rawRedirect.startsWith("//") &&
+    !rawRedirect.includes("\\")
+      ? rawRedirect
+      : "/dashboard";
 
   // 如果已登录，直接跳转
   useEffect(() => {
@@ -73,6 +85,9 @@ function LoginContent() {
         username: formData.username.trim(),
         password: formData.password,
         rememberMe: formData.rememberMe,
+        ...(needsTwoFactor && twoFactorCode.trim()
+          ? { twoFactorCode: twoFactorCode.trim() }
+          : {}),
       });
       
       // 登录成功
@@ -83,7 +98,14 @@ function LoginContent() {
     } catch (err: unknown) {
       // 处理错误
       const apiError = err as { code?: string; message?: string };
-      
+
+      // 需要两步验证：切到第二步输入，不退化成普通错误
+      if (apiError.code === "AUTH_2FA_REQUIRED") {
+        setNeedsTwoFactor(true);
+        setError(null);
+        return;
+      }
+
       if (apiError.code) {
         // 使用翻译后的错误码映射获取友好消息
         setError(getTranslatedErrorMessage(apiError.code) || apiError.message || t('failed'));
@@ -205,6 +227,27 @@ function LoginContent() {
               />
             </div>
             
+            {/* 两步验证码：仅在服务端返回 AUTH_2FA_REQUIRED 后出现 */}
+            {needsTwoFactor && (
+              <div className="space-y-2">
+                <Label htmlFor="twoFactorCode">{t('twoFactorCode')}</Label>
+                <Input
+                  id="twoFactorCode"
+                  name="twoFactorCode"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  placeholder={t('twoFactorPlaceholder')}
+                  value={twoFactorCode}
+                  onChange={(e) => setTwoFactorCode(e.target.value)}
+                  required
+                  disabled={isLoading}
+                  autoFocus
+                />
+                <p className="text-xs text-muted-foreground">{t('twoFactorRequired')}</p>
+              </div>
+            )}
+
             {/* 记住我 */}
             <div className="flex items-center space-x-2">
               <input

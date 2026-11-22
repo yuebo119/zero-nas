@@ -32,6 +32,7 @@ import {
   Plus,
   Minus,
   Edit,
+  FolderTree,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
@@ -56,6 +57,7 @@ import {
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { formatDate, formatStorageSize } from '@/lib/utils';
+import { VersionFilesDialog } from './VersionFilesDialog';
 import type { BackupVersion } from '@/types/backup';
 
 /**
@@ -96,6 +98,8 @@ interface VersionItemProps {
   onRestore: () => void;
   /** 删除回调 */
   onDelete: () => void;
+  /** 查看文件回调 */
+  onViewFiles: () => void;
   /** 是否可以选择（最多选择 2 个） */
   canSelect: boolean;
   /** 索引（用于动画） */
@@ -195,6 +199,7 @@ function VersionItem({
   onSelectChange,
   onRestore,
   onDelete,
+  onViewFiles,
   canSelect,
   index,
 }: VersionItemProps) {
@@ -322,6 +327,20 @@ function VersionItem({
 
           {/* 操作按钮 */}
           <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={onViewFiles}
+                  className="h-8 w-8"
+                >
+                  <FolderTree className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{t('versionManager.viewFiles')}</TooltipContent>
+            </Tooltip>
+
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
@@ -468,6 +487,8 @@ export function VersionManager({
   const t = useTranslations('backup');
   // 选中的版本 ID（用于比较，最多 2 个）
   const [selectedVersionIds, setSelectedVersionIds] = useState<string[]>([]);
+  // 正在浏览文件的版本
+  const [filesVersion, setFilesVersion] = useState<BackupVersion | null>(null);
 
   // 处理版本列表：按版本号倒序排列
   const processedVersions = useMemo(() => processVersions(versions), [versions]);
@@ -585,6 +606,7 @@ export function VersionManager({
                   }
                   onRestore={() => onRestore(version.id)}
                   onDelete={() => onDelete(version.id)}
+                  onViewFiles={() => setFilesVersion(version)}
                   canSelect={
                     selectedVersionIds.length < 2 ||
                     selectedVersionIds.includes(version.id)
@@ -620,8 +642,17 @@ export function VersionManager({
           </span>
         </div>
       </div>
+
+      {/* 版本文件浏览对话框（选中版本后才挂载，避免空闲查询） */}
+      {filesVersion && (
+        <VersionFilesDialog
+          versionId={filesVersion.id}
+          versionNumber={filesVersion.versionNumber}
+          open
+          onOpenChange={(open) => { if (!open) setFilesVersion(null); }}
+        />
+      )}
     </TooltipProvider>
   );
 }
 
-export default VersionManager;

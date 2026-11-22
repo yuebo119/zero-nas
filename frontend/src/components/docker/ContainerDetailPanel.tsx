@@ -6,13 +6,14 @@ import { useState } from 'react';
 import { ChevronDown, ChevronUp, Network, HardDrive, Settings, Cpu, MemoryStick, Terminal } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Badge } from '@/components/ui/badge';
+import { formatStorageSize } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Collapsible, CollapsibleContent, CollapsibleTrigger,
 } from '@/components/ui/collapsible';
-import { useContainerDetail } from '@/hooks/useDocker';
+import { useContainerDetail, useContainerStats } from '@/hooks/useDocker';
 import type { ContainerDetail } from '@/types/docker';
 import { ContainerTerminalPanel } from '@/components/docker/terminal/ContainerTerminalPanel';
 
@@ -23,13 +24,6 @@ interface ContainerDetailPanelProps {
 }
 
 // 格式化字节大小
-function formatBytes(bytes: number): string {
-  if (bytes === 0) return '0 B';
-  const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(2))} ${sizes[i]}`;
-}
 
 // 详情区块组件
 function DetailSection({ title, icon: Icon, children }: { title: string; icon: React.ElementType; children: React.ReactNode }) {
@@ -55,6 +49,7 @@ function KeyValue({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 export function ContainerDetailPanel({ containerId, isExpanded, onToggle }: ContainerDetailPanelProps) {
+  const { data: stats } = useContainerStats(containerId);
   const t = useTranslations('docker');
   const { data: detail, isLoading, error } = useContainerDetail(containerId);
   // 终端面板的打开/关闭状态
@@ -104,6 +99,49 @@ export function ContainerDetailPanel({ containerId, isExpanded, onToggle }: Cont
       </CollapsibleTrigger>
       <CollapsibleContent>
         <div className="mt-2 p-4 bg-muted/30 rounded-lg space-y-6">
+          {/* 实时资源使用（3 秒轮询） */}
+          <DetailSection title={t('detail.liveUsage')} icon={Cpu}>
+            {stats ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <div className="flex justify-between text-xs">
+                    <span className="text-muted-foreground">CPU</span>
+                    <span>{stats.cpuPercent.toFixed(2)}%</span>
+                  </div>
+                  <Progress value={Math.min(stats.cpuPercent, 100)} className="h-1.5" />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex justify-between text-xs">
+                    <span className="text-muted-foreground">{t('detail.memory')}</span>
+                    <span>
+                      {formatStorageSize(stats.memoryUsage)} / {stats.memoryLimit > 0 ? formatStorageSize(stats.memoryLimit) : t('detail.unlimited')}
+                    </span>
+                  </div>
+                  <Progress value={Math.min(stats.memoryPercent, 100)} className="h-1.5" />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex justify-between text-xs">
+                    <span className="text-muted-foreground">{t('detail.networkRx')}</span>
+                    <span>{formatStorageSize(stats.networkRx)}</span>
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <div className="flex justify-between text-xs">
+                    <span className="text-muted-foreground">{t('detail.networkTx')}</span>
+                    <span>{formatStorageSize(stats.networkTx)}</span>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <Skeleton className="h-8" />
+                <Skeleton className="h-8" />
+                <Skeleton className="h-8" />
+                <Skeleton className="h-8" />
+              </div>
+            )}
+          </DetailSection>
+
           {/* 基本配置 */}
           <DetailSection title={t('detail.config')} icon={Settings}>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
@@ -127,8 +165,8 @@ export function ContainerDetailPanel({ containerId, isExpanded, onToggle }: Cont
           {/* 资源限制 */}
           <DetailSection title={t('detail.resources')} icon={Cpu}>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-              <KeyValue label={t('detail.memoryLimit')} value={detail.hostConfig.memory > 0 ? formatBytes(detail.hostConfig.memory) : t('detail.unlimited')} />
-              <KeyValue label={t('detail.memorySwap')} value={detail.hostConfig.memorySwap > 0 ? formatBytes(detail.hostConfig.memorySwap) : t('detail.unlimited')} />
+              <KeyValue label={t('detail.memoryLimit')} value={detail.hostConfig.memory > 0 ? formatStorageSize(detail.hostConfig.memory) : t('detail.unlimited')} />
+              <KeyValue label={t('detail.memorySwap')} value={detail.hostConfig.memorySwap > 0 ? formatStorageSize(detail.hostConfig.memorySwap) : t('detail.unlimited')} />
               <KeyValue label={t('detail.cpuQuota')} value={formatCpu(detail.hostConfig.nanoCpus)} />
               <KeyValue label={t('detail.cpuShares')} value={detail.hostConfig.cpuShares > 0 ? detail.hostConfig.cpuShares.toString() : t('detail.default')} />
             </div>

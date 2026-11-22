@@ -12,11 +12,14 @@ namespace Nexus.Core.Services;
 /// 审计日志服务实现
 /// 提供审计日志的记录、查询、导出和清理功能
 /// </summary>
-public class AuditService : IAuditService
+public class AuditService(
+    IAuditRepository auditRepository,
+    ISettingsService settingsService,
+    ILogger<AuditService> logger) : IAuditService
 {
-    private readonly IAuditRepository _auditRepository;
-    private readonly ISettingsService _settingsService;
-    private readonly ILogger<AuditService> _logger;
+    private readonly IAuditRepository _auditRepository = auditRepository;
+    private readonly ISettingsService _settingsService = settingsService;
+    private readonly ILogger<AuditService> _logger = logger;
 
     // 操作类型映射表
     private static readonly Dictionary<string, (string DisplayName, string Category)> ActionTypeMap = new()
@@ -84,16 +87,6 @@ public class AuditService : IAuditService
     private const string CleanupLastTimeKey = "audit.cleanup.lastTime";
     private const string CleanupLastCountKey = "audit.cleanup.lastCount";
 
-    public AuditService(
-        IAuditRepository auditRepository,
-        ISettingsService settingsService,
-        ILogger<AuditService> logger)
-    {
-        _auditRepository = auditRepository;
-        _settingsService = settingsService;
-        _logger = logger;
-    }
-
     #region 日志记录
 
     /// <summary>
@@ -116,7 +109,7 @@ public class AuditService : IAuditService
         // 如果是失败操作，在详情中添加结果标记
         if (request.Result != "success" && request.Details != null)
         {
-            var detailsDict = request.Details as Dictionary<string, object> ?? new Dictionary<string, object>();
+            var detailsDict = request.Details as Dictionary<string, object> ?? [];
             detailsDict["_result"] = request.Result;
             auditLog.Details = JsonSerializer.Serialize(detailsDict);
         }
@@ -611,8 +604,12 @@ public class AuditService : IAuditService
     /// <summary>
     /// 获取审计日志列表
     /// </summary>
-    public async Task<AuditLogListResponse> GetLogsAsync(GetAuditLogsRequest request)
+    public async Task<AuditLogListResponse> GetLogsAsync(GetAuditLogsRequest request, CancellationToken ct = default)
     {
+        // 仓储 QueryAsync 暂未接受取消令牌（IAuditRepository 层待补），
+        // 这里先做入口检查，避免已取消的请求继续走查询与映射
+        ct.ThrowIfCancellationRequested();
+
         var (items, totalCount) = await _auditRepository.QueryAsync(request);
 
         var responses = items.Select(MapToResponse).ToList();
@@ -629,25 +626,27 @@ public class AuditService : IAuditService
     /// <summary>
     /// 获取单条审计日志
     /// </summary>
-    public async Task<AuditLogResponse?> GetLogByIdAsync(string id)
+    public async Task<AuditLogResponse?> GetLogByIdAsync(string id, CancellationToken ct = default)
     {
-        var auditLog = await _auditRepository.GetByIdAsync(id);
+        var auditLog = await _auditRepository.GetByIdAsync(id, ct);
         return auditLog != null ? MapToResponse(auditLog) : null;
     }
 
     /// <summary>
     /// 获取审计日志统计信息
     /// </summary>
-    public async Task<AuditLogStats> GetStatsAsync()
+    public async Task<AuditLogStats> GetStatsAsync(CancellationToken ct = default)
     {
-        var totalCount = await _auditRepository.GetTotalCountAsync();
+        var totalCount = await _auditRepository.GetTotalCountAsync(ct);
 
         var today = DateTime.UtcNow.Date;
-        var todayCount = await _auditRepository.GetCountByTimeRangeAsync(today, today.AddDays(1));
+        var todayCount = await _auditRepository.GetCountByTimeRangeAsync(today, today.AddDays(1), ct);
 
         var weekStart = today.AddDays(-(int)today.DayOfWeek);
-        var weekCount = await _auditRepository.GetCountByTimeRangeAsync(weekStart, today.AddDays(1));
+        var weekCount = await _auditRepository.GetCountByTimeRangeAsync(weekStart, today.AddDays(1), ct);
 
+        // 两个分组统计的仓储方法暂未接受取消令牌（IAuditRepository 层待补），先做入口检查
+        ct.ThrowIfCancellationRequested();
         var byAction = await _auditRepository.GetCountByActionAsync();
         var byEntityType = await _auditRepository.GetCountByEntityTypeAsync();
 
@@ -663,7 +662,7 @@ public class AuditService : IAuditService
     /// <summary>
     /// 获取可用的操作类型列表
     /// </summary>
-    public async Task<IEnumerable<ActionTypeInfo>> GetActionTypesAsync()
+    public async Task<IEnumerable<ActionTypeInfo>> GetActionTypesAsync(CancellationToken ct = default)
     {
         // 返回预定义的操作类型
         var predefinedTypes = ActionTypeMap.Select(kvp => new ActionTypeInfo(
@@ -673,7 +672,7 @@ public class AuditService : IAuditService
         )).ToList();
 
         // 获取数据库中实际使用的操作类型
-        var usedActions = await _auditRepository.GetDistinctActionsAsync();
+        var usedActions = await _auditRepository.GetDistinctActionsAsync(ct);
 
         // 合并未在预定义列表中的操作类型
         foreach (var action in usedActions)
@@ -694,9 +693,9 @@ public class AuditService : IAuditService
     /// <summary>
     /// 获取可用的实体类型列表
     /// </summary>
-    public async Task<IEnumerable<string>> GetEntityTypesAsync()
+    public async Task<IEnumerable<string>> GetEntityTypesAsync(CancellationToken ct = default)
     {
-        return await _auditRepository.GetDistinctEntityTypesAsync();
+        return await _auditRepository.GetDistinctEntityTypesAsync(ct);
     }
 
     #endregion
@@ -706,9 +705,9 @@ public class AuditService : IAuditService
     /// <summary>
     /// 导出审计日志为 CSV
     /// </summary>
-    public async Task<Stream> ExportToCsvAsync(ExportAuditLogsRequest request)
+    public async Task<Stream> ExportToCsvAsync(ExportAuditLogsRequest request, CancellationToken ct = default)
     {
-        var logs = await _auditRepository.GetAllForExportAsync(request);
+        var logs = await _auditRepository.GetAllForExportAsync(request, ct);
 
         var memoryStream = new MemoryStream();
         var writer = new StreamWriter(memoryStream, Encoding.UTF8);
@@ -719,6 +718,9 @@ public class AuditService : IAuditService
         // 写入数据行
         foreach (var log in logs)
         {
+            // 导出可能遍历数十万行，客户端断开后应立即停止生成
+            ct.ThrowIfCancellationRequested();
+
             var username = log.User?.Username ?? "未知";
             var actionDisplayName = GetActionDisplayName(log.Action);
             var details = EscapeCsvField(log.Details ?? "");
@@ -754,7 +756,7 @@ public class AuditService : IAuditService
     /// <summary>
     /// 获取清理设置
     /// </summary>
-    public async Task<AuditLogCleanupSettings> GetCleanupSettingsAsync()
+    public async Task<AuditLogCleanupSettings> GetCleanupSettingsAsync(CancellationToken ct = default)
     {
         var enabled = await _settingsService.GetSettingAsync(CleanupEnabledKey, true);
         var retentionDays = await _settingsService.GetSettingAsync(CleanupRetentionDaysKey, 90);
@@ -778,7 +780,7 @@ public class AuditService : IAuditService
     /// <summary>
     /// 更新清理设置
     /// </summary>
-    public async Task<AuditLogCleanupSettings> UpdateCleanupSettingsAsync(UpdateAuditCleanupSettingsRequest request)
+    public async Task<AuditLogCleanupSettings> UpdateCleanupSettingsAsync(UpdateAuditCleanupSettingsRequest request, CancellationToken ct = default)
     {
         if (request.Enabled.HasValue)
         {
@@ -794,19 +796,22 @@ public class AuditService : IAuditService
             await _settingsService.SetSettingAsync(CleanupRetentionDaysKey, request.RetentionDays.Value);
         }
 
-        return await GetCleanupSettingsAsync();
+        return await GetCleanupSettingsAsync(ct);
     }
 
     /// <summary>
     /// 执行日志清理
     /// </summary>
-    public async Task<long> CleanupLogsAsync(int? retentionDays = null)
+    public async Task<long> CleanupLogsAsync(int? retentionDays = null, CancellationToken ct = default)
     {
-        var settings = await GetCleanupSettingsAsync();
+        // 清理会批量删行，取消要在动数据之前生效
+        ct.ThrowIfCancellationRequested();
+
+        var settings = await GetCleanupSettingsAsync(ct);
         var days = retentionDays ?? settings.RetentionDays;
 
         var cutoffDate = DateTime.UtcNow.AddDays(-days);
-        var deletedCount = await _auditRepository.DeleteBeforeDateAsync(cutoffDate);
+        var deletedCount = await _auditRepository.DeleteBeforeDateAsync(cutoffDate, ct);
 
         // 更新清理记录
         await _settingsService.SetSettingAsync(CleanupLastTimeKey, DateTime.UtcNow.ToString("O"));

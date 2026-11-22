@@ -8,17 +8,23 @@ namespace Nexus.Core.DTOs;
 public record LoginRequest(
     string Username,
     string Password,
-    bool RememberMe = false
+    bool RememberMe = false,
+    /// <summary>
+    /// 两步验证码。账号启用 2FA 时必填；未启用时忽略。
+    /// 首次请求不带该字段，服务端返回 AUTH_2FA_REQUIRED，客户端补传后重新提交。
+    /// </summary>
+    string? TwoFactorCode = null
 );
 
 /// <summary>
-/// 注册请求
+/// 注册请求。
+/// 注册只能创建普通用户：角色由服务端固定为 User，不接受客户端指定，
+/// 管理员建号走 /api/v1/users（服务层 EnsureAdminAsync）。
 /// </summary>
 public record RegisterRequest(
     string Username,
     string Email,
-    string Password,
-    UserRole? Role = null  // 可选，管理员创建用户时可指定角色
+    string Password
 );
 
 /// <summary>

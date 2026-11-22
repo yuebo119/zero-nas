@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useCallback, useEffect } from 'react';
+import { useTranslations, useLocale } from 'next-intl';
 import { useRecycleBin } from '@/hooks/useRecycleBin';
 import {
   Trash2,
@@ -21,7 +22,9 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { FileIcon } from '@/components/files';
+import { Pagination } from '@/components/common';
 import { cn } from '@/lib/utils';
+import { formatFileSize , formatDateByLocale, formatDateTimeByLocale} from '@/lib/i18n-utils';
 import type { FileItem } from '@/types/file';
 
 /**
@@ -29,9 +32,15 @@ import type { FileItem } from '@/types/file';
  * 显示已删除的文件，支持恢复和永久删除
  */
 export default function RecycleBinPage() {
+  const t = useTranslations('recycleBin');
+  const tc = useTranslations('common');
+
   // 选中的文件 ID
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  
+
+  // 当前页码
+  const [page, setPage] = useState(1);
+
   // 确认对话框状态
   const [confirmDialog, setConfirmDialog] = useState<{
     type: 'delete' | 'empty' | null;
@@ -41,7 +50,7 @@ export default function RecycleBinPage() {
   // 使用回收站 Hook
   const {
     files,
-    // pagination 已移除，未使用
+    pagination,
     isLoading,
     isFetching,
     restore,
@@ -53,7 +62,18 @@ export default function RecycleBinPage() {
     isDeleting,
     isEmptying,
     refetch,
-  } = useRecycleBin({ pageSize: 50 });
+  } = useRecycleBin({ page, pageSize: 50 });
+
+  // 恢复/删除导致总页数变小时钳位回最后一页；翻页后清空选择
+  useEffect(() => {
+    if (pagination && pagination.totalPages > 0 && page > pagination.totalPages) {
+      setPage(pagination.totalPages);
+    }
+  }, [pagination, page]);
+
+  useEffect(() => {
+    setSelectedIds(new Set());
+  }, [page]);
 
   // 选择/取消选择文件
   const toggleSelect = useCallback((id: string, isMultiSelect = false) => {
@@ -109,9 +129,9 @@ export default function RecycleBinPage() {
       }
       clearSelection();
     } catch (error) {
-      console.error('恢复文件失败:', error);
+      console.error(t('errors.restoreFailed'), error);
     }
-  }, [selectedIds, restore, batchRestore, clearSelection]);
+  }, [selectedIds, restore, batchRestore, clearSelection, t]);
 
   // 永久删除选中的文件
   const handlePermanentDelete = useCallback(async () => {
@@ -127,9 +147,9 @@ export default function RecycleBinPage() {
       clearSelection();
       setConfirmDialog({ type: null });
     } catch (error) {
-      console.error('永久删除失败:', error);
+      console.error(t('errors.deleteFailed'), error);
     }
-  }, [selectedIds, permanentDelete, batchPermanentDelete, clearSelection]);
+  }, [selectedIds, permanentDelete, batchPermanentDelete, clearSelection, t]);
 
   // 清空回收站
   const handleEmptyRecycleBin = useCallback(async () => {
@@ -138,9 +158,9 @@ export default function RecycleBinPage() {
       clearSelection();
       setConfirmDialog({ type: null });
     } catch (error) {
-      console.error('清空回收站失败:', error);
+      console.error(t('errors.emptyFailed'), error);
     }
-  }, [emptyRecycleBin, clearSelection]);
+  }, [emptyRecycleBin, clearSelection, t]);
 
   // 键盘快捷键
   useEffect(() => {
@@ -177,7 +197,7 @@ export default function RecycleBinPage() {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <Trash2 className="h-6 w-6 text-muted-foreground" />
-          <h1 className="text-2xl font-bold">回收站</h1>
+          <h1 className="text-2xl font-bold">{t('title')}</h1>
         </div>
         <div className="flex items-center gap-2">
           <Button
@@ -187,7 +207,7 @@ export default function RecycleBinPage() {
             disabled={isFetching}
           >
             <RefreshCw className={cn('h-4 w-4 mr-2', isFetching && 'animate-spin')} />
-            刷新
+            {t('actions.refresh')}
           </Button>
           {files.length > 0 && (
             <Button
@@ -197,7 +217,7 @@ export default function RecycleBinPage() {
               disabled={isEmptying}
             >
               <Trash className="h-4 w-4 mr-2" />
-              清空回收站
+              {t('actions.emptyRecycleBin')}
             </Button>
           )}
         </div>
@@ -216,13 +236,13 @@ export default function RecycleBinPage() {
             ) : (
               <Square className="h-4 w-4 mr-2" />
             )}
-            {selectedIds.size === files.length ? '取消全选' : '全选'}
+            {selectedIds.size === files.length ? t('actions.deselectAll') : t('actions.selectAll')}
           </Button>
           
           {selectedIds.size > 0 && (
             <>
               <span className="text-sm text-muted-foreground">
-                已选择 {selectedIds.size} 项
+                {t('selected', { count: selectedIds.size })}
               </span>
               <div className="flex-1" />
               <Button
@@ -232,7 +252,7 @@ export default function RecycleBinPage() {
                 disabled={isRestoring}
               >
                 <RotateCcw className="h-4 w-4 mr-2" />
-                恢复
+                {t('actions.restore')}
               </Button>
               <Button
                 variant="destructive"
@@ -241,7 +261,7 @@ export default function RecycleBinPage() {
                 disabled={isDeleting}
               >
                 <Trash className="h-4 w-4 mr-2" />
-                永久删除
+                {t('actions.permanentDelete')}
               </Button>
             </>
           )}
@@ -254,15 +274,15 @@ export default function RecycleBinPage() {
           <div className="flex items-center justify-center h-full">
             <div className="text-center">
               <RefreshCw className="h-8 w-8 animate-spin mx-auto mb-2 text-muted-foreground" />
-              <p className="text-sm text-muted-foreground">加载中...</p>
+              <p className="text-sm text-muted-foreground">{tc('status.loading')}</p>
             </div>
           </div>
         ) : files.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full gap-4">
             <Trash2 className="h-16 w-16 text-muted-foreground/50" />
             <div className="text-center">
-              <p className="text-lg font-medium">回收站是空的</p>
-              <p className="text-sm text-muted-foreground">删除的文件会显示在这里</p>
+              <p className="text-lg font-medium">{t('empty.title')}</p>
+              <p className="text-sm text-muted-foreground">{t('empty.description')}</p>
             </div>
           </div>
         ) : (
@@ -283,6 +303,17 @@ export default function RecycleBinPage() {
         )}
       </div>
 
+      {/* 分页 */}
+      {pagination && pagination.totalPages > 1 && (
+        <Pagination
+          page={page}
+          totalPages={pagination.totalPages}
+          total={pagination.total}
+          isFetching={isFetching}
+          onPageChange={setPage}
+        />
+      )}
+
       {/* 永久删除确认对话框 */}
       <Dialog
         open={confirmDialog.type === 'delete'}
@@ -292,14 +323,14 @@ export default function RecycleBinPage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <AlertTriangle className="h-5 w-5 text-destructive" />
-              确认永久删除
+              {t('confirmDelete.title')}
             </DialogTitle>
             <DialogDescription>
               {confirmDialog.files?.length === 1
-                ? `确定要永久删除 "${confirmDialog.files[0].name}" 吗？`
-                : `确定要永久删除选中的 ${confirmDialog.files?.length} 个项目吗？`}
+                ? t('confirmDelete.singleMessage', { name: confirmDialog.files[0].name })
+                : t('confirmDelete.batchMessage', { count: confirmDialog.files?.length ?? 0 })}
               <br />
-              <span className="text-destructive font-medium">此操作无法撤销！</span>
+              <span className="text-destructive font-medium">{t('confirmDelete.warning')}</span>
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -307,14 +338,14 @@ export default function RecycleBinPage() {
               variant="outline"
               onClick={() => setConfirmDialog({ type: null })}
             >
-              取消
+              {tc('actions.cancel')}
             </Button>
             <Button
               variant="destructive"
               onClick={handlePermanentDelete}
               disabled={isDeleting}
             >
-              {isDeleting ? '删除中...' : '永久删除'}
+              {isDeleting ? t('confirmDelete.deleting') : t('actions.permanentDelete')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -329,12 +360,12 @@ export default function RecycleBinPage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <AlertTriangle className="h-5 w-5 text-destructive" />
-              确认清空回收站
+              {t('confirmEmpty.title')}
             </DialogTitle>
             <DialogDescription>
-              确定要清空回收站吗？这将永久删除回收站中的所有 {files.length} 个项目。
+              {t('confirmEmpty.message', { count: files.length })}
               <br />
-              <span className="text-destructive font-medium">此操作无法撤销！</span>
+              <span className="text-destructive font-medium">{t('confirmEmpty.warning')}</span>
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -342,14 +373,14 @@ export default function RecycleBinPage() {
               variant="outline"
               onClick={() => setConfirmDialog({ type: null })}
             >
-              取消
+              {tc('actions.cancel')}
             </Button>
             <Button
               variant="destructive"
               onClick={handleEmptyRecycleBin}
               disabled={isEmptying}
             >
-              {isEmptying ? '清空中...' : '清空回收站'}
+              {isEmptying ? t('confirmEmpty.emptying') : t('actions.emptyRecycleBin')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -384,9 +415,13 @@ function RecycleBinItem({
   isRestoring,
   isDeleting,
 }: RecycleBinItemProps) {
+  const t = useTranslations('recycleBin');
+  const tc = useTranslations('common');
+  const locale = useLocale();
+
   // 计算删除时间
   const deletedAt = file.deletedAt ? new Date(file.deletedAt) : null;
-  const deletedTimeAgo = deletedAt ? formatTimeAgo(deletedAt) : '未知';
+  const deletedTimeAgo = deletedAt ? formatTimeAgo(deletedAt, tc, locale) : tc('status.unknown');
 
   // 处理点击
   const handleClick = (e: React.MouseEvent) => {
@@ -428,9 +463,9 @@ function RecycleBinItem({
       <div className="flex-1 min-w-0">
         <p className="font-medium truncate">{file.name}</p>
         <div className="flex items-center gap-4 text-sm text-muted-foreground">
-          <span>原位置: {file.path}</span>
-          <span>删除于: {deletedTimeAgo}</span>
-          {file.type === 'file' && <span>{formatFileSize(file.size)}</span>}
+          <span>{t('item.originalLocation', { path: file.path })}</span>
+          <span>{t('item.deletedAt', { time: deletedTimeAgo })}</span>
+          {file.type === 'file' && <span>{formatFileSize(file.size, locale)}</span>}
         </div>
       </div>
 
@@ -441,7 +476,7 @@ function RecycleBinItem({
           size="sm"
           onClick={onRestore}
           disabled={isRestoring}
-          title="恢复"
+          title={t('item.restoreTooltip')}
         >
           <RotateCcw className="h-4 w-4" />
         </Button>
@@ -451,7 +486,7 @@ function RecycleBinItem({
           onClick={onDelete}
           disabled={isDeleting}
           className="text-destructive hover:text-destructive"
-          title="永久删除"
+          title={t('item.deleteTooltip')}
         >
           <Trash className="h-4 w-4" />
         </Button>
@@ -461,20 +496,14 @@ function RecycleBinItem({
 }
 
 /**
- * 格式化文件大小
+ * 文件大小格式化走 lib/i18n-utils（按当前 locale），本地副本已移除
  */
-function formatFileSize(bytes: number): string {
-  if (bytes === 0) return '0 B';
-  const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-}
 
 /**
  * 格式化时间为相对时间
+ * 时间文案走 common.time 命名空间（t 由调用方传入，与 ActivityFeed/VersionManager 同模式）
  */
-function formatTimeAgo(date: Date): string {
+function formatTimeAgo(date: Date, t: ReturnType<typeof useTranslations<'common'>>, locale: string): string {
   const now = new Date();
   const diffMs = now.getTime() - date.getTime();
   const diffSecs = Math.floor(diffMs / 1000);
@@ -483,14 +512,14 @@ function formatTimeAgo(date: Date): string {
   const diffDays = Math.floor(diffHours / 24);
 
   if (diffDays > 30) {
-    return date.toLocaleDateString('zh-CN');
+    return formatDateByLocale(date, locale);
   } else if (diffDays > 0) {
-    return `${diffDays} 天前`;
+    return t('time.daysAgo', { count: diffDays });
   } else if (diffHours > 0) {
-    return `${diffHours} 小时前`;
+    return t('time.hoursAgo', { count: diffHours });
   } else if (diffMins > 0) {
-    return `${diffMins} 分钟前`;
+    return t('time.minutesAgo', { count: diffMins });
   } else {
-    return '刚刚';
+    return t('time.justNow');
   }
 }

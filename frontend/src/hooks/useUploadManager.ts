@@ -126,6 +126,7 @@ export function useUploadManager() {
 
       const response = await api.post<{ data: { id: string } }>('/files/upload', formData, {
         signal: abortController.signal,
+        timeout: 0,
         onUploadProgress: (progressEvent) => {
           if (progressEvent.loaded) {
             updateProgress(task.id, progressEvent.loaded);
@@ -202,6 +203,7 @@ export function useUploadManager() {
 
         await api.post('/files/upload/chunk', formData, {
           signal: abortController.signal,
+        timeout: 0,
         });
 
         uploadedBytes += (end - start);
@@ -216,6 +218,7 @@ export function useUploadManager() {
         folderId: task.targetFolderId,
       }, {
         signal: abortController.signal,
+        timeout: 0,
       });
 
       updateTask(task.id, {

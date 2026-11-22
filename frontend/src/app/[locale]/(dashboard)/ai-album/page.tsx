@@ -39,6 +39,7 @@ import {
 } from '@/hooks/useAI';
 import { useAIProcessingSignalR } from '@/hooks/useAIProcessingSignalR';
 import { PhotoGrid, PhotoViewer, MediaDirectorySetup, MediaScanDialog } from '@/components/media';
+import { Pagination } from '@/components/common';
 import { toast } from 'sonner';
 import { 
   getAuthenticatedThumbnailUrl, 
@@ -137,6 +138,8 @@ export default function AIAlbumPage() {
   const [viewMode, setViewMode] = useState<ViewMode>('persons');
   const [selectedPersonId, setSelectedPersonId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
+  // 人物照片分页（后端支持，之前固定第一页 50 条，超出部分不可达）
+  const [personPhotosPage, setPersonPhotosPage] = useState(1);
   
   // 照片查看器状态
   const [viewerOpen, setViewerOpen] = useState(false);
@@ -164,7 +167,7 @@ export default function AIAlbumPage() {
   const { data: modelStatus } = useModelStatus();
   const { data: personPhotosData, isLoading: isLoadingPhotos } = usePersonPhotos(
     selectedPersonId || '',
-    1,
+    personPhotosPage,
     50
   );
   const { data: directoriesData, isLoading: isLoadingDirectories } = useMediaDirectories();
@@ -233,7 +236,7 @@ export default function AIAlbumPage() {
   // 视图副标题
   const viewSubtitle = useMemo(() => {
     return getViewSubtitle(viewMode, personPhotosData?.person?.name, t);
-  }, [viewMode, personPhotosData?.person?.name]);
+  }, [viewMode, personPhotosData?.person?.name, t]);
 
   // 人物详情照片列表
   const personDetailPhotos = useMemo(() => {
@@ -262,6 +265,7 @@ export default function AIAlbumPage() {
   const handlePersonClick = useCallback((id: string) => {
     setSelectedPersonId(id);
     setViewMode('person-detail');
+    setPersonPhotosPage(1);
     setError(null);
   }, []);
 
@@ -275,7 +279,7 @@ export default function AIAlbumPage() {
       setError(errorMessage);
       toast.error(t('messages.nameFailed'));
     }
-  }, [namePerson]);
+  }, [namePerson, t]);
 
   const handleMerge = useCallback(async (personIds: string[], name?: string) => {
     try {
@@ -293,7 +297,7 @@ export default function AIAlbumPage() {
       setError(errorMessage);
       toast.error(t('messages.mergeFailed'));
     }
-  }, [mergePersons]);
+  }, [mergePersons, t]);
 
   const handleSemanticSearch = useCallback(async (query: string) => {
     try {
@@ -310,7 +314,7 @@ export default function AIAlbumPage() {
       toast.error(t('messages.searchFailed'));
       return [];
     }
-  }, [semanticSearch]);
+  }, [semanticSearch, t]);
 
   const handleProcessBatch = useCallback(async () => {
     try {
@@ -322,7 +326,7 @@ export default function AIAlbumPage() {
       setError(errorMessage);
       toast.error(t('messages.processFailed'));
     }
-  }, [processBatch]);
+  }, [processBatch, t]);
 
   const handleRecluster = useCallback(async () => {
     try {
@@ -334,7 +338,7 @@ export default function AIAlbumPage() {
       setError(errorMessage);
       toast.error(t('messages.reclusterFailed'));
     }
-  }, [reclusterFaces]);
+  }, [reclusterFaces, t]);
 
   const handleBack = useCallback(() => {
     setSelectedPersonId(null);
@@ -621,14 +625,25 @@ export default function AIAlbumPage() {
                 ))}
               </div>
             ) : personDetailPhotos.length > 0 ? (
-              <PhotoGrid
-                photos={personDetailPhotos}
-                onPhotoClick={(photo) => {
-                  if (personPhotosData?.photos) {
-                    handlePhotoClick(photo.id, personPhotosData.photos);
-                  }
-                }}
-              />
+              <>
+                <PhotoGrid
+                  photos={personDetailPhotos}
+                  onPhotoClick={(photo) => {
+                    if (personPhotosData?.photos) {
+                      handlePhotoClick(photo.id, personPhotosData.photos);
+                    }
+                  }}
+                />
+                {personPhotosData && personPhotosData.pagination.totalPages > 1 && (
+                  <Pagination
+                    page={personPhotosData.pagination.page}
+                    totalPages={personPhotosData.pagination.totalPages}
+                    total={personPhotosData.pagination.total}
+                    isFetching={isLoadingPhotos}
+                    onPageChange={setPersonPhotosPage}
+                  />
+                )}
+              </>
             ) : (
               <EmptyState type="no-photos" />
             )}
@@ -687,25 +702,12 @@ export default function AIAlbumPage() {
 
         {/* 分页 */}
         {showPagination && personsData && (
-          <div className="flex justify-center gap-2 mt-6">
-            <Button
-              variant="outline"
-              disabled={page === 1}
-              onClick={() => setPage((p) => p - 1)}
-            >
-              {t('page.prevPage')}
-            </Button>
-            <span className="flex items-center px-4 text-sm text-muted-foreground">
-              {page} / {personsData.pagination.totalPages}
-            </span>
-            <Button
-              variant="outline"
-              disabled={page === personsData.pagination.totalPages}
-              onClick={() => setPage((p) => p + 1)}
-            >
-              {t('page.nextPage')}
-            </Button>
-          </div>
+          <Pagination
+            page={page}
+            totalPages={personsData.pagination.totalPages}
+            total={personsData.pagination.total}
+            onPageChange={setPage}
+          />
         )}
       </div>
     );

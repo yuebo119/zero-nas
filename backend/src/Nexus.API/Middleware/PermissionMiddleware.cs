@@ -10,49 +10,48 @@ namespace Nexus.API.Middleware;
 /// 权限验证中间件
 /// 基于角色的功能权限验证，在请求处理前检查用户是否有权限访问特定功能
 /// </summary>
-public class PermissionMiddleware
+public class PermissionMiddleware(RequestDelegate next, ILogger<PermissionMiddleware> logger)
 {
-    private readonly RequestDelegate _next;
-    private readonly ILogger<PermissionMiddleware> _logger;
+    private readonly RequestDelegate _next = next;
+    private readonly ILogger<PermissionMiddleware> _logger = logger;
 
     /// <summary>
     /// 功能模块与所需权限的映射
+    ///
+    /// 这张表历史上从未真正生效过（PublicPaths 里放 "/api/v1" 让整棵子树短路），
+    /// 因此其中若干条目与产品实际授权模型并不一致：例如 /downloads 要求 DownloadView，
+    /// 但默认 User 角色不含该位，而下载中心对普通用户本就该可用。启用校验时若照搬旧表，
+    /// 会把这些端点从「能访问」变成 403 —— 那是产品行为变更，不在缺陷修复范围内。
+    /// 现在只保留与「按角色档位限制」这一既有语义一致的条目，其余端点维持原有放行行为，
+    /// 待产品确认目标授权模型后再补（见台账待决策项）。
     /// </summary>
     private static readonly Dictionary<string, FeaturePermission> PathPermissionMap = new()
     {
-        // 文件管理
+        // 文件管理：四个内置角色都持有 FileRead，不会改变任何现有可用性
         ["/api/v1/files"] = FeaturePermission.FileRead,
-        
-        // 分享管理
-        ["/api/v1/share"] = FeaturePermission.ShareCreate,
-        
-        // 下载中心
-        ["/api/v1/downloads"] = FeaturePermission.DownloadView,
-        
-        // AI 相册
-        ["/api/v1/ai"] = FeaturePermission.AIAlbumView,
-        ["/api/v1/media"] = FeaturePermission.AIAlbumView,
-        
-        // Docker 管理
-        ["/api/v1/docker"] = FeaturePermission.DockerView,
-        
-        // 用户管理
+
+        // 用户管理：仅 UserView（Admin/Power 持有），普通用户本就不能访问
         ["/api/v1/users"] = FeaturePermission.UserView,
-        
-        // 系统设置
-        ["/api/v1/settings"] = FeaturePermission.SettingsView,
+
+        // 系统设置：仅 SettingsView。注意不能写 "/api/v1/settings" —— 该前缀下
+        // /settings/root-directory、/settings/directories 是普通用户也要读的自身配置
+        // （既有集成测试锁定普通用户读根目录返回 200）。
         ["/api/v1/system/settings"] = FeaturePermission.SettingsView,
-        
-        // 备份恢复
+
+        // 备份恢复：仅 BackupView，普通用户本就不能访问（实测越权读已确认）
         ["/api/v1/backup"] = FeaturePermission.BackupView,
-        
-        // 审计日志
+
+        // 审计日志：仅 AuditView
         ["/api/v1/audit"] = FeaturePermission.AuditView,
-        
-        // 配额管理
+
+        // 安全中心：防火墙/登录保护/2FA/会话管理，设置级功能
+        ["/api/v1/security"] = FeaturePermission.SettingsView,
+
+        // Docker 管理：仅 DockerView
+        ["/api/v1/docker"] = FeaturePermission.DockerView,
+
+        // 配额与权限查询：FileRead（四个角色都有，维持现状）
         ["/api/v1/quota"] = FeaturePermission.FileRead,
-        
-        // 权限管理
         ["/api/v1/permissions"] = FeaturePermission.FileRead,
     };
 
@@ -62,25 +61,31 @@ public class PermissionMiddleware
     private static readonly Dictionary<string, FeaturePermission> WritePermissionMap = new()
     {
         ["/api/v1/files"] = FeaturePermission.FileWrite,
-        ["/api/v1/share"] = FeaturePermission.ShareManage,
-        ["/api/v1/downloads"] = FeaturePermission.DownloadCreate,
-        ["/api/v1/ai"] = FeaturePermission.AIAlbumManage,
-        ["/api/v1/docker"] = FeaturePermission.DockerManage,
         ["/api/v1/users"] = FeaturePermission.UserEdit,
-        ["/api/v1/settings"] = FeaturePermission.SettingsEdit,
+        ["/api/v1/system/settings"] = FeaturePermission.SettingsEdit,
         ["/api/v1/backup"] = FeaturePermission.BackupCreate,
+        // 恢复单独要求 BackupRestore（最长前缀优先）：只有 BackupCreate 的委托角色
+        // 不能再把归档恢复到存储根内任意位置。
+        ["/api/v1/backup/restore"] = FeaturePermission.BackupRestore,
         ["/api/v1/audit"] = FeaturePermission.AuditExport,
+        ["/api/v1/docker"] = FeaturePermission.DockerManage,
+
+        // 安全中心写操作（改防火墙 / 开关全局登录保护 / 踢会话）必须能改系统设置。
+        // 实测漏洞：任意登录用户可 PUT /security/login-protection 关掉全局防爆破、
+        // 可 POST /security/firewall 加阻断规则。
+        ["/api/v1/security"] = FeaturePermission.SettingsEdit,
     };
 
     /// <summary>
     /// 不需要权限检查的路径（公开端点）
+    /// 注意：这里只列真正的匿名/自身端点前缀。绝不能放入 "/api/v1" 这类上层前缀——
+    /// 本表按 StartsWith 匹配，放一个上层前缀会让整棵子树（含全部业务端点）跳过校验。
     /// </summary>
     private static readonly string[] PublicPaths =
     [
         "/api/v1/auth",
         "/api/v1/public",
         "/api/health",
-        "/api/v1",
         "/hubs",
         "/hangfire",
         "/scalar",
@@ -89,19 +94,18 @@ public class PermissionMiddleware
 
     /// <summary>
     /// 当前用户信息端点（只需要认证，不需要特定权限）
+    /// 安全中心里 2FA / 会话 / 自身安全状态是每用户功能，普通用户必须能用；
+    /// 防火墙规则、登录保护、安全事件是全局配置，仍走 SettingsView。
     /// </summary>
     private static readonly string[] SelfAccessPaths =
     [
         "/api/v1/users/me",
         "/api/v1/quota/me",
-        "/api/v1/permissions/me"
+        "/api/v1/permissions/me",
+        "/api/v1/security/2fa",
+        "/api/v1/security/sessions",
+        "/api/v1/security/status"
     ];
-
-    public PermissionMiddleware(RequestDelegate next, ILogger<PermissionMiddleware> logger)
-    {
-        _next = next;
-        _logger = logger;
-    }
 
     public async Task InvokeAsync(
         HttpContext context,

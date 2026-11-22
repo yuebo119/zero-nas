@@ -328,8 +328,14 @@ describe('Feature: ai-album-redesign, Property 8: 搜索历史管理', () => {
   test('已存在的搜索词应移动到第一位而非重复添加', () => {
     fc.assert(
       fc.property(
-        // 使用非空白字符串
-        fc.array(fc.string({ minLength: 1, maxLength: 50 }).filter(s => s.trim().length > 0), { minLength: 1, maxLength: 10 }),
+        // 使用非空白字符串；历史记录本身是去重结构（大小写不敏感），
+        // 生成器须与契约一致，否则输入含重复时“结果无重复”断言必然失败
+        // （fast-check 4.10.2 更积极的探索会翻出此问题：反例 ["!","ref","ref","!"]）
+        fc.array(fc.string({ minLength: 1, maxLength: 50 }).filter(s => s.trim().length > 0), { minLength: 1, maxLength: 10 })
+          .filter(arr => {
+            const lowerSet = new Set(arr.map(s => s.toLowerCase()));
+            return lowerSet.size === arr.length;
+          }),
         fc.integer({ min: 0, max: 9 }),
         (history, indexRaw) => {
           const index = indexRaw % history.length;

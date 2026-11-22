@@ -6,9 +6,8 @@ namespace Nexus.Tests.Integration.Endpoints;
 /// 分享端点集成测试
 /// 测试 /api/v1/share/* 端点
 /// </summary>
-public class ShareEndpointsTests : IntegrationTestBase
+public class ShareEndpointsTests(NexusWebApplicationFactory factory) : IntegrationTestBase(factory)
 {
-    public ShareEndpointsTests(NexusWebApplicationFactory factory) : base(factory) { }
 
     #region 获取分享列表测试
 

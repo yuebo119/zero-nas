@@ -1,18 +1,18 @@
-using SqlSugar;
+using PalORM;
 
 namespace Nexus.Core.Entities;
 
 /// <summary>
 /// 搜索历史记录实体
 /// </summary>
-[SugarTable("SearchHistories")]
-[SugarIndex("IX_SearchHistories_UserId_SearchedAt", nameof(UserId), OrderByType.Asc, nameof(SearchedAt), OrderByType.Desc)]
-public class SearchHistory
+[Table("SearchHistories")]
+[Index("IX_SearchHistories_UserId_SearchedAt", nameof(UserId), nameof(SearchedAt))]
+public partial class SearchHistory
 {
     /// <summary>
     /// 记录 ID
     /// </summary>
-    [SugarColumn(IsPrimaryKey = true, Length = 36)]
+    [Key(AutoIncrement = false)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
     
     /// <summary>
@@ -38,6 +38,6 @@ public class SearchHistory
     /// <summary>
     /// 导航属性 - 用户
     /// </summary>
-    [SugarColumn(IsIgnore = true)]
+    [NotMapped]
     public User User { get; set; } = null!;
 }

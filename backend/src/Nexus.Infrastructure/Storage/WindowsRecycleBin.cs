@@ -10,9 +10,9 @@ namespace Nexus.Infrastructure.Storage;
 /// 使用 Shell32 API 和 COM 接口进行回收站操作
 /// </summary>
 [SupportedOSPlatform("windows")]
-public class WindowsRecycleBin : IRecycleBin
+public class WindowsRecycleBin(ILogger<WindowsRecycleBin> logger) : IRecycleBin
 {
-    private readonly ILogger<WindowsRecycleBin> _logger;
+    private readonly ILogger<WindowsRecycleBin> _logger = logger;
 
     // Shell32 常量
     private const int FO_DELETE = 0x0003;
@@ -20,11 +20,6 @@ public class WindowsRecycleBin : IRecycleBin
     private const int FOF_NOCONFIRMATION = 0x0010;
     private const int FOF_SILENT = 0x0004;
     private const int FOF_NOERRORUI = 0x0400;
-
-    public WindowsRecycleBin(ILogger<WindowsRecycleBin> logger)
-    {
-        _logger = logger;
-    }
 
     /// <summary>
     /// 将文件移动到 Windows 回收站
@@ -77,14 +72,9 @@ public class WindowsRecycleBin : IRecycleBin
                 return Task.CompletedTask;
             }
 
-            // 如果 COM 方式失败，检查文件是否已经存在（可能已被手动恢复）
-            if (File.Exists(originalPath) || Directory.Exists(originalPath))
-            {
-                _logger.LogInformation("文件已存在，无需恢复: {Path}", originalPath);
-                return Task.CompletedTask;
-            }
-
-            // 无法恢复
+            // 不再把"目标已存在"当作恢复成功：那条捷径会把任意同名文件
+            // （可能是新上传的文件）误认为已完成恢复，随后 DB 记录翻成活跃，
+            // 形成两条记录指向同一物理文件。目标存在时由调用方的同名冲突预检负责拒绝。
             throw new FileNotFoundException($"无法从回收站恢复文件: {originalPath}。文件可能已被永久删除或回收站已清空。");
         }
         catch (Exception ex) when (ex is not FileNotFoundException)
@@ -174,10 +164,10 @@ public class WindowsRecycleBin : IRecycleBin
                             }
                             else
                             {
-                                // 恢复文件
+                                // 恢复文件：不覆盖同名文件，存在即失败（调用方已做同名冲突预检）
                                 if (File.Exists(recycleBinItemPath))
                                 {
-                                    File.Move(recycleBinItemPath, originalPath, true);
+                                    File.Move(recycleBinItemPath, originalPath);
                                 }
                             }
 
@@ -185,8 +175,10 @@ public class WindowsRecycleBin : IRecycleBin
                             return true;
                         }
                     }
-                    catch (Exception ex)
+                    catch (Exception ex) when (ex is not IOException and not UnauthorizedAccessException)
                     {
+                        // 单条目的解析/枚举失败可以跳过继续找；写盘冲突必须上抛，
+                        // 否则会被外层当成“回收站里没有这个文件”，掩盖真实原因。
                         _logger.LogWarning(ex, "处理回收站项目时出错");
                     }
                 }
@@ -227,7 +219,9 @@ public class WindowsRecycleBin : IRecycleBin
         foreach (var file in files)
         {
             var tempPath = Path.Combine(destDirName, file.Name);
-            file.CopyTo(tempPath, true);
+            // 不覆盖目标目录中的同名文件：恢复不得破坏目录内已存在的内容，
+            // 冲突时抛 IOException 由调用方处理（同名冲突预检已在服务层做）。
+            file.CopyTo(tempPath, false);
         }
 
         if (copySubDirs)

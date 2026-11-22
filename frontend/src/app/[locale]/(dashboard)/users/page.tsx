@@ -3,10 +3,13 @@
 import { useState, useMemo, useCallback } from 'react';
 import { useTranslations } from 'next-intl';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  useUsers, 
-  useDeleteUser, 
+import { toast } from 'sonner';
+import {
+  useUsers,
+  useDeleteUser,
   useUpdateUserStatus,
+  useUnlockUser,
+  useRecalculateStorage,
   useBatchUserOperation,
 } from '@/hooks/useUsers';
 import { useAuthStore } from '@/stores/authStore';
@@ -18,6 +21,8 @@ import {
   UserListView,
   UserListSkeleton,
   EmptyState,
+  QuotaWarningsPanel,
+  SystemQuotaStatsBar,
   UserDetailPanel,
   UserBatchToolbar,
   EditUserDialog,
@@ -25,7 +30,9 @@ import {
   CreateUserDialog,
   type UserQuickAction,
 } from '@/components/users';
+import { Pagination } from '@/components/common';
 import { AlertCircle } from 'lucide-react';
+import { PermissionGuard } from '@/components/auth';
 
 /**
  * 用户管理页面
@@ -38,7 +45,7 @@ import { AlertCircle } from 'lucide-react';
  * - 响应式布局
  * - 三种主题适配
  */
-export default function UsersPage() {
+function UsersPageContent() {
   const t = useTranslations('users');
   const { user: currentUser } = useAuthStore();
   
@@ -107,6 +114,12 @@ export default function UsersPage() {
 
   // 更新用户状态
   const updateStatusMutation = useUpdateUserStatus();
+
+  // 解锁被锁定的账号
+  const unlockUserMutation = useUnlockUser();
+
+  // 重新统计已用存储
+  const recalculateStorageMutation = useRecalculateStorage();
 
   // 批量操作
   const batchOperation = useBatchUserOperation();
@@ -187,8 +200,26 @@ export default function UsersPage() {
           }
         }
         break;
+      case 'unlock':
+        try {
+          await unlockUserMutation.mutateAsync(userId);
+          toast.success(t('messages.unlockSuccess', { username: user.username }));
+        } catch (error) {
+          console.error('解锁用户失败:', error);
+          toast.error(t('messages.unlockFailed'));
+        }
+        break;
+      case 'recalculate':
+        try {
+          await recalculateStorageMutation.mutateAsync(userId);
+          toast.success(t('messages.recalculateSuccess', { username: user.username }));
+        } catch (error) {
+          console.error('重算存储失败:', error);
+          toast.error(t('messages.recalculateFailed'));
+        }
+        break;
     }
-  }, [data?.items, openEditModal, openResetPasswordModal, updateStatusMutation, deleteUserMutation, detailPanelUserId, closeDetailPanel]);
+  }, [data?.items, openEditModal, openResetPasswordModal, updateStatusMutation, deleteUserMutation, detailPanelUserId, closeDetailPanel, unlockUserMutation, recalculateStorageMutation, t]);
 
   // 处理详情面板操作
   const handleDetailEdit = useCallback(() => {
@@ -215,7 +246,29 @@ export default function UsersPage() {
         console.error('更新用户状态失败:', error);
       }
     }
-  }, [detailPanelUser, updateStatusMutation]);
+  }, [detailPanelUser, updateStatusMutation, t]);
+
+  const handleDetailUnlock = useCallback(async () => {
+    if (!detailPanelUser) return;
+    try {
+      await unlockUserMutation.mutateAsync(detailPanelUser.id);
+      toast.success(t('messages.unlockSuccess', { username: detailPanelUser.username }));
+    } catch (error) {
+      console.error('解锁用户失败:', error);
+      toast.error(t('messages.unlockFailed'));
+    }
+  }, [detailPanelUser, unlockUserMutation, t]);
+
+  const handleDetailRecalculate = useCallback(async () => {
+    if (!detailPanelUser) return;
+    try {
+      await recalculateStorageMutation.mutateAsync(detailPanelUser.id);
+      toast.success(t('messages.recalculateSuccess', { username: detailPanelUser.username }));
+    } catch (error) {
+      console.error('重算存储失败:', error);
+      toast.error(t('messages.recalculateFailed'));
+    }
+  }, [detailPanelUser, recalculateStorageMutation, t]);
 
   const handleDetailDelete = useCallback(async () => {
     if (!detailPanelUser) return;
@@ -227,7 +280,7 @@ export default function UsersPage() {
         console.error('删除用户失败:', error);
       }
     }
-  }, [detailPanelUser, deleteUserMutation, closeDetailPanel]);
+  }, [detailPanelUser, deleteUserMutation, closeDetailPanel, t]);
 
   // 批量操作处理
   const handleBatchEnable = async () => {
@@ -271,17 +324,7 @@ export default function UsersPage() {
     setPage(1);
   }, []);
 
-  // 检查是否为管理员
-  if (currentUser?.role !== 'admin') {
-    return (
-      <div className="flex flex-col items-center justify-center h-[60vh] text-center">
-        <AlertCircle className="h-16 w-16 text-muted-foreground mb-4" />
-        <h2 className="text-xl font-semibold mb-2">{t('accessDenied.title')}</h2>
-        <p className="text-muted-foreground">{t('accessDenied.description')}</p>
-      </div>
-    );
-  }
-
+  // 检查是否为管理员（由 PermissionGuard 在外层统一拦截，这里不再重复判断）
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -294,6 +337,15 @@ export default function UsersPage() {
         stats={userStats}
         statsLoading={isLoading}
         onCreateUser={openCreateModal}
+      />
+
+      {/* 系统配额统计总览（管理员） */}
+      <SystemQuotaStatsBar />
+
+      {/* 配额预警：接近或已达存储上限的用户 */}
+      <QuotaWarningsPanel
+        onAdjustQuota={openEditModal}
+        resolveName={(userId) => data?.items.find((u) => u.id === userId)?.username}
       />
 
       {/* 搜索筛选栏 */}
@@ -349,12 +401,14 @@ export default function UsersPage() {
         )}
       </div>
 
-      {/* 分页信息 */}
+      {/* 分页 */}
       {data && data.totalPages > 1 && (
-        <div className="flex items-center justify-between text-sm text-muted-foreground">
-          <span>{t('page.totalUsers', { total: data.total })}</span>
-          <span>{t('page.pageInfo', { current: data.page, total: data.totalPages })}</span>
-        </div>
+        <Pagination
+          page={data.page}
+          totalPages={data.totalPages}
+          total={data.total}
+          onPageChange={setPage}
+        />
       )}
 
       {/* 批量操作工具栏 */}
@@ -382,6 +436,8 @@ export default function UsersPage() {
         onEdit={handleDetailEdit}
         onResetPassword={handleDetailResetPassword}
         onToggleStatus={handleDetailToggleStatus}
+        onUnlock={handleDetailUnlock}
+        onRecalculate={handleDetailRecalculate}
         onDelete={handleDetailDelete}
       />
 
@@ -413,5 +469,25 @@ export default function UsersPage() {
         onClose={closeResetPasswordModal}
       />
     </motion.div>
+  );
+}
+
+/** 无管理员权限时的占位面板 */
+function UsersAccessDenied() {
+  const t = useTranslations('users');
+  return (
+    <div className="flex flex-col items-center justify-center h-[60vh] text-center">
+      <AlertCircle className="h-16 w-16 text-muted-foreground mb-4" />
+      <h2 className="text-xl font-semibold mb-2">{t('accessDenied.title')}</h2>
+      <p className="text-muted-foreground">{t('accessDenied.description')}</p>
+    </div>
+  );
+}
+
+export default function UsersPage() {
+  return (
+    <PermissionGuard roles={['admin']} fallback={<UsersAccessDenied />}>
+      <UsersPageContent />
+    </PermissionGuard>
   );
 }

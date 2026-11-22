@@ -30,7 +30,7 @@ import {
   AlertCircle,
   ListTodo,
 } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useTranslations, useLocale } from 'next-intl';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
@@ -129,9 +129,9 @@ function getTaskTypeConfig(type: TaskType): {
  * @param startTime - ISO 日期字符串
  * @returns 格式化后的相对时间
  */
-function formatStartTime(startTime: string): string {
+function formatStartTime(startTime: string, locale: string): string {
   try {
-    return formatRelativeTime(startTime);
+    return formatRelativeTime(startTime, locale);
   } catch {
     return '-';
   }
@@ -166,6 +166,7 @@ function TaskItem({
   isCancelling,
 }: TaskItemProps) {
   const t = useTranslations('backup');
+  const locale = useLocale();
   const typeConfig = getTaskTypeConfig(task.type);
   const TypeIcon = typeConfig.icon;
 
@@ -209,6 +210,7 @@ function TaskItem({
                       size="icon"
                       onClick={onViewDetails}
                       className="h-7 w-7"
+                  aria-label={t('runningPanel.viewDetails')}
                     >
                       <ChevronRight className="h-4 w-4" />
                     </Button>
@@ -225,6 +227,7 @@ function TaskItem({
                       size="icon"
                       onClick={onCancel}
                       disabled={isCancelling}
+                      aria-label={t('runningPanel.cancelTask')}
                       className="h-7 w-7 text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20"
                     >
                       {isCancelling ? (
@@ -245,7 +248,7 @@ function TaskItem({
             <div className="flex items-center justify-between text-xs">
               <span className="text-muted-foreground flex items-center gap-1">
                 <Clock className="h-3 w-3" />
-                {formatStartTime(task.startTime)}
+                {formatStartTime(task.startTime, locale)}
               </span>
               <span className="font-medium">{task.progress.toFixed(1)}%</span>
             </div>
@@ -465,4 +468,3 @@ export function RunningTasksPanel({
   );
 }
 
-export default RunningTasksPanel;

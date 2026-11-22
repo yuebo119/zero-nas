@@ -156,6 +156,20 @@ function getComponentTranslationKey(componentName: string): string {
 }
 
 /**
+ * 健康检查描述本地化：后端返回的是中文文案，
+ * 已知组件按当前语言翻译，未知组件回退原文。
+ */
+function resolveComponentDescription(
+  translationKey: string,
+  fallback: string,
+  t: ReturnType<typeof useTranslations>
+): string {
+  const key = `componentDescriptions.${translationKey}`;
+  const resolved = t(key as Parameters<typeof t>[0]);
+  return resolved === key ? fallback : resolved;
+}
+
+/**
  * 从健康检查数据中提取性能指标
  * 从 entries 的 data 字段中读取 CPU、内存、延迟信息
  */
@@ -266,7 +280,7 @@ const ComponentCard = memo(function ComponentCard({
       </CardHeader>
       <CardContent className="pt-0">
         {entry.description && (
-          <p className="text-sm text-muted-foreground mb-2">{entry.description}</p>
+          <p className="text-sm text-muted-foreground mb-2">{resolveComponentDescription(translationKey, entry.description, t)}</p>
         )}
         <div className="flex items-center justify-between text-xs text-muted-foreground">
           <span>{t('components.duration')}: {entry.duration}</span>

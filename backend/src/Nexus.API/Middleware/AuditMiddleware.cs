@@ -10,10 +10,10 @@ namespace Nexus.API.Middleware;
 /// 审计日志中间件
 /// 自动记录所有 API 请求的审计日志
 /// </summary>
-public class AuditMiddleware
+public class AuditMiddleware(RequestDelegate next, ILogger<AuditMiddleware> logger)
 {
-    private readonly RequestDelegate _next;
-    private readonly ILogger<AuditMiddleware> _logger;
+    private readonly RequestDelegate _next = next;
+    private readonly ILogger<AuditMiddleware> _logger = logger;
 
     // 需要记录审计日志的路径前缀
     private static readonly string[] AuditablePaths =
@@ -54,12 +54,6 @@ public class AuditMiddleware
         ["PATCH"] = "UPDATE",
         ["DELETE"] = "DELETE"
     };
-
-    public AuditMiddleware(RequestDelegate next, ILogger<AuditMiddleware> logger)
-    {
-        _next = next;
-        _logger = logger;
-    }
 
     public async Task InvokeAsync(HttpContext context, IAuditService auditService)
     {
@@ -412,13 +406,15 @@ public class AuditMiddleware
 
         foreach (var part in parts)
         {
-            var keyValue = part.Split('=');
-            if (keyValue.Length == 2)
+            // 只按第一个 '=' 切分：值里含 '='（base64 填充、password=a=b）
+            // 时 Split('=') 长度 > 2，旧实现会走 else 分支把敏感值原样写进审计库。
+            var separatorIndex = part.IndexOf('=');
+            if (separatorIndex > 0)
             {
-                var key = keyValue[0].ToLowerInvariant();
-                if (sensitiveKeys.Any(s => key.Contains(s)))
+                var key = part[..separatorIndex];
+                if (sensitiveKeys.Any(s => key.ToLowerInvariant().Contains(s)))
                 {
-                    safeParts.Add($"{keyValue[0]}=***");
+                    safeParts.Add($"{key}=***");
                 }
                 else
                 {

@@ -93,7 +93,7 @@ public record SearchResultItem(
     public static SearchResultItem FromFileItem(FileItem item, string query, string? thumbnailBaseUrl = null)
     {
         // 确定类型
-        var type = item.IsDirectory ? "folder" : DetermineFileType(item.MimeType, item.Extension);
+        var type = item.IsDirectory ? "folder" : DetermineFileType(item.MimeType);
         
         // 生成高亮文本
         var highlight = GenerateHighlight(item.Name, query);
@@ -120,7 +120,7 @@ public record SearchResultItem(
     /// <summary>
     /// 根据 MIME 类型确定文件类型
     /// </summary>
-    private static string DetermineFileType(string? mimeType, string? extension)
+    private static string DetermineFileType(string? mimeType)
     {
         if (string.IsNullOrEmpty(mimeType))
             return "file";
@@ -140,20 +140,21 @@ public record SearchResultItem(
     /// </summary>
     private static string GenerateHighlight(string text, string query)
     {
+        // 高亮结果会被前端当作 HTML 渲染，文本部分必须转义（只保留 <mark> 标签）
         if (string.IsNullOrEmpty(query))
-            return text;
+            return System.Net.WebUtility.HtmlEncode(text);
             
         // 使用 <mark> 标签包裹匹配的关键词
         var index = text.IndexOf(query, StringComparison.OrdinalIgnoreCase);
         if (index >= 0)
         {
-            var before = text[..index];
-            var match = text.Substring(index, query.Length);
-            var after = text[(index + query.Length)..];
+            var before = System.Net.WebUtility.HtmlEncode(text[..index]);
+            var match = System.Net.WebUtility.HtmlEncode(text.Substring(index, query.Length));
+            var after = System.Net.WebUtility.HtmlEncode(text[(index + query.Length)..]);
             return $"{before}<mark>{match}</mark>{after}";
         }
         
-        return text;
+        return System.Net.WebUtility.HtmlEncode(text);
     }
     
     /// <summary>

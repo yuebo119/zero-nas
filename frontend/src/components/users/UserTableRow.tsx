@@ -9,6 +9,7 @@ import {
   Lock,
   Unlock,
   Trash2,
+  RefreshCw,
   User as UserIcon,
   Shield,
 } from 'lucide-react';
@@ -232,6 +233,14 @@ export function UserTableRow({
             {!isCurrentUser && (
               <>
                 <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => onQuickAction('unlock')}>
+                  <Unlock className="mr-2 h-4 w-4" />
+                  {t('actions.unlock')}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => onQuickAction('recalculate')}>
+                  <RefreshCw className="mr-2 h-4 w-4" />
+                  {t('actions.recalculate')}
+                </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => onQuickAction('toggleStatus')}>
                   {user.isActive ? (
                     <>

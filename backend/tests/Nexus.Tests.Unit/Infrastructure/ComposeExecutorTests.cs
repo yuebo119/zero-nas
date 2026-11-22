@@ -169,6 +169,62 @@ public class ComposeExecutorTests
     }
 
     #endregion
+
+    #region 参数传递安全（ArgumentList）
+
+    /// <summary>
+    /// 每个参数必须是独立的 argv 元素。
+    /// 缺陷背景：原实现把参数拼成一个字符串塞进 ProcessStartInfo.Arguments，
+    /// 服务名里出现空格就会被运行时重新切分成多个参数，注入额外 compose 参数。
+    /// </summary>
+    [Fact]
+    public void CreateStartInfo_ShouldPassEachArgumentSeparately()
+    {
+        var psi = ComposeExecutor.CreateStartInfo(
+            "/tmp/project",
+            ["compose", "up", "-d", "--scale", "web", "=2"]);
+
+        psi.ArgumentList.Should().Equal(["compose", "up", "-d", "--scale", "web", "=2"]);
+        // 关键回归断言：不再使用整体参数字符串
+        psi.Arguments.Should().BeEmpty();
+        psi.FileName.Should().Be("docker");
+    }
+
+    [Fact]
+    public void CreateStartInfo_ServiceNameWithSpaces_ShouldStaySingleArgument()
+    {
+        const string malicious = "web --remove-orphans";
+
+        var psi = ComposeExecutor.CreateStartInfo(
+            "/tmp/project",
+            ["compose", "-p", "proj", "up", "-d", "--scale", $"{malicious}=2"]);
+
+        psi.ArgumentList.Should().HaveCount(7);
+        psi.ArgumentList.Last().Should().Be("web --remove-orphans=2");
+        psi.ArgumentList.Should().NotContain("--remove-orphans");
+    }
+
+    [Fact]
+    public void FormatArgsForLog_ShouldStripControlCharactersAndQuoteWhitespace()
+    {
+        var formatted = ComposeExecutor.FormatArgsForLog(
+            ["compose", "up", "-d", "web --remove-orphans", "line1\nline2"]);
+
+        formatted.Should().NotContain("\n");
+        formatted.Should().Contain("\"web --remove-orphans\"");
+        formatted.Should().Contain("line1 line2");
+    }
+
+    [Fact]
+    public void FormatArgsForLog_ShouldTruncateLongArguments()
+    {
+        var formatted = ComposeExecutor.FormatArgsForLog([new string('x', 1000)]);
+
+        formatted.Length.Should().BeLessThanOrEqualTo(303); // 300 + "..."
+        formatted.Should().EndWith("...");
+    }
+
+    #endregion
 }
 
 /// <summary>

@@ -15,13 +15,15 @@ import { useTranslations } from 'next-intl';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { AlertCircle, Shield, ShieldCheck, Lock, Activity, Users } from 'lucide-react';
+import { AlertCircle, Shield, ShieldCheck, Lock, Activity, Users, Fingerprint, ShieldAlert } from 'lucide-react';
 import {
   SecurityScoreCard,
   FirewallRuleList,
   TwoFactorSetup,
   SecurityEventList,
   SessionManager,
+  PasskeyPanel,
+  LoginProtectionPanel,
 } from '@/components/security';
 import {
   useSecurityStatus,
@@ -35,19 +37,22 @@ import {
 import { getSecurityLevel } from '@/lib/security-utils';
 import type { FirewallRule, CreateFirewallRuleRequest } from '@/types/security';
 import { NewFirewallRuleDialog } from '@/components/security/NewFirewallRuleDialog';
+import { Pagination } from '@/components/common';
 
 /**
  * 标签页配置
  * 包含完整标签和移动端短标签
  * @see 需求 15.2 - 移动端标签页简化显示
  */
-const TAB_VALUES = ['overview', 'firewall', '2fa', 'sessions', 'events'] as const;
+const TAB_VALUES = ['overview', 'firewall', '2fa', 'passkeys', 'protection', 'sessions', 'events'] as const;
 type TabValue = typeof TAB_VALUES[number];
 
 const TAB_ICONS: Record<TabValue, typeof Shield> = {
   overview: Shield,
   firewall: ShieldCheck,
   '2fa': Lock,
+  passkeys: Fingerprint,
+  protection: ShieldAlert,
   sessions: Users,
   events: Activity,
 };
@@ -59,6 +64,8 @@ const TAB_KEYS: Record<TabValue, string> = {
   overview: 'tabs.overview',
   firewall: 'tabs.firewall',
   '2fa': 'tabs.twoFactor',
+  passkeys: 'tabs.passkeys',
+  protection: 'tabs.protection',
   sessions: 'tabs.sessions',
   events: 'tabs.events',
 };
@@ -68,6 +75,7 @@ const TAB_KEYS: Record<TabValue, string> = {
  */
 export default function SecurityPage() {
   const t = useTranslations('security');
+  const tRec = useTranslations('security.recommendations');
 
   // 状态管理
   const [activeTab, setActiveTab] = useState<TabValue>('overview');
@@ -75,10 +83,14 @@ export default function SecurityPage() {
   const [editRule, setEditRule] = useState<FirewallRule | null>(null);
 
   // 数据查询
+  const [eventsPage, setEventsPage] = useState(1);
+  const [firewallPage, setFirewallPage] = useState(1);
   const { data: status, isLoading: statusLoading, error: statusError } = useSecurityStatus();
-  const { data: firewallRules = [], isLoading: rulesLoading } = useFirewallRules();
+  const { data: firewallData, isLoading: rulesLoading } = useFirewallRules(firewallPage);
   const { data: twoFactorSettings, isLoading: twoFactorLoading } = useTwoFactorSettings();
-  const { data: events = [], isLoading: eventsLoading } = useSecurityEvents();
+  const { data: eventsData, isLoading: eventsLoading } = useSecurityEvents(eventsPage);
+  const firewallRules = firewallData?.items ?? [];
+  const events = eventsData?.items ?? [];
 
   // 数据操作
   const createRule = useCreateFirewallRule();
@@ -153,7 +165,7 @@ export default function SecurityPage() {
             <p className="text-sm text-muted-foreground">
               {t('currentLevel')}
               <span className={`font-medium ${securityLevelInfo.color}`}>
-                {securityLevelInfo.label}
+                {resolveLevelLabel(securityLevelInfo.level, securityLevelInfo.label, t)}
               </span>
             </p>
           </div>
@@ -172,7 +184,7 @@ export default function SecurityPage() {
 
       {/* 标签页 - 需求 15.2: 移动端响应式优化 */}
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as TabValue)}>
-        <TabsList className="grid w-full grid-cols-5 lg:w-auto lg:inline-flex">
+        <TabsList className="grid w-full grid-cols-4 sm:grid-cols-5 lg:w-auto lg:inline-flex">
           {TAB_VALUES.map((value) => {
             const Icon = TAB_ICONS[value];
             const key = TAB_KEYS[value];
@@ -223,8 +235,8 @@ export default function SecurityPage() {
                             : 'border-yellow-200 bg-yellow-50 dark:border-yellow-900 dark:bg-yellow-950'
                         }`}
                       >
-                        <p className="font-medium">{rec.title}</p>
-                        <p className="text-sm text-muted-foreground">{rec.description}</p>
+                        <p className="font-medium">{resolveRecText(rec.id, 'title', rec.title, tRec)}</p>
+                        <p className="text-sm text-muted-foreground">{resolveRecText(rec.id, 'desc', rec.description, tRec)}</p>
                       </div>
                     ))}
                   </div>
@@ -255,6 +267,14 @@ export default function SecurityPage() {
                 onDelete={handleDeleteRule}
                 onAdd={handleAddRule}
               />
+              {firewallData && firewallData.pagination.totalPages > 1 && (
+                <Pagination
+                  page={firewallData.pagination.page}
+                  totalPages={firewallData.pagination.totalPages}
+                  total={firewallData.pagination.total}
+                  onPageChange={setFirewallPage}
+                />
+              )}
             </CardContent>
           </Card>
         </TabsContent>
@@ -262,6 +282,30 @@ export default function SecurityPage() {
         {/* 两步验证标签页 */}
         <TabsContent value="2fa">
           <TwoFactorSetup settings={twoFactorSettings} isLoading={twoFactorLoading} />
+        </TabsContent>
+
+        {/* Passkey 标签页 - FIDO2/WebAuthn 免密登录 */}
+        <TabsContent value="passkeys">
+          <Card>
+            <CardHeader>
+              <CardTitle>{t('passkeys.title')}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <PasskeyPanel />
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* 登录保护标签页 */}
+        <TabsContent value="protection">
+          <Card>
+            <CardHeader>
+              <CardTitle>{t('protection.title')}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <LoginProtectionPanel />
+            </CardContent>
+          </Card>
         </TabsContent>
 
         {/* 会话管理标签页 - 需求 13.1 */}
@@ -277,6 +321,14 @@ export default function SecurityPage() {
             </CardHeader>
             <CardContent>
               <SecurityEventList events={events} isLoading={eventsLoading} />
+              {eventsData && eventsData.pagination.totalPages > 1 && (
+                <Pagination
+                  page={eventsData.pagination.page}
+                  totalPages={eventsData.pagination.totalPages}
+                  total={eventsData.pagination.total}
+                  onPageChange={setEventsPage}
+                />
+              )}
             </CardContent>
           </Card>
         </TabsContent>
@@ -292,4 +344,31 @@ export default function SecurityPage() {
       />
     </div>
   );
+}
+
+/**
+ * 安全等级标签本地化（按 level 字段，如 safe/good/fair/danger）。
+ */
+function resolveLevelLabel(
+  level: string,
+  fallback: string,
+  t: ReturnType<typeof useTranslations>
+): string {
+  const key = `scoreLevels.${level}`;
+  const resolved = t(key as Parameters<typeof t>[0]);
+  return resolved === key ? fallback : resolved;
+}
+
+/**
+ * 安全建议文案本地化（按建议 id，如 2fa / login-protection）。
+ */
+function resolveRecText(
+  id: string,
+  field: 'title' | 'desc',
+  fallback: string,
+  t: ReturnType<typeof useTranslations>
+): string {
+  const key = `${id}.${field}`;
+  const resolved = t(key as Parameters<typeof t>[0]);
+  return resolved === key ? fallback : resolved;
 }

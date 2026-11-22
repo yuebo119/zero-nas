@@ -62,10 +62,11 @@ public class ComposeProjectTests
     public void ComposeProject_Status_ShouldAcceptValidValues(string status)
     {
         // Arrange
-        var project = new ComposeProject();
-
-        // Act
-        project.Status = status;
+        var project = new ComposeProject
+        {
+            // Act
+            Status = status
+        };
 
         // Assert
         project.Status.Should().Be(status);
@@ -333,10 +334,11 @@ public class ComposeTemplateTests
     public void ComposeTemplate_Category_ShouldAcceptValidValues(string category)
     {
         // Arrange
-        var template = new ComposeTemplate();
-
-        // Act
-        template.Category = category;
+        var template = new ComposeTemplate
+        {
+            // Act
+            Category = category
+        };
 
         // Assert
         template.Category.Should().Be(category);

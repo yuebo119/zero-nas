@@ -58,18 +58,12 @@ public interface IComposeNotificationService
 /// 通过 IHubContext 向 SignalR 客户端推送通知
 /// 使用强类型 Hub（IComposeHubClient）确保类型安全
 /// </summary>
-public class ComposeNotificationService : IComposeNotificationService
+public class ComposeNotificationService(
+    IHubContext<ComposeHub, IComposeHubClient> hubContext,
+    ILogger<ComposeNotificationService> logger) : IComposeNotificationService
 {
-    private readonly IHubContext<ComposeHub, IComposeHubClient> _hubContext;
-    private readonly ILogger<ComposeNotificationService> _logger;
-
-    public ComposeNotificationService(
-        IHubContext<ComposeHub, IComposeHubClient> hubContext,
-        ILogger<ComposeNotificationService> logger)
-    {
-        _hubContext = hubContext;
-        _logger = logger;
-    }
+    private readonly IHubContext<ComposeHub, IComposeHubClient> _hubContext = hubContext;
+    private readonly ILogger<ComposeNotificationService> _logger = logger;
 
     /// <inheritdoc />
     public async Task SendDeployProgressAsync(ComposeDeployProgressDto progress)

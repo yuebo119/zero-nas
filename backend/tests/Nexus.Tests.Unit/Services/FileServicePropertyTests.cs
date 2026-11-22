@@ -41,6 +41,11 @@ public class FileServicePropertyTests : IDisposable
         _mockSettingsService.GetRootDirectoryAsync()
             .Returns(Task.FromResult(new RootDirectoryResponse(Path: _testRoot, IsConfigured: true)));
 
+        // 上传白名单未配置（NSubstitute 对数组返回类型会自动给空数组，
+        // 显式配 null 对齐真实 SettingsService「键不存在返回 null」的语义）
+        _mockSettingsService.GetSettingAsync<string[]?>(SystemSettingKeys.AllowedFileTypes, null)
+            .Returns((string[]?)null);
+
         // 创建测试用户
         _testUser = new User
         {
@@ -77,7 +82,6 @@ public class FileServicePropertyTests : IDisposable
             }
         }
     }
-
 
     #region Property 1: 文件上传下载往返一致性
 
@@ -141,8 +145,8 @@ public class FileServicePropertyTests : IDisposable
         _mockFileRepository.ExistsByNameInParentAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string>(), Arg.Any<string?>())
             .Returns(false);
 
-        _mockFileRepository.GetBreadcrumbsAsync(Arg.Any<string?>())
-            .Returns(Task.FromResult<IEnumerable<FileItem>>(Array.Empty<FileItem>()));
+        _mockFileRepository.GetBreadcrumbsAsync(Arg.Any<string?>(), Arg.Any<string>())
+            .Returns(Task.FromResult<IEnumerable<FileItem>>([]));
 
         var fileService = new FileService(
             _mockFileRepository,
@@ -224,8 +228,8 @@ public class FileServicePropertyTests : IDisposable
             _mockFileRepository.ExistsByNameInParentAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<string>(), Arg.Any<string?>())
                 .Returns(false);
 
-            _mockFileRepository.GetBreadcrumbsAsync(Arg.Any<string?>())
-                .Returns(Task.FromResult<IEnumerable<FileItem>>(Array.Empty<FileItem>()));
+            _mockFileRepository.GetBreadcrumbsAsync(Arg.Any<string?>(), Arg.Any<string>())
+                .Returns(Task.FromResult<IEnumerable<FileItem>>([]));
 
             var fileService = new FileService(
                 _mockFileRepository,
@@ -253,7 +257,6 @@ public class FileServicePropertyTests : IDisposable
     }
 
     #endregion
-
 
     #region Property 2: 分片上传合并一致性
 
@@ -451,7 +454,6 @@ public class FileServicePropertyTests : IDisposable
 
     #endregion
 
-
     #region Property 6: 文件列表排序正确性
 
     /// <summary>
@@ -520,12 +522,12 @@ public class FileServicePropertyTests : IDisposable
 
             if (sortOrder == "asc")
             {
-                comparison.Should().BeLessOrEqualTo(0, 
+                comparison.Should().BeLessThanOrEqualTo(0, 
                     $"升序排序时，前一项应小于等于后一项 (索引 {i - 1} vs {i})");
             }
             else
             {
-                comparison.Should().BeGreaterOrEqualTo(0, 
+                comparison.Should().BeGreaterThanOrEqualTo(0, 
                     $"降序排序时，前一项应大于等于后一项 (索引 {i - 1} vs {i})");
             }
         }
@@ -598,12 +600,12 @@ public class FileServicePropertyTests : IDisposable
 
                 if (sortOrder == "asc")
                 {
-                    comparison.Should().BeLessOrEqualTo(0,
+                    comparison.Should().BeLessThanOrEqualTo(0,
                         $"迭代 {iter + 1}: 升序排序 ({sortBy}) 时，索引 {i - 1} 应 <= 索引 {i}");
                 }
                 else
                 {
-                    comparison.Should().BeGreaterOrEqualTo(0,
+                    comparison.Should().BeGreaterThanOrEqualTo(0,
                         $"迭代 {iter + 1}: 降序排序 ({sortBy}) 时，索引 {i - 1} 应 >= 索引 {i}");
                 }
             }
@@ -659,7 +661,7 @@ public class FileServicePropertyTests : IDisposable
         for (int i = 1; i < folders.Count; i++)
         {
             string.Compare(folders[i - 1].Name, folders[i].Name, StringComparison.OrdinalIgnoreCase)
-                .Should().BeLessOrEqualTo(0, "文件夹应按名称升序排列");
+                .Should().BeLessThanOrEqualTo(0, "文件夹应按名称升序排列");
         }
 
         // 验证文件内部按名称排序
@@ -667,7 +669,7 @@ public class FileServicePropertyTests : IDisposable
         for (int i = 1; i < regularFiles.Count; i++)
         {
             string.Compare(regularFiles[i - 1].Name, regularFiles[i].Name, StringComparison.OrdinalIgnoreCase)
-                .Should().BeLessOrEqualTo(0, "文件应按名称升序排列");
+                .Should().BeLessThanOrEqualTo(0, "文件应按名称升序排列");
         }
     }
 
@@ -686,7 +688,7 @@ public class FileServicePropertyTests : IDisposable
         // 单元素列表
         var singleItem = new List<FileItem>
         {
-            new FileItem { Id = "1", Name = "single.txt", Size = 100 }
+            new() { Id = "1", Name = "single.txt", Size = 100 }
         };
         var sortedSingle = singleItem.OrderBy(f => f.Name).ToList();
         sortedSingle.Should().HaveCount(1, "单元素列表排序后应仍有一个元素");
@@ -702,31 +704,4 @@ public class FileServicePropertyTests : IDisposable
 
     #endregion
 
-
-    #region 辅助方法
-
-    /// <summary>
-    /// 生成随机字节数组
-    /// </summary>
-    private static byte[] GenerateRandomBytes(int size, int seed = 42)
-    {
-        var random = new Random(seed);
-        var bytes = new byte[size];
-        random.NextBytes(bytes);
-        return bytes;
-    }
-
-    /// <summary>
-    /// 生成随机文件名
-    /// </summary>
-    private static string GenerateRandomFileName(Random random)
-    {
-        var extensions = new[] { ".txt", ".pdf", ".jpg", ".png", ".doc", ".zip", ".json", ".xml", ".mp4", ".mp3" };
-        var nameLength = random.Next(5, 20);
-        var chars = "abcdefghijklmnopqrstuvwxyz0123456789_-";
-        var name = new string(Enumerable.Range(0, nameLength).Select(_ => chars[random.Next(chars.Length)]).ToArray());
-        return name + extensions[random.Next(extensions.Length)];
-    }
-
-    #endregion
 }

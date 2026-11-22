@@ -82,11 +82,26 @@ public record ImageTagDto(
 );
 
 /// <summary>
+/// 单行 OCR 识别结果
+/// </summary>
+public record OcrLine(string Text, float Score);
+
+/// <summary>
+/// 图片 OCR 识别结果
+/// </summary>
+public record OcrResult(string Text, IReadOnlyList<OcrLine> Lines)
+{
+    public static readonly OcrResult Empty = new(string.Empty, []);
+}
+
+/// <summary>
 /// 照片 AI 信息 DTO
 /// </summary>
 public record PhotoAIInfoDto(
     string PhotoId,
     List<FaceInfoDto> Faces,
     List<ImageTagDto> Tags,
-    bool IsProcessed
+    bool IsProcessed,
+    /// <summary>OCR 识别出的图中文字（未识别或识别不到时为 null）</summary>
+    string? OcrText = null
 );

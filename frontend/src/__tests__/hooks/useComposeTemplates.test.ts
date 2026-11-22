@@ -200,12 +200,24 @@ describe('useComposeTemplates Hooks', () => {
 
   describe('useComposeTemplates', () => {
     /**
+     * 构造后端分页响应（ApiResponse 包装 PagedResult）
+     */
+    const pagedResponse = (items: ComposeTemplate[]) => ({
+      data: {
+        data: {
+          items,
+          pagination: { page: 1, pageSize: 20, total: items.length, totalPages: 1 },
+        },
+      },
+    });
+
+    /**
      * 测试：应成功获取所有模板列表
      * Requirements: 6.1, 6.2
      */
     it('应成功获取所有模板列表', async () => {
       const mockApi = getMockApi();
-      mockApi.get.mockResolvedValueOnce({ data: allTemplates });
+      mockApi.get.mockResolvedValueOnce(pagedResponse(allTemplates));
 
       const { wrapper } = createWrapper();
       const { result } = renderHook(() => useComposeTemplates(), { wrapper });
@@ -214,11 +226,11 @@ describe('useComposeTemplates Hooks', () => {
         expect(result.current.isSuccess).toBe(true);
       });
 
-      expect(result.current.data).toEqual(allTemplates);
-      expect(result.current.data).toHaveLength(3);
+      expect(result.current.data?.items).toEqual(allTemplates);
+      expect(result.current.data?.items).toHaveLength(3);
       expect(mockApi.get).toHaveBeenCalledWith(
         '/docker/compose/templates',
-        { params: {} },
+        { params: { page: 1, pageSize: 20 } },
       );
     });
 
@@ -229,7 +241,7 @@ describe('useComposeTemplates Hooks', () => {
     it('应支持按分类筛选模板', async () => {
       const mockApi = getMockApi();
       const dbTemplates = [mysqlTemplate, redisTemplate];
-      mockApi.get.mockResolvedValueOnce({ data: dbTemplates });
+      mockApi.get.mockResolvedValueOnce(pagedResponse(dbTemplates));
 
       const { wrapper } = createWrapper();
       const { result } = renderHook(() => useComposeTemplates('数据库'), { wrapper });
@@ -238,11 +250,11 @@ describe('useComposeTemplates Hooks', () => {
         expect(result.current.isSuccess).toBe(true);
       });
 
-      expect(result.current.data).toEqual(dbTemplates);
-      expect(result.current.data).toHaveLength(2);
+      expect(result.current.data?.items).toEqual(dbTemplates);
+      expect(result.current.data?.items).toHaveLength(2);
       expect(mockApi.get).toHaveBeenCalledWith(
         '/docker/compose/templates',
-        { params: { category: '数据库' } },
+        { params: { category: '数据库', page: 1, pageSize: 20 } },
       );
     });
 
@@ -251,7 +263,7 @@ describe('useComposeTemplates Hooks', () => {
      */
     it('不传分类参数时不应在请求中包含 category', async () => {
       const mockApi = getMockApi();
-      mockApi.get.mockResolvedValueOnce({ data: allTemplates });
+      mockApi.get.mockResolvedValueOnce(pagedResponse(allTemplates));
 
       const { wrapper } = createWrapper();
       renderHook(() => useComposeTemplates(), { wrapper });
@@ -262,7 +274,7 @@ describe('useComposeTemplates Hooks', () => {
 
       expect(mockApi.get).toHaveBeenCalledWith(
         '/docker/compose/templates',
-        { params: {} },
+        { params: { page: 1, pageSize: 20 } },
       );
     });
 
@@ -288,7 +300,7 @@ describe('useComposeTemplates Hooks', () => {
      */
     it('返回空模板列表时应正常处理', async () => {
       const mockApi = getMockApi();
-      mockApi.get.mockResolvedValueOnce({ data: [] });
+      mockApi.get.mockResolvedValueOnce(pagedResponse([]));
 
       const { wrapper } = createWrapper();
       const { result } = renderHook(() => useComposeTemplates(), { wrapper });
@@ -297,8 +309,28 @@ describe('useComposeTemplates Hooks', () => {
         expect(result.current.isSuccess).toBe(true);
       });
 
-      expect(result.current.data).toEqual([]);
-      expect(result.current.data).toHaveLength(0);
+      expect(result.current.data?.items).toEqual([]);
+      expect(result.current.data?.items).toHaveLength(0);
+    });
+
+    /**
+     * 测试：应携带分页参数请求对应页
+     */
+    it('应携带分页参数请求对应页', async () => {
+      const mockApi = getMockApi();
+      mockApi.get.mockResolvedValueOnce(pagedResponse(allTemplates));
+
+      const { wrapper } = createWrapper();
+      const { result } = renderHook(() => useComposeTemplates(undefined, 2, 10), { wrapper });
+
+      await waitFor(() => {
+        expect(result.current.isSuccess).toBe(true);
+      });
+
+      expect(mockApi.get).toHaveBeenCalledWith(
+        '/docker/compose/templates',
+        { params: { page: 2, pageSize: 10 } },
+      );
     });
   });
 
@@ -313,7 +345,7 @@ describe('useComposeTemplates Hooks', () => {
      */
     it('应成功获取单个模板详情', async () => {
       const mockApi = getMockApi();
-      mockApi.get.mockResolvedValueOnce({ data: nginxTemplate });
+      mockApi.get.mockResolvedValueOnce({ data: { data: nginxTemplate } });
 
       const { wrapper } = createWrapper();
       const { result } = renderHook(
@@ -383,7 +415,7 @@ describe('useComposeTemplates Hooks', () => {
      */
     it('应成功从模板部署项目', async () => {
       const mockApi = getMockApi();
-      mockApi.post.mockResolvedValueOnce({ data: deployedProject });
+      mockApi.post.mockResolvedValueOnce({ data: { data: deployedProject } });
 
       const { wrapper } = createWrapper();
       const { result } = renderHook(() => useDeployFromTemplate(), { wrapper });
@@ -420,7 +452,7 @@ describe('useComposeTemplates Hooks', () => {
      */
     it('部署成功后应刷新项目列表缓存', async () => {
       const mockApi = getMockApi();
-      mockApi.post.mockResolvedValueOnce({ data: deployedProject });
+      mockApi.post.mockResolvedValueOnce({ data: { data: deployedProject } });
 
       const { wrapper, queryClient } = createWrapper();
       const invalidateSpy = jest.spyOn(queryClient, 'invalidateQueries');
@@ -476,7 +508,7 @@ describe('useComposeTemplates Hooks', () => {
      */
     it('应正确传递模板参数到 API', async () => {
       const mockApi = getMockApi();
-      mockApi.post.mockResolvedValueOnce({ data: deployedProject });
+      mockApi.post.mockResolvedValueOnce({ data: { data: deployedProject } });
 
       const { wrapper } = createWrapper();
       const { result } = renderHook(() => useDeployFromTemplate(), { wrapper });

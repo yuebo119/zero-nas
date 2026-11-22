@@ -7,21 +7,14 @@ namespace Nexus.Infrastructure.Jobs;
 /// 存储使用历史记录后台任务
 /// 每天记录所有用户的存储使用量，用于趋势统计
 /// </summary>
-public class StorageUsageHistoryJob
+public class StorageUsageHistoryJob(
+    IQuotaRepository quotaRepository,
+    IUserRepository userRepository,
+    ILogger<StorageUsageHistoryJob> logger)
 {
-    private readonly IQuotaRepository _quotaRepository;
-    private readonly IUserRepository _userRepository;
-    private readonly ILogger<StorageUsageHistoryJob> _logger;
-
-    public StorageUsageHistoryJob(
-        IQuotaRepository quotaRepository,
-        IUserRepository userRepository,
-        ILogger<StorageUsageHistoryJob> logger)
-    {
-        _quotaRepository = quotaRepository;
-        _userRepository = userRepository;
-        _logger = logger;
-    }
+    private readonly IQuotaRepository _quotaRepository = quotaRepository;
+    private readonly IUserRepository _userRepository = userRepository;
+    private readonly ILogger<StorageUsageHistoryJob> _logger = logger;
 
     /// <summary>
     /// 执行存储使用历史记录

@@ -30,11 +30,19 @@ public static class InfraServiceExtensions
         services.AddHttpClient("DownloadClient", client =>
         {
             client.Timeout = TimeSpan.FromHours(24); // 长时间下载
+        })
+        // 关闭自动重定向：下载中心必须对每一跳目标重新做 SSRF 校验，
+        // 否则攻击者用 302 把请求导向内网/云元数据端点即可绕过入口检查。
+        .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+        {
+            AllowAutoRedirect = false
         });
         services.AddSingleton<IDownloadService, DownloadService>();
 
         // 备份服务
         services.AddScoped<IBackupService, BackupService>();
+        // 备份路径策略：源/目标/恢复目标限定在存储根与备份目录内
+        services.AddScoped<Nexus.Core.Services.IBackupPathPolicy, Nexus.Core.Services.BackupPathPolicy>();
         services.AddSingleton<IBackupProgressService, BackupProgressService>();
         services.AddScoped<IBackupNotificationService, BackupNotificationService>();
 
@@ -57,6 +65,8 @@ public static class InfraServiceExtensions
         // AI 服务
         services.AddSingleton<OnnxModelManager>();
         services.AddScoped<IAIService, AIService>();
+        // OCR（PP-OCRv6 纯托管推理）：单例，模型从嵌入资源加载一次后复用
+        services.AddSingleton<IOcrService, OcrService>();
 
         // 后台任务
         services.AddScoped<PhotoProcessingJob>();

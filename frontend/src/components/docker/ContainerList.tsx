@@ -2,10 +2,11 @@
 
 // 容器列表组件
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Play, Square, RotateCcw, Trash2, Terminal, ChevronDown, ChevronRight, Search, Filter, Loader2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
+import { formatStorageSize } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Input } from '@/components/ui/input';
@@ -20,10 +21,14 @@ import {
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
+import { Pagination } from '@/components/common';
 import { ContainerDetailPanel } from './ContainerDetailPanel';
 import { useBatchContainerOperation } from '@/hooks/useDocker';
 import { toast } from 'sonner';
 import type { Container } from '@/types/docker';
+
+// Docker 数据源（守护进程）本身不支持分页，列表为全量拉取后的客户端分页
+const PAGE_SIZE = 20;
 
 interface ContainerListProps {
   containers: Container[];
@@ -36,13 +41,7 @@ interface ContainerListProps {
 }
 
 // 格式化字节大小
-function formatBytes(bytes: number): string {
-  if (bytes === 0) return '0 B';
-  const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
-}
+
 
 export function ContainerList({
   containers, isLoading, onStart, onStop, onRestart, onRemove, onViewLogs,
@@ -75,7 +74,7 @@ export function ContainerList({
   // 筛选容器
   const filteredContainers = useMemo(() => {
     return containers.filter(container => {
-      const matchesSearch = searchTerm === '' || 
+      const matchesSearch = searchTerm === '' ||
         container.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
         container.image.toLowerCase().includes(searchTerm.toLowerCase()) ||
         container.id.toLowerCase().includes(searchTerm.toLowerCase());
@@ -83,6 +82,18 @@ export function ContainerList({
       return matchesSearch && matchesStatus;
     });
   }, [containers, searchTerm, statusFilter]);
+
+  // 客户端分页：先筛选后分页，筛选条件变化时回到第一页
+  const [page, setPage] = useState(1);
+  useEffect(() => {
+    setPage(1);
+  }, [searchTerm, statusFilter]);
+
+  const totalPages = Math.ceil(filteredContainers.length / PAGE_SIZE);
+  const pagedContainers = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE;
+    return filteredContainers.slice(start, start + PAGE_SIZE);
+  }, [filteredContainers, page]);
 
   const toggleExpanded = (containerId: string) => {
     setExpandedContainers(prev => {
@@ -206,7 +217,7 @@ export function ContainerList({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {filteredContainers.map((container) => {
+          {pagedContainers.map((container) => {
             const isExpanded = expandedContainers.has(container.id);
             const isSelected = selectedContainers.has(container.id);
             return (
@@ -217,7 +228,14 @@ export function ContainerList({
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
-                      <Button variant="ghost" size="icon" className="h-6 w-6" onClick={(e) => { e.stopPropagation(); toggleExpanded(container.id); }}>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6"
+                        aria-label={t('expand')}
+                        aria-expanded={isExpanded}
+                        onClick={(e) => { e.stopPropagation(); toggleExpanded(container.id); }}
+                      >
                         {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
                       </Button>
                       <div>
@@ -250,7 +268,7 @@ export function ContainerList({
                         <div className="flex items-center gap-2">
                           <span className="text-xs w-8">MEM</span>
                           <Progress value={container.resourceUsage.memoryPercent} className="h-2" />
-                          <span className="text-xs w-12">{formatBytes(container.resourceUsage.memoryUsage)}</span>
+                          <span className="text-xs w-12">{formatStorageSize(container.resourceUsage.memoryUsage)}</span>
                         </div>
                       </div>
                     ) : (
@@ -284,6 +302,16 @@ export function ContainerList({
           })}
         </TableBody>
         </Table>
+      )}
+
+      {/* 分页 */}
+      {totalPages > 1 && (
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          total={filteredContainers.length}
+          onPageChange={setPage}
+        />
       )}
 
       <AlertDialog open={deleteDialog.open} onOpenChange={(open) => setDeleteDialog({ ...deleteDialog, open })}>

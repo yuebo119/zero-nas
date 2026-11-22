@@ -41,6 +41,9 @@ public class ErrorMessagesLocalizationTests : IDisposable
         ["AUTH_INVALID_CREDENTIALS"] = "用户名或密码错误",
         ["AUTH_TOKEN_EXPIRED"] = "登录已过期，请重新登录",
         ["AUTH_ACCOUNT_LOCKED"] = "账号已被锁定，请联系管理员",
+        ["AUTH_2FA_REQUIRED"] = "该账号已启用两步验证，请输入验证码",
+        ["AUTH_2FA_INVALID"] = "两步验证码无效",
+        ["AUTH_REGISTRATION_DISABLED"] = "系统已关闭用户注册",
         ["AUTH_USERNAME_EXISTS"] = "用户名已存在",
         ["AUTH_EMAIL_EXISTS"] = "邮箱已被注册",
         ["AUTH_WEAK_PASSWORD"] = "密码强度不足，请使用更复杂的密码",
@@ -49,6 +52,7 @@ public class ErrorMessagesLocalizationTests : IDisposable
         ["FILE_NOT_FOUND"] = "文件不存在或已被删除",
         ["FILE_TOO_LARGE"] = "文件大小超出限制",
         ["FILE_TYPE_NOT_ALLOWED"] = "不支持的文件类型",
+        ["FILE_RESTORE_CONFLICT"] = "同名文件已存在，请先重命名或永久删除后再恢复",
         // 存储相关
         ["STORAGE_QUOTA_EXCEEDED"] = "存储空间不足，请清理文件或联系管理员扩容",
         // 配额相关
@@ -99,6 +103,9 @@ public class ErrorMessagesLocalizationTests : IDisposable
         ["AUTH_INVALID_CREDENTIALS"] = "Invalid username or password",
         ["AUTH_TOKEN_EXPIRED"] = "Session expired, please log in again",
         ["AUTH_ACCOUNT_LOCKED"] = "Account has been locked, please contact the administrator",
+        ["AUTH_2FA_REQUIRED"] = "Two-factor authentication is enabled for this account, please enter your code",
+        ["AUTH_2FA_INVALID"] = "Invalid two-factor code",
+        ["AUTH_REGISTRATION_DISABLED"] = "User registration is disabled",
         ["AUTH_USERNAME_EXISTS"] = "Username already exists",
         ["AUTH_EMAIL_EXISTS"] = "Email address is already registered",
         ["AUTH_WEAK_PASSWORD"] = "Password is too weak, please use a stronger password",
@@ -107,6 +114,7 @@ public class ErrorMessagesLocalizationTests : IDisposable
         ["FILE_NOT_FOUND"] = "File not found or has been deleted",
         ["FILE_TOO_LARGE"] = "File size exceeds the limit",
         ["FILE_TYPE_NOT_ALLOWED"] = "File type is not allowed",
+        ["FILE_RESTORE_CONFLICT"] = "A file with the same name already exists; rename or permanently delete it before restoring",
         // 存储相关
         ["STORAGE_QUOTA_EXCEEDED"] = "Insufficient storage space, please free up space or contact the administrator",
         // 配额相关

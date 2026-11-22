@@ -40,9 +40,9 @@ public static class HealthCheckOpenApiEnricher
         operation.Responses["200"] = new OpenApiResponse
         {
             Description = "健康检查通过（所有组件 Healthy 或 Degraded）",
-            Content = new Dictionary<string, OpenApiMediaType>
+            Content = new Dictionary<string, IOpenApiMediaType>
             {
-                ["application/json"] = new()
+                ["application/json"] = new OpenApiMediaType
                 {
                     Schema = schema,
                     Example = CreateHealthyExample(operationId)
@@ -52,9 +52,9 @@ public static class HealthCheckOpenApiEnricher
         operation.Responses["503"] = new OpenApiResponse
         {
             Description = "健康检查失败（存在 Unhealthy 组件）",
-            Content = new Dictionary<string, OpenApiMediaType>
+            Content = new Dictionary<string, IOpenApiMediaType>
             {
-                ["application/json"] = new()
+                ["application/json"] = new OpenApiMediaType
                 {
                     Schema = schema,
                     Example = CreateUnhealthyExample()
@@ -84,9 +84,9 @@ public static class HealthCheckOpenApiEnricher
         operation.Responses["200"] = new OpenApiResponse
         {
             Description = "Prometheus 文本格式指标数据",
-            Content = new Dictionary<string, OpenApiMediaType>
+            Content = new Dictionary<string, IOpenApiMediaType>
             {
-                ["text/plain"] = new()
+                ["text/plain"] = new OpenApiMediaType
                 {
                     Schema = new OpenApiSchema { Type = JsonSchemaType.String },
                     Example = JsonValue.Create(
@@ -196,7 +196,7 @@ public static class HealthCheckOpenApiEnricher
                 ["ai-model"] = Entry("Healthy", "ONNX AI 模型已加载", "startup")
             }
         },
-        _ => new JsonObject()
+        _ => []
     };
 
     private static JsonNode CreateUnhealthyExample() => new JsonObject

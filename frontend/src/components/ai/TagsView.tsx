@@ -147,7 +147,7 @@ export function TagsView({ onTagClick, onResultClick }: TagsViewProps) {
         error: errorMessage,
       });
     }
-  }, [onTagClick, updateState]);
+  }, [onTagClick, updateState, t]);
 
   /**
    * 处理图片加载完成
@@ -223,7 +223,7 @@ export function TagsView({ onTagClick, onResultClick }: TagsViewProps) {
         </div>
       ))}
     </div>
-  ), [handleTagClick]);
+  ), [handleTagClick, t]);
 
   return (
     <div className="space-y-6">

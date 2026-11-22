@@ -58,8 +58,7 @@ public class SearchServicePropertyTests
         {
             // 生成随机搜索关键词
             var queryLength = random.Next(2, 8);
-            var query = new string(Enumerable.Range(0, queryLength)
-                .Select(_ => chars[random.Next(chars.Length)]).ToArray());
+            var query = new string([.. Enumerable.Range(0, queryLength).Select(_ => chars[random.Next(chars.Length)])]);
 
             // 生成包含关键词的文件列表
             var matchingFiles = GenerateMatchingFiles(query, random.Next(1, 10));
@@ -139,29 +138,29 @@ public class SearchServicePropertyTests
     {
         // Arrange
         var query = "test";
-        var files = type switch
+        List<Nexus.Core.Entities.FileItem> files = type switch
         {
-            "folder" => new List<FileItem>
-            {
+            "folder" =>
+            [
                 new() { Id = "1", Name = "test-folder", IsDirectory = true, OwnerId = _testUser.Id }
-            },
-            "image" => new List<FileItem>
-            {
+            ],
+            "image" =>
+            [
                 new() { Id = "1", Name = "test.jpg", MimeType = "image/jpeg", IsDirectory = false, OwnerId = _testUser.Id }
-            },
-            "video" => new List<FileItem>
-            {
+            ],
+            "video" =>
+            [
                 new() { Id = "1", Name = "test.mp4", MimeType = "video/mp4", IsDirectory = false, OwnerId = _testUser.Id }
-            },
-            "audio" => new List<FileItem>
-            {
+            ],
+            "audio" =>
+            [
                 new() { Id = "1", Name = "test.mp3", MimeType = "audio/mpeg", IsDirectory = false, OwnerId = _testUser.Id }
-            },
-            "setting" => new List<FileItem>(), // 设置项不从仓储返回
-            _ => new List<FileItem>
-            {
+            ],
+            "setting" => [], // 设置项不从仓储返回
+            _ =>
+            [
                 new() { Id = "1", Name = "test.txt", MimeType = "text/plain", IsDirectory = false, OwnerId = _testUser.Id }
-            }
+            ]
         };
 
         _searchRepository.SearchFilesAsync(
@@ -248,8 +247,7 @@ public class SearchServicePropertyTests
         {
             // 生成随机搜索关键词
             var queryLength = random.Next(2, 10);
-            var query = new string(Enumerable.Range(0, queryLength)
-                .Select(_ => chars[random.Next(chars.Length)]).ToArray());
+            var query = new string([.. Enumerable.Range(0, queryLength).Select(_ => chars[random.Next(chars.Length)])]);
 
             // 生成随机数量的结果
             var resultCount = random.Next(0, 100);
@@ -302,7 +300,7 @@ public class SearchServicePropertyTests
         var result = await _searchService.SearchAsync(request);
 
         // Assert - 响应应包含耗时信息
-        result.ElapsedMs.Should().BeGreaterOrEqualTo(0,
+        result.ElapsedMs.Should().BeGreaterThanOrEqualTo(0,
             "搜索响应应包含非负的耗时信息");
     }
 
@@ -332,7 +330,7 @@ public class SearchServicePropertyTests
         // Act
         var stopwatch = Stopwatch.StartNew();
         var request = new SearchRequest(query, PageSize: resultCount);
-        var result = await _searchService.SearchAsync(request);
+        _ = await _searchService.SearchAsync(request);
         stopwatch.Stop();
 
         // Assert - 即使大量结果也应在 500ms 内完成
@@ -486,7 +484,7 @@ public class SearchServicePropertyTests
     /// </summary>
     private static List<FileItem> GenerateMatchingFiles(string query, int count)
     {
-        return Enumerable.Range(1, count)
+        return [.. Enumerable.Range(1, count)
             .Select(i => new FileItem
             {
                 Id = Guid.NewGuid().ToString(),
@@ -497,8 +495,7 @@ public class SearchServicePropertyTests
                 IsDirectory = false,
                 OwnerId = "test-user-id",
                 UpdatedAt = DateTime.UtcNow.AddMinutes(-i)
-            })
-            .ToList();
+            })];
     }
 
     /// <summary>
@@ -508,10 +505,10 @@ public class SearchServicePropertyTests
     {
         // 确保生成的文件名不包含查询关键词
         var safePrefix = query.Length > 0 ? 
-            new string(query.Select(c => (char)(c + 1)).ToArray()) : 
+            new string([.. query.Select(c => (char)(c + 1))]) : 
             "other";
             
-        return Enumerable.Range(1, count)
+        return [.. Enumerable.Range(1, count)
             .Select(i => new FileItem
             {
                 Id = Guid.NewGuid().ToString(),
@@ -522,8 +519,7 @@ public class SearchServicePropertyTests
                 IsDirectory = false,
                 OwnerId = "test-user-id",
                 UpdatedAt = DateTime.UtcNow.AddMinutes(-i)
-            })
-            .ToList();
+            })];
     }
 
     #endregion

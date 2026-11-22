@@ -119,3 +119,61 @@ flowchart LR
 ## 十二、验收标准与进度
 
 阶段出口见各节。总体验收：三态基准报告齐、全量测试绿（计数贴行）、文档三方一致零残留、合入策略执行（net11 可合、palorm 待许可证）。人日估算：Phase 0 即时 / Phase 1 1-2 / Phase 2 0.5-1 / Phase 3 1.5-3.5 / Phase 4 27-42 / Phase 5 1，合计约 31-49 人日（不含法务谈判与 GA 等待）。实现进度与验证完成度分两列汇报，不合并陈述。
+
+## 十三、执行进度台账（2026-10-15 更新）
+
+### 已完成
+
+| 阶段 | 内容 | 验证状态 |
+|---|---|---|
+| Phase 0 | 分支创建（feat/net11-upgrade、feat/palorm-migration 堆叠） | 完成 |
+| Phase 0.5 | 方案落库本文档 | 完成 |
+| Phase 1 | Nexus.Benchmarks（seed/micro/load 三模式 + 聚合与对比脚本） | 完成，冒烟通过 |
+| Phase 2 | R1 基线（net10 + SqlSugar）：19 微基准 + 6 场景负载 + 2,117 测试快照；期间修复 3 个生产缺陷（suggestions SQL、6 端点必填参数、集成测试 EventLog 崩溃） | 完成，报告在 docs/performance/ |
+| Phase 3 | .NET 11 升级（8 csproj + 包线 + Docker/CI/文档） | 完成，全量测试绿 |
+| Phase 3b | R2 基准（net11 + SqlSugar）+ 框架归因；运行时被 RC2 替换后重测；微基准三层分离 SQLite/运行时效应 | 完成，报告在 docs/performance/ |
+| Phase 4.1 | PalORM 四项探针（双引擎共存 / 三个最难查询 / MigrateAsync 语义 / 枚举列存储） | 全部 PASS |
+| Phase 4.2 | ShareRepository 试点垂直迁移 | 完成，全量测试绿 |
+| Phase 4.3a | 已迁移仓储 7/17：Share、RefreshToken、Download、Role、Quota、User、Search | 每批全量测试绿 |
+
+### 关键迁移发现（已计入后续批次）
+
+1. 源生成器必须加在实体所在程序集（Nexus.Core），否则运行期 "not registered"。
+2. 标志枚举未命名组合值（AdminAll = -1）与 SqlSugar 的整数枚举列都需要 `[Converter]`；已有 EnumStoredAsIntConverter 体系。
+3. PalORM 插值字符串全孔参数化：PRAGMA/DDL 标识符必须用 FormattableStringFactory 拼接。
+4. 动态 WHERE 条件禁止先用 `$"..."` 插值再拼接（值被烘进 SQL），必须 `{N}` 占位符 + args。
+5. BulkInsertAsync 第二参是批量大小而非 CancellationToken。
+6. MigrateAsync 保守语义：缺列时读写都抛错，补齐机制必须先于任何 PalORM 访问。
+7. 默认列名约定为 PascalCase，与 SqlSugar 一致，25 表对齐无需批量改列名。
+8. SqlSugar 与 PalORM 的 SqliteProvider 类型同名，需 using 别名。
+
+### 剩余工作（按依赖顺序）
+
+| 项 | 内容 | 状态 |
+|---|---|---|
+| Phase 4.3b | Settings/Backup/Audit/FolderPermission/Compose 仓储迁移 | 已完成 |
+| Phase 4.3c | AI/Media/File 仓储迁移 + DbInitializer 重写（schema 所有权切 PalORM + PRAGMA 差集补齐）+ ExecutionLogService/健康检查迁移 + 移除 SqlSugar DI 死依赖 | 已完成 |
+| Phase 4.3d | 测试体系收尾（mock 改真实库、池注入）+ 全量回归 | 已完成，2,117 条全绿 |
+| Phase 5 | R3 基准（micro + load）+ benchmark-comparison.md 三态对比 | 已完成，报告在 docs/performance/ |
+| 后续定位 | mixed c32 悬崖（SQLite 并发天花板，闸门修复）；写路径劣化（冷池假象，harness 预热修复后 4 项快 4.7-11 倍） | 已完成，见对比报告第五、六节 |
+| 迁移收尾 | 实体层 Sugar 特性清理（216 处特性 + 26 处 using 清零）、旧 DbInitializer 删除、测试基底与基准种子统一 DbInitializerPalorm、SqlSugarCore 包引用移除、ErrorMiddleware 异常匹配改 PalORM | 已完成（2026-10-17），Unit 1,915 + Integration 202 全绿 |
+| 索引补齐 | 迁移收尾中发现 PalORM 新库仅 3 个索引（vs 模板库 53），补齐 53 个 [Index] 特性 | 已完成（commit b58dd7c），新库索引 3→53 与模板库逐一一致 |
+| 全量依赖升级 | 后端 NuGet 全项目 + 前端 57 个 npm 包升最新（2026-10-17） | 已完成（44209f4/90cce2f/f3736a2）；例外：TS 锁 6.0.3（typescript-eslint 拒 TS7）、@swc/core 锁 1.15.11（本机 ACL） |
+| 引用与死代码审计 | 清理多余包引用/死文件/未声明依赖（2026-10-17） | 已完成：删 Infrastructure 的 MetadataExtractor 与 Shared 的 Localization（零使用）、Nexus.Tests 纳入 slnx、前端删 15 个死文件、依赖删 6 补 8、tailwindcss-animate 补 @plugin 注册 |
+| GA 收尾 | .NET 11 GA 后切 SDK/包/Docker 稳定版，全量测试 + 三态基准复跑 | 待办（截至 2026-10-16 GA 未发布；清单见 ga-switch-checklist.md） |
+
+### 迁移结果摘要（2026-10-15 首版，2026-10-17 收尾更新）
+
+15/15 仓储 + DbInitializer + ExecutionLogService + 健康检查全部迁移 PalORM；
+微基准读路径快 64%~96%、写路径（harness 修复后）4 项快 4.7-11 倍、批量插入 +72%；
+负载 mixed c8 +209% vs R1；mixed c32 悬崖以请求并发闸门修复。
+2026-10-17 收尾：SqlSugar 完全移除（特性/using/包引用/旧 DbInitializer 清零），
+测试基底与基准种子统一到 DbInitializerPalorm，生产新库索引补齐到 53 个。
+剩余事项：GA 切换复跑（清单就绪）、net11 RC 管线回归 GA 后复测、ImageSharp 已升级
+4.1.3（2026-10-17 用户改决策：Split License 对本项目按 Apache 2.0 授权，Release
+构建待用户申请 sixlabors.lic 社区许可）。合入策略：PalORM AGPL 用户已决策不阻塞，可正常提交合入。
+
+### 停止条件（继承第八节）
+
+任一探针失败且无降级路线时回退 SqlSugar（探针阶段已全部 PASS，未触发）。
+许可证：用户 2026-10-16 决策 PalORM AGPL-3.0-only 不阻塞，正常提交。

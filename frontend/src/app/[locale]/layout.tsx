@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 import { Toaster } from 'sonner';
 import { QueryProvider, ThemeProvider } from '@/providers';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
+import { PwaRegister } from '@/components/common/PwaRegister';
 import { routing } from '@/i18n/routing';
 import './globals.css';
 
@@ -109,6 +110,8 @@ export default async function LocaleLayout({
               <ErrorBoundary>
                 {children}
               </ErrorBoundary>
+              {/* PWA：生产环境注册 Service Worker（离线缓存 + 可安装） */}
+              <PwaRegister />
             </ThemeProvider>
             {/* 全局 Toast 通知 - 优化配置 */}
             <Toaster

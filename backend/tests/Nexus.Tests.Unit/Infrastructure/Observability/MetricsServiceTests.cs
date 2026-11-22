@@ -31,49 +31,19 @@ public class MetricsServiceTests : IDisposable
     #region 辅助方法
 
     /// <summary>
-    /// 创建 MeterListener 监听指定 Counter&lt;long&gt; 指标
-    /// </summary>
-    private MeterListener CreateLongCounterListener(string instrumentName, ref long capturedValue)
-    {
-        var listener = new MeterListener();
-        var captured = capturedValue;
-
-        // 使用闭包变量引用，通过 Interlocked 累加
-        long localValue = 0;
-        listener.InstrumentPublished = (instrument, meterListener) =>
-        {
-            if (instrument.Name == instrumentName && instrument.Meter.Name == _meterName)
-            {
-                meterListener.EnableMeasurementEvents(instrument);
-            }
-        };
-
-        listener.SetMeasurementEventCallback<long>((instrument, measurement, tags, state) =>
-        {
-            Interlocked.Add(ref localValue, measurement);
-        });
-
-        listener.Start();
-
-        // 将 localValue 的引用存储到外部变量（通过返回后读取）
-        // 注意：这里需要特殊处理，因为 ref 不能在 lambda 中使用
-        // 我们使用一个包装类来解决
-        return listener;
-    }
-
-    /// <summary>
     /// 监听 Counter&lt;long&gt; 指标并返回累计值的包装器
     /// </summary>
     private (MeterListener listener, CounterCapture capture) ListenLongCounter(string instrumentName)
     {
         var capture = new CounterCapture();
-        var listener = new MeterListener();
-
-        listener.InstrumentPublished = (instrument, meterListener) =>
+        var listener = new MeterListener
         {
-            if (instrument.Name == instrumentName && instrument.Meter.Name == _meterName)
+            InstrumentPublished = (instrument, meterListener) =>
             {
-                meterListener.EnableMeasurementEvents(instrument);
+                if (instrument.Name == instrumentName && instrument.Meter.Name == _meterName)
+                {
+                    meterListener.EnableMeasurementEvents(instrument);
+                }
             }
         };
 
@@ -92,13 +62,14 @@ public class MetricsServiceTests : IDisposable
     private (MeterListener listener, HistogramCapture capture) ListenDoubleHistogram(string instrumentName)
     {
         var capture = new HistogramCapture();
-        var listener = new MeterListener();
-
-        listener.InstrumentPublished = (instrument, meterListener) =>
+        var listener = new MeterListener
         {
-            if (instrument.Name == instrumentName && instrument.Meter.Name == _meterName)
+            InstrumentPublished = (instrument, meterListener) =>
             {
-                meterListener.EnableMeasurementEvents(instrument);
+                if (instrument.Name == instrumentName && instrument.Meter.Name == _meterName)
+                {
+                    meterListener.EnableMeasurementEvents(instrument);
+                }
             }
         };
 
@@ -136,7 +107,7 @@ public class MetricsServiceTests : IDisposable
     private sealed class HistogramCapture
     {
         private readonly List<double> _values = [];
-        private readonly object _lock = new();
+        private readonly Lock _lock = new();
 
         public IReadOnlyList<double> Values
         {

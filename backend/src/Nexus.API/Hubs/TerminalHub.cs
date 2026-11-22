@@ -70,11 +70,14 @@ public interface ITerminalHubClient
 /// Requirements: 2.1, 2.2, 2.3, 2.4, 3.2, 5.4, 5.5, 5.6, 6.1, 6.2, 7.2, 9.2, 9.4
 /// </summary>
 [Authorize(Policy = "AdminOnly")]
-public class TerminalHub : Hub<ITerminalHubClient>
+public class TerminalHub(
+    ITerminalService terminalService,
+    ITerminalSessionManager sessionManager,
+    ILogger<TerminalHub> logger) : Hub<ITerminalHubClient>
 {
-    private readonly ITerminalService _terminalService;
-    private readonly ITerminalSessionManager _sessionManager;
-    private readonly ILogger<TerminalHub> _logger;
+    private readonly ITerminalService _terminalService = terminalService;
+    private readonly ITerminalSessionManager _sessionManager = sessionManager;
+    private readonly ILogger<TerminalHub> _logger = logger;
 
     /// <summary>
     /// connectionId → userId 映射，用于断开连接时查找用户
@@ -85,16 +88,6 @@ public class TerminalHub : Hub<ITerminalHubClient>
     /// userId → CancellationTokenSource 映射，用于取消延迟清理定时器（用户在 60 秒内重连时取消清理）
     /// </summary>
     private static readonly ConcurrentDictionary<string, CancellationTokenSource> DisconnectCleanupTokens = new();
-
-    public TerminalHub(
-        ITerminalService terminalService,
-        ITerminalSessionManager sessionManager,
-        ILogger<TerminalHub> logger)
-    {
-        _terminalService = terminalService;
-        _sessionManager = sessionManager;
-        _logger = logger;
-    }
 
     /// <summary>
     /// 客户端连接时调用。
@@ -163,7 +156,7 @@ public class TerminalHub : Hub<ITerminalHubClient>
                 connectionId, userId);
         }
 
-        // 启动 60 秒延迟清理定时器
+        // 启动 60 秒延迟清理定时器（只清理本连接创建的会话）
         var cleanupCts = new CancellationTokenSource();
 
         // 如果已有该用户的清理定时器，先取消旧的
@@ -175,8 +168,10 @@ public class TerminalHub : Hub<ITerminalHubClient>
 
         DisconnectCleanupTokens[userId] = cleanupCts;
 
+        var ownedSessionIds = TerminalConnectionSessions.TakeSessions(connectionId);
+
         // 启动后台延迟清理任务
-        _ = DelayedCleanupAsync(userId, cleanupCts.Token);
+        _ = DelayedCleanupAsync(userId, ownedSessionIds, cleanupCts.Token);
 
         await base.OnDisconnectedAsync(exception);
     }
@@ -217,6 +212,9 @@ public class TerminalHub : Hub<ITerminalHubClient>
 
             var session = await _terminalService.CreateSessionAsync(enrichedRequest, OnOutput);
 
+            // 登记归属：断开时只清理本连接创建的会话，避免多标签页互相误杀
+            TerminalConnectionSessions.Register(connectionId, session.SessionId);
+
             // 通知调用者会话创建成功
             await Clients.Caller.SessionCreated(session);
 
@@ -246,6 +244,12 @@ public class TerminalHub : Hub<ITerminalHubClient>
     {
         try
         {
+            if (!await IsCallerSessionOwnerAsync(sessionId))
+            {
+                await Clients.Caller.SessionError(sessionId, "无权操作该终端会话");
+                return;
+            }
+
             // Base64 解码
             var bytes = Convert.FromBase64String(data);
             await _terminalService.WriteInputAsync(sessionId, bytes);
@@ -274,6 +278,12 @@ public class TerminalHub : Hub<ITerminalHubClient>
     {
         try
         {
+            if (!await IsCallerSessionOwnerAsync(sessionId))
+            {
+                await Clients.Caller.SessionError(sessionId, "无权操作该终端会话");
+                return;
+            }
+
             await _terminalService.ResizeAsync(sessionId, cols, rows);
 
             _logger.LogDebug("终端窗口大小已调整: SessionId={SessionId}, Cols={Cols}, Rows={Rows}",
@@ -296,6 +306,12 @@ public class TerminalHub : Hub<ITerminalHubClient>
     {
         try
         {
+            if (!await IsCallerSessionOwnerAsync(sessionId))
+            {
+                await Clients.Caller.SessionError(sessionId, "无权操作该终端会话");
+                return;
+            }
+
             await _terminalService.CloseSessionAsync(sessionId, "用户关闭");
 
             // 通知调用者会话已关闭
@@ -334,13 +350,16 @@ public class TerminalHub : Hub<ITerminalHubClient>
     }
 
     /// <summary>
-    /// 延迟清理用户会话。
-    /// 等待 60 秒后，如果用户未重连（CancellationToken 未被取消），则清理该用户的所有终端会话。
+    /// 延迟清理本连接创建的会话。
+    /// 等待 60 秒后（用户重连会取消等待），关闭该连接创建且仍在运行的会话。
+    /// 只清自己创建的：按 userId 全清会把同一用户另一个标签页的终端一起关掉。
     /// Requirements: 9.4
     /// </summary>
-    /// <param name="userId">用户 ID</param>
+    /// <param name="userId">用户 ID（仅用于日志）</param>
+    /// <param name="ownedSessionIds">断开连接所拥有的会话 ID</param>
     /// <param name="cancellationToken">取消令牌（用户重连时取消）</param>
-    private async Task DelayedCleanupAsync(string userId, CancellationToken cancellationToken)
+    private async Task DelayedCleanupAsync(
+        string userId, IReadOnlyList<string> ownedSessionIds, CancellationToken cancellationToken)
     {
         try
         {
@@ -348,9 +367,22 @@ public class TerminalHub : Hub<ITerminalHubClient>
             await Task.Delay(60_000, cancellationToken);
 
             // 60 秒内未被取消，执行清理
-            _logger.LogInformation("用户断开超过 60 秒，开始清理终端会话: UserId={UserId}", userId);
+            _logger.LogInformation(
+                "连接断开超过 60 秒，清理该连接的 {Count} 个终端会话: UserId={UserId}",
+                ownedSessionIds.Count, userId);
 
-            await _sessionManager.CleanupUserSessionsAsync(userId);
+            foreach (var sessionId in ownedSessionIds)
+            {
+                try
+                {
+                    await _terminalService.CloseSessionAsync(sessionId, "连接断开");
+                }
+                catch (Exception ex)
+                {
+                    // 单个会话关闭失败不影响其余会话
+                    _logger.LogWarning(ex, "关闭断开连接的终端会话失败: SessionId={SessionId}", sessionId);
+                }
+            }
 
             // 清理完成后移除清理令牌
             DisconnectCleanupTokens.TryRemove(userId, out _);
@@ -373,6 +405,22 @@ public class TerminalHub : Hub<ITerminalHubClient>
     private string? GetUserId()
     {
         return Context.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+    }
+
+    /// <summary>
+    /// 会话归属校验：终端可以直接往他人 shell 写命令，只能操作自己创建的会话。
+    /// 会话不存在时同样返回 false（与无权不可区分，避免探测会话 ID）。
+    /// </summary>
+    private async Task<bool> IsCallerSessionOwnerAsync(string sessionId)
+    {
+        var userId = GetUserId();
+        if (string.IsNullOrEmpty(userId))
+        {
+            return false;
+        }
+
+        var session = await _terminalService.GetSessionAsync(sessionId);
+        return session != null && string.Equals(session.UserId, userId, StringComparison.Ordinal);
     }
 
     /// <summary>

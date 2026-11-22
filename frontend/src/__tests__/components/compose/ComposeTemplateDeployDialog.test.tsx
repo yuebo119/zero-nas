@@ -34,8 +34,8 @@ jest.mock('framer-motion', () => ({
     div: React.forwardRef(
       ({ children, ...props }: React.PropsWithChildren<Record<string, unknown>>, ref: React.Ref<HTMLDivElement>) => {
         const {
-          initial, animate, exit, transition, layout,
-          whileHover, whileTap, variants, ...domProps
+          initial: _initial, animate: _animate, exit: _exit, transition: _transition, layout: _layout,
+          whileHover: _whileHover, whileTap: _whileTap, variants: _variants, ...domProps
         } = props;
         return <div ref={ref} {...domProps}>{children}</div>;
       },
@@ -43,7 +43,7 @@ jest.mock('framer-motion', () => ({
     p: React.forwardRef(
       ({ children, ...props }: React.PropsWithChildren<Record<string, unknown>>, ref: React.Ref<HTMLParagraphElement>) => {
         const {
-          initial, animate, exit, transition, layout, ...domProps
+          initial: _initial, animate: _animate, exit: _exit, transition: _transition, layout: _layout, ...domProps
         } = props;
         return <p ref={ref} {...domProps}>{children}</p>;
       },

@@ -8,7 +8,7 @@
 import { useTranslations } from 'next-intl';
 import { Download, CheckCircle, Pause, Activity, HardDrive, TrendingUp } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
-import { cn } from '@/lib/utils';
+import { cn , formatStorageSize } from '@/lib/utils';
 import type { DownloadStats } from '@/types/download';
 
 interface DownloadStatsCardsProps {
@@ -17,19 +17,12 @@ interface DownloadStatsCardsProps {
 }
 
 // 格式化字节大小
-function formatBytes(bytes: number): string {
-  if (bytes === 0) return '0 B';
-  if (!bytes || isNaN(bytes)) return '-';
-  const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
-}
+
 
 // 格式化速度
 function formatSpeed(bytesPerSecond: number): string {
   if (!bytesPerSecond || bytesPerSecond <= 0) return '0 B/s';
-  return `${formatBytes(bytesPerSecond)}/s`;
+  return `${formatStorageSize(bytesPerSecond)}/s`;
 }
 
 export function DownloadStatsCards({ stats, isLoading }: DownloadStatsCardsProps) {
@@ -75,7 +68,7 @@ export function DownloadStatsCards({ stats, isLoading }: DownloadStatsCardsProps
     },
     {
       title: t('totalDownloaded'),
-      value: formatBytes(stats?.totalDownloadedBytes ?? 0),
+      value: formatStorageSize(stats?.totalDownloadedBytes ?? 0),
       icon: HardDrive,
       color: 'text-cyan-500',
       bgColor: 'bg-cyan-500/10',

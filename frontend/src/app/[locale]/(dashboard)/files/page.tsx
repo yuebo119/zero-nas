@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
@@ -8,13 +8,14 @@ import { useRouter } from '@/i18n/navigation';
 import { useFiles, GetFilesParams } from '@/hooks/useFiles';
 import { useUploadManager } from '@/hooks/useUploadManager';
 import { useFileStore } from '@/stores/fileStore';
-import { useRootDirectory } from '@/hooks/useSettings';
+import { useRootDirectory, useUserPreferences } from '@/hooks/useSettings';
 import {
   Breadcrumbs,
   FileList,
   FileToolbar,
   isPreviewable,
 } from '@/components/files';
+import { Pagination } from '@/components/common';
 import type { FileItem } from '@/types/file';
 
 // 动态导入对话框组件 - 只在需要时加载
@@ -68,11 +69,22 @@ const ShareDialog = dynamic(
   { ssr: false }
 );
 
+const FolderPermissionDialog = dynamic(
+  () => import('@/components/files').then(mod => ({ default: mod.FolderPermissionDialog })),
+  { ssr: false }
+);
+
 // 类型定义
 interface ContextMenuPosition {
   x: number;
   y: number;
 }
+
+// 每页文件数，需与后端 GetFilesAsync 的 pageSize 行为一致
+const PAGE_SIZE = 20;
+
+// 合法排序字段（与后端 GetFilesAsync 的 validSortFields 一致）
+const SORT_FIELDS = ['name', 'size', 'createdAt', 'updatedAt'] as const;
 
 /**
  * 文件管理页面
@@ -83,6 +95,9 @@ export default function FilesPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const folderId = searchParams.get('folderId') || null;
+
+  // 当前页码
+  const [page, setPage] = useState(1);
 
   // 获取根目录配置
   const { data: rootDirectory, isLoading: isLoadingRootDir } = useRootDirectory();
@@ -116,19 +131,45 @@ export default function FilesPage() {
     clearClipboard,
   } = useFileStore();
 
+  // 首次加载时用服务端保存的默认排序初始化（store 不持久化，每轮会话都需应用；
+  // 只应用一次，之后用户的手动调整优先）
+  const { data: userPreferences } = useUserPreferences();
+  const sortPrefApplied = useRef(false);
+  useEffect(() => {
+    if (sortPrefApplied.current || !userPreferences) return;
+    sortPrefApplied.current = true;
+    const savedSortBy = userPreferences.fileView?.sortBy;
+    const validSortBy = savedSortBy && SORT_FIELDS.includes(savedSortBy as typeof SORT_FIELDS[number])
+      ? (savedSortBy as typeof SORT_FIELDS[number])
+      : 'name';
+    setSortOption({
+      field: validSortBy,
+      order: userPreferences.fileView?.sortOrder === 'desc' ? 'desc' : 'asc',
+    });
+  }, [userPreferences, setSortOption]);
+
+  // 切换文件夹或搜索词时回到第一页（后端不钳位越界页码，会返回空列表）
+  useEffect(() => {
+    setPage(1);
+  }, [folderId, searchQuery]);
+
   // 构建查询参数
   const queryParams: GetFilesParams = {
     folderId,
     search: searchQuery || undefined,
     sortBy: sortOption.field,
     sortOrder: sortOption.order,
+    page,
+    pageSize: PAGE_SIZE,
   };
 
   // 使用文件 Hook
   const {
     files,
     breadcrumbs,
+    pagination,
     isLoading,
+    isFetching,
     createFolder,
     rename,
     move,
@@ -144,6 +185,18 @@ export default function FilesPage() {
     startSync,
     getSyncStatus,
   } = useFiles(queryParams);
+
+  // 删除导致总页数变小时，钳位回最后一页，避免停留在空页
+  useEffect(() => {
+    if (pagination && pagination.totalPages > 0 && page > pagination.totalPages) {
+      setPage(pagination.totalPages);
+    }
+  }, [pagination, page]);
+
+  // 翻页后清空选择，避免工具栏显示已选数量但当前页看不到选中项
+  useEffect(() => {
+    clearSelection();
+  }, [page, clearSelection]);
 
   // 右键菜单状态
   const [contextMenu, setContextMenu] = useState<{
@@ -165,6 +218,9 @@ export default function FilesPage() {
 
   // 分享状态
   const [shareFiles, setShareFiles] = useState<FileItem[]>([]);
+
+  // 文件夹访问权限
+  const [permissionFolder, setPermissionFolder] = useState<FileItem | null>(null);
 
   // 上传管理器
   useUploadManager();
@@ -325,8 +381,10 @@ export default function FilesPage() {
       if (selectedFiles.length === 1 && selectedFiles[0].type === 'file') {
         await downloadFile(selectedFiles[0].id, selectedFiles[0].name);
       } else {
+        // 文件名由后端 Content-Disposition 决定（单文件夹用文件夹名，
+        // 多项目用「首个项目名 等N项.zip」），这里不再传死名。
         const fileIds = selectedFiles.map(f => f.id);
-        await batchDownload(fileIds, `files-${Date.now()}.zip`);
+        await batchDownload(fileIds);
       }
     } catch (error) {
       console.error(t('errors.downloadFailed'), error);
@@ -373,11 +431,10 @@ export default function FilesPage() {
     closeContextMenu();
   }, [getSelectedFiles, closeContextMenu]);
 
-  // 处理查看详情
+  // 处理查看详情（当前仅关闭菜单，详情展示由各视图自身承载）
   const handleViewDetails = useCallback(() => {
-    console.log(t('openDetails'));
     closeContextMenu();
-  }, [closeContextMenu, t]);
+  }, [closeContextMenu]);
 
   // 键盘快捷键
   useEffect(() => {
@@ -530,6 +587,17 @@ export default function FilesPage() {
           onNewFolder={handleNewFolder}
           onClearSearch={() => setSearchQuery('')}
         />
+
+        {/* 分页控件 */}
+        {pagination && pagination.totalPages > 1 && (
+          <Pagination
+            page={page}
+            totalPages={pagination.totalPages}
+            total={pagination.total}
+            isFetching={isFetching}
+            onPageChange={setPage}
+          />
+        )}
       </div>
 
       {/* 动态加载的对话框组件 */}
@@ -560,6 +628,10 @@ export default function FilesPage() {
             closeContextMenu();
           }}
           onShare={handleShare}
+          onManagePermission={() => {
+            if (contextMenu.file) setPermissionFolder(contextMenu.file);
+            closeContextMenu();
+          }}
           onViewDetails={handleViewDetails}
         />
       )}
@@ -646,6 +718,12 @@ export default function FilesPage() {
           onClose={() => setShareFiles([])}
         />
       )}
+
+      <FolderPermissionDialog
+        open={!!permissionFolder}
+        onOpenChange={(open) => !open && setPermissionFolder(null)}
+        folder={permissionFolder}
+      />
     </div>
   );
 }

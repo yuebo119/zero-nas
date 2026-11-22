@@ -1,11 +1,14 @@
 using System.Text;
+using System.Threading;
 using System.Threading.RateLimiting;
 using Hangfire;
 using Hangfire.Storage.SQLite;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
-using SqlSugar;
+using PalORM;
+using PalORM.Sqlite;
+using PalSqliteProvider = PalORM.Sqlite.SqliteProvider;
 using Microsoft.IdentityModel.Tokens;
 using Nexus.API.Endpoints;
 using Nexus.API.Hubs;
@@ -35,6 +38,21 @@ try
     Log.Information("正在启动 Nexus NAS API...");
 
     var builder = WebApplication.CreateBuilder(args);
+
+    // ========================================
+    // 请求并发闸门（数据库并发约束）
+    // SQLite 在 Windows 高连接数下存在并发天花板（实测 32 连接时吞吐从约
+    // 12.5k 跌到约 4k ops/s，每请求耗时 0.08ms 劣化到约 8ms；原生
+    // Microsoft.Data.Sqlite 同样复现，非 ORM 层问题）。用中间件信号量把
+    // 过载行为从「延迟劣化/连接重置」变为「有界排队」：请求等待闸门而非
+    // 被拒绝。默认 16，可经 Concurrency:MaxConcurrentRequests 调整，
+    // 0 或不设则不限。
+    // ========================================
+    var maxConcurrentRequests = builder.Configuration.GetValue<int?>("Concurrency:MaxConcurrentRequests") ?? 16;
+    if (maxConcurrentRequests > 0)
+    {
+        builder.Services.AddSingleton(new SemaphoreSlim(maxConcurrentRequests, maxConcurrentRequests));
+    }
 
     // ========================================
     // Serilog 配置（测试环境跳过）
@@ -99,6 +117,10 @@ try
         options.SerializerOptions.DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull;
         // 枚举序列化为字符串（如 "Downloading" 而不是 1）
         options.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
+        // 数据库读出的 DateTime 无 Kind：统一按 UTC 输出带 Z 的 ISO-8601，
+        // 避免前端把 UTC 当本地时间解析（上传后显示 8 小时前）。
+        options.SerializerOptions.Converters.Add(new Nexus.API.Json.UtcDateTimeJsonConverter());
+        options.SerializerOptions.Converters.Add(new Nexus.API.Json.NullableUtcDateTimeJsonConverter());
     });
 
     // 添加响应压缩
@@ -108,7 +130,7 @@ try
         options.Providers.Add<Microsoft.AspNetCore.ResponseCompression.BrotliCompressionProvider>();
         options.Providers.Add<Microsoft.AspNetCore.ResponseCompression.GzipCompressionProvider>();
         options.MimeTypes = Microsoft.AspNetCore.ResponseCompression.ResponseCompressionDefaults.MimeTypes.Concat(
-            new[] { "application/json", "text/json", "application/javascript", "text/css" });
+            ["application/json", "text/json", "application/javascript", "text/css"]);
     });
 
     builder.Services.Configure<Microsoft.AspNetCore.ResponseCompression.BrotliCompressionProviderOptions>(options =>
@@ -142,6 +164,10 @@ try
         {
             // 生产环境：从配置读取受信任的代理 IP（如 Nginx/Caddy 的内网 IP）
             // 配置示例: "ForwardedHeaders:KnownProxies": ["172.17.0.1", "10.0.0.1"]
+            //
+            // 未配置时保持默认的"仅信任回环"，绝不清空信任列表：
+            // 清空 KnownProxies + KnownIPNetworks 等于信任任意来源的 X-Forwarded-*，
+            // 任何人都能伪造客户端 IP 绕过 IP 防火墙/限流分区/审计来源。
             var knownProxies = builder.Configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>();
             if (knownProxies is { Length: > 0 })
             {
@@ -156,44 +182,97 @@ try
             }
             else
             {
-                // 未配置时回退到 Docker 默认网络
-                options.KnownIPNetworks.Clear();
-                options.KnownProxies.Clear();
+                Console.WriteLine(
+                    "[警告] 未配置 ForwardedHeaders:KnownProxies，X-Forwarded-* 仅接受回环来源；"
+                    + "若部署在反向代理之后，请配置受信代理 IP，否则客户端 IP 相关功能（IP 防火墙、限流分区）将不生效。");
             }
         }
     });
 
     // 添加请求频率限制
     var isTesting = builder.Environment.EnvironmentName == "Testing";
+    // 开发环境放宽：dotnet watch 热重载与前端 HMR 会制造瞬时突发，生产档
+    // 50 次/秒会把本地开发请求打崩（曾出现一分钟一万多次 429 的风暴）。
+    // Testing 默认关闭限流（集成测试会高频打端点），但允许用
+    // RateLimiting:Enabled=true 显式打开，用于验证限流策略本身真的会拒绝。
+    var isDevelopment = builder.Environment.EnvironmentName == "Development";
+    var rateLimitEnabled = !isTesting || builder.Configuration.GetValue<bool>("RateLimiting:Enabled");
+    var globalPermitLimit = isDevelopment ? 1000 : 50;
+    var authPermitLimit = isDevelopment ? 100 : 10;
+    var anonymousPermitLimit = isDevelopment ? 300 : 30;
+    var globalQueueLimit = 10;
     builder.Services.AddRateLimiter(options =>
     {
-        // 认证端点限流：每 IP 每分钟最多 10 次（测试环境无限制）
-        options.AddFixedWindowLimiter("auth", limiterOptions =>
-        {
-            limiterOptions.PermitLimit = isTesting ? int.MaxValue : 10;
-            limiterOptions.Window = TimeSpan.FromMinutes(1);
-            limiterOptions.QueueLimit = 0;
-        });
-        // 匿名端点限流：每 IP 每分钟最多 30 次（测试环境无限制）
-        options.AddFixedWindowLimiter("anonymous", limiterOptions =>
-        {
-            limiterOptions.PermitLimit = isTesting ? int.MaxValue : 30;
-            limiterOptions.Window = TimeSpan.FromMinutes(1);
-            limiterOptions.QueueLimit = 0;
-        });
-        // 全局默认限流：每 IP 每秒 50 次（测试环境无限制）
+        // 命名策略必须按调用者分区：AddFixedWindowLimiter 注册的是单个全局窗口，
+        // 所有客户端共享同一配额——攻击者每分钟 10 次请求即可让全站登录/注册/刷新 429。
+        options.AddPolicy("auth", context => rateLimitEnabled
+            ? System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+                ClientIpKey(context),
+                _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = authPermitLimit,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0
+                })
+            : System.Threading.RateLimiting.RateLimitPartition.GetNoLimiter("disabled"));
+        // 匿名端点限流：每 IP 每分钟最多 30 次（关闭时不受限）
+        options.AddPolicy("anonymous", context => rateLimitEnabled
+            ? System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+                ClientIpKey(context),
+                _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = anonymousPermitLimit,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0
+                })
+            : System.Threading.RateLimiting.RateLimitPartition.GetNoLimiter("disabled"));
+        // 分享密码校验/下载：按 IP 限流，防止对已知 token 高速穷举弱口令
+        // （此前只有全局 50 次/秒/IP，BCrypt 校验本身是 CPU 消耗点）
+        options.AddPolicy("share", context => rateLimitEnabled
+            ? System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+                ClientIpKey(context),
+                _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 20,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0
+                })
+            : System.Threading.RateLimiting.RateLimitPartition.GetNoLimiter("disabled"));
+        // 全局默认限流：每 IP 每秒 50 次（关闭时不受限）
         options.GlobalLimiter = System.Threading.RateLimiting.PartitionedRateLimiter.Create<HttpContext, string>(
-            context => isTesting
-                ? System.Threading.RateLimiting.RateLimitPartition.GetNoLimiter("test")
-                : System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
+            context => rateLimitEnabled
+                ? System.Threading.RateLimiting.RateLimitPartition.GetFixedWindowLimiter(
                     context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                     _ => new System.Threading.RateLimiting.FixedWindowRateLimiterOptions
                     {
-                        PermitLimit = 50,
+                        PermitLimit = globalPermitLimit,
                         Window = TimeSpan.FromSeconds(1),
-                        QueueLimit = 0
-                    }));
+                        // 小队列吸收突发：超限请求排队等下一个窗口而非直接拒绝
+                        QueueLimit = globalQueueLimit
+                    })
+                : System.Threading.RateLimiting.RateLimitPartition.GetNoLimiter("disabled"));
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+        // 拒绝时补 Retry-After 头：FixedWindowRateLimiter 的 RetryAfter 元数据
+        // 指向下一个窗口边界（.NET 11 起为准确值），让客户端按服务端指定的
+        // 间隔退避，而不是靠固定延迟盲猜。RejectionStatusCode 已在本回调
+        // 之前设置为 429，此处再设一次作为兜底。
+        options.OnRejected = (context, cancellationToken) =>
+        {
+            if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+            {
+                // 向上取整为整秒，避免把客户端导向比窗口边界更早的重试
+                var retryAfterSeconds = (int)Math.Ceiling(retryAfter.TotalSeconds);
+                if (retryAfterSeconds > 0)
+                {
+                    context.HttpContext.Response.Headers.RetryAfter =
+                        retryAfterSeconds.ToString(System.Globalization.NumberFormatInfo.InvariantInfo);
+                }
+            }
+
+            context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+
+            return new ValueTask();
+        };
     });
 
     // 添加 CORS 支持（从配置读取允许的域名）
@@ -204,7 +283,14 @@ try
         options.AddDefaultPolicy(policy =>
         {
             policy.WithOrigins(allowedOrigins)
-                  .WithHeaders("Content-Type", "Accept", "Accept-Language", "Authorization", "X-CSRF-Token")
+                  // X-Requested-With / X-SignalR-User-Agent：SignalR JS 客户端在 negotiate
+                  // 预检里会带这两个自定义头。不在允许列表时浏览器直接拒绝协商
+                  // （跨源部署下实时功能全挂）。
+                  .WithHeaders("Content-Type", "Accept", "Accept-Language", "Authorization",
+                      "X-CSRF-Token", "X-Requested-With", "X-SignalR-User-Agent")
+                  // 前端下载要读响应头里的原文件名（RFC 5987 编码），
+                  // 跨域下不显式暴露该头，JS 侧只能拿到 null。
+                  .WithExposedHeaders("Content-Disposition")
                   .AllowAnyMethod()
                   .AllowCredentials();
         });
@@ -276,14 +362,14 @@ try
             tags: ["live"]);
 
     // 注册 SignalRHealthCheck 所需的 Hub 类型列表
-    builder.Services.AddSingleton<IEnumerable<Type>>(new Type[]
-    {
+    builder.Services.AddSingleton<IEnumerable<Type>>(
+    [
         typeof(AIProcessingHub),
         typeof(BackupHub),
         typeof(ComposeHub),
         typeof(NotificationHub),
         typeof(TerminalHub)
-    });
+    ]);
 
     // ========================================
     // OpenTelemetry 可观测性配置
@@ -291,44 +377,68 @@ try
     builder.Services.AddNexusOpenTelemetry(builder.Configuration);
 
     // ========================================
-    // SQLite + SqlSugar 配置
+    // SQLite + PalORM 配置（schema 与数据访问均走 PalORM）
     // ========================================
-    var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") 
+    // 数据库统一配置：数据目录 database.json（系统设置可改）。
+    // 生效值写回 IConfiguration，后续 PalORM 注册、Hangfire、备份、健康检查无感读取。
+    var dataDirectory = Environment.GetEnvironmentVariable("NEXUS_DATA_PATH")
+        ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "NexusData");
+    var databaseOptionsStore = new Nexus.Infrastructure.Configuration.DatabaseOptionsStore(
+        builder.Configuration, dataDirectory);
+    databaseOptionsStore.ApplyToConfiguration(builder.Configuration);
+    builder.Services.AddSingleton(databaseOptionsStore);
+
+    var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
         ?? "Data Source=nexus_dev.db";
-    
-    builder.Services.AddSingleton<ISqlSugarClient>(sp =>
-    {
-        var sqlSugar = new SqlSugarScope(new ConnectionConfig
+
+    // 连接级 PRAGMA 必须每会话执行：SessionSetupSql 让池里每个物理连接首次激活时
+    // 都应用 database.json 的设置，而不是只有启动时那一个会话生效。
+    var sessionPragmas = Nexus.Core.Data.SqlitePragmaInitializer
+        .BuildSessionSetupSql(databaseOptionsStore.GetEffectivePragmas());
+
+    builder.Services.AddSingleton(DataSessionPool<PalSqliteProvider>.Create(
+        new DbOptions
         {
-            DbType = DbType.Sqlite,
             ConnectionString = connectionString,
-            IsAutoCloseConnection = true,
-            InitKeyType = InitKeyType.Attribute,
-        },
-        db =>
-        {
-            // 开发环境启用 SQL 日志（通过 Serilog 输出，支持级别控制）
-            if (builder.Environment.IsDevelopment())
-            {
-                db.Aop.OnLogExecuting = (sql, pars) =>
-                {
-                    if (sql.Length > 200) return;
-                    Log.Debug("[SqlSugar] {Sql}", sql);
-                };
-            }
-        });
-        return sqlSugar;
-    });
+            SessionSetupSql = sessionPragmas
+        }, maxIdleSize: 64));
 
     // ========================================
     // JWT 认证配置
     // ========================================
-    var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>()!;
+    var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>()
+        ?? throw new InvalidOperationException("缺少 Jwt 配置节，无法启动");
+
+    // 测试环境用进程内随机密钥兜底：仓库不再分发可用签名密钥，
+    // 集成测试宿主（WebApplicationFactory 走 Testing 环境）不应因此启动失败。
+    // 生产/预发没有这个兜底，缺 JWT__SECRET 时 [Required] 校验会让启动直接失败。
+    if (builder.Environment.IsEnvironment("Testing") && string.IsNullOrWhiteSpace(jwtSettings.Secret))
+    {
+        jwtSettings.Secret = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+        builder.Configuration[$"{JwtSettings.SectionName}:Secret"] = jwtSettings.Secret;
+    }
+
+    // 随仓库分发的示例密钥必须被覆盖：所有沿用默认值的部署会共享同一签名密钥，
+    // 任何拿到源码的人都能伪造任意用户的令牌。开发与测试环境放行以便本地启动。
+    var isNonDevEnvironment = !builder.Environment.IsDevelopment()
+        && !builder.Environment.IsEnvironment("Testing");
+    if (isNonDevEnvironment
+        && (jwtSettings.Secret == JwtSettings.InsecureDefaultSecret
+            || jwtSettings.Secret.Contains("CHANGE-ME", StringComparison.OrdinalIgnoreCase)))
+    {
+        // 仓库内置示例密钥与 .env.example 的占位值都属公开已知值：
+        // 沿用它们等于所有部署共享同一签名密钥，任何拿到源码的人都能伪造 Admin 令牌。
+        throw new InvalidOperationException(
+            "检测到使用仓库内置/示例占位的 Jwt:Secret，拒绝启动。请通过环境变量 JWT__SECRET "
+            + "或配置文件覆盖为随机生成的 32 字节以上密钥（openssl rand -base64 48）。");
+    }
+
     builder.Services.AddOptions<JwtSettings>()
         .Bind(builder.Configuration.GetSection(JwtSettings.SectionName))
         .ValidateDataAnnotations()
         .ValidateOnStart();
-    builder.Services.Configure<AuthSettings>(builder.Configuration.GetSection(AuthSettings.SectionName));
+    // 登录保护策略（失败锁定次数/锁定时长）已迁至系统设置（数据库）单一事实源，
+    // 由安全中心「登录保护」面板配置，不再读 appsettings 的 Auth 节
 
     builder.Services.AddAuthentication(options =>
     {
@@ -364,16 +474,18 @@ try
                 {
                     context.Token = accessToken;
                 }
-                // 文件预览、缩略图和下载使用 token 参数
-                else if (!string.IsNullOrEmpty(token) && 
-                    (path.Value?.Contains("/preview") == true || 
-                     path.Value?.Contains("/thumbnail") == true ||
-                     path.Value?.Contains("/download") == true))
+                // 文件预览、缩略图和下载使用 token 参数。
+                // 只认明确的路由形状，不能用子串匹配（"含 /download" 会连带放行
+                // /api/v1/downloads 等无关端点，把查询令牌的可用面扩大到任意路径）。
+                else if (!string.IsNullOrEmpty(token) && IsTokenQueryAllowedPath(path.Value))
                 {
                     context.Token = token;
                 }
-                // 从 httpOnly Cookie 读取 Access Token（当 Authorization header 缺失时）
-                else if (string.IsNullOrEmpty(context.Token))
+                // 从 httpOnly Cookie 读取 Access Token（仅当既无 Authorization 头、也无查询令牌时）。
+                // 顺序很重要：Authorization 是显式凭据，必须优先于浏览器自动携带的 Cookie，
+                // 否则同一 HttpClient/浏览器同时持有两者时会以 Cookie 用户身份执行。
+                else if (string.IsNullOrEmpty(context.Token)
+                    && !context.Request.Headers.ContainsKey("Authorization"))
                 {
                     var cookieToken = context.Request.Cookies["nexus_access_token"];
                     if (!string.IsNullOrEmpty(cookieToken))
@@ -383,6 +495,32 @@ try
                 }
                 
                 return Task.CompletedTask;
+            },
+            // 会话撤销：登出/踢下线/禁用/改角色会删除 ActiveSessions，
+            // 这里逐请求校验 sid，避免 access token 在有效期内继续可用。
+            // 无 sid 的旧令牌（升级前签发）跳过校验，最长在过期后自然失效。
+            OnTokenValidated = async context =>
+            {
+                var sid = context.Principal?.FindFirst("sid")?.Value;
+                if (string.IsNullOrEmpty(sid))
+                {
+                    return;
+                }
+
+                var userId = context.Principal?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                if (string.IsNullOrEmpty(userId))
+                {
+                    context.Fail("令牌缺少用户标识");
+                    return;
+                }
+
+                var securityService = context.HttpContext.RequestServices
+                    .GetRequiredService<Nexus.Core.Interfaces.ISecurityService>();
+
+                if (!await securityService.IsSessionValidAsync(sid, userId, context.HttpContext.RequestAborted))
+                {
+                    context.Fail("会话已失效，请重新登录");
+                }
             }
         };
     });
@@ -409,6 +547,7 @@ try
 
     // ========================================
     // Hangfire 后台任务配置
+    // hangfire.db 为独立文件（不与 nexus.db 合并），连接经统一 PRAGMA 入口初始化
     // ========================================
     var hangfireConnectionString = builder.Configuration["Hangfire:Storage:ConnectionString"] 
         ?? "Data Source=hangfire.db";
@@ -417,7 +556,9 @@ try
         .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
         .UseSimpleAssemblyNameTypeSerializer()
         .UseRecommendedSerializerSettings()
-        .UseSQLiteStorage(hangfireConnectionString));
+        .UseSQLiteStorage(HangfireStorageFactory.CreateConnectionFactory(
+            hangfireConnectionString,
+            databaseOptionsStore.GetEffectivePragmas())));
 
     builder.Services.AddHangfireServer(options =>
     {
@@ -435,9 +576,43 @@ try
         options.KeepAliveInterval = TimeSpan.FromSeconds(15);
         options.ClientTimeoutInterval = TimeSpan.FromSeconds(30);
         options.MaximumReceiveMessageSize = 64 * 1024; // 64KB（终端 Base64 数据膨胀 33%）
+    })
+    // SignalR 使用独立的 JSON 协议配置，时间字段同样按 UTC/Z 输出
+    .AddJsonProtocol(options =>
+    {
+        options.PayloadSerializerOptions.Converters.Add(new Nexus.API.Json.UtcDateTimeJsonConverter());
+        options.PayloadSerializerOptions.Converters.Add(new Nexus.API.Json.NullableUtcDateTimeJsonConverter());
     });
 
     var app = builder.Build();
+
+    // 打印生效的存储/数据路径：容器部署时这两个目录必须落在挂载卷上，
+    // 否则文件写进容器可写层，重建即丢（曾因配置键名写错而静默发生）。
+    var effectiveStorageRoot = Nexus.Core.Helpers.PathHelper.StorageRoot;
+    var effectiveDataRoot = Environment.GetEnvironmentVariable("NEXUS_DATA_PATH")
+        ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "NexusData");
+    Log.Information("存储根目录: {StorageRoot}", effectiveStorageRoot);
+    Log.Information("数据目录: {DataRoot}", effectiveDataRoot);
+
+    // 历史配置键告警：这两个键曾被写进 Dockerfile/compose 但无人读取，
+    // 保留它们会让运维误以为路径已经配置好。
+    foreach (var legacyKey in new[] { "Storage:BasePath", "Storage:RootPath" })
+    {
+        if (!string.IsNullOrWhiteSpace(builder.Configuration[legacyKey]))
+        {
+            Log.Warning(
+                "配置键 {LegacyKey} 没有任何代码读取，已忽略。请改用环境变量 NEXUS_STORAGE_PATH（用户文件根）或 NEXUS_DATA_PATH（媒体/快照/模型根）。",
+                legacyKey);
+        }
+    }
+
+    // 系统指标采样器预热：CPU 与网络速率依赖两次采样差值，
+    // 不预热则重启后的头 5 秒首页 CPU 显示 0%（每请求实时采样的旧实现不会这样）。
+    if (app.Services.GetService<Nexus.Core.Services.ISystemMetricsSampler>()
+        is Nexus.Core.Services.SystemMetricsSampler sampler)
+    {
+        sampler.Warmup();
+    }
 
     // ========================================
     // 数据库初始化（详见 DatabaseMigrationExtensions）
@@ -466,6 +641,31 @@ catch (Exception ex)
 finally
 {
     Log.CloseAndFlush();
+}
+
+// 限流分区键：按客户端 IP 分区（ForwardedHeaders 可信时已改写为真实来源 IP）
+static string ClientIpKey(HttpContext context) =>
+    context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+// 允许从查询串取令牌的路径：仅文件流式端点（preview/thumbnail/download）与分享下载。
+// 其余端点必须用 Authorization 头或 Cookie，避免令牌被塞进任意 URL。
+static bool IsTokenQueryAllowedPath(string? path)
+{
+    if (string.IsNullOrEmpty(path))
+    {
+        return false;
+    }
+
+    var fileStream = path.StartsWith("/api/v1/files/", StringComparison.OrdinalIgnoreCase)
+        && (path.EndsWith("/preview", StringComparison.OrdinalIgnoreCase)
+            || path.EndsWith("/thumbnail", StringComparison.OrdinalIgnoreCase)
+            || path.EndsWith("/download", StringComparison.OrdinalIgnoreCase));
+
+    // /api/v1/share/{token}/download[/{fileName}]
+    var shareDownload = path.StartsWith("/api/v1/share/", StringComparison.OrdinalIgnoreCase)
+        && path.Contains("/download", StringComparison.OrdinalIgnoreCase);
+
+    return fileStream || shareDownload;
 }
 
 // 供 WebApplicationFactory<Program> 集成测试使用

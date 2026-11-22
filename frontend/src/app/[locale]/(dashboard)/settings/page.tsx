@@ -15,6 +15,9 @@ import {
   Server,
   FolderCog,
   Clock,
+  Database,
+  Globe,
+  UserCog,
 } from "lucide-react";
 import { useAuthStore } from "@/stores/authStore";
 import {
@@ -24,9 +27,12 @@ import {
   UserPreferencesPanel,
   DirectoryConfigPanel,
   TimeZoneSettingsPanel,
+  DatabaseConfigPanel,
+  RemoteAccessPanel,
+  ProfilePanel,
 } from "@/components/settings";
 
-type TabValue = 'system' | 'directories' | 'timezone' | 'security' | 'notification' | 'preferences';
+type TabValue = 'system' | 'directories' | 'database' | 'timezone' | 'security' | 'notification' | 'remote' | 'preferences' | 'profile';
 
 /**
  * 系统设置页面组件
@@ -47,13 +53,16 @@ export default function SettingsPage() {
   const adminTabs = useMemo(() => [
     { value: 'system' as const, label: t('tabs.system.label'), shortLabel: t('tabs.system.shortLabel'), icon: Server },
     { value: 'directories' as const, label: t('tabs.directories.label'), shortLabel: t('tabs.directories.shortLabel'), icon: FolderCog },
+    { value: 'database' as const, label: t('tabs.database.label'), shortLabel: t('tabs.database.shortLabel'), icon: Database },
     { value: 'timezone' as const, label: t('tabs.timezone.label'), shortLabel: t('tabs.timezone.shortLabel'), icon: Clock },
     { value: 'security' as const, label: t('tabs.security.label'), shortLabel: t('tabs.security.shortLabel'), icon: Shield },
     { value: 'notification' as const, label: t('tabs.notification.label'), shortLabel: t('tabs.notification.shortLabel'), icon: Bell },
+    { value: 'remote' as const, label: t('tabs.remote.label'), shortLabel: t('tabs.remote.shortLabel'), icon: Globe },
   ], [t]);
 
   const userTabs = useMemo(() => [
     { value: 'preferences' as const, label: t('tabs.preferences.label'), shortLabel: t('tabs.preferences.shortLabel'), icon: User },
+    { value: 'profile' as const, label: t('tabs.profile.label'), shortLabel: t('tabs.profile.shortLabel'), icon: UserCog },
   ], [t]);
 
   // 合并标签页配置
@@ -126,6 +135,13 @@ export default function SettingsPage() {
           </TabsContent>
         )}
 
+        {/* 数据库配置面板（管理员） */}
+        {isAdmin && (
+          <TabsContent value="database" className="mt-0">
+            <DatabaseConfigPanel />
+          </TabsContent>
+        )}
+
         {/* 时区设置面板（管理员） */}
         {isAdmin && (
           <TabsContent value="timezone" className="mt-0">
@@ -147,9 +163,21 @@ export default function SettingsPage() {
           </TabsContent>
         )}
 
+        {/* 外网访问面板（管理员） */}
+        {isAdmin && (
+          <TabsContent value="remote" className="mt-0">
+            <RemoteAccessPanel />
+          </TabsContent>
+        )}
+
         {/* 个人偏好设置面板 */}
         <TabsContent value="preferences" className="mt-0">
           <UserPreferencesPanel />
+        </TabsContent>
+
+        {/* 个人资料与密码面板 */}
+        <TabsContent value="profile" className="mt-0">
+          <ProfilePanel />
         </TabsContent>
       </Tabs>
     </div>

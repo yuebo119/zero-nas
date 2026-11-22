@@ -1,10 +1,13 @@
+using System.Runtime.CompilerServices;
 using BenchmarkDotNet.Attributes;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using Nexus.Core.DTOs;
 using Nexus.Core.Entities;
 using Nexus.Infrastructure.Data;
-using SqlSugar;
+using PalORM;
+using PalORM.Sqlite;
+using PalSqliteProvider = PalORM.Sqlite.SqliteProvider;
 
 namespace Nexus.Benchmarks;
 
@@ -19,28 +22,37 @@ public class WriteBenchmarks
     private const string ExistingSettingKey = "bench.storage.key001";
 
     private int _counter;
-    private ISqlSugarClient _db = null!;
+    private DataSessionPool<PalSqliteProvider> _pool = null!;
     private UserRepository _userRepo = null!;
     private FileRepository _fileRepo = null!;
     private AuditRepository _auditRepo = null!;
     private SettingsRepository _settingsRepo = null!;
 
     [IterationSetup]
-    public void Setup()
+    public async Task Setup()
     {
         var workDb = BenchmarkPaths.WorkDb("write");
         BenchmarkDb.CopyFresh(workDb);
-        _db = BenchmarkDb.Create(workDb);
-        _userRepo = new UserRepository(_db, new MemoryCache(new MemoryCacheOptions()));
-        _fileRepo = new FileRepository(_db);
-        _auditRepo = new AuditRepository(_db);
-        _settingsRepo = new SettingsRepository(_db, NullLogger<SettingsRepository>.Instance);
+        await BenchmarkDb.ApplyPragmasAsync(workDb);
+        _pool = BenchmarkDb.CreatePool(workDb);
+        // 预热池：PalORM 连接初始化含一次性 PRAGMA optimize（在本基准库上即一次
+        // ANALYZE，实测约 15ms）。写基准每迭代新建池，不预热会被 BDN 摊进
+        // 当轮前几次调用，把冷启动成本误记成每操作写成本（探针八实证：
+        // 热池 UPDATE 19.8μs/INSERT 41.3μs，冷池摊销后读数 3.2ms）。
+        await using (var warm = await _pool.RentAsync())
+        {
+            await warm.CountAsync<FileItem>(FormattableStringFactory.Create("1 = 1", []));
+        }
+        _userRepo = new UserRepository(_pool, new MemoryCache(new MemoryCacheOptions()));
+        _fileRepo = new FileRepository(_pool);
+        _auditRepo = new AuditRepository(_pool);
+        _settingsRepo = new SettingsRepository(_pool, NullLogger<SettingsRepository>.Instance);
     }
 
     [IterationCleanup]
     public void Cleanup()
     {
-        (_db as IDisposable)?.Dispose();
+        (_pool as IAsyncDisposable)?.DisposeAsync();
         // 连接池（Pooling=True）在 Dispose 后仍持锁，清池后带重试删除；
         // 删不掉不抛出（下一轮 IterationSetup 的 CopyFresh 会再删），避免整个基准被判失败
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();

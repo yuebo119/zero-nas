@@ -327,7 +327,13 @@ public record RecentActivity(
     /// <summary>
     /// 活动时间
     /// </summary>
-    DateTime Timestamp
+    DateTime Timestamp,
+
+    /// <summary>
+    /// 涉及的文件/文件夹名（供前端按语言重组描述文案）。
+    /// Description 仍是中文整句，作为兜底保留。
+    /// </summary>
+    string? FileName = null
 );
 
 /// <summary>

@@ -9,8 +9,9 @@
     "exportFailedDesc": "请稍后重试"
   },
   "list": {
-    "title": "日志列表",
-    "description": "查看所有用户操作的审计日志"
+    "title": "事件记录",
+    "description": "查看所有用户操作的审计日志",
+    "countBadge": "{count} 条"
   },
   "cleanup": {
     "title": "日志清理设置",
@@ -54,7 +55,7 @@
     "operationDetails": "操作详情"
   },
   "filters": {
-    "searchPlaceholder": "搜索日志详情...",
+    "searchPlaceholder": "搜索用户、操作、IP 地址...",
     "search": "搜索",
     "actionType": "操作类型",
     "allActions": "全部操作",
@@ -63,7 +64,14 @@
     "startDate": "开始日期",
     "endDate": "结束日期",
     "selectDate": "选择日期",
-    "clearFilters": "清除筛选"
+    "clearFilters": "清除筛选",
+    "filter": "筛选",
+    "entityAll": "全部",
+    "entityUser": "用户",
+    "entityFile": "文件",
+    "entityShareLink": "分享",
+    "entitySystem": "系统",
+    "entitySetting": "设置"
   },
   "table": {
     "time": "时间",
@@ -80,13 +88,70 @@
     "nextPage": "下一页"
   },
   "stats": {
-    "totalLogs": "总日志数",
+    "totalLogs": "总记录数",
     "totalLogsDesc": "所有审计日志",
-    "todayLogs": "今日日志",
+    "todayLogs": "今日事件",
     "todayLogsDesc": "今天产生的日志",
-    "weekLogs": "本周日志",
+    "weekLogs": "本周事件",
     "weekLogsDesc": "本周产生的日志",
     "actionTypes": "操作类型",
     "actionTypesDesc": "不同的操作类型"
+  },
+  "entityTypes": {
+    "User": "用户",
+    "File": "文件",
+    "ShareLink": "分享链接",
+    "Setting": "设置",
+    "System": "系统",
+    "AuditLog": "审计日志",
+    "Media": "媒体",
+    "AI": "AI",
+    "Storage": "存储"
+  },
+  "results": {
+    "success": "成功",
+    "failure": "失败"
+  },
+  "actionNames": {
+    "USER_LOGIN": "用户登录",
+    "USER_LOGIN_FAILED": "登录失败",
+    "USER_LOGOUT": "用户登出",
+    "USER_REGISTER": "用户注册",
+    "TOKEN_REFRESH": "刷新令牌",
+    "FILE_UPLOAD": "上传文件",
+    "FILE_DOWNLOAD": "下载文件",
+    "FILE_DELETE": "删除文件",
+    "FILE_RENAME": "重命名文件",
+    "FILE_MOVE": "移动文件",
+    "FILE_COPY": "复制文件",
+    "FILE_RESTORE": "恢复文件",
+    "FILE_PERMANENT_DELETE": "永久删除",
+    "FOLDER_CREATE": "创建文件夹",
+    "SHARE_CREATE": "创建分享",
+    "SHARE_ACCESS": "访问分享",
+    "SHARE_DELETE": "删除分享",
+    "USER_CREATE": "创建用户",
+    "USER_UPDATE": "更新用户",
+    "USER_DELETE": "删除用户",
+    "USER_DISABLE": "禁用用户",
+    "USER_ENABLE": "启用用户",
+    "USER_QUOTA_UPDATE": "更新配额",
+    "ROLE_CHANGE": "变更角色",
+    "PERMISSION_DENIED": "权限拒绝",
+    "FOLDER_PERMISSION_GRANT": "授予文件夹权限",
+    "FOLDER_PERMISSION_REVOKE": "撤销文件夹权限",
+    "FOLDER_PERMISSION_UPDATE": "更新文件夹权限",
+    "FOLDER_PERMISSION_BATCH": "批量设置文件夹权限",
+    "QUOTA_UPDATE": "更新配额",
+    "QUOTA_EXCEEDED": "配额超限",
+    "QUOTA_WARNING": "配额警告",
+    "QUOTA_RECALCULATE": "重新计算配额",
+    "SETTING_UPDATE": "更新设置",
+    "SYSTEM_SETTING_UPDATE": "更新系统设置",
+    "USER_PREFERENCE_UPDATE": "更新用户偏好",
+    "AUDIT_CLEANUP": "清理审计日志",
+    "AUDIT_EXPORT": "导出审计日志",
+    "MAINTENANCE_MODE_ON": "开启维护模式",
+    "MAINTENANCE_MODE_OFF": "关闭维护模式"
   }
 }

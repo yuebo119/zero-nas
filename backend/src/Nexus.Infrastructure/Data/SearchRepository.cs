@@ -1,24 +1,20 @@
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
+using Nexus.Core.DTOs;
 using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
-using SqlSugar;
+using PalORM;
+using PalORM.Sqlite;
 
 namespace Nexus.Infrastructure.Data;
 
 /// <summary>
-/// 搜索仓储实现
+/// 搜索仓储实现（PalORM）
 /// 提供全文搜索、搜索建议、搜索历史等数据访问功能
 /// </summary>
-public class SearchRepository : ISearchRepository
+public class SearchRepository(DataSessionPool<SqliteProvider> pool) : ISearchRepository
 {
-    private readonly ISqlSugarClient _db;
-    private readonly ILogger<SearchRepository> _logger;
-
-    public SearchRepository(ISqlSugarClient db, ILogger<SearchRepository> logger)
-    {
-        _db = db;
-        _logger = logger;
-    }
+    private readonly DataSessionPool<SqliteProvider> _pool = pool;
 
     /// <summary>
     /// 全文搜索文件和文件夹
@@ -31,48 +27,57 @@ public class SearchRepository : ISearchRepository
         int pageSize,
         bool includeDeleted = false)
     {
-        var queryable = _db.Queryable<FileItem>()
-            .Where(f => f.OwnerId == userId);
+        await using var db = await _pool.RentAsync();
+        // 条件列表一律用 {N} 占位符 + args 数组，最后经 FormattableStringFactory 包装；
+        // 不能先用 $"..." 插值（值会被烘进字符串，GUID 等带连字符值直接成非法 token）
+        var conditions = new List<string>();
+        var args = new List<object?>();
+
+        conditions.Add($"OwnerId = {{{args.Count}}}");
+        args.Add(userId);
 
         if (!includeDeleted)
         {
-            queryable = queryable.Where(f => !f.IsDeleted);
+            conditions.Add("IsDeleted = 0");
         }
 
         if (!string.IsNullOrWhiteSpace(query))
         {
-            queryable = queryable.Where(f =>
-                f.Name.Contains(query) ||
-                f.Path.Contains(query));
+            conditions.Add($"(Name LIKE {{{args.Count}}} OR Path LIKE {{{args.Count}}})");
+            args.Add($"%{query}%");
         }
 
         if (!string.IsNullOrEmpty(type))
         {
-            queryable = type switch
+            conditions.Add(type switch
             {
-                "folder" => queryable.Where(f => f.IsDirectory),
-                "file" => queryable.Where(f => !f.IsDirectory),
-                "image" => queryable.Where(f => f.MimeType != null && f.MimeType.StartsWith("image/")),
-                "video" => queryable.Where(f => f.MimeType != null && f.MimeType.StartsWith("video/")),
-                "audio" => queryable.Where(f => f.MimeType != null && f.MimeType.StartsWith("audio/")),
-                _ => queryable
-            };
+                "folder" => "IsDirectory = 1",
+                "file" => "IsDirectory = 0",
+                "image" => "MimeType LIKE 'image/%'",
+                "video" => "MimeType LIKE 'video/%'",
+                "audio" => "MimeType LIKE 'audio/%'",
+                _ => "1 = 1"
+            });
         }
 
-        var total = await queryable.CountAsync();
+        var where = string.Join(" AND ", conditions);
+        var whereArgs = args.ToArray();
 
-        var items = await queryable
+        var total = await db.CountAsync<FileItem>(
+            FormattableStringFactory.Create(where, whereArgs));
+
+        var items = await db.From<FileItem>()
+            .Where(FormattableStringFactory.Create(where, whereArgs))
             .OrderByDescending(f => f.UpdatedAt)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync();
 
-        // 加载 Owner
+        // 加载 Owner（与原实现一致的单次批量加载）
         if (items.Count > 0)
         {
-            var ownerIds = items.Select(f => f.OwnerId).Distinct().ToList();
-            var owners = await _db.Queryable<User>()
-                .Where(u => ownerIds.Contains(u.Id))
+            var owners = await db.From<User>()
+                .WhereIn(u => u.Id, [.. items.Select(i => i.OwnerId).Distinct()])
                 .ToListAsync();
             var ownerDict = owners.ToDictionary(u => u.Id);
             foreach (var item in items)
@@ -82,7 +87,7 @@ public class SearchRepository : ISearchRepository
             }
         }
 
-        return (items, total);
+        return (items, (int)total);
     }
 
     /// <summary>
@@ -95,18 +100,19 @@ public class SearchRepository : ISearchRepository
     {
         if (string.IsNullOrWhiteSpace(prefix))
         {
-            return Enumerable.Empty<string>();
+            return [];
         }
 
-        // 排序必须放在 Select 投影之前：投影后的字符串查询表上 OrderBy(n => n) 会生成 "ORDER BY ASC"（无列名）导致 SQLite 报错
-        return await _db.Queryable<FileItem>()
-            .Where(f => f.OwnerId == userId && !f.IsDeleted)
-            .Where(f => f.Name.StartsWith(prefix))
-            .OrderBy(f => f.Name)
-            .Select(f => f.Name)
-            .Distinct()
-            .Take(limit)
-            .ToListAsync();
+        await using var db = await _pool.RentAsync(ct);
+        // DISTINCT 走原生 SQL（QueryBuilder 无 Distinct 操作符）；
+        // 排序在 SQL 层完成（曾因 Select 后 OrderBy 生成非法 "ORDER BY ASC"）。
+        // 拼接字符串会退化为普通 string，必须用 Factory 包装才能参数化
+        var names = await db.QueryAsync<NameProjection>(
+            FormattableStringFactory.Create(
+                "SELECT DISTINCT Name FROM FileItems WHERE OwnerId = {0} AND IsDeleted = {1} " +
+                "AND Name LIKE {2} ORDER BY Name LIMIT {3}",
+                userId, false, prefix + "%", limit));
+        return names.Select(n => n.Name);
     }
 
     /// <summary>
@@ -114,14 +120,10 @@ public class SearchRepository : ISearchRepository
     /// </summary>
     public async Task<IEnumerable<(string Query, int Count)>> GetPopularSearchesAsync(int limit = 10)
     {
-        var popularSearches = await _db.Queryable<SearchHistory>()
-            .GroupBy(h => h.Query)
-            .Select(h => new { Query = h.Query, Count = SqlFunc.AggregateCount(h.Id) })
-            .OrderByDescending(x => x.Count)
-            .Take(limit)
-            .ToListAsync();
-
-        return popularSearches.Select(x => (x.Query, x.Count));
+        await using var db = await _pool.RentAsync();
+        var rows = await db.QueryAsync<PopularSearchProjection>(
+            $"SELECT Query, COUNT(*) AS Count FROM SearchHistories GROUP BY Query ORDER BY Count DESC LIMIT {limit}");
+        return rows.Select(x => (x.Query, x.Count));
     }
 
     /// <summary>
@@ -129,28 +131,29 @@ public class SearchRepository : ISearchRepository
     /// </summary>
     public async Task SaveSearchHistoryAsync(SearchHistory history, CancellationToken ct = default)
     {
-        var existing = await _db.Queryable<SearchHistory>()
-            .Where(h => h.UserId == history.UserId &&
-                       h.Query == history.Query)
+        await using var db = await _pool.RentAsync(ct);
+        var existing = await db.From<SearchHistory>()
+            .Where($"UserId = {history.UserId} AND Query = {history.Query}")
             .OrderByDescending(h => h.SearchedAt)
-            .FirstAsync();
+            .ToListAsync(ct);
 
-        if (existing != null)
+        if (existing.Count > 0)
         {
-            existing.SearchedAt = history.SearchedAt;
-            existing.ResultCount = history.ResultCount;
-            await _db.Updateable(existing).ExecuteCommandAsync();
+            var row = existing[0];
+            row.SearchedAt = history.SearchedAt;
+            row.ResultCount = history.ResultCount;
+            await db.UpdateAsync(row, ct);
         }
         else
         {
-            await _db.Insertable(history).ExecuteCommandAsync();
+            await db.InsertAsync(history, ct);
 
             // 限制每个用户的历史记录数量（最多保留 100 条），单条 SQL 完成
-            await _db.Ado.ExecuteCommandAsync(
-                @"DELETE FROM SearchHistories WHERE UserId = @userId AND Id NOT IN (
-                    SELECT Id FROM SearchHistories WHERE UserId = @userId ORDER BY SearchedAt DESC LIMIT 100
-                )",
-                new SugarParameter("@userId", history.UserId));
+            await db.ExecuteAsync(
+                FormattableStringFactory.Create(
+                    $"DELETE FROM SearchHistories WHERE UserId = {history.UserId} AND Id NOT IN (" +
+                    $"SELECT Id FROM SearchHistories WHERE UserId = {history.UserId} ORDER BY SearchedAt DESC LIMIT 100)"),
+                ct);
         }
     }
 
@@ -159,11 +162,12 @@ public class SearchRepository : ISearchRepository
     /// </summary>
     public async Task<IEnumerable<SearchHistory>> GetSearchHistoryAsync(string userId, int limit = 10, CancellationToken ct = default)
     {
-        return await _db.Queryable<SearchHistory>()
-            .Where(h => h.UserId == userId)
+        await using var db = await _pool.RentAsync(ct);
+        return await db.From<SearchHistory>()
+            .Where($"UserId = {userId}")
             .OrderByDescending(h => h.SearchedAt)
             .Take(limit)
-            .ToListAsync();
+            .ToListAsync(ct);
     }
 
     /// <summary>
@@ -171,9 +175,8 @@ public class SearchRepository : ISearchRepository
     /// </summary>
     public async Task ClearSearchHistoryAsync(string userId, CancellationToken ct = default)
     {
-        await _db.Deleteable<SearchHistory>()
-            .Where(h => h.UserId == userId)
-            .ExecuteCommandAsync();
+        await using var db = await _pool.RentAsync(ct);
+        await db.ExecuteAsync($"DELETE FROM SearchHistories WHERE UserId = {userId}", ct);
     }
 
     /// <summary>
@@ -181,8 +184,28 @@ public class SearchRepository : ISearchRepository
     /// </summary>
     public async Task DeleteSearchHistoryItemAsync(string userId, string historyId, CancellationToken ct = default)
     {
-        await _db.Deleteable<SearchHistory>()
-            .Where(h => h.Id == historyId && h.UserId == userId)
-            .ExecuteCommandAsync();
+        await using var db = await _pool.RentAsync(ct);
+        await db.ExecuteAsync(
+            $"DELETE FROM SearchHistories WHERE Id = {historyId} AND UserId = {userId}", ct);
     }
+}
+
+/// <summary>
+/// 热门搜索词投影（[Projection] DTO 获得源生成 RowFactory）
+/// </summary>
+[Projection]
+public partial class PopularSearchProjection
+{
+    public string Query { get; set; } = "";
+
+    public int Count { get; set; }
+}
+
+/// <summary>
+/// 文件名建议投影
+/// </summary>
+[Projection]
+public partial class NameProjection
+{
+    public string Name { get; set; } = "";
 }

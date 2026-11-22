@@ -7,6 +7,7 @@
 // Requirements: 5.1, 5.3, 5.4, 5.5, 5.6
 
 import { useState, useCallback, useRef, useMemo, useEffect, memo } from 'react';
+import { useTranslations } from 'next-intl';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Plus,
@@ -210,6 +211,8 @@ interface EmptyStateProps {
 
 /** 无环境变量时的空状态提示 */
 const EmptyState = memo(function EmptyState({ readOnly, onAdd }: EmptyStateProps) {
+  const t = useTranslations('docker');
+
   return (
     <motion.div
       {...FADE_IN}
@@ -218,9 +221,9 @@ const EmptyState = memo(function EmptyState({ readOnly, onAdd }: EmptyStateProps
       <div className="rounded-full bg-muted p-4 mb-4">
         <KeyRound className="h-8 w-8 text-muted-foreground" />
       </div>
-      <h3 className="text-sm font-medium mb-1">暂无环境变量</h3>
+      <h3 className="text-sm font-medium mb-1">{t('composeEnv.empty')}</h3>
       <p className="text-xs text-muted-foreground max-w-sm mb-4">
-        环境变量用于配置应用参数，无需修改 Compose 文件即可调整配置。
+        {t('composeEnv.emptyHint')}
       </p>
       {!readOnly && (
         <div className="flex gap-2">
@@ -255,7 +258,7 @@ interface EnvVarRowProps {
   onSensitiveToggle: (id: string) => void;
   /** 切换值显示/隐藏回调 */
   onToggleReveal: (id: string) => void;
-  /** 删除变量回调 */
+  /** {t('composeEnv.deleteVar')}回调 */
   onDelete: (id: string, key: string) => void;
 }
 
@@ -271,6 +274,7 @@ const EnvVarRow = memo(function EnvVarRow({
   onToggleReveal,
   onDelete,
 }: EnvVarRowProps) {
+  const t = useTranslations('docker');
   /** 获取显示的变量值 */
   const displayValue = useMemo(() => {
     if (envVar.isSensitive && !isRevealed) {
@@ -390,7 +394,7 @@ const EnvVarRow = memo(function EnvVarRow({
                   <Trash2 className="h-3.5 w-3.5" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>删除变量</TooltipContent>
+              <TooltipContent>{t('composeEnv.deleteVar')}</TooltipContent>
             </Tooltip>
           </TooltipProvider>
         )}
@@ -439,6 +443,7 @@ export function ComposeEnvEditor({
   readOnly = false,
   className,
 }: ComposeEnvEditorProps) {
+  const t = useTranslations('docker');
   // ---- 数据获取 ----
   const {
     data: serverEnvVars,
@@ -566,7 +571,7 @@ export function ComposeEnvEditor({
     });
   }, []);
 
-  /** 请求删除变量（打开确认对话框） */
+  /** 请求{t('composeEnv.deleteVar')}（打开确认对话框） */
   const handleDeleteRequest = useCallback((id: string, key: string) => {
     // 如果变量名为空（新增但未填写），直接删除无需确认
     if (!key.trim()) {
@@ -576,7 +581,7 @@ export function ComposeEnvEditor({
     setDeleteTarget({ id, key });
   }, []);
 
-  /** 确认删除变量 */
+  /** 确认{t('composeEnv.deleteVar')} */
   const handleDeleteConfirm = useCallback(() => {
     if (!deleteTarget) return;
     setEditableVars((prev) => prev.filter((v) => v.id !== deleteTarget.id));
@@ -716,7 +721,7 @@ export function ComposeEnvEditor({
     return (
       <div className={cn('flex items-center gap-2 p-6 text-destructive', className)}>
         <AlertCircle className="h-4 w-4 shrink-0" />
-        <span className="text-sm">加载环境变量失败，请稍后重试。</span>
+        <span className="text-sm">{t('composeEnv.loadFailed')}</span>
       </div>
     );
   }
@@ -782,7 +787,7 @@ export function ComposeEnvEditor({
                     导入 .env
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>从 .env 文件导入环境变量</TooltipContent>
+                <TooltipContent>{t('composeEnv.importEnv')}</TooltipContent>
               </Tooltip>
             </TooltipProvider>
           )}
@@ -806,7 +811,7 @@ export function ComposeEnvEditor({
                   导出 .env
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>导出环境变量为 .env 文件</TooltipContent>
+              <TooltipContent>{t('composeEnv.exportEnv')}</TooltipContent>
             </Tooltip>
           </TooltipProvider>
 
@@ -932,7 +937,7 @@ export function ComposeEnvEditor({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>确认删除环境变量</AlertDialogTitle>
+            <AlertDialogTitle>{t('composeEnv.confirmDelete')}</AlertDialogTitle>
             <AlertDialogDescription>
               确定要删除环境变量{' '}
               <span className="font-mono font-medium text-foreground">

@@ -5,87 +5,81 @@ namespace Nexus.Core.Exceptions;
 /// <summary>
 /// 认证相关异常基类
 /// </summary>
-public class AuthException : NexusException
+public class AuthException(string errorCode, string message, int statusCode = 401, object? details = null) : NexusException(errorCode, message, statusCode, details)
 {
-    public AuthException(string errorCode, string message, int statusCode = 401, object? details = null)
-        : base(errorCode, message, statusCode, details)
-    {
-    }
 }
 
 /// <summary>
 /// 无效凭据异常
 /// </summary>
-public class InvalidCredentialsException : AuthException
+public class InvalidCredentialsException(string message = "用户名或密码错误") : AuthException(ErrorCodes.AuthInvalidCredentials, message, 401)
 {
-    public InvalidCredentialsException(string message = "用户名或密码错误")
-        : base(ErrorCodes.AuthInvalidCredentials, message, 401)
-    {
-    }
 }
 
 /// <summary>
 /// Token 过期异常
 /// </summary>
-public class TokenExpiredException : AuthException
+public class TokenExpiredException(string message = "Token 已过期") : AuthException(ErrorCodes.AuthTokenExpired, message, 401)
 {
-    public TokenExpiredException(string message = "Token 已过期")
-        : base(ErrorCodes.AuthTokenExpired, message, 401)
-    {
-    }
 }
 
 /// <summary>
 /// 账号锁定异常
 /// </summary>
-public class AccountLockedException : AuthException
+public class AccountLockedException(string message = "账号已锁定，请稍后再试") : AuthException(ErrorCodes.AuthAccountLocked, message, 403)
 {
-    public AccountLockedException(string message = "账号已锁定，请稍后再试")
-        : base(ErrorCodes.AuthAccountLocked, message, 403)
-    {
-    }
 }
 
 /// <summary>
 /// 用户名已存在异常
 /// </summary>
-public class UsernameExistsException : AuthException
+public class UsernameExistsException(string message = "用户名已存在") : AuthException(ErrorCodes.AuthUsernameExists, message, 409)
 {
-    public UsernameExistsException(string message = "用户名已存在")
-        : base(ErrorCodes.AuthUsernameExists, message, 409)
-    {
-    }
 }
 
 /// <summary>
 /// 邮箱已存在异常
 /// </summary>
-public class EmailExistsException : AuthException
+public class EmailExistsException(string message = "邮箱已被注册") : AuthException(ErrorCodes.AuthEmailExists, message, 409)
 {
-    public EmailExistsException(string message = "邮箱已被注册")
-        : base(ErrorCodes.AuthEmailExists, message, 409)
-    {
-    }
 }
 
 /// <summary>
 /// 密码强度不足异常
 /// </summary>
-public class WeakPasswordException : AuthException
+public class WeakPasswordException(string message = "密码强度不足，需要至少8个字符，包含大小写字母和数字") : AuthException(ErrorCodes.AuthWeakPassword, message, 400)
 {
-    public WeakPasswordException(string message = "密码强度不足，需要至少8个字符，包含大小写字母和数字")
-        : base(ErrorCodes.AuthWeakPassword, message, 400)
-    {
-    }
 }
 
 /// <summary>
 /// 未授权访问异常
 /// </summary>
-public class UnauthorizedException : AuthException
+public class UnauthorizedException(string message = "未授权访问") : AuthException(ErrorCodes.AuthUnauthorized, message, 401)
 {
-    public UnauthorizedException(string message = "未授权访问")
-        : base(ErrorCodes.AuthUnauthorized, message, 401)
-    {
-    }
+}
+
+/// <summary>
+/// 需要两步验证异常。
+/// 密码校验已通过，但不签发任何令牌：客户端必须带上 twoFactorCode 重新登录。
+/// </summary>
+public class TwoFactorRequiredException(string message = "该账号已启用两步验证，请输入验证码")
+    : AuthException(ErrorCodes.AuthTwoFactorRequired, message, 401,
+        new { twoFactorRequired = true })
+{
+}
+
+/// <summary>
+/// 两步验证码无效异常
+/// </summary>
+public class TwoFactorInvalidException(string message = "两步验证码无效")
+    : AuthException(ErrorCodes.AuthTwoFactorInvalid, message, 401)
+{
+}
+
+/// <summary>
+/// 管理员已关闭自助注册
+/// </summary>
+public class RegistrationDisabledException(string message = "系统已关闭用户注册")
+    : AuthException(ErrorCodes.AuthRegistrationDisabled, message, 403)
+{
 }

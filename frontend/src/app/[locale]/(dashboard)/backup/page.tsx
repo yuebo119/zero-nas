@@ -15,6 +15,7 @@ import {
   EnhancedStatsCards, BackupPlanList, BackupHistoryList,
   NewBackupPlanDialog, RestoreDialog, RunningTasksPanel, HealthStatusIndicator,
 } from '@/components/backup';
+import { Pagination } from '@/components/common';
 import {
   useBackupStats, useBackupPlans, useBackupHistory, useCreateBackupPlan,
   useUpdateBackupPlan, useDeleteBackupPlan, useToggleBackupPlan, useRunBackup,
@@ -31,11 +32,15 @@ export default function BackupPage() {
   const [restoreBackupId, setRestoreBackupId] = useState<string | null>(null);
 
   // 查询
+  const [plansPage, setPlansPage] = useState(1);
+  const [historyPage, setHistoryPage] = useState(1);
   const { data: stats, isLoading: statsLoading, refetch: refetchStats } = useBackupStats();
-  const { data: plans = [], isLoading: plansLoading, refetch: refetchPlans } = useBackupPlans();
-  const { data: history = [], isLoading: historyLoading, refetch: refetchHistory } = useBackupHistory();
+  const { data: plansData, isLoading: plansLoading, refetch: refetchPlans } = useBackupPlans(plansPage);
+  const { data: historyData, isLoading: historyLoading, refetch: refetchHistory } = useBackupHistory(undefined, historyPage);
   const { data: healthStatus, isLoading: healthLoading, refetch: refetchHealth } = useHealthStatus();
   const { data: runningTasks = [], refetch: refetchRunningTasks } = useRunningTasks();
+  const plans = plansData?.items ?? [];
+  const history = historyData?.items ?? [];
 
   // 操作
   const createPlan = useCreateBackupPlan();
@@ -94,7 +99,7 @@ export default function BackupPage() {
 
       {/* 运行中任务面板 */}
       {runningTasks.length > 0 && (
-        <RunningTasksPanel tasks={runningTasks} onCancel={handleCancelTask} onViewDetails={(taskId) => { console.log('查看任务详情:', taskId); }} />
+        <RunningTasksPanel tasks={runningTasks} onCancel={handleCancelTask} onViewDetails={() => { /* 任务详情视图未实现，暂为无操作 */ }} />
       )}
 
       {/* 健康状态详情 */}
@@ -115,10 +120,30 @@ export default function BackupPage() {
         </CardHeader>
         <CardContent className="pt-6">
           {activeTab === 'plans' && (
-            <BackupPlanList plans={plans} isLoading={plansLoading} onToggle={(id, enabled) => togglePlan.mutate({ id, enabled })} onRun={(id) => runBackup.mutate(id)} onEdit={handleEditPlan} onDelete={(id) => deletePlan.mutate(id)} />
+            <>
+              <BackupPlanList plans={plans} isLoading={plansLoading} onToggle={(id, enabled) => togglePlan.mutate({ id, enabled })} onRun={(id) => runBackup.mutate(id)} onEdit={handleEditPlan} onDelete={(id) => deletePlan.mutate(id)} onRestoreVersion={(id) => setRestoreBackupId(id)} />
+              {plansData && plansData.pagination.totalPages > 1 && (
+                <Pagination
+                  page={plansData.pagination.page}
+                  totalPages={plansData.pagination.totalPages}
+                  total={plansData.pagination.total}
+                  onPageChange={setPlansPage}
+                />
+              )}
+            </>
           )}
           {activeTab === 'history' && (
-            <BackupHistoryList history={history} isLoading={historyLoading} onRestore={(id) => setRestoreBackupId(id)} onDelete={(id, deleteFiles) => deleteHistory.mutate({ id, deleteFiles })} />
+            <>
+              <BackupHistoryList history={history} isLoading={historyLoading} onRestore={(id) => setRestoreBackupId(id)} onDelete={(id, deleteFiles) => deleteHistory.mutate({ id, deleteFiles })} />
+              {historyData && historyData.pagination.totalPages > 1 && (
+                <Pagination
+                  page={historyData.pagination.page}
+                  totalPages={historyData.pagination.totalPages}
+                  total={historyData.pagination.total}
+                  onPageChange={setHistoryPage}
+                />
+              )}
+            </>
           )}
         </CardContent>
       </Card>

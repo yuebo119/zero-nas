@@ -30,14 +30,9 @@ public class TestAsyncEnumerable<T> : EnumerableQuery<T>, IAsyncEnumerable<T>, I
 /// 支持 EF Core 的异步枚举操作
 /// </summary>
 /// <typeparam name="T">元素类型</typeparam>
-public class TestAsyncEnumerator<T> : IAsyncEnumerator<T>
+public class TestAsyncEnumerator<T>(IEnumerator<T> inner) : IAsyncEnumerator<T>
 {
-    private readonly IEnumerator<T> _inner;
-
-    public TestAsyncEnumerator(IEnumerator<T> inner)
-    {
-        _inner = inner;
-    }
+    private readonly IEnumerator<T> _inner = inner;
 
     public T Current => _inner.Current;
 

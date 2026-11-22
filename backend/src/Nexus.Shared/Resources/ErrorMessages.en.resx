@@ -80,6 +80,18 @@
     <value>Account has been locked, please contact the administrator</value>
     <comment>Authentication failed: account locked</comment>
   </data>
+  <data name="AUTH_2FA_REQUIRED" xml:space="preserve">
+    <value>Two-factor authentication is enabled for this account, please enter your code</value>
+    <comment>Auth flow: password accepted, second factor required</comment>
+  </data>
+  <data name="AUTH_2FA_INVALID" xml:space="preserve">
+    <value>Invalid two-factor code</value>
+    <comment>Authentication failed: wrong code or backup code already used</comment>
+  </data>
+  <data name="AUTH_REGISTRATION_DISABLED" xml:space="preserve">
+    <value>User registration is disabled</value>
+    <comment>Registration failed: self-service registration disabled by admin</comment>
+  </data>
   <data name="AUTH_USERNAME_EXISTS" xml:space="preserve">
     <value>Username already exists</value>
     <comment>Registration failed: duplicate username</comment>
@@ -111,6 +123,10 @@
   <data name="FILE_TYPE_NOT_ALLOWED" xml:space="preserve">
     <value>File type is not allowed</value>
     <comment>File upload failed: unsupported file type</comment>
+  </data>
+  <data name="FILE_RESTORE_CONFLICT" xml:space="preserve">
+    <value>A file with the same name already exists; rename or permanently delete it before restoring</value>
+    <comment>Restore failed: an active file with the same name exists at the target location</comment>
   </data>
 
   <!-- ========================================

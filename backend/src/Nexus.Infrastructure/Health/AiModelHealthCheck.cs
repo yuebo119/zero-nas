@@ -9,16 +9,10 @@ namespace Nexus.Infrastructure.Health;
 /// 通过 OnnxModelManager 验证 AI 模型的加载状态
 /// AI 为可选功能，不可用时返回 Degraded（而非 Unhealthy）
 /// </summary>
-public class AiModelHealthCheck : IHealthCheck
+public class AiModelHealthCheck(OnnxModelManager modelManager, ILogger<AiModelHealthCheck> logger) : IHealthCheck
 {
-    private readonly OnnxModelManager _modelManager;
-    private readonly ILogger<AiModelHealthCheck> _logger;
-
-    public AiModelHealthCheck(OnnxModelManager modelManager, ILogger<AiModelHealthCheck> logger)
-    {
-        _modelManager = modelManager ?? throw new ArgumentNullException(nameof(modelManager));
-        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-    }
+    private readonly OnnxModelManager _modelManager = modelManager ?? throw new ArgumentNullException(nameof(modelManager));
+    private readonly ILogger<AiModelHealthCheck> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
     /// <summary>
     /// 执行 AI 模型健康检查

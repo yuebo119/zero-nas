@@ -22,11 +22,25 @@
     "events": {
       "label": "Security Events",
       "shortLabel": "Events"
+    },
+    "passkeys": {
+      "label": "Passkeys",
+      "shortLabel": "Passkeys"
+    },
+    "protection": {
+      "label": "Login Protection",
+      "shortLabel": "Protection"
     }
   },
   "recommendations": {
-    "title": "Security Recommendations",
-    "noRecommendations": "Great! No security recommendations"
+    "2fa": {
+      "title": "Enable two-factor authentication",
+      "desc": "Two-factor authentication greatly improves account security"
+    },
+    "login-protection": {
+      "title": "Enable login protection",
+      "desc": "Login protection prevents brute-force attacks"
+    }
   },
   "recentEvents": {
     "title": "Recent Security Events"
@@ -139,6 +153,62 @@
     "verificationCodePlaceholder": "Enter 6-digit code",
     "backupCodes": "Backup Codes",
     "backupCodesHint": "Please save these backup codes securely. You can use them to log in when you can't access your authenticator",
-    "verifyAndEnable": "Verify & Enable"
+    "verifyAndEnable": "Verify & Enable",
+    "disableTitle": "Disable two-factor authentication",
+    "disableDescription": "To confirm it's you, enter a current authenticator code or an unused backup code.",
+    "disableCodePlaceholder": "6-digit code or backup code",
+    "confirmDisable": "Disable"
+  },
+  "passkeys": {
+    "title": "Passkeys (passwordless sign-in)",
+    "description": "Sign in with fingerprint, face, or a security key instead of a password",
+    "requirement": "Requires HTTPS or localhost, and a browser with WebAuthn support",
+    "register": "Register passkey",
+    "registerTitle": "Register a new passkey",
+    "registerDescription": "Your browser will prompt for fingerprint, face, or security key",
+    "registerFailed": "Failed to register passkey",
+    "nickname": "Device name (optional)",
+    "nicknamePlaceholder": "e.g. MacBook Touch ID",
+    "empty": "No passkeys yet",
+    "unnamed": "Unnamed device",
+    "signCount": "Used {count} times",
+    "lastUsed": "Last used {date}",
+    "neverUsed": "Never used",
+    "createdAt": "Created {date}",
+    "delete": "Delete",
+    "deleteTitle": "Delete passkey",
+    "deleteDescription": "This device will no longer be able to sign in with this passkey.",
+    "unsupported": "WebAuthn is not available in this browser or context. Passkeys require HTTPS or localhost."
+  },
+  "protection": {
+    "title": "Login Protection",
+    "description": "Reduce the risk of password brute forcing with failed-attempt lockout, captcha and an IP allowlist.",
+    "enable": "Enable login protection",
+    "enableHint": "When disabled, none of the policies below take effect",
+    "maxFailedAttempts": "Maximum failed attempts",
+    "maxFailedAttemptsHint": "Lock the account after this many consecutive wrong passwords",
+    "invalidMaxAttempts": "Maximum failed attempts must be between {min} and {max}",
+    "lockoutDuration": "Lockout duration (minutes)",
+    "lockoutDurationHint": "How long a locked account stays locked before automatic unlock",
+    "invalidLockout": "Lockout duration must be between {min} and {max} minutes",
+    "captcha": "Enable captcha",
+    "captchaHint": "Require a captcha once login failures reach the threshold",
+    "captchaThreshold": "Captcha trigger threshold",
+    "invalidCaptchaThreshold": "Captcha threshold must be between {min} and {max}",
+    "ipWhitelist": "Enable IP allowlist",
+    "ipWhitelistHint": "Only addresses in the allowlist can sign in; make sure your current address is included",
+    "ipWhitelistLabel": "Allowed addresses (one per line)",
+    "ipWhitelistCount": "{count} address(es) in total",
+    "selfLockWarning": "A very low failure count can lock you out easily. Keep it at 3 or above.",
+    "saved": "Login protection settings saved",
+    "enforcedNote": "Failure limits and lockout duration take effect immediately; captcha and IP whitelist are stored but their enforcement is not yet wired into the login flow.",
+    "captchaNotEnforced": "Settings are saved, but the login flow does not yet present a captcha challenge.",
+    "ipWhitelistNotEnforced": "Settings are saved, but the login flow does not yet restrict logins by whitelist."
+  },
+  "scoreLevels": {
+    "safe": "Safe",
+    "good": "Good",
+    "fair": "Fair",
+    "danger": "Danger"
   }
 }

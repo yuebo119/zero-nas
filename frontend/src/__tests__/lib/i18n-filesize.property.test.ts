@@ -35,7 +35,7 @@ import { formatFileSize } from '@/lib/i18n-utils';
 const FILE_SIZE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB'] as const;
 
 /** 每个单位对应的字节数换算值 */
-const UNIT_BYTES: Record<string, number> = {
+const _UNIT_BYTES: Record<string, number> = {
   B: 1,
   KB: 1024,
   MB: 1024 ** 2,

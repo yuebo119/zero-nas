@@ -15,19 +15,20 @@ namespace Nexus.Infrastructure.Docker;
 /// Compose 文件验证器实现
 /// 负责 YAML 语法验证和 Docker Compose v3.x 规范验证
 /// </summary>
-public class ComposeFileValidator : IComposeFileValidator
+public class ComposeFileValidator(ILogger<ComposeFileValidator> logger) : IComposeFileValidator
 {
-    private readonly ILogger<ComposeFileValidator> _logger;
+    private readonly ILogger<ComposeFileValidator> _logger = logger;
     
     // Docker Compose v3.x 支持的顶级键
-    private static readonly HashSet<string> ValidTopLevelKeys = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "version", "services", "networks", "volumes", "configs", "secrets", "name"
-    };
+    private static readonly HashSet<string> ValidTopLevelKeys =
+    [
+with(StringComparer.OrdinalIgnoreCase),         "version", "services", "networks", "volumes", "configs", "secrets", "name"
+    ];
     
     // 服务定义中支持的键
-    private static readonly HashSet<string> ValidServiceKeys = new(StringComparer.OrdinalIgnoreCase)
-    {
+    private static readonly HashSet<string> ValidServiceKeys =
+    [
+        with(StringComparer.OrdinalIgnoreCase),
         "image", "build", "command", "entrypoint", "container_name", "depends_on",
         "deploy", "environment", "env_file", "expose", "external_links", "extra_hosts",
         "healthcheck", "hostname", "labels", "links", "logging", "network_mode",
@@ -41,12 +42,7 @@ public class ComposeFileValidator : IComposeFileValidator
         "mem_reservation", "mem_swappiness", "memswap_limit", "oom_kill_disable",
         "oom_score_adj", "platform", "privileged", "pull_policy", "read_only",
         "runtime", "scale", "shm_size", "storage_opt"
-    };
-
-    public ComposeFileValidator(ILogger<ComposeFileValidator> logger)
-    {
-        _logger = logger;
-    }
+    ];
 
     /// <inheritdoc />
     public ComposeValidationResult Validate(string composeContent)
@@ -55,7 +51,7 @@ public class ComposeFileValidator : IComposeFileValidator
         {
             return new ComposeValidationResult(
                 IsValid: false,
-                Errors: new[] { new ComposeValidationError(1, "Compose 文件内容不能为空") },
+                Errors: [new ComposeValidationError(1, "Compose 文件内容不能为空")],
                 ServicePreviews: null
             );
         }
@@ -83,7 +79,7 @@ public class ComposeFileValidator : IComposeFileValidator
         // 3. 解析服务预览
         var servicePreviews = ParseServicePreviews(composeContent);
 
-        return new ComposeValidationResult(true, Array.Empty<ComposeValidationError>(), servicePreviews);
+        return new ComposeValidationResult(true, [], servicePreviews);
     }
 
     /// <inheritdoc />
@@ -128,8 +124,7 @@ public class ComposeFileValidator : IComposeFileValidator
                 return errors;
             }
 
-            var root = yaml.Documents[0].RootNode as YamlMappingNode;
-            if (root == null)
+            if (yaml.Documents[0].RootNode is not YamlMappingNode root)
             {
                 errors.Add(new ComposeValidationError(1, "Compose 文件根节点必须是映射类型"));
                 return errors;
@@ -147,8 +142,7 @@ public class ComposeFileValidator : IComposeFileValidator
             }
 
             // 检查是否有 services 定义
-            var servicesNode = GetChildNode(root, "services") as YamlMappingNode;
-            if (servicesNode == null)
+            if (GetChildNode(root, "services") is not YamlMappingNode servicesNode)
             {
                 errors.Add(new ComposeValidationError(1, "Compose 文件必须包含 'services' 定义"));
                 return errors;
@@ -165,9 +159,8 @@ public class ComposeFileValidator : IComposeFileValidator
             foreach (var serviceEntry in servicesNode.Children)
             {
                 var serviceName = (serviceEntry.Key as YamlScalarNode)?.Value ?? "unknown";
-                var serviceNode = serviceEntry.Value as YamlMappingNode;
 
-                if (serviceNode == null)
+                if (serviceEntry.Value is not YamlMappingNode serviceNode)
                 {
                     var line = (int)serviceEntry.Key.Start.Line;
                     errors.Add(new ComposeValidationError(line, $"服务 '{serviceName}' 的定义必须是映射类型"));
@@ -217,12 +210,10 @@ public class ComposeFileValidator : IComposeFileValidator
             if (yaml.Documents.Count == 0)
                 return null;
 
-            var root = yaml.Documents[0].RootNode as YamlMappingNode;
-            if (root == null)
+            if (yaml.Documents[0].RootNode is not YamlMappingNode root)
                 return null;
 
-            var servicesNode = GetChildNode(root, "services") as YamlMappingNode;
-            if (servicesNode == null)
+            if (GetChildNode(root, "services") is not YamlMappingNode servicesNode)
                 return null;
 
             var previews = new List<ComposeServicePreview>();
@@ -230,9 +221,8 @@ public class ComposeFileValidator : IComposeFileValidator
             foreach (var serviceEntry in servicesNode.Children)
             {
                 var serviceName = (serviceEntry.Key as YamlScalarNode)?.Value ?? "unknown";
-                var serviceNode = serviceEntry.Value as YamlMappingNode;
 
-                if (serviceNode == null)
+                if (serviceEntry.Value is not YamlMappingNode serviceNode)
                     continue;
 
                 var image = GetScalarValue(serviceNode, "image") ?? "build";
@@ -268,24 +258,21 @@ public class ComposeFileValidator : IComposeFileValidator
             yaml.Load(reader);
 
             if (yaml.Documents.Count == 0)
-                return Array.Empty<string>();
+                return [];
 
-            var root = yaml.Documents[0].RootNode as YamlMappingNode;
-            if (root == null)
-                return Array.Empty<string>();
+            if (yaml.Documents[0].RootNode is not YamlMappingNode root)
+                return [];
 
-            var servicesNode = GetChildNode(root, "services") as YamlMappingNode;
-            if (servicesNode == null)
-                return Array.Empty<string>();
+            if (GetChildNode(root, "services") is not YamlMappingNode servicesNode)
+                return [];
 
-            return servicesNode.Children
+            return [.. servicesNode.Children
                 .Select(e => (e.Key as YamlScalarNode)?.Value ?? string.Empty)
-                .Where(n => !string.IsNullOrEmpty(n))
-                .ToList();
+                .Where(n => !string.IsNullOrEmpty(n))];
         }
         catch
         {
-            return Array.Empty<string>();
+            return [];
         }
     }
 
@@ -333,17 +320,16 @@ public class ComposeFileValidator : IComposeFileValidator
         var node = GetChildNode(parent, key);
         if (node is YamlSequenceNode sequence)
         {
-            return sequence.Children
+            return [.. sequence.Children
                 .Select(n => n switch
                 {
                     YamlScalarNode scalar => scalar.Value ?? string.Empty,
                     YamlMappingNode mapping => GetMappingAsString(mapping),
                     _ => string.Empty
                 })
-                .Where(s => !string.IsNullOrEmpty(s))
-                .ToList();
+                .Where(s => !string.IsNullOrEmpty(s))];
         }
-        return Array.Empty<string>();
+        return [];
     }
 
     private static IReadOnlyList<string> GetDependsOnValues(YamlMappingNode serviceNode)
@@ -353,22 +339,20 @@ public class ComposeFileValidator : IComposeFileValidator
         // depends_on 可以是列表或映射
         if (node is YamlSequenceNode sequence)
         {
-            return sequence.Children
+            return [.. sequence.Children
                 .OfType<YamlScalarNode>()
                 .Select(n => n.Value ?? string.Empty)
-                .Where(s => !string.IsNullOrEmpty(s))
-                .ToList();
+                .Where(s => !string.IsNullOrEmpty(s))];
         }
         
         if (node is YamlMappingNode mapping)
         {
-            return mapping.Children
+            return [.. mapping.Children
                 .Select(e => (e.Key as YamlScalarNode)?.Value ?? string.Empty)
-                .Where(s => !string.IsNullOrEmpty(s))
-                .ToList();
+                .Where(s => !string.IsNullOrEmpty(s))];
         }
         
-        return Array.Empty<string>();
+        return [];
     }
 
     private static string GetMappingAsString(YamlMappingNode mapping)

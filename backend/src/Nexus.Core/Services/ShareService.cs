@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Nexus.Core.DTOs;
 using Nexus.Core.Entities;
 using Nexus.Core.Exceptions;
+using Nexus.Core.Helpers;
 using Nexus.Core.Interfaces;
 
 namespace Nexus.Core.Services;
@@ -11,29 +12,18 @@ namespace Nexus.Core.Services;
 /// <summary>
 /// 分享服务实现
 /// </summary>
-public class ShareService : IShareService
+public class ShareService(
+    IShareRepository shareRepository,
+    IFileRepository fileRepository,
+    IStorageProvider storageProvider,
+    IAuthService authService,
+    ILogger<ShareService> logger) : IShareService
 {
-    private readonly IShareRepository _shareRepository;
-    private readonly IFileRepository _fileRepository;
-    private readonly IStorageProvider _storageProvider;
-    private readonly IAuthService _authService;
-    private readonly ILogger<ShareService> _logger;
-    private readonly FileExtensionContentTypeProvider _contentTypeProvider;
-
-    public ShareService(
-        IShareRepository shareRepository,
-        IFileRepository fileRepository,
-        IStorageProvider storageProvider,
-        IAuthService authService,
-        ILogger<ShareService> logger)
-    {
-        _shareRepository = shareRepository;
-        _fileRepository = fileRepository;
-        _storageProvider = storageProvider;
-        _authService = authService;
-        _logger = logger;
-        _contentTypeProvider = new FileExtensionContentTypeProvider();
-    }
+    private readonly IShareRepository _shareRepository = shareRepository;
+    private readonly IFileRepository _fileRepository = fileRepository;
+    private readonly IStorageProvider _storageProvider = storageProvider;
+    private readonly IAuthService _authService = authService;
+    private readonly ILogger<ShareService> _logger = logger;
 
     /// <summary>
     /// 创建分享链接
@@ -68,6 +58,7 @@ public class ShareService : IShareService
             ExpiresAt = request.ExpiresAt,
             MaxDownloads = request.MaxDownloads,
             AccessCount = 0,
+            CreatedBy = currentUser.Id,
             CreatedAt = DateTime.UtcNow
         };
 
@@ -129,6 +120,7 @@ public class ShareService : IShareService
             ExpiresAt = request.ExpiresAt,
             MaxDownloads = request.MaxDownloads,
             AccessCount = 0,
+            CreatedBy = currentUser.Id,
             CreatedAt = DateTime.UtcNow,
             IsBatch = true // 标记为批量分享
         };
@@ -154,19 +146,36 @@ public class ShareService : IShareService
     /// <summary>
     /// 通过 Token 获取分享信息
     /// </summary>
-    public async Task<ShareInfoDto> GetShareByTokenAsync(string token)
+    public async Task<ShareInfoDto> GetShareByTokenAsync(string token, string? password = null)
     {
         _logger.LogDebug("获取分享信息: Token={Token}", token);
 
-        var shareLink = await _shareRepository.GetByTokenAsync(token);
-        if (shareLink == null)
-        {
-            throw new ShareNotFoundException(token);
-        }
-
+        var shareLink = await _shareRepository.GetByTokenAsync(token) ?? throw new ShareNotFoundException(token);
         var isExpired = shareLink.ExpiresAt.HasValue && shareLink.ExpiresAt.Value < DateTime.UtcNow;
         var isMaxDownloadsReached = shareLink.MaxDownloads.HasValue && 
             shareLink.AccessCount >= shareLink.MaxDownloads.Value;
+
+        // 密码未验证 / 已过期 / 次数用尽：只返回最小信息。
+        // 此前 info 接口完全不校验密码，匿名者可直接拿到受保护分享的文件名、大小、
+        // 目录结构与文件 ID（这些 ID 还能喂给其它按 ID 操作的接口）。
+        var passwordVerified = shareLink.Password == null
+            || (!string.IsNullOrEmpty(password) && BCrypt.Net.BCrypt.Verify(password, shareLink.Password));
+
+        if (!passwordVerified || isExpired || isMaxDownloadsReached)
+        {
+            return new ShareInfoDto(
+                shareLink.Token,
+                "受保护的分享",
+                "protected",
+                0,
+                null,
+                shareLink.Password != null,
+                shareLink.ExpiresAt,
+                isExpired,
+                isMaxDownloadsReached,
+                shareLink.IsBatch,
+                null);
+        }
 
         // 批量分享
         if (shareLink.IsBatch)
@@ -209,11 +218,7 @@ public class ShareService : IShareService
         }
 
         // 单文件分享
-        var singleFile = await _fileRepository.GetByIdAsync(shareLink.FileId);
-        if (singleFile == null)
-        {
-            throw new FileNotFoundException("文件不存在");
-        }
+        var singleFile = await _fileRepository.GetByIdAsync(shareLink.FileId) ?? throw new FileNotFoundException("文件不存在");
 
         // 如果是文件夹，获取子项列表
         List<ShareFileItemDto>? folderFiles = null;
@@ -314,12 +319,7 @@ public class ShareService : IShareService
     /// </summary>
     public async Task<bool> ValidateSharePasswordAsync(string token, string password)
     {
-        var shareLink = await _shareRepository.GetByTokenAsync(token);
-        if (shareLink == null)
-        {
-            throw new ShareNotFoundException(token);
-        }
-
+        var shareLink = await _shareRepository.GetByTokenAsync(token) ?? throw new ShareNotFoundException(token);
         if (shareLink.Password == null)
         {
             return true; // 无密码保护
@@ -331,15 +331,15 @@ public class ShareService : IShareService
     /// <summary>
     /// 通过分享链接下载文件
     /// </summary>
-    public async Task<FileDownloadResult> DownloadByShareAsync(string token, string? password = null)
+    public async Task<FileDownloadResult> DownloadByShareAsync(string token, string? password = null, CancellationToken ct = default)
     {
         _logger.LogDebug("通过分享下载: Token={Token}", token);
 
-        var shareLink = await _shareRepository.GetByTokenAsync(token);
-        if (shareLink == null)
-        {
-            throw new ShareNotFoundException(token);
-        }
+        // 批量/文件夹分享会把全部命中文件打包进 ZIP，是这条路径上最重的一段；
+        // 已取消的请求不必先去查库与校验密码
+        ct.ThrowIfCancellationRequested();
+
+        var shareLink = await _shareRepository.GetByTokenAsync(token) ?? throw new ShareNotFoundException(token);
 
         // 检查是否过期
         if (shareLink.ExpiresAt.HasValue && shareLink.ExpiresAt.Value < DateTime.UtcNow)
@@ -347,7 +347,8 @@ public class ShareService : IShareService
             throw new ShareLinkExpiredException(token);
         }
 
-        // 检查下载次数
+        // 下载次数：这里只是快速失败，真正的上限判定在下面的原子占用里做。
+        // 先查后改存在 TOCTOU —— 并发请求会同时读到 AccessCount < MaxDownloads。
         if (shareLink.MaxDownloads.HasValue && shareLink.AccessCount >= shareLink.MaxDownloads.Value)
         {
             throw new ShareMaxDownloadsException(shareLink.MaxDownloads.Value);
@@ -367,13 +368,16 @@ public class ShareService : IShareService
             }
         }
 
-        // 增加访问计数
-        await _shareRepository.IncrementAccessCountAsync(shareLink.Id);
+        // 原子占用一次下载配额（单条条件 UPDATE）
+        if (!await _shareRepository.TryConsumeDownloadAsync(shareLink.Id))
+        {
+            throw new ShareMaxDownloadsException(shareLink.MaxDownloads ?? 0);
+        }
 
         // 批量分享：打包为 ZIP
         if (shareLink.IsBatch)
         {
-            return await DownloadBatchAsZipAsync(shareLink);
+            return await DownloadBatchAsZipAsync(shareLink, ct);
         }
 
         // 单文件分享
@@ -425,7 +429,7 @@ public class ShareService : IShareService
     /// <summary>
     /// 批量下载为 ZIP
     /// </summary>
-    private async Task<FileDownloadResult> DownloadBatchAsZipAsync(ShareLink shareLink)
+    private async Task<FileDownloadResult> DownloadBatchAsZipAsync(ShareLink shareLink, CancellationToken ct = default)
     {
         // 批量查询所有文件（消除 N+1）
         var allFiles = await _fileRepository.GetByIdsAsync(shareLink.FileIds);
@@ -436,6 +440,24 @@ public class ShareService : IShareService
             throw new FileNotFoundException("分享的文件已被删除");
         }
 
+        // 只有一个文件且不是文件夹：直接给原文件，保留原始文件名与扩展名。
+        // 打包成 ZIP 会让用户下载到 share-XXXXXXXX.zip，与分享页显示的文件名不一致，
+        // 也丢掉了源文件的扩展名（例如 .xlsx 变成 .zip）。
+        if (items.Count == 1 && !items[0].IsDirectory)
+        {
+            var single = items[0];
+            var singleStream = await _storageProvider.ReadAsync(single.PhysicalPath);
+
+            _logger.LogInformation("批量分享（单文件）直接下载: Token={Token}, FileName={FileName}",
+                shareLink.Token, single.Name);
+
+            return new FileDownloadResult(
+                singleStream,
+                single.Name,
+                single.MimeType ?? "application/octet-stream",
+                single.Size);
+        }
+
         // 创建 ZIP 流
         var memoryStream = new MemoryStream();
         var processedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -444,18 +466,25 @@ public class ShareService : IShareService
         {
             foreach (var item in items)
             {
+                ct.ThrowIfCancellationRequested();
+
                 try
                 {
                     if (item.IsDirectory)
                     {
                         // 递归添加文件夹内容
-                        await AddFolderToZipAsync(archive, item, item.Name, processedPaths);
+                        await AddFolderToZipAsync(archive, item, item.Name, processedPaths, ct);
                     }
                     else
                     {
                         // 添加单个文件
-                        await AddFileToZipAsync(archive, item, item.Name, processedPaths);
+                        await AddFileToZipAsync(archive, item, item.Name, processedPaths, ct);
                     }
+                }
+                catch (OperationCanceledException)
+                {
+                    // 取消不是「这个条目打包失败」，不能被逐项兜底吃掉后继续打包剩下的
+                    throw;
                 }
                 catch (Exception ex)
                 {
@@ -465,7 +494,13 @@ public class ShareService : IShareService
         }
 
         memoryStream.Position = 0;
-        var zipFileName = $"share-{shareLink.Token[..8]}.zip";
+
+        // ZIP 外壳名：单文件夹分享用文件夹名（与分享页显示一致）；
+        // 多项目分享用「首个项目名 + 等N项」，让用户能认出这批文件是什么，
+        // 比 share-<token 前 8 位>.zip 更有辨识度。
+        var zipFileName = items.Count == 1
+            ? $"{items[0].Name}.zip"
+            : $"{PathHelper.SanitizeFileName(items[0].Name)} 等{items.Count}项.zip";
 
         _logger.LogInformation("批量分享下载成功: Token={Token}, ItemCount={ItemCount}", 
             shareLink.Token, items.Count);
@@ -480,7 +515,8 @@ public class ShareService : IShareService
         System.IO.Compression.ZipArchive archive, 
         FileItem folder, 
         string basePath,
-        HashSet<string> processedPaths)
+        HashSet<string> processedPaths,
+        CancellationToken ct = default)
     {
         // 获取文件夹下的所有子项
         var children = await _fileRepository.GetChildrenAsync(folder.Id, folder.OwnerId);
@@ -494,12 +530,12 @@ public class ShareService : IShareService
             if (child.IsDirectory)
             {
                 // 递归处理子文件夹
-                await AddFolderToZipAsync(archive, child, entryPath, processedPaths);
+                await AddFolderToZipAsync(archive, child, entryPath, processedPaths, ct);
             }
             else
             {
                 // 添加文件
-                await AddFileToZipAsync(archive, child, entryPath, processedPaths);
+                await AddFileToZipAsync(archive, child, entryPath, processedPaths, ct);
             }
         }
     }
@@ -511,7 +547,8 @@ public class ShareService : IShareService
         System.IO.Compression.ZipArchive archive, 
         FileItem file, 
         string entryPath,
-        HashSet<string> processedPaths)
+        HashSet<string> processedPaths,
+        CancellationToken ct = default)
     {
         // 避免重复添加
         if (processedPaths.Contains(entryPath))
@@ -530,7 +567,7 @@ public class ShareService : IShareService
         var entry = archive.CreateEntry(entryPath, System.IO.Compression.CompressionLevel.Optimal);
         using var entryStream = entry.Open();
         using var fileStream = await _storageProvider.ReadAsync(file.PhysicalPath);
-        await fileStream.CopyToAsync(entryStream);
+        await fileStream.CopyToAsync(entryStream, ct);
     }
 
     /// <summary>
@@ -616,11 +653,7 @@ public class ShareService : IShareService
         
         _logger.LogDebug("删除分享链接: ShareId={ShareId}", shareId);
 
-        var shareLink = await _shareRepository.GetByIdAsync(shareId);
-        if (shareLink == null)
-        {
-            throw new ShareNotFoundException();
-        }
+        var shareLink = await _shareRepository.GetByIdAsync(shareId) ?? throw new ShareNotFoundException();
 
         // 验证权限：检查第一个文件的所有者
         var firstFileId = shareLink.FileIds.FirstOrDefault();
@@ -649,11 +682,7 @@ public class ShareService : IShareService
         
         _logger.LogDebug("更新分享链接: ShareId={ShareId}", shareId);
 
-        var shareLink = await _shareRepository.GetByIdAsync(shareId);
-        if (shareLink == null)
-        {
-            throw new ShareNotFoundException();
-        }
+        var shareLink = await _shareRepository.GetByIdAsync(shareId) ?? throw new ShareNotFoundException();
 
         // 验证权限：检查第一个文件的所有者
         var firstFileId = shareLink.FileIds.FirstOrDefault();
@@ -710,11 +739,7 @@ public class ShareService : IShareService
     /// </summary>
     private async Task<User> GetCurrentUserOrThrowAsync()
     {
-        var user = await _authService.GetCurrentUserAsync();
-        if (user == null)
-        {
-            throw new UnauthorizedAccessException("用户未登录");
-        }
+        var user = await _authService.GetCurrentUserAsync() ?? throw new UnauthorizedAccessException("用户未登录");
         return user;
     }
 

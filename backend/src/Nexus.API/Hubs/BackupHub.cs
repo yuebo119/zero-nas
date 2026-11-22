@@ -63,21 +63,15 @@ public interface IBackupHubClient
 /// 需求: 3.6
 /// </summary>
 [Authorize]
-public class BackupHub : Hub<IBackupHubClient>
+public class BackupHub(ILogger<BackupHub> logger, IBackupProgressService progressService) : Hub<IBackupHubClient>
 {
-    private readonly ILogger<BackupHub> _logger;
-    private readonly IBackupProgressService _progressService;
+    private readonly ILogger<BackupHub> _logger = logger;
+    private readonly IBackupProgressService _progressService = progressService;
 
     // 连接 ID 到用户 ID 的映射（线程安全）
     private static readonly ConcurrentDictionary<string, string> ConnectionUserMap = new();
     // 连接 ID 到订阅任务的映射
     private static readonly ConcurrentDictionary<string, HashSet<string>> ConnectionTaskSubscriptions = new();
-
-    public BackupHub(ILogger<BackupHub> logger, IBackupProgressService progressService)
-    {
-        _logger = logger;
-        _progressService = progressService;
-    }
 
     /// <summary>
     /// 客户端连接时调用
@@ -93,7 +87,7 @@ public class BackupHub : Hub<IBackupHubClient>
         if (!string.IsNullOrEmpty(userId))
         {
             ConnectionUserMap[Context.ConnectionId] = userId;
-            ConnectionTaskSubscriptions[Context.ConnectionId] = new HashSet<string>();
+            ConnectionTaskSubscriptions[Context.ConnectionId] = [];
         }
 
         await base.OnConnectedAsync();
@@ -251,18 +245,12 @@ public interface IBackupNotificationService
 /// <summary>
 /// 备份通知服务实现
 /// </summary>
-public class BackupNotificationService : IBackupNotificationService
+public class BackupNotificationService(
+    IHubContext<BackupHub, IBackupHubClient> hubContext,
+    ILogger<BackupNotificationService> logger) : IBackupNotificationService
 {
-    private readonly IHubContext<BackupHub, IBackupHubClient> _hubContext;
-    private readonly ILogger<BackupNotificationService> _logger;
-
-    public BackupNotificationService(
-        IHubContext<BackupHub, IBackupHubClient> hubContext,
-        ILogger<BackupNotificationService> logger)
-    {
-        _hubContext = hubContext;
-        _logger = logger;
-    }
+    private readonly IHubContext<BackupHub, IBackupHubClient> _hubContext = hubContext;
+    private readonly ILogger<BackupNotificationService> _logger = logger;
 
     /// <inheritdoc />
     public async Task SendProgressUpdateAsync(BackupProgressDto progress)

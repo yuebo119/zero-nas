@@ -401,4 +401,3 @@ export function PlanHistoryList({
   );
 }
 
-export default PlanHistoryList;

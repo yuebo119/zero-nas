@@ -3,9 +3,11 @@
 // 卷列表组件
 
 import { useState } from 'react';
-import { Plus, Trash2, HardDrive, Loader2 } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { Plus, Trash2, HardDrive, Loader2, Info } from 'lucide-react';
+import { useTranslations, useLocale } from 'next-intl';
+import { formatDateByLocale, formatDateTimeByLocale } from '@/lib/i18n-utils';
 import { Button } from '@/components/ui/button';
+import { formatStorageSize } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
@@ -15,30 +17,32 @@ import {
 import { useVolumes, useRemoveVolume } from '@/hooks/useDocker';
 import { toast } from 'sonner';
 import { CreateVolumeDialog } from './CreateVolumeDialog';
+import { VolumeDetailDialog } from './VolumeDetailDialog';
+import { Pagination } from '@/components/common';
 import type { DockerVolume } from '@/types/docker';
 
+// Docker 数据源（守护进程）本身不支持分页，列表为全量拉取后的客户端分页
+const PAGE_SIZE = 20;
+
 // 格式化字节大小
-function formatBytes(bytes: number): string {
-  if (bytes === 0) return '-';
-  const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(2))} ${sizes[i]}`;
-}
+
 
 // 格式化日期
-function formatDate(dateString: string): string {
+function formatDate(dateString: string, locale: string): string {
   if (!dateString || dateString === '0001-01-01T00:00:00') return '-';
   const date = new Date(dateString);
-  return date.toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+  return formatDateTimeByLocale(date, locale);
 }
 
 export function VolumeList() {
   const t = useTranslations('docker');
+  const locale = useLocale();
   const { data: volumes, isLoading, refetch } = useVolumes();
   const removeVolume = useRemoveVolume();
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [detailName, setDetailName] = useState<string | null>(null);
   const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; name: string }>({ open: false, name: '' });
+  const [page, setPage] = useState(1);
 
   const handleDelete = async () => {
     try {
@@ -52,6 +56,10 @@ export function VolumeList() {
   if (isLoading) {
     return (<div className="space-y-4">{[1, 2, 3].map((i) => (<div key={i} className="h-16 bg-muted animate-pulse rounded-lg" />))}</div>);
   }
+
+  const volumeList = volumes ?? [];
+  const totalPages = Math.ceil(volumeList.length / PAGE_SIZE);
+  const pagedVolumes = volumeList.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (
     <>
@@ -70,23 +78,37 @@ export function VolumeList() {
             <TableHead className="text-right">{t('volume.operations')}</TableHead>
           </TableRow></TableHeader>
           <TableBody>
-            {volumes.map((volume) => (
+            {pagedVolumes.map((volume) => (
               <TableRow key={volume.name}>
                 <TableCell><div className="font-medium">{volume.name}</div></TableCell>
                 <TableCell><Badge variant="outline">{volume.driver}</Badge></TableCell>
                 <TableCell><div className="text-sm text-muted-foreground font-mono max-w-[200px] truncate" title={volume.mountpoint}>{volume.mountpoint || '-'}</div></TableCell>
-                <TableCell>{formatBytes(volume.size)}</TableCell>
+                <TableCell>{formatStorageSize(volume.size)}</TableCell>
                 <TableCell><Badge variant={volume.inUse ? 'default' : 'secondary'}>{volume.inUse ? t('volume.inUse') : t('volume.notInUse')}</Badge></TableCell>
-                <TableCell className="text-sm text-muted-foreground">{formatDate(volume.created)}</TableCell>
+                <TableCell className="text-sm text-muted-foreground">{formatDate(volume.created, locale)}</TableCell>
                 <TableCell className="text-right">
-                  <Button variant="ghost" size="icon" onClick={() => setDeleteDialog({ open: true, name: volume.name })} title={t('actions.delete')} className="text-destructive hover:text-destructive" disabled={volume.inUse}><Trash2 className="h-4 w-4" /></Button>
+                  <div className="flex items-center justify-end gap-1">
+                    <Button variant="ghost" size="icon" onClick={() => setDetailName(volume.name)} title={t('actions.detail')}>
+                      <Info className="h-4 w-4" />
+                    </Button>
+                    <Button variant="ghost" size="icon" onClick={() => setDeleteDialog({ open: true, name: volume.name })} title={t('actions.delete')} className="text-destructive hover:text-destructive" disabled={volume.inUse}><Trash2 className="h-4 w-4" /></Button>
+                  </div>
                 </TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
       )}
+      {totalPages > 1 && (
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          total={volumeList.length}
+          onPageChange={setPage}
+        />
+      )}
       <CreateVolumeDialog open={createDialogOpen} onOpenChange={setCreateDialogOpen} onSuccess={() => refetch()} />
+      <VolumeDetailDialog volumeName={detailName} open={detailName !== null} onOpenChange={(open) => { if (!open) setDetailName(null); }} />
       <AlertDialog open={deleteDialog.open} onOpenChange={(open) => setDeleteDialog({ ...deleteDialog, open })}>
         <AlertDialogContent>
           <AlertDialogHeader>

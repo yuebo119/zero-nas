@@ -22,7 +22,7 @@ public class AuthServicePropertyTests
 {
     private readonly IUserRepository _userRepository;
     private readonly IOptions<JwtSettings> _jwtSettings;
-    private readonly IOptions<AuthSettings> _authSettings;
+    private readonly ISettingsService _settingsService;
     private readonly ILogger<AuthService> _logger;
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly AuthService _authService;
@@ -37,13 +37,6 @@ public class AuthServicePropertyTests
         RefreshTokenExpirationDays = 7
     };
 
-    // 测试用的认证配置
-    private static readonly AuthSettings TestAuthSettings = new()
-    {
-        MaxFailedAttempts = 5,
-        LockoutDurationMinutes = 15
-    };
-
     // 密码强度正则：至少8字符，包含大小写字母和数字
     private static readonly Regex PasswordRegex = new(
         @"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$",
@@ -53,14 +46,20 @@ public class AuthServicePropertyTests
     {
         _userRepository = Substitute.For<IUserRepository>();
         _jwtSettings = Options.Create(TestJwtSettings);
-        _authSettings = Options.Create(TestAuthSettings);
+        // 系统设置替身：未配置的键返回其默认值（等价于历史 appsettings Auth 节 5/15）
+        _settingsService = Substitute.For<ISettingsService>();
+        _settingsService.GetSettingAsync(Arg.Any<string>(), Arg.Any<bool>())
+            .Returns(ci => ci.Arg<bool>());
+        _settingsService.GetSettingAsync(Arg.Any<string>(), Arg.Any<int>())
+            .Returns(ci => ci.Arg<int>());
+        _settingsService.IsRegistrationAllowedAsync().Returns(true);
         _logger = Substitute.For<ILogger<AuthService>>();
         _httpContextAccessor = Substitute.For<IHttpContextAccessor>();
 
         _authService = new AuthService(
             _userRepository,
             _jwtSettings,
-            _authSettings,
+            _settingsService,
             _logger,
             _httpContextAccessor);
     }
@@ -317,7 +316,7 @@ public class AuthServicePropertyTests
             var originalChar = signature[position];
             var newChar = originalChar == 'X' ? 'Y' : 'X';
             
-            var tamperedSignature = signature.Substring(0, position) + newChar + signature.Substring(position + 1);
+            var tamperedSignature = signature[..position] + newChar + signature[(position + 1)..];
             var tamperedToken = $"{parts[0]}.{parts[1]}.{tamperedSignature}";
 
             // Act

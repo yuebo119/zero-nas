@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslations } from 'next-intl';
+import { toast } from 'sonner';
 import { useRouter } from '@/i18n/navigation';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
@@ -12,21 +13,10 @@ import {
   useClearSearchHistory,
   useDeleteHistoryItem,
 } from '@/hooks/useSearch';
+import { useFullTextSearch, useReindexFullText } from '@/hooks/useFullTextSearch';
+import { useAuthStore } from '@/stores/authStore';
 import type { SearchResultItem, SearchResultType } from '@/types/search';
-import {
-  Search,
-  File,
-  Folder,
-  Image,
-  Video,
-  Music,
-  Settings,
-  Clock,
-  X,
-  Trash2,
-  TrendingUp,
-  Loader2,
-} from 'lucide-react';
+import { Search, File, Folder, Image, Video, Music, Settings, Clock, X, Trash2, TrendingUp, Loader2, FileText, RefreshCw } from 'lucide-react';
 
 /**
  * 全局搜索组件
@@ -48,6 +38,7 @@ const typeIcons: Record<SearchResultType, React.ComponentType<{ className?: stri
   video: Video,
   audio: Music,
   setting: Settings,
+  document: FileText,
 };
 
 /**
@@ -91,18 +82,24 @@ export function GlobalSearch({ className, isOpen: externalIsOpen, onClose: exter
 
   // 使用外部控制或内部状态
   const isOpen = externalIsOpen !== undefined ? externalIsOpen : internalIsOpen;
-  const setIsOpen = (value: boolean) => {
-    if (externalOnClose && !value) {
-      externalOnClose();
-    } else {
-      setInternalIsOpen(value);
-    }
-  };
+  const setIsOpen = useCallback(
+    (value: boolean) => {
+      if (externalOnClose && !value) {
+        externalOnClose();
+      } else {
+        setInternalIsOpen(value);
+      }
+    },
+    [externalOnClose]
+  );
 
   // 搜索查询
   const { data: searchResult, isLoading: isSearching } = useSearch(debouncedQuery, {
     enabled: debouncedQuery.trim().length > 0,
   });
+
+  // 全文检索（文件名 + 文本内容；与上面的基础搜索结果合并展示）
+  const { data: fullTextHits } = useFullTextSearch(debouncedQuery, debouncedQuery.trim().length > 0);
 
   // 搜索建议
   const { data: suggestionsData } = useSearchSuggestions(query, query.length > 0);
@@ -115,6 +112,20 @@ export function GlobalSearch({ className, isOpen: externalIsOpen, onClose: exter
 
   // 删除单条历史
   const { mutate: deleteHistoryItem } = useDeleteHistoryItem();
+
+  // 全文索引重建（管理员）：索引落后于文件变动时手动重跑
+  const { user } = useAuthStore();
+  const reindex = useReindexFullText();
+  const isAdmin = user?.role === 'admin';
+
+  const handleReindex = useCallback(async () => {
+    try {
+      const result = await reindex.mutateAsync();
+      toast.success(t('reindexDone', { count: result.indexedFiles }));
+    } catch {
+      toast.error(t('reindexFailed'));
+    }
+  }, [reindex, t]);
 
   // 防抖搜索
   useEffect(() => {
@@ -144,7 +155,7 @@ export function GlobalSearch({ className, isOpen: externalIsOpen, onClose: exter
 
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, externalOnClose]);
+  }, [isOpen, externalOnClose, setIsOpen]);
 
   // 重置选中索引
   useEffect(() => {
@@ -153,11 +164,25 @@ export function GlobalSearch({ className, isOpen: externalIsOpen, onClose: exter
 
   // 计算显示的结果列表
   const displayItems = useMemo(() => {
-    if (debouncedQuery.trim() && searchResult?.items) {
-      return searchResult.items;
-    }
-    return [];
-  }, [debouncedQuery, searchResult]);
+    if (!debouncedQuery.trim()) return [];
+
+    const baseItems = searchResult?.items ?? [];
+
+    // 全文检索命中（可搜到文档内容）；与基础结果按 id 去重
+    const knownIds = new Set(baseItems.map((item) => item.id));
+    const contentHits: SearchResultItem[] = (fullTextHits ?? [])
+      .filter((hit) => !knownIds.has(hit.fileId))
+      .map((hit) => ({
+        id: hit.fileId,
+        type: 'document' as const,
+        title: hit.fileName,
+        path: hit.fileName,
+        score: hit.score,
+        updatedAt: new Date().toISOString(),
+      }));
+
+    return [...baseItems, ...contentHits];
+  }, [debouncedQuery, searchResult, fullTextHits]);
 
   // 按类型分组结果
   const groupedResults = useMemo(() => {
@@ -171,25 +196,6 @@ export function GlobalSearch({ className, isOpen: externalIsOpen, onClose: exter
     });
     return groups;
   }, [displayItems]);
-
-  // 键盘导航
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      const totalItems = displayItems.length;
-      
-      if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        setSelectedIndex((prev) => Math.min(prev + 1, totalItems - 1));
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        setSelectedIndex((prev) => Math.max(prev - 1, 0));
-      } else if (e.key === 'Enter' && displayItems[selectedIndex]) {
-        e.preventDefault();
-        handleSelect(displayItems[selectedIndex]);
-      }
-    },
-    [displayItems, selectedIndex]
-  );
 
   // 选择结果
   const handleSelect = useCallback(
@@ -208,8 +214,28 @@ export function GlobalSearch({ className, isOpen: externalIsOpen, onClose: exter
       setIsOpen(false);
       setQuery('');
     },
-    [router]
+    [router, setIsOpen]
   );
+
+  // 键盘导航
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      const totalItems = displayItems.length;
+
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setSelectedIndex((prev) => Math.min(prev + 1, totalItems - 1));
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setSelectedIndex((prev) => Math.max(prev, 0));
+      } else if (e.key === 'Enter' && displayItems[selectedIndex]) {
+        e.preventDefault();
+        handleSelect(displayItems[selectedIndex]);
+      }
+    },
+    [displayItems, selectedIndex, handleSelect]
+  );
+
 
   // 选择建议
   const handleSelectSuggestion = useCallback((text: string) => {
@@ -225,7 +251,7 @@ export function GlobalSearch({ className, isOpen: externalIsOpen, onClose: exter
   const handleClose = useCallback(() => {
     setIsOpen(false);
     setQuery('');
-  }, []);
+  }, [setIsOpen]);
 
   if (!isOpen) return null;
 
@@ -461,10 +487,27 @@ export function GlobalSearch({ className, isOpen: externalIsOpen, onClose: exter
               <span>{t('select')}</span>
             </span>
           </div>
-          <span className="flex items-center gap-1">
-            <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono">Esc</kbd>
-            <span>{t('closeSearch')}</span>
-          </span>
+          <div className="flex items-center gap-3">
+            {isAdmin && (
+              <button
+                onClick={handleReindex}
+                disabled={reindex.isPending}
+                className="flex items-center gap-1 hover:text-foreground transition-colors disabled:opacity-50"
+                title={t('reindexHint')}
+              >
+                {reindex.isPending ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <RefreshCw className="h-3.5 w-3.5" />
+                )}
+                {t('reindex')}
+              </button>
+            )}
+            <span className="flex items-center gap-1">
+              <kbd className="rounded bg-muted px-1.5 py-0.5 font-mono">Esc</kbd>
+              <span>{t('closeSearch')}</span>
+            </span>
+          </div>
         </div>
       </div>
     </div>

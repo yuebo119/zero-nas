@@ -18,11 +18,12 @@ public interface IQuotaService
     Task<UserQuotaDto> GetUserQuotaAsync(string userId);
 
     /// <summary>
-    /// 获取用户存储使用趋势（最近 30 天）
+    /// 获取用户存储使用趋势
     /// </summary>
     /// <param name="userId">用户 ID</param>
+    /// <param name="days">统计天数，默认 30 天</param>
     /// <returns>存储使用趋势列表</returns>
-    Task<IEnumerable<StorageUsageTrendDto>> GetStorageUsageTrendAsync(string userId);
+    Task<IEnumerable<StorageUsageTrendDto>> GetStorageUsageTrendAsync(string userId, int days = 30);
 
     /// <summary>
     /// 获取系统配额统计汇总

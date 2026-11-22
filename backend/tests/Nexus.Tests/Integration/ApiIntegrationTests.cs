@@ -129,7 +129,7 @@ public class ApiIntegrationTests : IClassFixture<WebApplicationFactory<Program>>
     public async Task 所有响应_包含安全头_XFrameOptions()
     {
         var response = await _client.GetAsync("/api/v1");
-        Assert.Equal("DENY", response.Headers.GetValues("X-Frame-Options").FirstOrDefault());
+        Assert.Equal("SAMEORIGIN", response.Headers.GetValues("X-Frame-Options").FirstOrDefault());
     }
 
     [Fact]

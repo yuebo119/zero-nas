@@ -293,7 +293,14 @@ public record TempFilesResponse(
     /// <summary>
     /// 总大小（字节）
     /// </summary>
-    long TotalSize
+    long TotalSize,
+
+    /// <summary>
+    /// 是否因扫描预算（数量/耗时上限）被截断。
+    /// 系统临时目录可能有数十万文件，全量扫描会让接口耗时数秒，
+    /// 截断时返回已扫描到的部分并置 true，前端据此提示「结果不完整」。
+    /// </summary>
+    bool Truncated = false
 );
 
 /// <summary>
@@ -375,3 +382,18 @@ public record CleanupDetail(
     /// </summary>
     long FreedSpace
 );
+
+/// <summary>
+/// 冷热温度分桶（按 COALESCE(LastAccessAt, CreatedAt) 距今天数）
+/// </summary>
+public record TemperatureBucket(long FileCount, long TotalSize);
+
+/// <summary>
+/// 存储冷热分布报告
+/// Hot: 30 天内访问；Warm: 30-90 天；Cold: 90 天以上
+/// </summary>
+public record StorageTemperatureResponse(
+    TemperatureBucket Hot,
+    TemperatureBucket Warm,
+    TemperatureBucket Cold,
+    long TotalSize);

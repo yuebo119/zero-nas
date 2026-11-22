@@ -1,6 +1,7 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { useTranslations, useLocale } from 'next-intl';
+import { formatDateByLocale, formatDateTimeByLocale } from '@/lib/i18n-utils';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import {
@@ -96,6 +97,7 @@ export function ActivityFeed({
  */
 function ActivityItemComponent({ activity }: { activity: ActivityItem }) {
   const t = useTranslations('dashboard.activityFeed');
+  const locale = useLocale();
 
   const config = activityIconConfig[activity.type] || {
     icon: FileEdit,
@@ -120,11 +122,12 @@ function ActivityItemComponent({ activity }: { activity: ActivityItem }) {
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium">{label}</p>
         <p className="text-xs text-muted-foreground truncate">
-          {activity.fileName || activity.description}
+          {activity.username ? `${activity.username} · ` : ''}
+          {resolveActivityText(activity, t)}
         </p>
       </div>
       <span className="text-xs text-muted-foreground whitespace-nowrap">
-        {formatRelativeTime(activity.createdAt, t)}
+        {formatRelativeTime(activity.timestamp, t, locale)}
       </span>
     </div>
   );
@@ -132,12 +135,16 @@ function ActivityItemComponent({ activity }: { activity: ActivityItem }) {
 
 /**
  * 格式化相对时间（使用翻译函数）
+ * 时间字段来自后端 DateTime，序列化为无时区 ISO 字符串（如 2026-10-11T19:15:34.9342464），
+ * new Date 按本地时间解析；解析失败时返回绝对日期避免渲染 Invalid Date
  */
 function formatRelativeTime(
   dateString: string,
-  t: ReturnType<typeof useTranslations<'dashboard.activityFeed'>>
+  t: ReturnType<typeof useTranslations<'dashboard.activityFeed'>>,
+  locale: string
 ): string {
   const date = new Date(dateString);
+  if (Number.isNaN(date.getTime())) return '--';
   const now = new Date();
   const diffMs = now.getTime() - date.getTime();
   const diffSeconds = Math.floor(diffMs / 1000);
@@ -150,5 +157,21 @@ function formatRelativeTime(
   if (diffHours < 24) return t('time.hoursAgo', { count: diffHours });
   if (diffDays < 7) return t('time.daysAgo', { count: diffDays });
   
-  return date.toLocaleDateString('zh-CN');
+  return formatDateByLocale(date, locale);
+}
+
+/**
+ * 活动描述本地化：后端返回中文整句 + 结构化的 fileName。
+ * 已知类型用 fileName 按当前语言重组，未知类型回退后端原文。
+ */
+function resolveActivityText(
+  activity: { type: string; description: string; fileName?: string | null },
+  t: ReturnType<typeof useTranslations>
+): string {
+  if (!activity.fileName) return activity.description;
+
+  // 命名空间已是 dashboard.activityFeed，不能再拼一层 activityFeed
+  const key = `activityText.${activity.type}`;
+  const template = t(key as Parameters<typeof t>[0], { name: activity.fileName });
+  return template === key ? activity.description : template;
 }

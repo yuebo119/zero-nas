@@ -47,6 +47,13 @@ public static class MediaEndpoints
             .Produces<ApiResponse<AlbumDto>>(StatusCodes.Status201Created)
             .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest);
 
+        // 删除相册（不删照片文件）
+        group.MapDelete("/albums/{id}", DeleteAlbum)
+            .WithName("DeleteAlbum")
+            .WithSummary("删除相册（不删照片文件）")
+            .Produces<ApiResponse<object>>(StatusCodes.Status200OK)
+            .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
+
         // 获取视频流
         group.MapGet("/stream/{fileId}", GetVideoStream)
             .WithName("GetVideoStream")
@@ -179,6 +186,24 @@ public static class MediaEndpoints
         return Results.Created($"/api/v1/media/albums/{album.Id}", ApiResponse<AlbumDto>.Ok(album));
     }
 
+    /// <summary>
+    /// 删除相册（不删照片文件）
+    /// </summary>
+    private static async Task<IResult> DeleteAlbum(
+        string id,
+        IMediaService mediaService)
+    {
+        try
+        {
+            await mediaService.DeleteAlbumAsync(id);
+            return Results.Ok(ApiResponse<object>.Ok(null, "相册已删除"));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.NotFound(ApiResponse<object>.Fail("ALBUM_NOT_FOUND", ex.Message));
+        }
+    }
+
 
     /// <summary>
     /// 获取视频流
@@ -187,7 +212,8 @@ public static class MediaEndpoints
         string fileId,
         HttpContext httpContext,
         IMediaService mediaService,
-        IFileRepository fileRepository)
+        IFileRepository fileRepository,
+        CancellationToken ct)
     {
         // 解析 Range 请求头
         long? rangeStart = null;
@@ -208,7 +234,7 @@ public static class MediaEndpoints
             }
         }
 
-        var stream = await mediaService.GetVideoStreamAsync(fileId, rangeStart, rangeEnd);
+        var stream = await mediaService.GetVideoStreamAsync(fileId, rangeStart, rangeEnd, ct);
         
         // 获取文件信息以设置正确的响应头
         var file = await fileRepository.GetByIdAsync(fileId);
@@ -245,9 +271,10 @@ public static class MediaEndpoints
     /// </summary>
     private static async Task<IResult> SemanticSearch(
         [FromBody] SemanticSearchRequest request,
-        IMediaService mediaService)
+        IMediaService mediaService,
+        CancellationToken ct)
     {
-        var photos = await mediaService.SemanticSearchAsync(request.Query, request.Limit);
+        var photos = await mediaService.SemanticSearchAsync(request.Query, request.Limit, ct);
         return Results.Ok(ApiResponse<IEnumerable<PhotoDto>>.Ok(photos));
     }
 

@@ -14,26 +14,21 @@ namespace Nexus.Core.Services;
 /// 媒体元数据提取服务
 /// 负责从图片和视频文件中提取元数据
 /// </summary>
-public class MediaMetadataExtractor
+public class MediaMetadataExtractor(ILogger<MediaMetadataExtractor> logger)
 {
-    private readonly ILogger<MediaMetadataExtractor> _logger;
+    private readonly ILogger<MediaMetadataExtractor> _logger = logger;
 
     // 支持的图片扩展名
-    private static readonly HashSet<string> ImageExtensions = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".tiff", ".tif", ".heic", ".heif"
-    };
+    private static readonly HashSet<string> ImageExtensions =
+    [
+with(StringComparer.OrdinalIgnoreCase),         ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".tiff", ".tif", ".heic", ".heif"
+    ];
 
     // 支持的视频扩展名
-    private static readonly HashSet<string> VideoExtensions = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ".mp4", ".mov", ".avi", ".mkv", ".webm", ".wmv", ".flv", ".m4v", ".3gp"
-    };
-
-    public MediaMetadataExtractor(ILogger<MediaMetadataExtractor> logger)
-    {
-        _logger = logger;
-    }
+    private static readonly HashSet<string> VideoExtensions =
+    [
+with(StringComparer.OrdinalIgnoreCase),         ".mp4", ".mov", ".avi", ".mkv", ".webm", ".wmv", ".flv", ".m4v", ".3gp"
+    ];
 
     /// <summary>
     /// 判断文件是否为图片
@@ -249,7 +244,8 @@ public class MediaMetadataExtractor
             return (null, null, null);
         }
 
-        return (geoLocation.Latitude, geoLocation.Longitude, null);
+        // MetadataExtractor 2.9 起 GeoLocation 为值类型，GetGeoLocation 返回 GeoLocation?
+        return (geoLocation?.Latitude, geoLocation?.Longitude, null);
     }
 
     /// <summary>

@@ -1,21 +1,21 @@
 // Nexus.Core/Entities/ComposeEnvironment.cs
 // Docker Compose 环境变量实体
 
-using SqlSugar;
+using PalORM;
 
 namespace Nexus.Core.Entities;
 
 /// <summary>
 /// Docker Compose 环境变量实体
 /// </summary>
-[SugarTable("ComposeEnvironments")]
-[SugarIndex("IX_ComposeEnvironments_ProjectId", nameof(ProjectId), OrderByType.Asc)]
-public class ComposeEnvironment
+[Table("ComposeEnvironments")]
+[Index("IX_ComposeEnvironments_ProjectId", nameof(ProjectId))]
+public partial class ComposeEnvironment
 {
     /// <summary>
     /// 环境变量记录唯一标识（GUID）
     /// </summary>
-    [SugarColumn(IsPrimaryKey = true, Length = 36)]
+    [Key(AutoIncrement = false)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
@@ -29,7 +29,8 @@ public class ComposeEnvironment
     public string Key { get; set; } = string.Empty;
 
     /// <summary>
-    /// 变量值（敏感值加密存储）
+    /// 变量值。当前按明文存储：值必须原样交给 docker compose 使用，
+    /// 数据库文件权限是唯一保护边界（原注释写“加密存储”，与实现不符，已更正）。
     /// </summary>
     public string Value { get; set; } = string.Empty;
 
@@ -53,7 +54,7 @@ public class ComposeEnvironment
     /// <summary>
     /// 关联的 Compose 项目
     /// </summary>
-    [SugarColumn(IsIgnore = true)]
+    [NotMapped]
     public ComposeProject Project { get; set; } = null!;
 
     #endregion

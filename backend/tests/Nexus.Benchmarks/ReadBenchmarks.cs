@@ -4,7 +4,9 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Nexus.Core.DTOs;
 using Nexus.Core.Entities;
 using Nexus.Infrastructure.Data;
-using SqlSugar;
+using PalORM;
+using PalORM.Sqlite;
+using PalSqliteProvider = PalORM.Sqlite.SqliteProvider;
 
 namespace Nexus.Benchmarks;
 
@@ -23,7 +25,7 @@ public class ReadBenchmarks
     private const string DeepFileId = "bench-file-050-02-03-04";
     private const string SettingKey = "bench.storage.key001";
 
-    private ISqlSugarClient _db = null!;
+    private DataSessionPool<PalSqliteProvider> _pool = null!;
     private UserRepository _userRepo = null!;
     private FileRepository _fileRepo = null!;
     private MediaRepository _mediaRepo = null!;
@@ -36,17 +38,21 @@ public class ReadBenchmarks
     {
         var workDb = BenchmarkPaths.WorkDb("read");
         BenchmarkDb.CopyFresh(workDb);
-        _db = BenchmarkDb.Create(workDb);
-        _userRepo = new UserRepository(_db, new MemoryCache(new MemoryCacheOptions()));
-        _fileRepo = new FileRepository(_db);
-        _mediaRepo = new MediaRepository(_db);
-        _auditRepo = new AuditRepository(_db);
-        _searchRepo = new SearchRepository(_db, NullLogger<SearchRepository>.Instance);
-        _settingsRepo = new SettingsRepository(_db, NullLogger<SettingsRepository>.Instance);
+        BenchmarkDb.ApplyPragmasAsync(workDb).GetAwaiter().GetResult();
+        _pool = BenchmarkDb.CreatePool(workDb);
+        _userRepo = new UserRepository(_pool, new MemoryCache(new MemoryCacheOptions()));
+        _fileRepo = new FileRepository(_pool);
+        _mediaRepo = new MediaRepository(_pool);
+        _auditRepo = new AuditRepository(_pool);
+        _searchRepo = new SearchRepository(_pool);
+        _settingsRepo = new SettingsRepository(_pool, NullLogger<SettingsRepository>.Instance);
     }
 
     [GlobalCleanup]
-    public void Cleanup() => (_db as IDisposable)?.Dispose();
+    public void Cleanup()
+    {
+        (_pool as IAsyncDisposable)?.DisposeAsync();
+    }
 
     [Benchmark]
     public async Task<User?> User_GetByUsername() => await _userRepo.GetByUsernameAsync(Username);
@@ -74,7 +80,7 @@ public class ReadBenchmarks
 
     [Benchmark]
     public async Task<int> File_GetBreadcrumbs()
-        => (await _fileRepo.GetBreadcrumbsAsync(DeepFileId)).Count();
+        => (await _fileRepo.GetBreadcrumbsAsync(DeepFileId, UserId)).Count();
 
     [Benchmark]
     public async Task<int> File_GetAllChildrenRecursive()

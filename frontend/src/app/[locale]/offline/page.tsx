@@ -6,9 +6,12 @@
  */
 
 import { WifiOff, RefreshCw } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 
 export default function OfflinePage() {
+  const t = useTranslations('common.offline');
+  const tc = useTranslations('common.actions');
   const handleRetry = () => {
     window.location.reload();
   };
@@ -23,20 +26,20 @@ export default function OfflinePage() {
         </div>
         
         <div className="space-y-2">
-          <h1 className="text-2xl font-bold">您已离线</h1>
+          <h1 className="text-2xl font-bold">{t('title')}</h1>
           <p className="text-muted-foreground max-w-md">
-            无法连接到服务器。请检查您的网络连接后重试。
+            {t('description')}
           </p>
         </div>
 
         <div className="space-y-4">
           <Button onClick={handleRetry} className="gap-2">
             <RefreshCw className="h-4 w-4" />
-            重试
+            {tc('retry')}
           </Button>
           
           <p className="text-sm text-muted-foreground">
-            部分已缓存的内容可能仍然可用
+            {t('cachedHint')}
           </p>
         </div>
       </div>

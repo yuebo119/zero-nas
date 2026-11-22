@@ -2,18 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useTranslations } from 'next-intl';
-import { 
-  Image, 
-  Film, 
-  FolderHeart, 
-  Search, 
-  SlidersHorizontal, 
-  Settings, 
-  FolderOpen,
-  RefreshCw,
-  Calendar,
-  Folder,
-} from 'lucide-react';
+import { Image, Film, FolderHeart, Search, SlidersHorizontal, Settings, FolderOpen, RefreshCw, Calendar, Folder, Clapperboard } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -30,10 +19,14 @@ import {
   MediaDirectorySetup,
   MediaScanDialog,
 } from '@/components/media';
+import { Pagination } from '@/components/common';
+import { AlbumManager } from '@/components/media/AlbumManager';
+import { ScrapeDialog } from '@/components/media/ScrapePanel';
 import type { Photo } from '@/components/media/PhotoGrid';
 import { 
   usePhotos, 
   useVideos, 
+  useAlbums,
   useSemanticSearch, 
   useMediaDirectories,
   useGroupedMedia,
@@ -59,16 +52,18 @@ interface Video {
 
 export default function MediaPage() {
   const t = useTranslations('media');
-  const tc = useTranslations('common');
+  const _tc = useTranslations('common');
 
   const [activeTab, setActiveTab] = useState<MediaTab>('photos');
   const [searchQuery, setSearchQuery] = useState('');
-  const [photoPage, _setPhotoPage] = useState(1);
-  const [videoPage, _setVideoPage] = useState(1);
+  const [photoPage, setPhotoPage] = useState(1);
+  const [videoPage, setVideoPage] = useState(1);
   const [viewerOpen, setViewerOpen] = useState(false);
   const [viewerIndex, setViewerIndex] = useState(0);
   const [playerOpen, setPlayerOpen] = useState(false);
   const [selectedVideo, setSelectedVideo] = useState<Video | null>(null);
+  const [scrapeOpen, setScrapeOpen] = useState(false);
+  const [scrapeTarget, setScrapeTarget] = useState<{ fileId: string; fileName: string } | null>(null);
   // 目录配置对话框状态
   const [setupDialogOpen, setSetupDialogOpen] = useState(false);
   const [isWizardMode, setIsWizardMode] = useState(false);
@@ -83,6 +78,8 @@ export default function MediaPage() {
 
   const { data: photosData, isLoading: photosLoading } = usePhotos({ page: photoPage, pageSize: 50 });
   const { data: videosData, isLoading: videosLoading } = useVideos({ page: videoPage, pageSize: 20 });
+  const { data: albums } = useAlbums();
+  const albumsCount = albums?.length ?? 0;
   const semanticSearch = useSemanticSearch();
   
   // 分组媒体查询
@@ -107,7 +104,7 @@ export default function MediaPage() {
     id: item.id,
     name: item.name,
     thumbnailUrl: getAuthenticatedThumbnailUrl(item.thumbnailUrl),
-    fullUrl: getAuthenticatedThumbnailUrl(item.url?.replace('/thumbnail', '/download') || item.thumbnailUrl.replace('/thumbnail', '/download')),
+    fullUrl: getAuthenticatedThumbnailUrl(item.fullUrl || item.thumbnailUrl.replace('/thumbnail', '/download')),
     width: item.width,
     height: item.height,
     takenAt: item.takenAt,
@@ -119,7 +116,7 @@ export default function MediaPage() {
     id: item.id,
     name: item.name,
     thumbnailUrl: getAuthenticatedThumbnailUrl(item.thumbnailUrl),
-    streamUrl: getAuthenticatedThumbnailUrl(item.url || item.thumbnailUrl.replace('/thumbnail', '/stream')),
+    streamUrl: getAuthenticatedThumbnailUrl(item.streamUrl),
     width: item.width,
     height: item.height,
     duration: item.duration,
@@ -170,7 +167,7 @@ export default function MediaPage() {
   const tabs = [
     { id: 'photos' as const, label: t('tabs.photos'), icon: Image, count: photosData?.pagination?.total },
     { id: 'videos' as const, label: t('tabs.videos'), icon: Film, count: videosData?.pagination?.total },
-    { id: 'albums' as const, label: t('tabs.albums'), icon: FolderHeart, count: 0 },
+    { id: 'albums' as const, label: t('tabs.albums'), icon: FolderHeart, count: albumsCount },
   ];
 
   // 如果正在加载目录配置，显示加载状态
@@ -326,31 +323,65 @@ export default function MediaPage() {
             ) : photos.length === 0 ? (
               <EmptyMediaState type="photos" onOpenSettings={handleOpenSettings} />
             ) : (
-              <PhotoGrid photos={photos} onPhotoClick={handlePhotoClick} />
+              <>
+                <PhotoGrid photos={photos} onPhotoClick={handlePhotoClick} />
+                {photosData && photosData.pagination.totalPages > 1 && (
+                  <Pagination
+                    page={photosData.pagination.page}
+                    totalPages={photosData.pagination.totalPages}
+                    total={photosData.pagination.total}
+                    onPageChange={setPhotoPage}
+                  />
+                )}
+              </>
             )
           )
         )}
 
         {activeTab === 'videos' && (
-          videosLoading ? (
+          <>
+            {/* 刮削入口始终可见：无视频时也能手动搜索或批量补刮 */}
+            <div className="flex justify-end px-4 pb-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  // 默认取第一个视频作为刮削目标；可在对话框内改搜索词
+                  const first = videos[0];
+                  setScrapeTarget(first ? { fileId: first.id, fileName: first.name } : null);
+                  setScrapeOpen(true);
+                }}
+              >
+                <Clapperboard className="h-4 w-4 mr-1" />
+                {t('scrape.entry')}
+              </Button>
+            </div>
+            {videosLoading ? (
             <div className="flex items-center justify-center py-16">
               <div className="animate-spin h-8 w-8 border-2 border-primary border-t-transparent rounded-full" />
             </div>
           ) : videos.length === 0 ? (
             <EmptyMediaState type="videos" onOpenSettings={handleOpenSettings} />
           ) : (
-            <VideoGrid videos={videos} onVideoClick={handleVideoClick} />
-          )
+            <>
+              <VideoGrid videos={videos} onVideoClick={handleVideoClick} />
+              {videosData && videosData.pagination.totalPages > 1 && (
+                <Pagination
+                  page={videosData.pagination.page}
+                  totalPages={videosData.pagination.totalPages}
+                  total={videosData.pagination.total}
+                  onPageChange={setVideoPage}
+                />
+              )}
+            </>
+          )}
+          </>
         )}
 
-        {activeTab === 'albums' && (
-          <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
-            <FolderHeart className="h-16 w-16 mb-4 opacity-50" />
-            <p className="text-lg">{t('albums.comingSoon')}</p>
-            <p className="text-sm">{t('albums.stayTuned')}</p>
-          </div>
-        )}
+        {activeTab === 'albums' && <AlbumManager />}
       </div>
+
+      <ScrapeDialog open={scrapeOpen} onOpenChange={setScrapeOpen} target={scrapeTarget} />
 
       <PhotoViewer
         photos={photos}
@@ -481,7 +512,7 @@ function GroupedMediaView({ groups, onPhotoClick, onVideoClick }: GroupedMediaVi
             {/* 视频 */}
             {group.videos.map((video) => {
               const authThumbnailUrl = getAuthenticatedThumbnailUrl(video.thumbnailUrl);
-              const authStreamUrl = getAuthenticatedThumbnailUrl(video.streamUrl || video.thumbnailUrl.replace('/thumbnail', '/stream'));
+              const authStreamUrl = getAuthenticatedThumbnailUrl(video.streamUrl);
               return (
                 <div
                   key={video.id}

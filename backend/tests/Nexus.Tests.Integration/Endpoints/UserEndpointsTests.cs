@@ -6,9 +6,8 @@ namespace Nexus.Tests.Integration.Endpoints;
 /// 用户端点集成测试
 /// 测试 /api/v1/users/* 端点
 /// </summary>
-public class UserEndpointsTests : IntegrationTestBase
+public class UserEndpointsTests(NexusWebApplicationFactory factory) : IntegrationTestBase(factory)
 {
-    public UserEndpointsTests(NexusWebApplicationFactory factory) : base(factory) { }
 
     #region 获取当前用户测试
 
@@ -84,7 +83,7 @@ public class UserEndpointsTests : IntegrationTestBase
         var response = await Client.PutAsJsonAsync("/api/v1/users/me/password", new
         {
             currentPassword = oldPassword,
-            newPassword = newPassword,
+            newPassword,
             confirmPassword = newPassword
         });
 

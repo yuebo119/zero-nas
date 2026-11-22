@@ -1,4 +1,4 @@
-using SqlSugar;
+using PalORM;
 
 namespace Nexus.Core.Entities;
 
@@ -6,15 +6,15 @@ namespace Nexus.Core.Entities;
 /// 系统设置实体
 /// 存储系统级别的配置项
 /// </summary>
-[SugarTable("SystemSettings")]
-[SugarIndex("UK_SystemSettings_Key", nameof(Key), OrderByType.Asc, true)]
-[SugarIndex("IX_SystemSettings_Category", nameof(Category), OrderByType.Asc)]
-public class SystemSetting
+[Table("SystemSettings")]
+[Index("UK_SystemSettings_Key", nameof(Key), Unique = true)]
+[Index("IX_SystemSettings_Category", nameof(Category))]
+public partial class SystemSetting
 {
     /// <summary>
     /// 设置项唯一标识
     /// </summary>
-    [SugarColumn(IsPrimaryKey = true, Length = 36)]
+    [Key(AutoIncrement = false)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
@@ -35,7 +35,6 @@ public class SystemSetting
     /// <summary>
     /// 设置描述
     /// </summary>
-    [SugarColumn(IsNullable = true)]
     public string? Description { get; set; }
 
     /// <summary>
@@ -63,14 +62,14 @@ public class SystemSetting
 /// 用户偏好设置实体
 /// 存储用户个人偏好配置
 /// </summary>
-[SugarTable("UserPreferences")]
-[SugarIndex("UK_UserPreferences_UserId", nameof(UserId), OrderByType.Asc, true)]
-public class UserPreference
+[Table("UserPreferences")]
+[Index("UK_UserPreferences_UserId", nameof(UserId), Unique = true)]
+public partial class UserPreference
 {
     /// <summary>
     /// 偏好设置唯一标识
     /// </summary>
-    [SugarColumn(IsPrimaryKey = true, Length = 36)]
+    [Key(AutoIncrement = false)]
     public string Id { get; set; } = Guid.NewGuid().ToString();
 
     /// <summary>
@@ -134,7 +133,7 @@ public class UserPreference
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
     // 导航属性
-    [SugarColumn(IsIgnore = true)]
+    [NotMapped]
     public User User { get; set; } = null!;
 }
 
@@ -161,6 +160,11 @@ public static class SystemSettingKeys
     public const string MaxLoginAttempts = "security.max_login_attempts";
     public const string LockoutDuration = "security.lockout_duration";
     public const string SessionTimeout = "security.session_timeout";
+    public const string LoginProtectionEnabled = "security.login_protection_enabled";
+    public const string IpWhitelistEnabled = "security.ip_whitelist_enabled";
+    public const string IpWhitelist = "security.ip_whitelist";
+    public const string CaptchaEnabled = "security.captcha_enabled";
+    public const string CaptchaThreshold = "security.captcha_threshold";
     
     // 维护设置
     public const string MaintenanceMode = "system.maintenance_mode";
@@ -183,4 +187,17 @@ public static class SystemSettingKeys
     
     // 文件管理设置
     public const string RootDirectory = "files.root_directory";
+
+    // 各模块目录配置（设置页「目录配置」面板，原为前端 localStorage -only）
+    public const string StorageRootDirectory = "storage.root_directory";
+    public const string DownloadDirectory = "download.directory";
+    public const string BackupDirectory = "backup.directory";
+    public const string AiModelsDirectory = "ai.models_directory";
+
+    // 计划任务（调度器页暂停/恢复与 cron 覆盖，重启后保持）
+    public const string SchedulerDisabledJobs = "scheduler.disabled_jobs";
+    public const string SchedulerCronOverrides = "scheduler.cron_overrides";
+
+    // 回收站保留天数：0 或负数表示不自动清理（由用户手动清空）
+    public const string RecycleBinRetentionDays = "recycle.retention_days";
 }

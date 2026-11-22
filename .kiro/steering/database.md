@@ -8,7 +8,10 @@ fileMatchPattern: "**/*DbContext*,**/*Repository*,**/*Migration*,**/database/**,
 ## 数据库选型
 
 - **主数据库**: SQLite 3
-- **ORM**: EF Core 10（CRUD）+ Dapper（高性能查询）
+- **ORM**: PalORM 6.5（`PalORM.Core` + `PalORM.Sqlite`，实体映射由 `palorm.sourcegen` 生成）
+
+> 本文件曾写「EF Core 10 + Dapper」，与实现不符（仓库中不存在这两者）。
+> 数据访问一律走 `DataSessionPool<SqliteProvider>` + 实体 API 或参数化裸 SQL。
 
 ## 核心表结构
 
@@ -95,33 +98,41 @@ CREATE INDEX IX_AuditLogs_CreatedAt ON AuditLogs(CreatedAt);
 CREATE VIRTUAL TABLE FileItems_FTS USING fts5(Name, Path, content=FileItems);
 ```
 
-## EF Core 使用规范
+## PalORM 使用规范
 
 ```csharp
-// ✅ 使用 AsNoTracking 进行只读查询
-var files = await _context.FileItems
-    .AsNoTracking()
-    .Where(f => f.OwnerId == userId)
-    .ToListAsync();
+// ✅ 实体 API：条件用插值字符串（PalORM 参数化，不是字符串拼接）
+await using var db = await _pool.RentAsync(ct);
+var files = await db.From<FileItem>()
+    .Where($"OwnerId = {userId} AND IsDeleted = {false}")
+    .OrderByDescending(f => f.UpdatedAt)
+    .Skip((page - 1) * pageSize)
+    .Take(pageSize)
+    .ToListAsync(ct);
 
-// ✅ 使用投影减少数据传输
-var fileDtos = await _context.FileItems
-    .Where(f => f.OwnerId == userId)
-    .Select(f => new FileDto { Id = f.Id, Name = f.Name })
-    .ToListAsync();
+// ✅ 裸 SQL：必须用 FormattableStringFactory.Create 包插值，
+//    直接传 string 会编译不过（防止把用户输入拼进 SQL）
+await db.ExecuteAsync(FormattableStringFactory.Create(
+    "UPDATE UserQuotas SET StorageUsed = MAX(0, StorageUsed + {0}) WHERE UserId = {1}",
+    deltaBytes, userId), ct);
 
-// ✅ 复杂查询使用 Dapper
-var files = await _connection.QueryAsync<FileDto>(
-    "SELECT * FROM FileItems WHERE OwnerId = @UserId AND Size > @MinSize",
-    new { UserId = userId, MinSize = 1024 * 1024 });
+// ✅ 多写操作包事务
+await session.WithTransaction(async _ =>
+{
+    await Exec(session, "DELETE FROM ...", userId);
+    await Exec(session, "DELETE FROM ...", userId);
+}, null, ct);
 ```
 
-## 迁移脚本
+**列清单**：裸 SQL 一律从 `SqlFragments` 取显式列名（按实体声明序）。
+`SELECT *` 会按物理列序映射，存量库 ALTER 补列后必然错位（历史事故：FileItems 列序漂移）。
 
-迁移脚本位于 `docs/database/` 目录：
+## 迁移与建表
 
-| 脚本 | 说明 |
-|------|------|
-| `001_InitialSchema.sql` | 初始表结构、索引、触发器 |
-| `002_AddIndexes.sql` | 性能优化索引、全文搜索 |
-| `003_SeedData.sql` | 系统设置、管理员账号、默认数据 |
+schema 由 PalORM 在启动时创建，**没有独立迁移脚本目录**：
+
+- `DbInitializerPalorm` 自动发现程序集中所有带 `[Table]` 的实体并建表
+- 已存在的表不重建，只按 `PRAGMA table_info` 差集 `ALTER TABLE ADD COLUMN` 补缺列
+- 复合主键表（如 `AlbumPhotos`）PalORM 不支持，用 `ExtraTablesDdl` 显式建
+
+新增实体只需加 `[Table]` 特性，建表与补列自动生效。

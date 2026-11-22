@@ -7,7 +7,8 @@
 
 import { useState, useCallback } from 'react';
 import { Play, Trash2, Edit, MoreHorizontal, FolderSync, ChevronDown, ChevronRight } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useTranslations, useLocale } from 'next-intl';
+import { formatDateByLocale, formatDateTimeByLocale } from '@/lib/i18n-utils';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
@@ -19,7 +20,8 @@ import {
 } from '@/components/ui/alert-dialog';
 import { cn } from '@/lib/utils';
 import { BackupPlanDetailPanel } from './BackupPlanDetailPanel';
-import { useBackupHistory } from '@/hooks/useBackup';
+import { useBackupHistory, useBackupVersions, useDeleteVersion, useCompareVersions } from '@/hooks/useBackup';
+import { toast } from 'sonner';
 import type { BackupPlan, BackupStatus, BackupHistory } from '@/types/backup';
 
 interface BackupPlanListProps {
@@ -29,6 +31,8 @@ interface BackupPlanListProps {
   onRun: (id: string) => void;
   onEdit: (plan: BackupPlan) => void;
   onDelete: (id: string) => void;
+  /** 从版本恢复（版本 ID 即历史记录 ID，复用恢复对话框） */
+  onRestoreVersion?: (versionId: string) => void;
 }
 
 interface PlanRowProps {
@@ -39,17 +43,37 @@ interface PlanRowProps {
   onRun: (id: string) => void;
   onEdit: (plan: BackupPlan) => void;
   onDelete: (id: string, name: string) => void;
+  onRestoreVersion?: (versionId: string) => void;
 }
 
-function formatDate(dateStr: string | null): string {
+function formatDate(dateStr: string | null, locale: string): string {
   if (!dateStr) return '-';
-  return new Date(dateStr).toLocaleString('zh-CN');
+  return formatDateTimeByLocale(dateStr, locale);
 }
 
-function PlanRow({ plan, isExpanded, onToggleExpand, onToggle, onRun, onEdit, onDelete }: PlanRowProps) {
+function PlanRow({ plan, isExpanded, onToggleExpand, onToggle, onRun, onEdit, onDelete, onRestoreVersion }: PlanRowProps) {
   const t = useTranslations('backup');
+  const locale = useLocale();
   const { data: historyData, isLoading: isHistoryLoading } = useBackupHistory(isExpanded ? plan.id : undefined, 1, 5);
-  const planHistory: BackupHistory[] = historyData?.filter((h: BackupHistory) => h.planId === plan.id).slice(0, 5) ?? [];
+  const planHistory: BackupHistory[] = historyData?.items.filter((h: BackupHistory) => h.planId === plan.id).slice(0, 5) ?? [];
+
+  // 版本链：仅展开时拉取（传空串利用 enabled: !!planId 禁用查询）
+  const { data: versions = [], isLoading: isVersionsLoading } = useBackupVersions(isExpanded ? plan.id : '');
+  const deleteVersion = useDeleteVersion();
+  const compareVersions = useCompareVersions();
+
+  const handleDeleteVersion = useCallback((versionId: string) => {
+    deleteVersion.mutate(versionId, {
+      onSuccess: () => toast.success(t('versionManager.deleteSuccess')),
+      onError: () => toast.error(t('versionManager.deleteFailed')),
+    });
+  }, [deleteVersion, t]);
+
+  const handleCompareVersions = useCallback(
+    (versionId1: string, versionId2: string) =>
+      compareVersions.mutateAsync({ versionId1, versionId2 }),
+    [compareVersions]
+  );
 
   // 获取状态徽章
   function getStatusBadge(status: BackupStatus) {
@@ -92,7 +116,7 @@ function PlanRow({ plan, isExpanded, onToggleExpand, onToggle, onRun, onEdit, on
         </TableCell>
         <TableCell><Badge variant="outline">{plan.type === 'Full' ? t('plan.full') : t('plan.incremental')}</Badge></TableCell>
         <TableCell>{getFrequencyText(plan)}</TableCell>
-        <TableCell>{formatDate(plan.lastRunTime)}</TableCell>
+        <TableCell>{formatDate(plan.lastRunTime, locale)}</TableCell>
         <TableCell>{getStatusBadge(plan.lastStatus)}</TableCell>
         <TableCell onClick={(e) => e.stopPropagation()}>
           <Switch checked={plan.isEnabled} onCheckedChange={(checked) => onToggle(plan.id, checked)} />
@@ -112,7 +136,7 @@ function PlanRow({ plan, isExpanded, onToggleExpand, onToggle, onRun, onEdit, on
         <TableRow data-testid={`plan-detail-row-${plan.id}`}>
           <TableCell colSpan={8} className="p-0 border-b-0">
             <div className="bg-muted/20 border-t">
-              <BackupPlanDetailPanel plan={plan} isExpanded={isExpanded} onToggle={onToggleExpand} history={planHistory} isHistoryLoading={isHistoryLoading} className="px-4" />
+              <BackupPlanDetailPanel plan={plan} isExpanded={isExpanded} onToggle={onToggleExpand} history={planHistory} isHistoryLoading={isHistoryLoading} versions={versions} isVersionsLoading={isVersionsLoading} onRestoreVersion={onRestoreVersion} onDeleteVersion={handleDeleteVersion} onCompareVersions={handleCompareVersions} className="px-4" />
             </div>
           </TableCell>
         </TableRow>
@@ -121,7 +145,7 @@ function PlanRow({ plan, isExpanded, onToggleExpand, onToggle, onRun, onEdit, on
   );
 }
 
-export function BackupPlanList({ plans, isLoading, onToggle, onRun, onEdit, onDelete }: BackupPlanListProps) {
+export function BackupPlanList({ plans, isLoading, onToggle, onRun, onEdit, onDelete, onRestoreVersion }: BackupPlanListProps) {
   const t = useTranslations('backup');
   const [expandedPlanId, setExpandedPlanId] = useState<string | null>(null);
   const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; id: string; name: string }>({ open: false, id: '', name: '' });
@@ -154,7 +178,7 @@ export function BackupPlanList({ plans, isLoading, onToggle, onRun, onEdit, onDe
         </TableRow></TableHeader>
         <TableBody>
           {plans.map((plan) => (
-            <PlanRow key={plan.id} plan={plan} isExpanded={expandedPlanId === plan.id} onToggleExpand={() => handleToggleExpand(plan.id)} onToggle={onToggle} onRun={onRun} onEdit={onEdit} onDelete={handleDeleteClick} />
+            <PlanRow key={plan.id} plan={plan} isExpanded={expandedPlanId === plan.id} onToggleExpand={() => handleToggleExpand(plan.id)} onToggle={onToggle} onRun={onRun} onEdit={onEdit} onDelete={handleDeleteClick} onRestoreVersion={onRestoreVersion} />
           ))}
         </TableBody>
       </Table>

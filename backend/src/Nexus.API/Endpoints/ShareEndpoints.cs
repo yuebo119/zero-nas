@@ -53,6 +53,7 @@ public static class ShareEndpoints
             .WithName("GetShareInfo")
             .WithSummary("获取分享信息")
             .WithDescription("根据分享 Token 获取分享详情（公开访问，无需认证）")
+            .RequireRateLimiting("share")
             .Produces<ApiResponse<ShareInfoDto>>(StatusCodes.Status200OK)
             .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
 
@@ -61,6 +62,7 @@ public static class ShareEndpoints
             .WithName("VerifySharePassword")
             .WithSummary("验证分享密码")
             .WithDescription("验证加密分享链接的访问密码")
+            .RequireRateLimiting("share")
             .Produces<ApiResponse<bool>>(StatusCodes.Status200OK)
             .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
 
@@ -69,6 +71,19 @@ public static class ShareEndpoints
             .WithName("DownloadByShare")
             .WithSummary("通过分享下载文件")
             .WithDescription("通过分享 Token 下载文件，加密分享需提供密码参数")
+            .RequireRateLimiting("share")
+            .Produces(StatusCodes.Status200OK, contentType: "application/octet-stream")
+            .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
+
+        // 带文件名的下载路由（兼容不认 Content-Disposition 的客户端）
+        // 有些下载管理器、旧浏览器、直接地址栏另存为会忽略响应头，
+        // 用 URL 末段作为文件名；末段若是 "download" 就会存成无扩展名的文件。
+        // 这条路由让 URL 自带真实文件名，响应头仍然照常返回。
+        group.MapGet("/{token}/download/{fileName}", DownloadByShare)
+            .WithName("DownloadByShareWithName")
+            .WithSummary("通过分享下载文件（URL 带文件名）")
+            .WithDescription("与 /{token}/download 等价，URL 末段携带文件名，供忽略 Content-Disposition 的客户端使用")
+            .RequireRateLimiting("share")
             .Produces(StatusCodes.Status200OK, contentType: "application/octet-stream")
             .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
 
@@ -141,9 +156,10 @@ public static class ShareEndpoints
     /// </summary>
     private static async Task<IResult> GetShareInfo(
         string token,
+        [FromQuery] string? password,
         IShareService shareService)
     {
-        var result = await shareService.GetShareByTokenAsync(token);
+        var result = await shareService.GetShareByTokenAsync(token, password);
         return Results.Ok(ApiResponse<ShareInfoDto>.Ok(result));
     }
 
@@ -162,12 +178,24 @@ public static class ShareEndpoints
     /// <summary>
     /// 通过分享下载文件
     /// </summary>
+    /// <remarks>
+    /// 两条路由共用本方法：
+    /// - /{token}/download            → fileName 为 null
+    /// - /{token}/download/{fileName} → fileName 仅用于让 URL 末段带扩展名，
+    ///   响应里的文件名仍以实际文件记录为准（防止伪造路径或误导）。
+    /// </remarks>
     private static async Task<IResult> DownloadByShare(
         string token,
         [FromQuery] string? password,
-        IShareService shareService)
+        [FromHeader(Name = "X-Share-Password")] string? headerPassword,
+        IShareService shareService,
+        CancellationToken ct,
+        string? fileName = null)
     {
-        var result = await shareService.DownloadByShareAsync(token, password);
+        // 优先请求头：密码不再进 URL（避免落入访问日志、浏览器历史与 Referer）。
+        // 查询参数保留仅为兼容旧客户端。
+        var effectivePassword = string.IsNullOrEmpty(headerPassword) ? password : headerPassword;
+        var result = await shareService.DownloadByShareAsync(token, effectivePassword, ct);
         
         return Results.File(
             result.Stream,

@@ -9,7 +9,20 @@
  */
 
 import * as fc from 'fast-check';
-import { calculatePasswordStrength, type PasswordStrength } from '@/lib/validation';
+import {
+  calculatePasswordStrength,
+  type PasswordStrength,
+  validateUsername,
+  validateEmail,
+  validatePassword,
+  validateStorageQuota,
+  USERNAME_MIN_LENGTH,
+  USERNAME_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_MAX_LENGTH,
+  STORAGE_QUOTA_MIN_GB,
+  STORAGE_QUOTA_MAX_GB,
+} from '@/lib/validation';
 
 describe('Property 6: 密码强度计算正确性', () => {
   // ============================================================================
@@ -33,7 +46,7 @@ describe('Property 6: 密码强度计算正确性', () => {
     fc.array(charGen, { minLength, maxLength }).map(chars => chars.join(''));
   
   /** 生成包含多种字符类型的字符串 */
-  const mixedString = (
+  const _mixedString = (
     charGens: fc.Arbitrary<string>[],
     minLength: number,
     maxLength: number
@@ -499,23 +512,6 @@ describe('Property 6: 密码强度计算正确性', () => {
 // ============================================================================
 
 describe('Property 5: 表单验证正确性', () => {
-  // ============================================================================
-  // 导入验证函数和常量
-  // ============================================================================
-  
-  const {
-    validateUsername,
-    validateEmail,
-    validatePassword,
-    validateStorageQuota,
-    USERNAME_MIN_LENGTH,
-    USERNAME_MAX_LENGTH,
-    PASSWORD_MIN_LENGTH,
-    PASSWORD_MAX_LENGTH,
-    STORAGE_QUOTA_MIN_GB,
-    STORAGE_QUOTA_MAX_GB,
-  } = require('@/lib/validation');
-
   // ============================================================================
   // 辅助生成器
   // ============================================================================

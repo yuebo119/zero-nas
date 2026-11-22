@@ -262,44 +262,44 @@ export default function AuditPage() {
       <div className="grid gap-4 md:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">总记录数</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">{t('stats.totalLogs')}</CardTitle>
             <Activity className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{statsLoading ? '...' : (stats?.totalCount ?? 0).toLocaleString()}</div>
-            <p className="mt-1 text-xs text-muted-foreground">全部审计事件</p>
+            <p className="mt-1 text-xs text-muted-foreground">{t('stats.totalLogsDesc')}</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">今日事件</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">{t('stats.todayLogs')}</CardTitle>
             <Clock className="h-4 w-4 text-blue-500" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-blue-600">{statsLoading ? '...' : (stats?.todayCount ?? 0).toLocaleString()}</div>
-            <p className="mt-1 text-xs text-muted-foreground">过去 24 小时</p>
+            <p className="mt-1 text-xs text-muted-foreground">{t('stats.todayLogsDesc')}</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">本周事件</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">{t('stats.weekLogs')}</CardTitle>
             <Shield className="h-4 w-4 text-green-500" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-green-600">{statsLoading ? '...' : (stats?.weekCount ?? 0).toLocaleString()}</div>
-            <p className="mt-1 text-xs text-muted-foreground">过去 7 天</p>
+            <p className="mt-1 text-xs text-muted-foreground">{t('stats.weekLogsDesc')}</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">操作类型</CardTitle>
+            <CardTitle className="text-sm font-medium text-muted-foreground">{t('stats.actionTypes')}</CardTitle>
             <AlertTriangle className="h-4 w-4 text-amber-500" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-amber-600">
               {statsLoading ? '...' : Object.keys(stats?.byAction ?? {}).length}
             </div>
-            <p className="mt-1 text-xs text-muted-foreground">不同事件类型</p>
+            <p className="mt-1 text-xs text-muted-foreground">{t('stats.actionTypesDesc')}</p>
           </CardContent>
         </Card>
       </div>
@@ -313,7 +313,7 @@ export default function AuditPage() {
               <div className="relative flex-1">
                 <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
-                  placeholder="搜索用户、操作、IP 地址..."
+                  placeholder={t('filters.searchPlaceholder')}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
@@ -324,7 +324,7 @@ export default function AuditPage() {
                 <PopoverTrigger asChild>
                   <Button variant="outline" size="sm" className="relative">
                     <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" />
-                    筛选
+                    {t('filters.filter')}
                     {activeFilterCount > 0 && (
                       <Badge variant="secondary" className="ml-1.5 h-5 w-5 rounded-full p-0 text-[10px]">
                         {activeFilterCount}
@@ -347,7 +347,7 @@ export default function AuditPage() {
               {activeFilterCount > 0 && (
                 <Button variant="ghost" size="sm" onClick={handleClearFilters} className="text-muted-foreground">
                   <X className="mr-1 h-3.5 w-3.5" />
-                  清除筛选
+                  {t('filters.clearFilters')}
                 </Button>
               )}
             </div>
@@ -355,12 +355,12 @@ export default function AuditPage() {
             {/* 实体类型标签页 */}
             <Tabs value={activeTab} onValueChange={handleTabChange}>
               <TabsList className="h-8">
-                <TabsTrigger value="all" className="text-xs px-3 h-7">全部</TabsTrigger>
-                <TabsTrigger value="User" className="text-xs px-3 h-7">用户</TabsTrigger>
-                <TabsTrigger value="File" className="text-xs px-3 h-7">文件</TabsTrigger>
-                <TabsTrigger value="ShareLink" className="text-xs px-3 h-7">分享</TabsTrigger>
-                <TabsTrigger value="System" className="text-xs px-3 h-7">系统</TabsTrigger>
-                <TabsTrigger value="Setting" className="text-xs px-3 h-7">设置</TabsTrigger>
+                <TabsTrigger value="all" className="text-xs px-3 h-7">{t('filters.entityAll')}</TabsTrigger>
+                <TabsTrigger value="User" className="text-xs px-3 h-7">{t('filters.entityUser')}</TabsTrigger>
+                <TabsTrigger value="File" className="text-xs px-3 h-7">{t('filters.entityFile')}</TabsTrigger>
+                <TabsTrigger value="ShareLink" className="text-xs px-3 h-7">{t('filters.entityShareLink')}</TabsTrigger>
+                <TabsTrigger value="System" className="text-xs px-3 h-7">{t('filters.entitySystem')}</TabsTrigger>
+                <TabsTrigger value="Setting" className="text-xs px-3 h-7">{t('filters.entitySetting')}</TabsTrigger>
               </TabsList>
             </Tabs>
           </div>
@@ -372,10 +372,10 @@ export default function AuditPage() {
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between">
             <CardTitle className="text-base">
-              事件记录
+              {t('list.title')}
               {logsData?.pagination && (
                 <Badge variant="outline" className="ml-2 font-normal">
-                  {logsData.pagination.total.toLocaleString()} 条
+                  {t('list.countBadge', { count: logsData.pagination.total.toLocaleString() })}
                 </Badge>
               )}
             </CardTitle>

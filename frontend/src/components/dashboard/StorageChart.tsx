@@ -168,7 +168,7 @@ export function StorageChart({
                 {distribution.map((item) => (
                   <StorageDistributionItem
                     key={item.type}
-                    label={item.label}
+                    label={resolveCategoryLabel(item.type, item.label, t)}
                     value={formatBytes(item.size)}
                     percent={item.percent}
                     color={item.color}
@@ -218,4 +218,19 @@ function StorageDistributionItem({
       </div>
     </div>
   );
+}
+
+/**
+ * 存储分类标签本地化：后端返回中文 label，
+ * 已知类型按当前语言翻译，未知类型回退原文。
+ */
+function resolveCategoryLabel(
+  type: string,
+  fallback: string,
+  t: ReturnType<typeof useTranslations>
+): string {
+  // 命名空间已是 dashboard.storageChart，不能再拼一层 storageChart
+  const key = `categories.${type}`;
+  const resolved = t(key as Parameters<typeof t>[0]);
+  return resolved === key ? fallback : resolved;
 }

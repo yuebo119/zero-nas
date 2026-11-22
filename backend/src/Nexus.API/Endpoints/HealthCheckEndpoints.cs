@@ -29,11 +29,11 @@ public static class HealthCheckEndpoints
     public static IEndpointRouteBuilder MapHealthCheckEndpoints(
         this IEndpointRouteBuilder app)
     {
-        // /health — 聚合所有检查，允许匿名访问（前端页面已有路由守卫），返回详细组件状态
+        // /health — 聚合所有检查。匿名只返回聚合状态，管理员才返回组件详情。
         app.MapHealthChecks("/health", new HealthCheckEndpointOptions
         {
             // 不过滤，包含所有已注册的健康检查
-            ResponseWriter = UIResponseWriter.WriteHealthCheckUIResponse
+            ResponseWriter = WriteHealthResponseAsync
         })
         .AllowAnonymous()
         .WithTags("健康检查")
@@ -51,7 +51,7 @@ public static class HealthCheckEndpoints
         app.MapHealthChecks("/health/ready", new HealthCheckEndpointOptions
         {
             Predicate = registration => registration.Tags.Contains("ready"),
-            ResponseWriter = UIResponseWriter.WriteHealthCheckUIResponse
+            ResponseWriter = WriteHealthResponseAsync
         })
         .AllowAnonymous()
         .WithTags("健康检查")
@@ -68,7 +68,7 @@ public static class HealthCheckEndpoints
         app.MapHealthChecks("/health/live", new HealthCheckEndpointOptions
         {
             Predicate = registration => registration.Tags.Contains("live"),
-            ResponseWriter = UIResponseWriter.WriteHealthCheckUIResponse
+            ResponseWriter = WriteHealthResponseAsync
         })
         .AllowAnonymous()
         .WithTags("健康检查")
@@ -84,7 +84,7 @@ public static class HealthCheckEndpoints
         app.MapHealthChecks("/health/startup", new HealthCheckEndpointOptions
         {
             Predicate = registration => registration.Tags.Contains("startup"),
-            ResponseWriter = UIResponseWriter.WriteHealthCheckUIResponse
+            ResponseWriter = WriteHealthResponseAsync
         })
         .AllowAnonymous()
         .WithTags("健康检查")
@@ -97,5 +97,24 @@ public static class HealthCheckEndpoints
             "启动完成前返回 503，完成后返回 200。");
 
         return app;
+    }
+
+    /// <summary>
+    /// 健康检查响应：管理员返回组件级详情，匿名/普通用户只返回聚合状态。
+    /// 组件名、错误信息与依赖存在性不应向未认证方披露。
+    /// </summary>
+    private static Task WriteHealthResponseAsync(HttpContext context, Microsoft.Extensions.Diagnostics.HealthChecks.HealthReport report)
+    {
+        if (context.User?.IsInRole("Admin") == true)
+        {
+            return UIResponseWriter.WriteHealthCheckUIResponse(context, report);
+        }
+
+        context.Response.ContentType = "application/json; charset=utf-8";
+        return context.Response.WriteAsJsonAsync(new
+        {
+            status = report.Status.ToString(),
+            totalDurationMs = Math.Round(report.TotalDuration.TotalMilliseconds, 1)
+        });
     }
 }

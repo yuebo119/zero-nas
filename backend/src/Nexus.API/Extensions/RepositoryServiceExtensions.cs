@@ -1,5 +1,7 @@
+using Microsoft.Extensions.Logging;
 using Nexus.Core.Interfaces;
 using Nexus.Infrastructure.Data;
+using Nexus.Infrastructure.Search;
 using Nexus.Infrastructure.Storage;
 
 namespace Nexus.API.Extensions;
@@ -30,6 +32,21 @@ public static class RepositoryServiceExtensions
         services.AddScoped<IDownloadRepository, DownloadRepository>();
         services.AddScoped<IComposeRepository, ComposeRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+        services.AddScoped<ISnapshotRepository, SnapshotRepository>();
+        services.AddScoped<INotificationRepository, NotificationRepository>();
+        services.AddScoped<IWebAuthnRepository, WebAuthnRepository>();
+        services.AddScoped<ISecurityRepository, SecurityRepository>();
+        services.AddScoped<IUserDataCleaner, UserDataCleaner>();
+
+        // 全文检索（Lucene.NET，单例：FSDirectory 与 IndexWriter 非多实例安全）
+        var fullTextIndexPath = Path.Combine(
+            Environment.GetEnvironmentVariable("NEXUS_DATA_PATH")
+            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "NexusData"),
+            "fulltext-index");
+        services.AddSingleton<IFullTextSearchService>(sp =>
+            new LuceneFullTextSearchService(
+                sp.GetRequiredService<ILogger<LuceneFullTextSearchService>>(),
+                fullTextIndexPath));
 
         // 存储提供者
         services.AddScoped<IStorageProvider, LocalStorageProvider>();

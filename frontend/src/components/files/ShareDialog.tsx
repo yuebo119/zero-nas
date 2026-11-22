@@ -6,7 +6,7 @@
  * 支持单文件和多文件分享（多文件时打包为 ZIP）
  */
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { useTranslations } from "next-intl";
 import {
   Dialog,
@@ -36,8 +36,11 @@ export function ShareDialog({ open, onClose, files, file }: ShareDialogProps) {
   const t = useTranslations('files.share');
   const tc = useTranslations('common');
 
-  // 兼容旧版单文件属性
-  const filesToShare = files.length > 0 ? files : (file ? [file] : []);
+  // 兼容旧版单文件属性；用 useMemo 稳定引用，避免下游 hook 依赖每次渲染都变
+  const filesToShare = useMemo(
+    () => (files.length > 0 ? files : (file ? [file] : [])),
+    [files, file]
+  );
   
   const [password, setPassword] = useState("");
   const [expiresIn, setExpiresIn] = useState<string>("7"); // 天数

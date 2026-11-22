@@ -264,7 +264,7 @@ public static class QuotaEndpoints
         // 限制天数范围
         days = Math.Clamp(days == 0 ? 30 : days, 1, 365);
 
-        var trend = await quotaService.GetStorageUsageTrendAsync(userId);
+        var trend = await quotaService.GetStorageUsageTrendAsync(userId, days);
         return Results.Ok(ApiResponse<IEnumerable<StorageUsageTrendDto>>.Ok(trend));
     }
 
@@ -320,7 +320,7 @@ public static class QuotaEndpoints
         // 限制天数范围
         days = Math.Clamp(days == 0 ? 30 : days, 1, 365);
 
-        var trend = await quotaService.GetStorageUsageTrendAsync(userId);
+        var trend = await quotaService.GetStorageUsageTrendAsync(userId, days);
         return Results.Ok(ApiResponse<IEnumerable<StorageUsageTrendDto>>.Ok(trend));
     }
 
@@ -355,20 +355,20 @@ public static class QuotaEndpoints
         var response = new QuotaWarningsResponse(
             WarningThreshold: warningThreshold,
             CriticalThreshold: criticalThreshold,
-            NearLimitUsers: nearLimitQuotas.Select(q => new QuotaWarningUserDto(
+            NearLimitUsers: [.. nearLimitQuotas.Select(q => new QuotaWarningUserDto(
                 UserId: q.UserId,
                 StorageLimit: q.StorageLimit,
                 StorageUsed: q.StorageUsed,
                 UsagePercent: q.UsagePercent,
                 Level: "warning"
-            )).ToList(),
-            AtLimitUsers: atLimitQuotas.Select(q => new QuotaWarningUserDto(
+            ))],
+            AtLimitUsers: [.. atLimitQuotas.Select(q => new QuotaWarningUserDto(
                 UserId: q.UserId,
                 StorageLimit: q.StorageLimit,
                 StorageUsed: q.StorageUsed,
                 UsagePercent: q.UsagePercent,
                 Level: "critical"
-            )).ToList()
+            ))]
         );
 
         return Results.Ok(ApiResponse<QuotaWarningsResponse>.Ok(response));

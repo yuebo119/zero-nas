@@ -8,7 +8,10 @@ using Nexus.Core.Validators;
 using Nexus.Infrastructure.AI;
 using Nexus.Infrastructure.Data;
 using Nexus.Infrastructure.Storage;
-using SqlSugar;
+using System.Runtime.CompilerServices;
+using PalORM;
+using PalORM.Sqlite;
+using PalSqliteProvider = PalORM.Sqlite.SqliteProvider;
 
 namespace Nexus.API.Extensions;
 
@@ -38,23 +41,34 @@ public static class CoreServiceExtensions
         services.AddScoped<MediaMetadataExtractor>();
         services.AddScoped<IMediaService, MediaService>();
 
+        // 系统资源后台采样（单例：Timer 每 5 秒采一次，请求只读快照）
+        services.AddSingleton<ISystemMetricsSampler, SystemMetricsSampler>();
+
         // 系统服务（需要特殊工厂方法）
         services.AddScoped<ISystemService>(sp =>
         {
             var fileRepository = sp.GetRequiredService<IFileRepository>();
             var userRepository = sp.GetRequiredService<IUserRepository>();
             var logger = sp.GetRequiredService<ILogger<SystemService>>();
-            var db = sp.GetRequiredService<ISqlSugarClient>();
+            var pool = sp.GetRequiredService<DataSessionPool<PalSqliteProvider>>();
             var modelManager = sp.GetRequiredService<OnnxModelManager>();
+            var metricsSampler = sp.GetRequiredService<ISystemMetricsSampler>();
 
-            Func<Task<bool>> checkDatabaseConnection = async () =>
+            async Task<bool> checkDatabaseConnection()
             {
-                try { var r = await db.Ado.GetScalarAsync("SELECT 1"); return r != null; }
+                try
+                {
+                    await using var db = await pool.RentAsync();
+                    var r = await db.ScalarAsync<long>(FormattableStringFactory.Create("SELECT 1", []), false);
+                    return r == 1;
+                }
                 catch { return false; }
-            };
-            Func<bool> checkAiServiceStatus = () => modelManager.IsInitialized;
+            }
+            bool checkAiServiceStatus() => modelManager.IsInitialized;
 
-            return new SystemService(fileRepository, userRepository, logger, checkDatabaseConnection, checkAiServiceStatus);
+            return new SystemService(
+                fileRepository, userRepository, logger, metricsSampler,
+                checkDatabaseConnection, checkAiServiceStatus);
         });
 
         // 搜索服务
@@ -92,6 +106,24 @@ public static class CoreServiceExtensions
 
         // 安全服务
         services.AddScoped<ISecurityService, SecurityService>();
+
+        // 目录快照服务
+        services.AddScoped<ISnapshotService, SnapshotService>();
+
+        // 存储布局迁移（历史物理路径 → users/{ownerId}）
+        services.AddScoped<IStorageLayoutMigrator, Nexus.Infrastructure.Data.StorageLayoutMigrator>();
+
+        // WebAuthn/Passkey 服务
+        services.AddScoped<IWebAuthnService, Nexus.Infrastructure.Security.WebAuthnService>();
+
+        // 影视刮削服务（TMDB）
+        services.AddScoped<ITmdbService, Nexus.Infrastructure.Media.TmdbService>();
+
+        // 外网访问服务（frpc）
+        services.AddScoped<IRemoteAccessService, Nexus.Infrastructure.RemoteAccess.RemoteAccessService>();
+
+        // BT/PT 下载服务（MonoTorrent 引擎单例）
+        services.AddSingleton<ITorrentService, Nexus.Infrastructure.Download.TorrentService>();
 
         // FluentValidation 验证器（从 Nexus.Core.Validators 程序集自动注册）
         services.AddValidatorsFromAssemblyContaining<LoginRequestValidator>();

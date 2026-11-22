@@ -1,23 +1,19 @@
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
-using SqlSugar;
+using PalORM;
+using PalORM.Sqlite;
 
 namespace Nexus.Infrastructure.Health;
 
 /// <summary>
-/// SQLite 数据库健康检查
-/// 通过 SqlSugar 验证数据库连接是否可用
+/// SQLite 数据库健康检查（PalORM）
+/// 通过 PalORM 会话池验证数据库连接是否可用
 /// </summary>
-public class SqliteHealthCheck : IHealthCheck
+public class SqliteHealthCheck(DataSessionPool<SqliteProvider> pool, ILogger<SqliteHealthCheck> logger) : IHealthCheck
 {
-    private readonly ISqlSugarClient _db;
-    private readonly ILogger<SqliteHealthCheck> _logger;
-
-    public SqliteHealthCheck(ISqlSugarClient db, ILogger<SqliteHealthCheck> logger)
-    {
-        _db = db ?? throw new ArgumentNullException(nameof(db));
-        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-    }
+    private readonly DataSessionPool<SqliteProvider> _pool = pool ?? throw new ArgumentNullException(nameof(pool));
+    private readonly ILogger<SqliteHealthCheck> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
     /// <summary>
     /// 执行 SQLite 数据库健康检查
@@ -28,10 +24,12 @@ public class SqliteHealthCheck : IHealthCheck
     {
         try
         {
-            // 使用简单 SQL 查询验证连接
-            var result = await _db.Ado.GetScalarAsync("SELECT 1");
+            // 使用简单 SQL 查询验证连接（无插值孔的原样字符串也需 Factory 包装）
+            await using var db = await _pool.RentAsync(cancellationToken);
+            var result = await db.ScalarAsync<long>(
+                FormattableStringFactory.Create("SELECT 1", []), false, cancellationToken);
 
-            if (result != null)
+            if (result == 1)
             {
                 _logger.LogDebug("SQLite 数据库连接正常");
                 return HealthCheckResult.Healthy("SQLite 数据库连接正常");

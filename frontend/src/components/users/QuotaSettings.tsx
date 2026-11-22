@@ -637,4 +637,3 @@ export function QuotaDisplay({
   );
 }
 
-export default QuotaSettings;

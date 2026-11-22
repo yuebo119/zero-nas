@@ -10,7 +10,9 @@
   "tabs": {
     "largeFiles": "Large Files",
     "duplicates": "Duplicates",
-    "tempFiles": "Temp Files"
+    "tempFiles": "Temp Files",
+    "snapshots": "Snapshots",
+    "temperature": "Hot/Cold"
   },
   "overview": {
     "title": "Storage Overview",
@@ -100,6 +102,68 @@
       "thumbnail": "Thumbnail"
     },
     "empty": "No temporary files found",
-    "emptyHint": "System is clean"
+    "emptyHint": "System is clean",
+    "truncated": "Results truncated",
+    "truncatedHint": "System temp directory has too many files; results are capped by count and time budget"
+  },
+  "snapshots": {
+    "description": "Freeze a directory as hard links to protect against accidental deletion and rename-overwrite ransomware",
+    "protectionNote": "Note: hard-link snapshots do not protect against in-place rewrites; that requires filesystem CoW",
+    "create": "Create snapshot",
+    "createTitle": "Create directory snapshot",
+    "createDescription": "Hard links complete in seconds and take almost no extra space; falls back to copy across volumes",
+    "createFailed": "Failed to create snapshot",
+    "sourcePath": "Source directory",
+    "name": "Name (optional)",
+    "namePlaceholder": "e.g. Photo library snapshot",
+    "retentionDays": "Retention (days)",
+    "lockDays": "Lock period (days)",
+    "lockDaysPlaceholder": "Leave empty for unlocked",
+    "empty": "No snapshots yet",
+    "restore": "Restore to source",
+    "lock": "Lock",
+    "unlock": "Unlock",
+    "lockedUntil": "Locked until {date}",
+    "lockedForever": "Locked forever",
+    "modeHardLink": "Hard link",
+    "modeCopy": "Copy",
+    "meta": "{count} files · {size} · {date}",
+    "deleteTitle": "Delete snapshot",
+    "deleteDescription": "The snapshot directory and its index entry will be removed; the source is unaffected.",
+    "deleteLockedWarning": "This snapshot is locked. Unlock it before deleting.",
+    "viewFiles": "Browse files",
+    "restoreTitle": "Restore snapshot",
+    "restoreDescription": "Restore the contents of snapshot \"{name}\" to a target location.",
+    "restoreTargetPath": "Target path (optional)",
+    "restoreTargetPathPlaceholder": "Leave empty to restore to the original location",
+    "restoreOriginalHint": "Leave empty to restore to the original location recorded in the snapshot; specify another existing path to restore elsewhere."
+  },
+  "snapshotFiles": {
+    "title": "Snapshot files",
+    "description": "Every file frozen by this snapshot",
+    "descriptionNamed": "Every file frozen by snapshot \"{name}\"",
+    "filterPlaceholder": "Filter by name...",
+    "summary": "{count} files · {size}",
+    "empty": "This snapshot contains no files",
+    "noMatch": "No files matching \"{keyword}\"",
+    "loadFailed": "Failed to load snapshot files"
+  },
+  "temperature": {
+    "description": "Bucketed by last access time; never-accessed files fall back to creation time",
+    "note": "Keep hot data on fast SSD, move cold data to large slow disks",
+    "hot": "Hot",
+    "hotHint": "Accessed within 30 days",
+    "warm": "Warm",
+    "warmHint": "Not accessed for 30-90 days",
+    "cold": "Cold",
+    "coldHint": "Not accessed for 90+ days",
+    "empty": "No data",
+    "total": "Total {size}"
+  },
+  "healthStatus": {
+    "Healthy": "Healthy",
+    "Warning": "Warning",
+    "Critical": "Critical",
+    "Unknown": "Unknown"
   }
 }

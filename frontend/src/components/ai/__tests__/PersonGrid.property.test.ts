@@ -100,7 +100,7 @@ const personArbitrary = fc.record({
 /**
  * 人物列表生成器
  */
-const personsArbitrary = fc.array(personArbitrary, { minLength: 0, maxLength: 100 });
+const _personsArbitrary = fc.array(personArbitrary, { minLength: 0, maxLength: 100 });
 
 /**
  * 视口宽度生成器
@@ -789,7 +789,7 @@ class VirtualScrollCalculator {
    */
   getRenderedItemCount(scrollTop: number): number {
     const { startIndex, endIndex } = this.getVisibleRange(scrollTop);
-    const renderedRows = endIndex - startIndex + 1;
+    const _renderedRows = endIndex - startIndex + 1;
     
     // 计算实际渲染的项目数量
     let itemCount = 0;

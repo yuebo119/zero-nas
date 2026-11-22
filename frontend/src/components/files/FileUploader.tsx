@@ -60,7 +60,7 @@ export function FileUploader({
 
   // 获取配额信息
   const { 
-    quota, 
+    quota: _quota, 
     singleFileLimit, 
     isNearLimit, 
     isAtLimit, 

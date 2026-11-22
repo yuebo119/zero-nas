@@ -99,22 +99,39 @@ let isRefreshing = false;
 
 /**
  * 等待 Token 刷新的请求队列
+ * 刷新失败时必须逐个 reject：旧实现只清空数组，队列里的 Promise 永不 settle，
+ * 认证检查（/users/me）会永久悬挂，页面一直转圈。
  */
-let refreshSubscribers: Array<(token: string) => void> = [];
+interface RefreshWaiter {
+  resolve: () => void;
+  reject: (reason: unknown) => void;
+}
+
+let refreshSubscribers: RefreshWaiter[] = [];
 
 /**
  * 订阅 Token 刷新完成事件
  */
-function subscribeTokenRefresh(callback: (token: string) => void): void {
-  refreshSubscribers.push(callback);
+function subscribeTokenRefresh(resolve: () => void, reject: (reason: unknown) => void): void {
+  refreshSubscribers.push({ resolve, reject });
 }
 
 /**
  * 通知所有订阅者 Token 已刷新
  */
-function onTokenRefreshed(token: string): void {
-  refreshSubscribers.forEach((callback) => callback(token));
+function onTokenRefreshed(_token: string): void {
+  const waiters = refreshSubscribers;
   refreshSubscribers = [];
+  waiters.forEach((waiter) => waiter.resolve());
+}
+
+/**
+ * 通知所有订阅者刷新失败
+ */
+function onTokenRefreshFailed(reason: unknown): void {
+  const waiters = refreshSubscribers;
+  refreshSubscribers = [];
+  waiters.forEach((waiter) => waiter.reject(reason));
 }
 
 /**
@@ -237,18 +254,22 @@ api.interceptors.response.use(
 
     const status = error.response?.status;
 
-    // 如果是 401 错误且不是刷新 Token 的请求
+    // 如果是 401 错误，且不是「认证入口」请求
+    // /auth/login、/auth/register 的 401 是业务结果（密码错误、需要 2FA 验证码），
+    // 不是 token 过期：绝不能触发刷新流程，否则会被 refresh 失败覆盖成通用错误，
+    // 登录页拿不到 AUTH_2FA_REQUIRED / AUTH_INVALID_CREDENTIALS。
+    const isAuthEntry = /\/auth\/(login|register|refresh)(?:$|\?)/.test(originalRequest.url ?? "");
     if (
       status === 401 &&
       !originalRequest._retry &&
-      !originalRequest.url?.includes("/auth/refresh")
+      !isAuthEntry
     ) {
       // 如果正在刷新 Token，将请求加入队列等待
       if (isRefreshing) {
-        return new Promise((resolve) => {
+        return new Promise((resolve, reject) => {
           subscribeTokenRefresh(() => {
             resolve(api(originalRequest));
-          });
+          }, reject);
         });
       }
 
@@ -273,7 +294,7 @@ api.interceptors.response.use(
         }
       } catch (refreshError) {
         clearTokens();
-        refreshSubscribers = [];
+        onTokenRefreshFailed(refreshError);
         if (typeof window !== "undefined") {
           window.dispatchEvent(new CustomEvent("auth:logout"));
         }

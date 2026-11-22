@@ -580,4 +580,3 @@ export function VersionCompareDialog({
   );
 }
 
-export default VersionCompareDialog;

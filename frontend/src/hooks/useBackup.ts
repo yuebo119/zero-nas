@@ -7,6 +7,8 @@ import { api } from '@/lib/api';
 import type {
   BackupPlan,
   BackupHistory,
+  BackupHistoryResponse,
+  BackupPlansResponse,
   BackupVersion,
   BackupStats,
   RestoreProgress,
@@ -14,6 +16,7 @@ import type {
   UpdateBackupPlanRequest,
   RestoreRequest,
   ExecutionLogEntry,
+  ExecutionLogsResponse,
   BackupFileTree,
   VersionComparison,
 } from '@/types/backup';
@@ -30,11 +33,13 @@ const BACKUP_KEYS = {
 };
 
 // 获取备份计划列表
-export function useBackupPlans() {
+export function useBackupPlans(page = 1, pageSize = 20) {
   return useQuery({
-    queryKey: BACKUP_KEYS.plans,
+    queryKey: [...BACKUP_KEYS.plans, page, pageSize],
     queryFn: async () => {
-      const response = await api.get<{ data: BackupPlan[] }>('/backup/plans');
+      const response = await api.get<{ data: BackupPlansResponse }>('/backup/plans', {
+        params: { page, pageSize },
+      });
       return response.data.data;
     },
   });
@@ -143,8 +148,8 @@ export function useBackupHistory(planId?: string, page = 1, pageSize = 20) {
       if (planId) params.append('planId', planId);
       params.append('page', page.toString());
       params.append('pageSize', pageSize.toString());
-      
-      const response = await api.get<{ data: BackupHistory[] }>(`/backup/history?${params}`);
+
+      const response = await api.get<{ data: BackupHistoryResponse }>(`/backup/history?${params}`);
       return response.data.data;
     },
   });
@@ -324,16 +329,22 @@ export function useExecutionLogs(
   options?: {
     enabled?: boolean;
     refetchInterval?: number | false;
+    page?: number;
+    pageSize?: number;
   }
 ) {
+  const page = options?.page ?? 1;
+  const pageSize = options?.pageSize ?? 20;
   return useQuery({
-    queryKey: BACKUP_KEYS.executionLogs(taskId, level),
+    queryKey: [...BACKUP_KEYS.executionLogs(taskId, level), page, pageSize],
     queryFn: async () => {
       const params = new URLSearchParams();
       if (level) params.append('level', level);
-      
-      const url = `/backup/tasks/${taskId}/logs${params.toString() ? `?${params}` : ''}`;
-      const response = await api.get<{ data: ExecutionLogEntry[] }>(url);
+      params.append('page', page.toString());
+      params.append('pageSize', pageSize.toString());
+
+      const url = `/backup/tasks/${taskId}/logs?${params}`;
+      const response = await api.get<{ data: ExecutionLogsResponse }>(url);
       return response.data.data;
     },
     enabled: options?.enabled !== false && !!taskId,
@@ -376,6 +387,7 @@ export function useExportExecutionLogs() {
     mutationFn: async (taskId: string) => {
       const response = await api.get(`/backup/tasks/${taskId}/logs/export`, {
         responseType: 'blob',
+        timeout: 0,
       });
       
       // 从响应头获取文件名，或使用默认文件名

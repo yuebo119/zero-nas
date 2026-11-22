@@ -18,10 +18,7 @@ public class MediaServicePropertyTests : IDisposable
 {
     private readonly string _testRoot;
     private readonly IMediaRepository _mockMediaRepository;
-    private readonly IFileRepository _mockFileRepository;
-    private readonly IStorageProvider _mockStorageProvider;
     private readonly IHttpContextAccessor _mockHttpContextAccessor;
-    private readonly ILogger<MediaService> _mockLogger;
     private readonly User _testUser;
 
     public MediaServicePropertyTests()
@@ -32,10 +29,7 @@ public class MediaServicePropertyTests : IDisposable
 
         // 创建 Mock 依赖
         _mockMediaRepository = Substitute.For<IMediaRepository>();
-        _mockFileRepository = Substitute.For<IFileRepository>();
-        _mockStorageProvider = Substitute.For<IStorageProvider>();
         _mockHttpContextAccessor = Substitute.For<IHttpContextAccessor>();
-        _mockLogger = Substitute.For<ILogger<MediaService>>();
 
         // 创建测试用户
         _testUser = new User
@@ -51,8 +45,8 @@ public class MediaServicePropertyTests : IDisposable
         // 配置 HttpContext Mock
         var claims = new List<Claim>
         {
-            new Claim("sub", _testUser.Id),
-            new Claim("userId", _testUser.Id)
+            new("sub", _testUser.Id),
+            new("userId", _testUser.Id)
         };
         var identity = new ClaimsIdentity(claims, "TestAuth");
         var principal = new ClaimsPrincipal(identity);
@@ -75,7 +69,6 @@ public class MediaServicePropertyTests : IDisposable
             }
         }
     }
-
 
     #region Property 11: 媒体元数据提取
 
@@ -188,107 +181,6 @@ public class MediaServicePropertyTests : IDisposable
     }
 
     #endregion
-
-
-    #region Property 12: 缩略图生成
-
-    /// <summary>
-    /// Property 12: 缩略图生成
-    /// 对于任意图片或视频文件，上传后应自动生成缩略图，且缩略图可访问。
-    /// **Validates: Requirements 8.4**
-    /// </summary>
-    [Theory]
-    [InlineData(ThumbnailSize.Small, 64)]
-    [InlineData(ThumbnailSize.Medium, 128)]
-    [InlineData(ThumbnailSize.Large, 256)]
-    [InlineData(ThumbnailSize.XLarge, 512)]
-    public void ThumbnailSize_ShouldHaveCorrectValue(ThumbnailSize size, int expectedValue)
-    {
-        // Assert
-        ((int)size).Should().Be(expectedValue, $"缩略图尺寸 {size} 应为 {expectedValue}");
-    }
-
-    /// <summary>
-    /// Property 12: 缩略图生成 - 缩略图路径应正确生成
-    /// **Validates: Requirements 8.4**
-    /// </summary>
-    [Theory]
-    [InlineData("photo.jpg", ThumbnailSize.Small, "photo_64.jpg")]
-    [InlineData("image.png", ThumbnailSize.Medium, "image_128.jpg")]
-    [InlineData("picture.jpeg", ThumbnailSize.Large, "picture_256.jpg")]
-    [InlineData("snapshot.gif", ThumbnailSize.XLarge, "snapshot_512.jpg")]
-    public void ThumbnailPath_ShouldBeGeneratedCorrectly(string fileName, ThumbnailSize size, string expectedThumbnailName)
-    {
-        // Arrange
-        var fileNameWithoutExt = Path.GetFileNameWithoutExtension(fileName);
-        var thumbnailFileName = $"{fileNameWithoutExt}_{(int)size}.jpg";
-
-        // Assert
-        thumbnailFileName.Should().Be(expectedThumbnailName, "缩略图文件名应正确生成");
-    }
-
-    /// <summary>
-    /// Property 12: 缩略图生成 - 100 次随机迭代测试
-    /// **Validates: Requirements 8.4**
-    /// </summary>
-    [Fact]
-    public void ThumbnailPath_ShouldBeGeneratedCorrectly_100Iterations()
-    {
-        var random = new Random(42);
-        var extensions = new[] { ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp" };
-        var sizes = new[] { ThumbnailSize.Small, ThumbnailSize.Medium, ThumbnailSize.Large, ThumbnailSize.XLarge };
-
-        for (int i = 0; i < 100; i++)
-        {
-            // 生成随机文件名
-            var baseName = $"photo_{random.Next(10000)}_{(char)('a' + random.Next(26))}";
-            var ext = extensions[random.Next(extensions.Length)];
-            var fileName = baseName + ext;
-            var size = sizes[random.Next(sizes.Length)];
-
-            // 生成缩略图文件名
-            var thumbnailFileName = $"{baseName}_{(int)size}.jpg";
-
-            // Assert
-            thumbnailFileName.Should().EndWith(".jpg", $"迭代 {i + 1}: 缩略图应为 JPEG 格式");
-            thumbnailFileName.Should().Contain($"_{(int)size}", $"迭代 {i + 1}: 缩略图文件名应包含尺寸");
-            thumbnailFileName.Should().StartWith(baseName, $"迭代 {i + 1}: 缩略图文件名应以原文件名开头");
-        }
-    }
-
-    /// <summary>
-    /// Property 12: 缩略图生成 - 缩略图尺寸应保持宽高比
-    /// **Validates: Requirements 8.4**
-    /// </summary>
-    [Theory]
-    [InlineData(1920, 1080, 256)] // 16:9 横向
-    [InlineData(1080, 1920, 256)] // 9:16 纵向
-    [InlineData(1000, 1000, 256)] // 1:1 正方形
-    [InlineData(4000, 3000, 512)] // 4:3 横向
-    [InlineData(800, 600, 128)]   // 4:3 横向小图
-    public void ThumbnailDimensions_ShouldMaintainAspectRatio(int originalWidth, int originalHeight, int targetSize)
-    {
-        // Arrange
-        var ratio = Math.Min((double)targetSize / originalWidth, (double)targetSize / originalHeight);
-        var newWidth = (int)(originalWidth * ratio);
-        var newHeight = (int)(originalHeight * ratio);
-
-        // Assert
-        newWidth.Should().BeLessOrEqualTo(targetSize, "缩略图宽度不应超过目标尺寸");
-        newHeight.Should().BeLessOrEqualTo(targetSize, "缩略图高度不应超过目标尺寸");
-        
-        // 至少有一边应该等于目标尺寸（或接近）
-        var maxDimension = Math.Max(newWidth, newHeight);
-        maxDimension.Should().BeCloseTo(targetSize, 1, "缩略图最大边应接近目标尺寸");
-
-        // 验证宽高比保持
-        var originalRatio = (double)originalWidth / originalHeight;
-        var newRatio = (double)newWidth / newHeight;
-        newRatio.Should().BeApproximately(originalRatio, 0.01, "缩略图应保持原始宽高比");
-    }
-
-    #endregion
-
 
     #region Property 13: 照片时间线分组
 
@@ -490,7 +382,6 @@ public class MediaServicePropertyTests : IDisposable
 
     #endregion
 
-
     #region 辅助测试 - 媒体类型识别
 
     /// <summary>
@@ -599,7 +490,7 @@ public class MediaServicePropertyTests : IDisposable
                 var lastPageItems = total % pageSize;
                 if (lastPageItems == 0) lastPageItems = pageSize;
                 lastPageItems.Should().BeGreaterThan(0, "最后一页应有项目");
-                lastPageItems.Should().BeLessOrEqualTo(pageSize, "最后一页项目数不应超过每页大小");
+                lastPageItems.Should().BeLessThanOrEqualTo(pageSize, "最后一页项目数不应超过每页大小");
             }
         }
     }

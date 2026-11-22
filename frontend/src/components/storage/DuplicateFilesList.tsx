@@ -115,7 +115,7 @@ function DuplicateGroup({
  */
 export function DuplicateFilesList({ onDeleteFiles }: DuplicateFilesListProps) {
   const t = useTranslations('storage.duplicates');
-  const tc = useTranslations('common.actions');
+  const _tc = useTranslations('common.actions');
 
   const [selectedFiles, setSelectedFiles] = useState<Set<string>>(new Set());
   const { data, isLoading, error, refetch } = useDuplicateFiles();

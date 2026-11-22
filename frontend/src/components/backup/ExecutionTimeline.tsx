@@ -32,7 +32,7 @@ import {
   FileText,
   RefreshCw,
 } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useTranslations, useLocale } from 'next-intl';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -46,8 +46,9 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Pagination } from '@/components/common';
 import { cn } from '@/lib/utils';
-import { useExecutionLogs, useExportExecutionLogs } from '@/hooks/useBackup';
+import { useExecutionLogs, useExportExecutionLogs, useExecutionLogStats } from '@/hooks/useBackup';
 import type { ExecutionLogEntry, ExecutionLogLevel } from '@/types/backup';
 
 /**
@@ -130,7 +131,7 @@ function getLogLevelConfig(level: ExecutionLogLevel): LogLevelConfig {
  * @param timestamp - ISO 8601 时间戳
  * @returns 格式化后的时间字符串
  */
-export function formatLogTimestamp(timestamp: string): string {
+export function formatLogTimestamp(timestamp: string, locale?: string): string {
   if (!timestamp || timestamp.trim() === '') {
     return timestamp;
   }
@@ -141,7 +142,7 @@ export function formatLogTimestamp(timestamp: string): string {
     if (isNaN(date.getTime())) {
       return timestamp;
     }
-    return date.toLocaleString('zh-CN', {
+    return date.toLocaleString(locale, {
       month: '2-digit',
       day: '2-digit',
       hour: '2-digit',
@@ -159,7 +160,7 @@ export function formatLogTimestamp(timestamp: string): string {
  * @param timestamp - ISO 8601 时间戳
  * @returns 格式化后的详细时间字符串
  */
-export function formatDetailedTimestamp(timestamp: string): string {
+export function formatDetailedTimestamp(timestamp: string, locale?: string): string {
   if (!timestamp || timestamp.trim() === '') {
     return timestamp;
   }
@@ -170,7 +171,7 @@ export function formatDetailedTimestamp(timestamp: string): string {
     if (isNaN(date.getTime())) {
       return timestamp;
     }
-    return date.toLocaleString('zh-CN', {
+    return date.toLocaleString(locale, {
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
@@ -251,6 +252,7 @@ interface LogEntryItemProps {
  */
 function LogEntryItem({ log, isLast, index }: LogEntryItemProps) {
   const t = useTranslations('backup');
+  const locale = useLocale();
   const [isExpanded, setIsExpanded] = useState(false);
   const config = getLogLevelConfig(log.level);
   const Icon = config.icon;
@@ -300,7 +302,7 @@ function LogEntryItem({ log, isLast, index }: LogEntryItemProps) {
         {/* 时间和级别 */}
         <div className="flex items-center gap-2 mb-1">
           <span className="text-xs text-muted-foreground font-mono">
-            {formatLogTimestamp(log.timestamp)}
+            {formatLogTimestamp(log.timestamp, locale)}
           </span>
           <Badge
             variant="outline"
@@ -438,13 +440,16 @@ export function ExecutionTimeline({
   const [selectedLevels, setSelectedLevels] = useState<Set<ExecutionLogLevel>>(
     new Set(['info', 'warning', 'error'])
   );
-  
+
+  // 当前页码
+  const [page, setPage] = useState(1);
+
   // 翻译函数
   const t = useTranslations('backup');
   
   // 获取日志数据
   const {
-    data: logs = [],
+    data: logsData,
     isLoading,
     isError,
     refetch,
@@ -452,7 +457,13 @@ export function ExecutionTimeline({
   } = useExecutionLogs(taskId, undefined, {
     enabled: !!taskId,
     refetchInterval: autoRefresh ? refreshInterval : false,
+    page,
   });
+
+  // 任务级日志统计（跨分页的全量口径，来自 /backup/tasks/{id}/logs/stats）
+  const { data: taskLogStats } = useExecutionLogStats(taskId);
+
+  const logs = useMemo(() => logsData?.items ?? [], [logsData]);
   
   // 导出日志
   const { mutate: exportLogs, isPending: isExporting } = useExportExecutionLogs();
@@ -629,6 +640,18 @@ export function ExecutionTimeline({
       )}
 
       <CardContent className={cn(!showHeader && 'pt-4')}>
+        {/* 任务级统计条 */}
+        {taskLogStats && taskLogStats.totalCount > 0 && (
+          <p className="mb-3 text-xs text-muted-foreground">
+            {t('timeline.taskStats', {
+              total: taskLogStats.totalCount,
+              info: taskLogStats.infoCount,
+              warning: taskLogStats.warningCount,
+              error: taskLogStats.errorCount,
+            })}
+          </p>
+        )}
+
         {/* 加载状态 */}
         {isLoading && <TimelineSkeleton />}
 
@@ -679,9 +702,19 @@ export function ExecutionTimeline({
             </AnimatePresence>
           </ScrollArea>
         )}
+
+        {/* 分页 */}
+        {logsData && logsData.pagination.totalPages > 1 && (
+          <Pagination
+            page={logsData.pagination.page}
+            totalPages={logsData.pagination.totalPages}
+            total={logsData.pagination.total}
+            isFetching={isFetching}
+            onPageChange={setPage}
+          />
+        )}
       </CardContent>
     </Card>
   );
 }
 
-export default ExecutionTimeline;

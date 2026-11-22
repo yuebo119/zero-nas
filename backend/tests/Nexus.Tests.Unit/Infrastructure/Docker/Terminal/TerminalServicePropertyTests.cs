@@ -132,7 +132,7 @@ public class TerminalServicePropertyTests
             .Returns(callInfo =>
             {
                 // multiplexed=true 对应 tty=false 的 exec 模式
-                var emptyStream = new MemoryStream(Array.Empty<byte>());
+                var emptyStream = new MemoryStream([]);
                 var multiplexedStream = new MultiplexedStream(emptyStream, multiplexed: true);
                 return Task.FromResult(multiplexedStream);
             });
@@ -468,10 +468,10 @@ public class TerminalDataEncodingPropertyTests
                 // 在随机字节中插入 ANSI 转义序列
                 var result = new List<byte>();
                 result.AddRange(escPrefix);
-                result.AddRange(new byte[] { 0x33, 0x31, 0x6D }); // "31m" - 红色
+                result.AddRange([0x33, 0x31, 0x6D]); // "31m" - 红色
                 result.AddRange(randomBytes);
                 result.AddRange(escPrefix);
-                result.AddRange(new byte[] { 0x30, 0x6D }); // "0m" - 重置
+                result.AddRange([0x30, 0x6D]); // "0m" - 重置
                 return result.ToArray();
             });
     }
@@ -892,7 +892,7 @@ public class TerminalAuditPropertyTests
             Arg.Any<CancellationToken>())
             .Returns(callInfo =>
             {
-                var emptyStream = new MemoryStream(Array.Empty<byte>());
+                var emptyStream = new MemoryStream([]);
                 var multiplexedStream = new MultiplexedStream(emptyStream, multiplexed: true);
                 return Task.FromResult(multiplexedStream);
             });

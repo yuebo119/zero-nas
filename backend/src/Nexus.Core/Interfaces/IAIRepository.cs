@@ -101,6 +101,14 @@ public interface IAIRepository
     /// 添加图像嵌入
     /// </summary>
     Task AddImageEmbeddingAsync(ImageEmbedding embedding, CancellationToken ct = default);
+    /// <summary>
+    /// 更新已存在的图像嵌入（重新处理照片时必须显式落库：PalORM 无变更跟踪）
+    /// </summary>
+    Task UpdateImageEmbeddingAsync(ImageEmbedding embedding, CancellationToken ct = default);
+    /// <summary>
+    /// 获取用户名下所有未删除照片的图像嵌入（语义搜索用）
+    /// </summary>
+    Task<List<ImageEmbedding>> GetImageEmbeddingsByOwnerAsync(string userId, CancellationToken ct = default);
     // ============ AI 状态查询 ============
 
     /// <summary>
@@ -136,7 +144,17 @@ public interface IAIRepository
     /// </summary>
     Task<int> ResetAIStatusForUserAsync(string userId, CancellationToken ct = default);
     /// <summary>
-    /// 保存所有待处理的变更
+    /// 更新人物（PalORM 无变更跟踪，修改属性后必须显式调用）
     /// </summary>
-    Task SaveChangesAsync(CancellationToken ct = default);
+    Task UpdatePersonAsync(Person person, CancellationToken ct = default);
+
+    /// <summary>
+    /// 批量更新人脸（聚类回写 PersonId 用）
+    /// </summary>
+    Task UpdateFacesAsync(IEnumerable<Face> faces, CancellationToken ct = default);
+
+    /// <summary>
+    /// 更新媒体元数据（PalORM 每次操作自动提交，改实体属性后必须显式调用才会落库）
+    /// </summary>
+    Task UpdateMediaMetadataAsync(MediaMetadata metadata, CancellationToken ct = default);
 }

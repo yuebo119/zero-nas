@@ -14,6 +14,7 @@ import {
 } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { handleApiError } from "@/lib/errorHandler";
+import { getRetryDelay, shouldRetry } from "@/lib/retryPolicy";
 
 /**
  * QueryProvider 属性
@@ -45,26 +46,19 @@ function makeQueryClient(): QueryClient {
         handleApiError(error);
       },
     }),
-    // 默认选项
-    defaultOptions: {
-      queries: {
-        // 窗口聚焦时不自动重新获取
-        refetchOnWindowFocus: false,
-        // 重新连接时不自动重新获取
-        refetchOnReconnect: false,
-        // 组件挂载时不自动重新获取（如果有缓存数据）
-        refetchOnMount: false,
-        // 重试次数
-        retry: (failureCount, error) => {
-          // 认证错误不重试
-          if (isAuthError(error)) {
-            return false;
-          }
-          // 最多重试 1 次
-          return failureCount < 1;
-        },
-        // 重试延迟
-        retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 10000),
+      // 默认选项
+      defaultOptions: {
+        queries: {
+          // 窗口聚焦时不自动重新获取
+          refetchOnWindowFocus: false,
+          // 重新连接时不自动重新获取
+          refetchOnReconnect: false,
+          // 组件挂载时不自动重新获取（如果有缓存数据）
+          refetchOnMount: false,
+          // 重试策略：认证/限流错误不重试，其余最多 1 次（见 lib/retryPolicy）
+          retry: shouldRetry,
+          // 重试延迟：full jitter + 网络错误秒级退避（见 lib/retryPolicy）
+          retryDelay: getRetryDelay,
         // 数据过期时间（10 分钟）- 增加缓存时间减少请求
         staleTime: 10 * 60 * 1000,
         // 缓存时间（60 分钟）
@@ -80,25 +74,6 @@ function makeQueryClient(): QueryClient {
       },
     },
   });
-}
-
-/**
- * 检查是否为认证错误
- */
-function isAuthError(error: unknown): boolean {
-  if (typeof error === "object" && error !== null) {
-    // 检查 API 错误码
-    if ("code" in error) {
-      const code = (error as { code: string }).code;
-      return code.startsWith("AUTH_");
-    }
-    // 检查 HTTP 状态码
-    if ("response" in error) {
-      const response = (error as { response?: { status?: number } }).response;
-      return response?.status === 401 || response?.status === 403;
-    }
-  }
-  return false;
 }
 
 /**
@@ -121,6 +96,15 @@ function getQueryClient(): QueryClient {
     }
     return browserQueryClient;
   }
+}
+
+/**
+ * 清空浏览器端查询缓存（登出/换号时调用）。
+ * Query key 不含 userId，不清理会把上一用户的文件/通知/用户列表留在缓存里。
+ * 用模块函数而不是 useQueryClient，避免非组件代码与未挂 Provider 的测试被 hook 限制。
+ */
+export function clearAppQueryCache(): void {
+  browserQueryClient?.clear();
 }
 
 /**

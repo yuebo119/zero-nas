@@ -341,6 +341,8 @@ describe('UserPreferencesPanel 组件', () => {
           emailNotificationsEnabled: false,
           desktopNotificationsEnabled: true,
           defaultFileView: 'list',
+          defaultSortBy: 'name',
+          defaultSortOrder: 'asc',
         });
       });
     });

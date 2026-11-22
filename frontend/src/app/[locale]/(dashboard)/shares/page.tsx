@@ -6,9 +6,11 @@
  * 功能：统计信息、搜索筛选、编辑分享设置
  */
 
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useEffect } from 'react';
+import { useTranslations, useLocale } from 'next-intl';
 import { useRouter } from '@/i18n/navigation';
 import { useShareList, useDeleteShare, useUpdateShare, copyShareLink } from '@/hooks/useShare';
+import { formatFileSize, formatDateByLocale, formatDateTimeByLocale } from '@/lib/i18n-utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -51,6 +53,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { Pagination } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
@@ -82,10 +85,10 @@ import type { ShareLinkDto, UpdateShareRequest } from '@/types/file';
 
 
 /**
- * 格式化日期时间
+ * 格式化日期时间（按当前界面语言，避免英文界面出现中文日期）
  */
-function formatDateTime(dateString: string): string {
-  return new Date(dateString).toLocaleString('zh-CN', {
+function formatDateTime(dateString: string, locale: string): string {
+  return formatDateTimeByLocale(dateString, locale, {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -95,22 +98,21 @@ function formatDateTime(dateString: string): string {
 }
 
 /**
- * 格式化日期（仅日期）
+ * 格式化日期（仅日期，按当前界面语言）
  */
-function formatDate(dateString: string): string {
-  return new Date(dateString).toLocaleDateString('zh-CN');
+function formatDate(dateString: string, locale: string): string {
+  return formatDateByLocale(dateString, locale, {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
 }
 
 /**
- * 格式化文件大小
+ * 格式化文件大小（canonical 实现走 lib/i18n-utils，按当前 locale 格式化；
+ * 分享无文件大小时显示 '-'，兜底在调用处）
  */
-function formatFileSize(bytes?: number): string {
-  if (!bytes || bytes === 0) return '-';
-  const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
-}
+
 
 /**
  * 检查分享是否已过期
@@ -124,17 +126,16 @@ function isExpired(expiresAt?: string): boolean {
  * 获取分享状态
  */
 function getShareStatus(share: ShareLinkDto): {
-  label: string;
   variant: 'default' | 'secondary' | 'destructive' | 'outline';
   type: 'active' | 'expired' | 'exhausted';
 } {
   if (isExpired(share.expiresAt)) {
-    return { label: '已过期', variant: 'destructive', type: 'expired' };
+    return { variant: 'destructive', type: 'expired' };
   }
   if (share.maxDownloads && share.accessCount >= share.maxDownloads) {
-    return { label: '已用尽', variant: 'secondary', type: 'exhausted' };
+    return { variant: 'secondary', type: 'exhausted' };
   }
-  return { label: '有效', variant: 'default', type: 'active' };
+  return { variant: 'default', type: 'active' };
 }
 
 /**
@@ -185,7 +186,10 @@ type FilterStatus = 'all' | 'active' | 'expired' | 'exhausted' | 'password';
 
 export default function SharesPage() {
   const router = useRouter();
-  const [page, _setPage] = useState(1);
+  const t = useTranslations('share');
+  const tc = useTranslations('common.actions');
+  const locale = useLocale();
+  const [page, setPage] = useState(1);
   const [deleteShareId, setDeleteShareId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -205,6 +209,11 @@ export default function SharesPage() {
   const { data, isLoading, refetch } = useShareList(page, 100);
   const deleteShare = useDeleteShare();
   const updateShare = useUpdateShare();
+
+  // 搜索词/筛选条件变化时回到第一页（筛选是客户端过滤，只作用于当前页数据）
+  useEffect(() => {
+    setPage(1);
+  }, [searchQuery, filterStatus]);
 
   // 计算统计信息
   const stats = useMemo(() => {
@@ -266,9 +275,9 @@ export default function SharesPage() {
       await deleteShare.mutateAsync(deleteShareId);
       setDeleteShareId(null);
     } catch (error) {
-      console.error('删除分享链接失败:', error);
+      console.error(t('errors.deleteFailed'), error);
     }
-  }, [deleteShareId, deleteShare]);
+  }, [deleteShareId, deleteShare, t]);
 
   // 打开编辑对话框
   const handleOpenEdit = useCallback((share: ShareLinkDto) => {
@@ -306,9 +315,9 @@ export default function SharesPage() {
       await updateShare.mutateAsync({ shareId: editingShare.id, data: updateData });
       setEditingShare(null);
     } catch (error) {
-      console.error('更新分享链接失败:', error);
+      console.error(t('errors.updateFailed'), error);
     }
-  }, [editingShare, editForm, updateShare]);
+  }, [editingShare, editForm, updateShare, t]);
 
   // 跳转到文件管理创建新分享
   const handleCreateShare = useCallback(() => {
@@ -321,17 +330,17 @@ export default function SharesPage() {
       {/* 页面标题 */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">分享管理</h1>
-          <p className="text-muted-foreground">管理您创建的所有文件分享链接</p>
+          <h1 className="text-2xl font-bold">{t('title')}</h1>
+          <p className="text-muted-foreground">{t('description')}</p>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isLoading}>
             <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? 'animate-spin' : ''}`} />
-            刷新
+            {t('actions.refresh')}
           </Button>
           <Button size="sm" onClick={handleCreateShare}>
             <Plus className="h-4 w-4 mr-2" />
-            创建分享
+            {t('actions.createShare')}
           </Button>
         </div>
       </div>
@@ -340,37 +349,37 @@ export default function SharesPage() {
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
         <StatsCard
           icon={<Link2 className="h-6 w-6 text-blue-600" />}
-          label="总分享数"
+          label={t('stats.totalShares')}
           value={stats.total}
           color="bg-blue-100 dark:bg-blue-900/30"
         />
         <StatsCard
           icon={<CheckCircle className="h-6 w-6 text-green-600" />}
-          label="有效分享"
+          label={t('stats.activeShares')}
           value={stats.active}
           color="bg-green-100 dark:bg-green-900/30"
         />
         <StatsCard
           icon={<XCircle className="h-6 w-6 text-red-600" />}
-          label="已过期"
+          label={t('stats.expired')}
           value={stats.expired}
           color="bg-red-100 dark:bg-red-900/30"
         />
         <StatsCard
           icon={<Download className="h-6 w-6 text-orange-600" />}
-          label="已用尽"
+          label={t('stats.exhausted')}
           value={stats.exhausted}
           color="bg-orange-100 dark:bg-orange-900/30"
         />
         <StatsCard
           icon={<Eye className="h-6 w-6 text-purple-600" />}
-          label="总访问量"
+          label={t('stats.totalAccess')}
           value={stats.totalAccess}
           color="bg-purple-100 dark:bg-purple-900/30"
         />
         <StatsCard
           icon={<Lock className="h-6 w-6 text-amber-600" />}
-          label="密码保护"
+          label={t('stats.passwordProtected')}
           value={stats.withPassword}
           color="bg-amber-100 dark:bg-amber-900/30"
         />
@@ -383,7 +392,7 @@ export default function SharesPage() {
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="搜索文件名或分享链接..."
+                placeholder={t('filter.searchPlaceholder')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-9"
@@ -393,14 +402,14 @@ export default function SharesPage() {
               <Filter className="h-4 w-4 text-muted-foreground" />
               <Select value={filterStatus} onValueChange={(v) => setFilterStatus(v as FilterStatus)}>
                 <SelectTrigger className="w-[140px]">
-                  <SelectValue placeholder="筛选状态" />
+                  <SelectValue placeholder={t('filter.filterStatus')} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">全部状态</SelectItem>
-                  <SelectItem value="active">有效</SelectItem>
-                  <SelectItem value="expired">已过期</SelectItem>
-                  <SelectItem value="exhausted">已用尽</SelectItem>
-                  <SelectItem value="password">密码保护</SelectItem>
+                  <SelectItem value="all">{t('filter.all')}</SelectItem>
+                  <SelectItem value="active">{t('filter.active')}</SelectItem>
+                  <SelectItem value="expired">{t('filter.expired')}</SelectItem>
+                  <SelectItem value="exhausted">{t('filter.exhausted')}</SelectItem>
+                  <SelectItem value="password">{t('filter.password')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -414,8 +423,8 @@ export default function SharesPage() {
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-lg">
             <BarChart3 className="h-5 w-5" />
-            分享链接列表
-            <Badge variant="secondary" className="ml-2">{filteredShares.length} 个</Badge>
+            {t('table.title')}
+            <Badge variant="secondary" className="ml-2">{t('table.count', { count: filteredShares.length })}</Badge>
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -423,22 +432,22 @@ export default function SharesPage() {
             <div className="flex items-center justify-center py-12">
               <div className="flex flex-col items-center gap-3">
                 <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-                <p className="text-sm text-muted-foreground">加载中...</p>
+                <p className="text-sm text-muted-foreground">{t('loading')}</p>
               </div>
             </div>
           ) : filteredShares.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center">
               <Link2 className="h-12 w-12 text-muted-foreground/50 mb-4" />
               <h3 className="text-lg font-medium">
-                {searchQuery || filterStatus !== 'all' ? '没有找到匹配的分享' : '暂无分享链接'}
+                {searchQuery || filterStatus !== 'all' ? t('empty.noMatch') : t('empty.noShares')}
               </h3>
               <p className="text-sm text-muted-foreground mt-1 mb-4">
-                {searchQuery || filterStatus !== 'all' ? '尝试调整搜索条件或筛选器' : '您还没有创建任何分享链接'}
+                {searchQuery || filterStatus !== 'all' ? t('empty.adjustFilter') : t('empty.noSharesYet')}
               </p>
               {!searchQuery && filterStatus === 'all' && (
                 <Button onClick={handleCreateShare}>
                   <Plus className="h-4 w-4 mr-2" />
-                  去文件管理创建分享
+                  {t('actions.goToFiles')}
                 </Button>
               )}
             </div>
@@ -447,14 +456,14 @@ export default function SharesPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>文件名</TableHead>
-                    <TableHead>大小</TableHead>
-                    <TableHead>状态</TableHead>
-                    <TableHead>属性</TableHead>
-                    <TableHead>访问/限制</TableHead>
-                    <TableHead>过期时间</TableHead>
-                    <TableHead>创建时间</TableHead>
-                    <TableHead className="text-right">操作</TableHead>
+                    <TableHead>{t('table.fileName')}</TableHead>
+                    <TableHead>{t('table.fileSize')}</TableHead>
+                    <TableHead>{t('table.status')}</TableHead>
+                    <TableHead>{t('table.properties')}</TableHead>
+                    <TableHead>{t('table.accessLimit')}</TableHead>
+                    <TableHead>{t('table.expiresAt')}</TableHead>
+                    <TableHead>{t('table.createdAt')}</TableHead>
+                    <TableHead className="text-right">{t('table.operations')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -466,23 +475,23 @@ export default function SharesPage() {
                         <TableCell>
                           <div className="flex items-center gap-2">
                             <FileTypeIcon fileType={share.fileType} />
-                            <span className="font-medium truncate max-w-[180px]">{share.fileName || '未知文件'}</span>
-                            {share.isBatch && <Badge variant="outline" className="text-xs">批量</Badge>}
+                            <span className="font-medium truncate max-w-[180px]">{share.fileName || t('table.unknownFile')}</span>
+                            {share.isBatch && <Badge variant="outline" className="text-xs">{t('table.batch')}</Badge>}
                           </div>
                         </TableCell>
-                        <TableCell className="text-muted-foreground">{formatFileSize(share.fileSize)}</TableCell>
-                        <TableCell><Badge variant={status.variant}>{status.label}</Badge></TableCell>
+                        <TableCell className="text-muted-foreground">{share.fileSize ? formatFileSize(share.fileSize, locale) : '-'}</TableCell>
+                        <TableCell><Badge variant={status.variant}>{t(`status.${status.type}`)}</Badge></TableCell>
                         <TableCell>
                           <div className="flex items-center gap-2">
                             {share.hasPassword ? (
                               <Tooltip>
                                 <TooltipTrigger><Lock className="h-4 w-4 text-amber-500" /></TooltipTrigger>
-                                <TooltipContent>需要密码访问</TooltipContent>
+                                <TooltipContent>{t('table.passwordRequired')}</TooltipContent>
                               </Tooltip>
                             ) : (
                               <Tooltip>
                                 <TooltipTrigger><Unlock className="h-4 w-4 text-muted-foreground/50" /></TooltipTrigger>
-                                <TooltipContent>无密码保护</TooltipContent>
+                                <TooltipContent>{t('table.noPassword')}</TooltipContent>
                               </Tooltip>
                             )}
                           </div>
@@ -492,49 +501,49 @@ export default function SharesPage() {
                             {share.accessCount}
                             {share.maxDownloads && <span className="text-muted-foreground font-normal">/{share.maxDownloads}</span>}
                           </span>
-                          {!share.maxDownloads && <span className="text-muted-foreground text-xs ml-1">无限制</span>}
+                          {!share.maxDownloads && <span className="text-muted-foreground text-xs ml-1">{t('table.noLimit')}</span>}
                         </TableCell>
                         <TableCell className="text-muted-foreground">
                           {share.expiresAt ? (
-                            <span className={expired ? 'text-destructive' : ''}>{formatDate(share.expiresAt)}</span>
+                            <span className={expired ? 'text-destructive' : ''}>{formatDate(share.expiresAt, locale)}</span>
                           ) : (
-                            <span className="text-xs">永不过期</span>
+                            <span className="text-xs">{t('table.neverExpire')}</span>
                           )}
                         </TableCell>
-                        <TableCell className="text-muted-foreground text-sm">{formatDateTime(share.createdAt)}</TableCell>
+                        <TableCell className="text-muted-foreground text-sm">{formatDateTime(share.createdAt, locale)}</TableCell>
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-1">
                             <Tooltip>
                               <TooltipTrigger asChild>
-                                <Button variant="ghost" size="icon" onClick={() => handleCopy(share)}>
+                                <Button variant="ghost" size="icon" onClick={() => handleCopy(share)} aria-label={copiedId === share.id ? t('actions.copied') : t('actions.copyLink')}>
                                   <Copy className="h-4 w-4" />
                                 </Button>
                               </TooltipTrigger>
-                              <TooltipContent>{copiedId === share.id ? '已复制' : '复制链接'}</TooltipContent>
+                              <TooltipContent>{copiedId === share.id ? t('actions.copied') : t('actions.copyLink')}</TooltipContent>
                             </Tooltip>
                             <Tooltip>
                               <TooltipTrigger asChild>
-                                <Button variant="ghost" size="icon" onClick={() => handleOpenShare(share)}>
+                                <Button variant="ghost" size="icon" onClick={() => handleOpenShare(share)} aria-label={t('actions.openLink')}>
                                   <ExternalLink className="h-4 w-4" />
                                 </Button>
                               </TooltipTrigger>
-                              <TooltipContent>打开链接</TooltipContent>
+                              <TooltipContent>{t('actions.openLink')}</TooltipContent>
                             </Tooltip>
                             <Tooltip>
                               <TooltipTrigger asChild>
-                                <Button variant="ghost" size="icon" onClick={() => handleOpenEdit(share)}>
+                                <Button variant="ghost" size="icon" onClick={() => handleOpenEdit(share)} aria-label={t('actions.editSettings')}>
                                   <Edit className="h-4 w-4" />
                                 </Button>
                               </TooltipTrigger>
-                              <TooltipContent>编辑设置</TooltipContent>
+                              <TooltipContent>{t('actions.editSettings')}</TooltipContent>
                             </Tooltip>
                             <Tooltip>
                               <TooltipTrigger asChild>
-                                <Button variant="ghost" size="icon" onClick={() => setDeleteShareId(share.id)} className="text-destructive hover:text-destructive">
+                                <Button variant="ghost" size="icon" onClick={() => setDeleteShareId(share.id)} aria-label={t('actions.deleteShare')} className="text-destructive hover:text-destructive">
                                   <Trash2 className="h-4 w-4" />
                                 </Button>
                               </TooltipTrigger>
-                              <TooltipContent>删除分享</TooltipContent>
+                              <TooltipContent>{t('actions.deleteShare')}</TooltipContent>
                             </Tooltip>
                           </div>
                         </TableCell>
@@ -544,6 +553,16 @@ export default function SharesPage() {
                 </TableBody>
               </Table>
             </TooltipProvider>
+          )}
+
+          {/* 分页 */}
+          {data && data.pagination.totalPages > 1 && (
+            <Pagination
+              page={data.pagination.page}
+              totalPages={data.pagination.totalPages}
+              total={data.pagination.total}
+              onPageChange={setPage}
+            />
           )}
         </CardContent>
       </Card>
@@ -555,9 +574,9 @@ export default function SharesPage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Edit className="h-5 w-5" />
-              编辑分享设置
+              {t('edit.title')}
             </DialogTitle>
-            <DialogDescription>修改分享链接的过期时间、下载限制和密码设置</DialogDescription>
+            <DialogDescription>{t('edit.description')}</DialogDescription>
           </DialogHeader>
           {editingShare && (
             <div className="space-y-6 py-4">
@@ -565,56 +584,56 @@ export default function SharesPage() {
                 <FileTypeIcon fileType={editingShare.fileType} />
                 <div className="flex-1 min-w-0">
                   <p className="font-medium truncate">{editingShare.fileName}</p>
-                  <p className="text-sm text-muted-foreground">{formatFileSize(editingShare.fileSize)}</p>
+                  <p className="text-sm text-muted-foreground">{editingShare.fileSize ? formatFileSize(editingShare.fileSize, locale) : '-'}</p>
                 </div>
               </div>
               <div className="space-y-2">
                 <Label className="flex items-center gap-2">
                   <Calendar className="h-4 w-4" />
-                  过期时间
+                  {t('edit.expiresAt')}
                 </Label>
                 <Input
                   type="datetime-local"
                   value={editForm.expiresAt}
                   onChange={(e) => setEditForm(f => ({ ...f, expiresAt: e.target.value }))}
                 />
-                <p className="text-xs text-muted-foreground">留空表示永不过期</p>
+                <p className="text-xs text-muted-foreground">{t('edit.expiresAtHint')}</p>
               </div>
               <div className="space-y-2">
                 <Label className="flex items-center gap-2">
                   <Download className="h-4 w-4" />
-                  最大下载次数
+                  {t('edit.maxDownloads')}
                 </Label>
                 <Input
                   type="number"
                   min="1"
-                  placeholder="不限制"
+                  placeholder={t('edit.maxDownloadsPlaceholder')}
                   value={editForm.maxDownloads}
                   onChange={(e) => setEditForm(f => ({ ...f, maxDownloads: e.target.value }))}
                 />
-                <p className="text-xs text-muted-foreground">当前已下载 {editingShare.accessCount} 次</p>
+                <p className="text-xs text-muted-foreground">{t('edit.currentDownloads', { count: editingShare.accessCount })}</p>
               </div>
               <div className="space-y-4">
                 <Label className="flex items-center gap-2">
                   <Shield className="h-4 w-4" />
-                  密码保护
+                  {t('edit.passwordProtection')}
                 </Label>
                 {editingShare.hasPassword ? (
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-sm">当前已设置密码</span>
+                      <span className="text-sm">{t('edit.currentHasPassword')}</span>
                       <div className="flex items-center gap-2">
                         <Switch
                           checked={editForm.removePassword}
                           onCheckedChange={(checked) => setEditForm(f => ({ ...f, removePassword: checked, newPassword: checked ? '' : f.newPassword }))}
                         />
-                        <span className="text-sm text-muted-foreground">移除密码</span>
+                        <span className="text-sm text-muted-foreground">{t('edit.removePassword')}</span>
                       </div>
                     </div>
                     {!editForm.removePassword && (
                       <Input
                         type="password"
-                        placeholder="输入新密码（留空保持不变）"
+                        placeholder={t('edit.newPasswordPlaceholder')}
                         value={editForm.newPassword}
                         onChange={(e) => setEditForm(f => ({ ...f, newPassword: e.target.value }))}
                       />
@@ -623,7 +642,7 @@ export default function SharesPage() {
                 ) : (
                   <Input
                     type="password"
-                    placeholder="设置访问密码（可选）"
+                    placeholder={t('edit.setPasswordPlaceholder')}
                     value={editForm.newPassword}
                     onChange={(e) => setEditForm(f => ({ ...f, newPassword: e.target.value }))}
                   />
@@ -632,9 +651,9 @@ export default function SharesPage() {
             </div>
           )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setEditingShare(null)}>取消</Button>
+            <Button variant="outline" onClick={() => setEditingShare(null)}>{tc('cancel')}</Button>
             <Button onClick={handleSaveEdit} disabled={updateShare.isPending}>
-              {updateShare.isPending ? '保存中...' : '保存更改'}
+              {updateShare.isPending ? t('edit.saving') : t('edit.saveChanges')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -646,19 +665,19 @@ export default function SharesPage() {
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2">
               <AlertCircle className="h-5 w-5 text-destructive" />
-              确认删除分享链接
+              {t('deleteConfirm.title')}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              删除后，此分享链接将立即失效，已获得链接的用户将无法再访问。此操作无法撤销。
+              {t('deleteConfirm.description')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogCancel>{tc('cancel')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDelete}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              {deleteShare.isPending ? '删除中...' : '确认删除'}
+              {deleteShare.isPending ? t('deleteConfirm.deleting') : t('deleteConfirm.confirm')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

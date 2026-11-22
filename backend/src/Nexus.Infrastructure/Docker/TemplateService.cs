@@ -14,11 +14,14 @@ namespace Nexus.Infrastructure.Docker;
 /// Docker Compose 模板服务实现
 /// 提供预置模板的查询、参数替换和部署功能
 /// </summary>
-public partial class TemplateService : ITemplateService
+public partial class TemplateService(
+    IComposeRepository composeRepository,
+    IComposeService composeService,
+    ILogger<TemplateService> logger) : ITemplateService
 {
-    private readonly IComposeRepository _composeRepository;
-    private readonly IComposeService _composeService;
-    private readonly ILogger<TemplateService> _logger;
+    private readonly IComposeRepository _composeRepository = composeRepository ?? throw new ArgumentNullException(nameof(composeRepository));
+    private readonly IComposeService _composeService = composeService ?? throw new ArgumentNullException(nameof(composeService));
+    private readonly ILogger<TemplateService> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
     /// <summary>
     /// 有效的模板分类集合
@@ -37,16 +40,6 @@ public partial class TemplateService : ITemplateService
     [GeneratedRegex(@"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-(.*?))?\}", RegexOptions.Compiled)]
     private static partial Regex PlaceholderRegex();
 
-    public TemplateService(
-        IComposeRepository composeRepository,
-        IComposeService composeService,
-        ILogger<TemplateService> logger)
-    {
-        _composeRepository = composeRepository ?? throw new ArgumentNullException(nameof(composeRepository));
-        _composeService = composeService ?? throw new ArgumentNullException(nameof(composeService));
-        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-    }
-
     #region 模板查询
 
     /// <inheritdoc />
@@ -54,7 +47,7 @@ public partial class TemplateService : ITemplateService
     {
         var templates = await _composeRepository.GetAllTemplatesAsync();
 
-        return templates.Select(MapToDto).ToList();
+        return [.. templates.Select(MapToDto)];
     }
 
     /// <inheritdoc />
@@ -67,12 +60,12 @@ public partial class TemplateService : ITemplateService
         if (!ValidCategories.Contains(normalizedCategory))
         {
             _logger.LogWarning("无效的模板分类: {Category}", category);
-            return Array.Empty<ComposeTemplateDto>();
+            return [];
         }
 
         var templates = await _composeRepository.GetTemplatesByCategoryAsync(normalizedCategory);
 
-        return templates.Select(MapToDto).ToList();
+        return [.. templates.Select(MapToDto)];
     }
 
     /// <inheritdoc />
@@ -99,13 +92,7 @@ public partial class TemplateService : ITemplateService
         ArgumentException.ThrowIfNullOrWhiteSpace(request.ProjectName);
 
         // 获取模板
-        var template = await _composeRepository.GetTemplateByIdAsync(templateId);
-
-        if (template is null)
-        {
-            throw new KeyNotFoundException($"模板不存在: {templateId}");
-        }
-
+        var template = await _composeRepository.GetTemplateByIdAsync(templateId) ?? throw new KeyNotFoundException($"模板不存在: {templateId}");
         _logger.LogInformation(
             "从模板部署项目: 模板={TemplateName}, 项目名={ProjectName}",
             template.Name, request.ProjectName);
@@ -142,13 +129,7 @@ public partial class TemplateService : ITemplateService
         ArgumentException.ThrowIfNullOrWhiteSpace(templateId);
         ArgumentNullException.ThrowIfNull(parameters);
 
-        var template = await _composeRepository.GetTemplateByIdAsync(templateId);
-
-        if (template is null)
-        {
-            throw new KeyNotFoundException($"模板不存在: {templateId}");
-        }
-
+        var template = await _composeRepository.GetTemplateByIdAsync(templateId) ?? throw new KeyNotFoundException($"模板不存在: {templateId}");
         return ReplaceParameters(template.ComposeContent, parameters);
     }
 
@@ -236,7 +217,7 @@ public partial class TemplateService : ITemplateService
     {
         if (string.IsNullOrWhiteSpace(parametersJson))
         {
-            return Array.Empty<TemplateParameterDto>();
+            return [];
         }
 
         try
@@ -248,11 +229,11 @@ public partial class TemplateService : ITemplateService
                     PropertyNameCaseInsensitive = true
                 });
 
-            return (IReadOnlyList<TemplateParameterDto>?)parameters ?? Array.Empty<TemplateParameterDto>();
+            return (IReadOnlyList<TemplateParameterDto>?)parameters ?? [];
         }
         catch (JsonException)
         {
-            return Array.Empty<TemplateParameterDto>();
+            return [];
         }
     }
 
@@ -305,7 +286,7 @@ public partial class TemplateService : ITemplateService
             }
         }
 
-        return envVars.Values.ToList();
+        return [.. envVars.Values];
     }
 
     /// <summary>

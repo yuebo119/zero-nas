@@ -250,8 +250,7 @@ public class TerminalService : ITerminalService
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
 
-        var session = _sessionManager.GetSession(sessionId) as TerminalSession;
-        if (session is null)
+        if (_sessionManager.GetSession(sessionId) is not TerminalSession session)
         {
             _logger.LogWarning("尝试关闭不存在的终端会话: SessionId={SessionId}", sessionId);
             return;
@@ -306,8 +305,7 @@ public class TerminalService : ITerminalService
     /// <inheritdoc />
     public async Task<bool> IsSessionAliveAsync(string sessionId)
     {
-        var session = _sessionManager.GetSession(sessionId) as TerminalSession;
-        if (session is null || string.IsNullOrEmpty(session.ExecId))
+        if (_sessionManager.GetSession(sessionId) is not TerminalSession session || string.IsNullOrEmpty(session.ExecId))
             return false;
 
         try
@@ -501,16 +499,10 @@ public class TerminalService : ITerminalService
     /// </summary>
     private TerminalSession GetActiveSession(string sessionId)
     {
-        var session = _sessionManager.GetSession(sessionId) as TerminalSession;
-
-        if (session is null)
-        {
-            throw new NexusException(
+        var session = _sessionManager.GetSession(sessionId) as TerminalSession ?? throw new NexusException(
                 ErrorCodes.TermSessionNotFound,
                 $"终端会话不存在: {sessionId}",
                 statusCode: 404);
-        }
-
         if (session.CancellationSource.IsCancellationRequested)
         {
             throw new NexusException(

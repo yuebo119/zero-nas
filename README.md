@@ -48,10 +48,10 @@
 
 | 功能 | 技术 | 效果 |
 |------|------|------|
-| 人脸识别聚类 | FaceNet + ONNX Runtime | 自动按人物分组 |
-| 语义搜索 | CLIP 模型 | 输入"海边的日落"找到对应照片 |
-| 场景分类 | 轻量级 CNN | 人物/风景/文档/美食自动归类 |
-| 智能标签 | 图像分析模型 | 自动提取关键词标签 |
+| 人脸识别聚类 | FaceNet/ArcFace + ONNX Runtime | 自动按人物分组 |
+| 语义搜索 | CLIP 文本+图像编码器 | 输入英文描述找到对应照片（中文查询走标签兜底，openai CLIP 仅英文语义） |
+| 场景分类 | CLIP zero-shot | 人物/风景/美食/宠物/文档等 10 类自动归类 |
+| 智能标签 | CLIP zero-shot | 按场景分类结果自动生成中文标签 |
 
 处理进度通过 SignalR 实时推送到前端。
 
@@ -99,6 +99,9 @@ OpenTelemetry 原生集成，生产环境开箱即用：
 | **安全中心** | Security | 安全评分、防火墙规则、两步验证、会话管理 |
 | **审计日志** | Audit | 操作追踪、时间/用户/类型筛选、CSV 导出、自动清理 |
 | **计划任务** | Scheduler | Hangfire 任务管理、手动触发、状态监控 |
+| **目录快照** | Snapshots | 硬链接快照、保留期、WORM 锁定（防误删/防改名覆盖） |
+| **外网访问** | Remote Access | frpc 反向代理管理（无公网 IP 场景） |
+| **BT 下载** | Torrents | 磁力/种子任务、暂停恢复、进度追踪 |
 | **用户管理** | Users | 多用户、角色权限、配额分配 |
 | **系统设置** | Settings | 站点配置、注册策略、存储路径、安全策略 |
 | **健康监控** | Health | 组件健康状态、数据库/SignalR/存储检查 |
@@ -111,6 +114,11 @@ OpenTelemetry 原生集成，生产环境开箱即用：
 - **实时通信** - SignalR Hub（文件变更、AI 进度、备份状态、终端日志）
 - **后台任务** - Hangfire 定时任务（审计清理、AI 处理、配额计算、Token 清理等）
 - **文件操作** - 分块上传、断点续传、缩略图生成、EXIF 提取
+- **WebDAV** - /webdav 文件协议端点（PROPFIND/PUT/MKCOL/COPY/MOVE，Basic 认证）
+- **Passkey** - FIDO2/WebAuthn 无密码登录（注册/断言两阶段）
+- **全文检索** - Lucene.NET 索引文件名与文本内容（中英文分词）
+- **影视刮削** - TMDB 元数据（海报/简介/评分），批量补刮
+- **外网访问** - frpc 配置生成与进程托管
 - **性能优化** - OutputCache、内存缓存、数据库索引、动态导入
 - **安全加固** - HSTS、COOP、CORP、CORS 严格策略、速率限制
 
@@ -122,38 +130,38 @@ OpenTelemetry 原生集成，生产环境开箱即用：
 
 | 技术 | 版本 | 用途 |
 |------|------|------|
-| **.NET** | 10.0 | 运行时 |
-| **ASP.NET Core Minimal API** | 10.0 | Web API 框架 |
-| **SqlSugarCore** | 5.1 | ORM（Code-First + 自动建表） |
-| **SignalR** | 10.0 | 实时双向通信 |
+| **.NET** | 11.0 | 运行时 |
+| **ASP.NET Core Minimal API** | 11.0 | Web API 框架 |
+| **PalORM** | 6.5 | ORM（源码生成 + MigrateAsync 建表） |
+| **SignalR** | 11.0 | 实时双向通信 |
 | **Hangfire** | 1.8 | 定时/后台任务调度 |
-| **SQLite** | 3.x | 嵌入式数据库（开发）/ PostgreSQL（生产可选） |
-| **Serilog** | 10.0 | 结构化日志 |
-| **OpenTelemetry** | 1.15 | 分布式追踪 + Metrics |
-| **Scalar** | 2.12 | 交互式 API 文档 |
-| **FluentValidation** | - | 输入验证 |
+| **SQLite** | 3.x | 嵌入式数据库（唯一数据存储；PostgreSQL 适配已决策放弃，见批次说明） |
+| **Serilog** | 4.4 | 结构化日志 |
+| **OpenTelemetry** | 1.20 | 分布式追踪 + Metrics |
+| **Scalar** | 2.18 | 交互式 API 文档 |
+| **FluentValidation** | 12 | 输入验证 |
 | **Docker.DotNet** | 3.x | Docker 引擎 API |
-| **ONNX Runtime** | 1.20 | AI 模型推理 |
-| **ImageSharp** | 3.1 | 图像处理/缩略图 |
+| **ONNX Runtime** | 1.31 | AI 模型推理 |
+| **ImageSharp** | 4.1 | 图像处理/缩略图（Split License：本项目 MIT 开源按 Apache 2.0 授权；Release 构建需 sixlabors.lic，见部署文档） |
 
 ### 前端
 
 | 技术 | 版本 | 用途 |
 |------|------|------|
-| **Next.js** | 16.1 | React 全栈框架（App Router + Turbopack） |
-| **React** | 19.2 | UI 库 |
-| **TypeScript** | 5.9 | 类型安全 |
-| **Tailwind CSS** | 4.1 | 原子化样式 |
+| **Next.js** | 16.4 | React 全栈框架（App Router + Turbopack） |
+| **React** | 19.3 | UI 库 |
+| **TypeScript** | 6.0 | 类型安全（7.0 被 ts-jest peer 阻塞，暂留 6.x） |
+| **Tailwind CSS** | 4.3 | 原子化样式 |
 | **shadcn/ui + Radix** | latest | 无障碍组件库 |
 | **Zustand** | 5.0 | 轻量状态管理 |
-| **TanStack Query** | 5.90 | 服务端状态管理/缓存 |
-| **Framer Motion** | 12.x | 动画引擎 |
-| **Recharts** | 3.7 | 图表可视化 |
-| **next-intl** | 4.8 | 国际化 (i18n) |
+| **TanStack Query** | 5.104 | 服务端状态管理/缓存 |
+| **Framer Motion** | 14.x | 动画引擎 |
+| **Recharts** | 3.10 | 图表可视化 |
+| **next-intl** | 4.14 | 国际化 (i18n) |
 | **SignalR Client** | 10.0 | 实时通信客户端 |
 | **xterm.js** | 6.0 | Web 终端（Docker 日志） |
-| **Playwright** | 1.58 | E2E 测试 |
-| **Jest** | 30.2 | 单元测试 |
+| **Playwright** | 1.64 | E2E 测试 |
+| **Jest** | 30.5 | 单元测试 |
 
 ### AI / ML
 
@@ -170,7 +178,7 @@ OpenTelemetry 原生集成，生产环境开箱即用：
 
 ### 环境要求
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download)
+- [.NET 11 SDK](https://dotnet.microsoft.com/download)
 - [Node.js 20+](https://nodejs.org/)
 - [Docker](https://www.docker.com/)（可选，用于 Docker 管理功能）
 
@@ -240,7 +248,7 @@ stop.bat                # Windows 一键停止
 
 ```
 nexus-nas/
-├── backend/                        # .NET 10 后端
+├── backend/                        # .NET 11 后端
 │   ├── src/
 │   │   ├── Nexus.API/              # API 入口层（端点、中间件、Hub）
 │   │   ├── Nexus.Core/             # 核心层（实体、接口、DTO、验证器）
@@ -248,6 +256,7 @@ nexus-nas/
 │   │   └── Nexus.Shared/          # 共享工具库
 │   └── tests/
 │       ├── Nexus.Tests.Unit/       # 单元测试 (1915 cases)
+│       ├── Nexus.Tests/            # 补充测试 (84 cases，中间件/Job/服务)
 │       └── Nexus.Tests.Integration/ # 集成测试 (202 cases)
 │
 ├── frontend/                       # Next.js 16 前端
@@ -338,6 +347,7 @@ npm run test:e2e
 | [10-开发规范](./docs/10-开发规范.md) | 编码风格、Git 工作流、命名约定 |
 | [迁移方案](./docs/plans/net11-palorm-migration-plan.md) | .NET 11 升级与 PalORM 替换执行方案（含三态性能基准设计） |
 | [性能基准基线](./docs/performance/benchmark-baseline-net10-sqlsugar.md) | R1 基线（net10 + SqlSugar）微基准与负载测试报告 |
+| [功能完善批次说明](./docs/11-功能完善批次-2026-10-18.md) | 2026-10-18 对标主流 NAS 的 13 项功能与已知边界 |
 
 ---
 

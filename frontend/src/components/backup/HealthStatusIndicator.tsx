@@ -374,4 +374,3 @@ export function HealthStatusIndicator({
   );
 }
 
-export default HealthStatusIndicator;

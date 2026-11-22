@@ -5,7 +5,7 @@
   </ItemGroup>
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
@@ -13,26 +13,35 @@
   <ItemGroup>
     <!-- ASP.NET Core 框架引用（用于 IHttpContextAccessor） -->
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Otp.NET" Version="1.4.1" />
+    <!-- 不直接引用 SQLitePCLRaw.bundle_e_sqlite3：原生 SQLite 统一由
+         Nexus.Infrastructure 的 PalORM.Sqlite 经 SQLite3MC.PCLRaw.bundle 提供
+         （本项目无加密配置，SQLite3MC 即标准 SQLite 3.54.0）。
+         曾经的直引是 SqlSugar 时代遗产，迁移后已无代码引用 -->
     
-    <!-- SqlSugarCore ORM -->
-    <PackageReference Include="SqlSugarCore" Version="5.1.4.211" />
+    <!-- PalORM（实体特性与列映射需要 PalORM.Core。
+         注意：源生成器必须加在实体所在的程序集，否则运行期报 "not registered" -->
+    <PackageReference Include="PalORM.Core" Version="6.5.0" />
+    <PackageReference Include="palorm.sourcegen" Version="6.5.0" />
     
     <!-- 密码哈希 -->
-    <PackageReference Include="BCrypt.Net-Next" Version="4.0.3" />
+    <PackageReference Include="BCrypt.Net-Next" Version="4.2.0" />
     
     <!-- JWT Token -->
-    <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.3.1" />
-    <PackageReference Include="Microsoft.IdentityModel.Tokens" Version="8.3.1" />
+    <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.23.0" />
+    <PackageReference Include="Microsoft.IdentityModel.Tokens" Version="8.23.0" />
     
-    <!-- 图像处理 -->
-    <PackageReference Include="SixLabors.ImageSharp" Version="3.1.6" />
+    <!-- 图像处理（Six Labors Split License：zero-nas 为 MIT 开源项目，
+         按许可证第一条按 Apache 2.0 授权；4.x 构建期需 sixlabors.lic，
+         见 docs/07-部署运维文档.md 许可配置说明） -->
+    <PackageReference Include="SixLabors.ImageSharp" Version="4.1.3" />
     
     <!-- EXIF 元数据提取 -->
-    <PackageReference Include="MetadataExtractor" Version="2.8.1" />
+    <PackageReference Include="MetadataExtractor" Version="2.9.3" />
     
     <!-- 输入验证 -->
-    <PackageReference Include="FluentValidation" Version="11.11.0" />
-    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="11.11.0" />
+    <PackageReference Include="FluentValidation" Version="12.2.0" />
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="12.2.0" />
   </ItemGroup>
 
 </Project>

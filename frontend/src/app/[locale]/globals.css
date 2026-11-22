@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* tailwindcss-animate：animate-in / fade-in / slide-in-from-* 等类名
+   （Tailwind 4 需显式 @plugin 注册，此前未注册导致这些类不生成） */
+@plugin "tailwindcss-animate";
+
 /* Tailwind CSS 4: 启用 class-based dark mode（通过 .dark 类切换） */
 @custom-variant dark (&:where(.dark, .dark *));
 

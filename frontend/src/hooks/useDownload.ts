@@ -5,6 +5,7 @@ import { get, post, put, del } from '@/lib/api';
 import type {
   DownloadStats,
   DownloadTask,
+  DownloadTasksResponse,
   DownloadStatus,
   CreateDownloadRequest,
   DownloadOperationResult,
@@ -27,10 +28,15 @@ export function useDownloadStats() {
 }
 
 // 获取下载任务列表
-export function useDownloadTasks(status?: DownloadStatus) {
+export function useDownloadTasks(status?: DownloadStatus, page = 1, pageSize = 20) {
   return useQuery({
-    queryKey: [...DOWNLOAD_KEYS.tasks, { status }],
-    queryFn: () => get<DownloadTask[]>('/downloads', status ? { status } : undefined),
+    queryKey: [...DOWNLOAD_KEYS.tasks, { status, page, pageSize }],
+    queryFn: () =>
+      get<DownloadTasksResponse>('/downloads', {
+        ...(status ? { status } : {}),
+        page,
+        pageSize,
+      }),
     refetchInterval: status === 'Downloading' || !status ? 1000 : 3000,
   });
 }

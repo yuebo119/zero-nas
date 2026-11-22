@@ -78,5 +78,24 @@
     "noSubfolders": "No subfolders in this directory",
     "selectCurrent": "You can select the current directory",
     "selectThis": "Select This Directory"
+  },
+  "protocols": {
+    "http": "HTTP download",
+    "torrent": "BT / PT"
+  },
+  "torrent": {
+    "description": "{count} torrent tasks",
+    "add": "Add task",
+    "addTitle": "Add torrent task",
+    "addDescription": "Paste a magnet link, or enter a torrent file path available on the server",
+    "magnet": "Magnet link",
+    "torrentFile": "Torrent file",
+    "filePathPlaceholder": "/data/downloads/example.torrent",
+    "empty": "No torrent tasks yet",
+    "pause": "Pause",
+    "resume": "Resume",
+    "remove": "Remove task",
+    "cancel": "Cancel",
+    "addFailed": "Failed to add task"
   }
 }

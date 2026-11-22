@@ -37,4 +37,19 @@ public interface IAuthService
     /// 获取当前用户
     /// </summary>
     Task<User?> GetCurrentUserAsync();
+
+    /// <summary>
+    /// 校验用户名密码（供 Basic 认证的文件协议端点使用）
+    /// </summary>
+    Task<User?> ValidateCredentialsAsync(string username, string password, CancellationToken ct = default);
+
+    /// <summary>
+    /// 记录一次 Basic 认证失败（WebDAV）：计入登录保护失败次数，达到阈值即锁定。
+    /// </summary>
+    Task RecordFailedBasicAuthAsync(string username, CancellationToken ct = default);
+
+    /// <summary>
+    /// 为已通过其他方式验证的用户签发令牌（Passkey 登录用）
+    /// </summary>
+    Task<TokenResult> IssueTokensForUserAsync(User user, CancellationToken ct = default);
 }

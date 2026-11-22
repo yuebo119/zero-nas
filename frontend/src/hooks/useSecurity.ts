@@ -7,10 +7,12 @@ import { get, post, put, del } from '@/lib/api';
 import type {
   SecurityStatus,
   FirewallRule,
+  FirewallRulesResponse,
   LoginProtection,
   TwoFactorSettings,
   TwoFactorSetupResponse,
   SecurityEvent,
+  SecurityEventsResponse,
   ActiveSession,
   CreateFirewallRuleRequest,
   UpdateFirewallRuleRequest,
@@ -37,10 +39,10 @@ export function useSecurityStatus() {
 }
 
 // 获取防火墙规则
-export function useFirewallRules() {
+export function useFirewallRules(page = 1, pageSize = 20) {
   return useQuery({
-    queryKey: SECURITY_KEYS.firewall,
-    queryFn: () => get<FirewallRule[]>('/security/firewall'),
+    queryKey: [...SECURITY_KEYS.firewall, page, pageSize],
+    queryFn: () => get<FirewallRulesResponse>('/security/firewall', { page, pageSize }),
   });
 }
 
@@ -131,12 +133,12 @@ export function useVerifyTwoFactor() {
   });
 }
 
-// 禁用两步验证
+// 禁用两步验证（敏感操作再认证：需要当前 TOTP 或备份码）
 export function useDisableTwoFactor() {
   const queryClient = useQueryClient();
   
   return useMutation({
-    mutationFn: () => post<object>('/security/2fa/disable'),
+    mutationFn: (code: string) => post<object>('/security/2fa/disable', { code }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: SECURITY_KEYS.twoFactor });
       queryClient.invalidateQueries({ queryKey: SECURITY_KEYS.status });
@@ -148,7 +150,7 @@ export function useDisableTwoFactor() {
 export function useSecurityEvents(page = 1, pageSize = 50) {
   return useQuery({
     queryKey: [...SECURITY_KEYS.events, page, pageSize],
-    queryFn: () => get<SecurityEvent[]>('/security/events', { page, pageSize }),
+    queryFn: () => get<SecurityEventsResponse>('/security/events', { page, pageSize }),
   });
 }
 

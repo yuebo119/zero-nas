@@ -29,20 +29,34 @@ import {
   AlertTriangle,
   Plus,
   Trash2,
+  Pencil,
   Image,
   Film,
   FolderHeart,
   Search,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import {
   useMediaDirectories,
   useAddMediaDirectory,
+  useUpdateMediaDirectory,
   useDeleteMediaDirectory,
   useValidateMediaDirectoryPath,
   type MediaDirectory,
 } from '@/hooks/useMedia';
 import { cn } from '@/lib/utils';
 import { DirectoryPicker } from '@/components/common';
+
+/**
+ * 目录类型选项（标签经 t 翻译，模块级构建避免父子组件各写一份）
+ */
+function buildTypeOptions(t: ReturnType<typeof useTranslations<'media.setup'>>) {
+  return [
+    { value: 'all', label: t('typeAll'), icon: FolderHeart, description: t('typeAllDesc') },
+    { value: 'photos', label: t('typePhotos'), icon: Image, description: t('typePhotosDesc') },
+    { value: 'videos', label: t('typeVideos'), icon: Film, description: t('typeVideosDesc') },
+  ] as const;
+}
 
 /**
  * 媒体目录配置对话框组件属性
@@ -87,11 +101,15 @@ export function MediaDirectorySetup({
   const [showAddForm, setShowAddForm] = useState(false);
   // 目录选择器状态
   const [showDirectoryPicker, setShowDirectoryPicker] = useState(false);
+  // 行内编辑状态
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   // 获取媒体目录列表
   const { data: directoriesData, isLoading: isLoadingDirectories } = useMediaDirectories();
   // 添加媒体目录 mutation
   const addDirectory = useAddMediaDirectory();
+  // 更新媒体目录 mutation
+  const updateDirectory = useUpdateMediaDirectory();
   // 删除媒体目录 mutation
   const deleteDirectory = useDeleteMediaDirectory();
   // 验证路径 mutation
@@ -100,12 +118,10 @@ export function MediaDirectorySetup({
   const directories = directoriesData?.directories || [];
   const isConfigured = directoriesData?.isConfigured || false;
 
-  // 目录类型选项（使用翻译）
-  const DIRECTORY_TYPE_OPTIONS = [
-    { value: 'all', label: t('typeAll'), icon: FolderHeart, description: t('typeAllDesc') },
-    { value: 'photos', label: t('typePhotos'), icon: Image, description: t('typePhotosDesc') },
-    { value: 'videos', label: t('typeVideos'), icon: Film, description: t('typeVideosDesc') },
-  ] as const;
+  const handleStartEdit = useCallback((dir: MediaDirectory) => {
+    setEditingId(dir.id);
+    setShowAddForm(false);
+  }, []);
 
   // 当对话框打开时，重置状态
   useEffect(() => {
@@ -114,6 +130,7 @@ export function MediaDirectorySetup({
       setNewType('all');
       setValidationStatus('idle');
       setValidationError(null);
+      setEditingId(null);
       // 如果是向导模式且没有配置目录，自动显示添加表单
       setShowAddForm(isWizard && !isConfigured);
     }
@@ -268,14 +285,29 @@ export function MediaDirectorySetup({
               <Label>{t('configuredDirs')}</Label>
               <div className="space-y-2 rounded-lg border p-2">
                 {directories.map((dir) => (
-                  <DirectoryItem
-                    key={dir.id}
-                    directory={dir}
-                    onDelete={() => handleDeleteDirectory(dir.id)}
-                    isDeleting={deleteDirectory.isPending}
-                    getTypeIcon={getTypeIcon}
-                    getTypeLabel={getTypeLabel}
-                  />
+                  dir.id === editingId ? (
+                    <DirectoryEditForm
+                      key={dir.id}
+                      directory={dir}
+                      onCancel={() => setEditingId(null)}
+                      onSaved={() => {
+                        setEditingId(null);
+                        toast.success(t('updateSuccess'));
+                      }}
+                      validatePath={validatePath}
+                      updateDirectory={updateDirectory}
+                    />
+                  ) : (
+                    <DirectoryItem
+                      key={dir.id}
+                      directory={dir}
+                      onEdit={() => handleStartEdit(dir)}
+                      onDelete={() => handleDeleteDirectory(dir.id)}
+                      isDeleting={deleteDirectory.isPending}
+                      getTypeIcon={getTypeIcon}
+                      getTypeLabel={getTypeLabel}
+                    />
+                  )
                 ))}
               </div>
             </div>
@@ -357,7 +389,7 @@ export function MediaDirectorySetup({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {DIRECTORY_TYPE_OPTIONS.map((option) => (
+                    {buildTypeOptions(t).map((option) => (
                       <SelectItem key={option.value} value={option.value}>
                         <div className="flex items-center gap-2">
                           <option.icon className="h-4 w-4" />
@@ -470,6 +502,7 @@ export function MediaDirectorySetup({
  */
 interface DirectoryItemProps {
   directory: MediaDirectory;
+  onEdit: () => void;
   onDelete: () => void;
   isDeleting: boolean;
   getTypeIcon: (type: string) => React.ReactNode;
@@ -478,12 +511,14 @@ interface DirectoryItemProps {
 
 function DirectoryItem({
   directory,
+  onEdit,
   onDelete,
   isDeleting,
   getTypeIcon,
   getTypeLabel,
 }: DirectoryItemProps) {
   const t = useTranslations('media.setup');
+  const tc = useTranslations('common.actions');
 
   return (
     <div className="flex items-center justify-between p-3 rounded-md bg-background hover:bg-muted/50 transition-colors">
@@ -506,19 +541,204 @@ function DirectoryItem({
           </div>
         </div>
       </div>
-      <Button
-        variant="ghost"
-        size="icon"
-        className="h-8 w-8 text-muted-foreground hover:text-destructive"
-        onClick={onDelete}
-        disabled={isDeleting}
-      >
-        {isDeleting ? (
-          <Loader2 className="h-4 w-4 animate-spin" />
-        ) : (
-          <Trash2 className="h-4 w-4" />
-        )}
-      </Button>
+      <div className="flex items-center gap-1">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8 text-muted-foreground"
+          onClick={onEdit}
+          aria-label={tc('edit')}
+        >
+          <Pencil className="h-4 w-4" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-8 w-8 text-muted-foreground hover:text-destructive"
+          onClick={onDelete}
+          disabled={isDeleting}
+          aria-label={t('deleteDirectory')}
+        >
+          {isDeleting ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Trash2 className="h-4 w-4" />
+          )}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 目录行内编辑表单
+ * 路径变更需重新验证，类型可直接改；只提交变化的字段
+ */
+interface DirectoryEditFormProps {
+  directory: MediaDirectory;
+  onCancel: () => void;
+  onSaved: () => void;
+  validatePath: ReturnType<typeof useValidateMediaDirectoryPath>;
+  updateDirectory: ReturnType<typeof useUpdateMediaDirectory>;
+}
+
+function DirectoryEditForm({
+  directory,
+  onCancel,
+  onSaved,
+  validatePath,
+  updateDirectory,
+}: DirectoryEditFormProps) {
+  const t = useTranslations('media.setup');
+  const tc = useTranslations('common.actions');
+  const [path, setPath] = useState(directory.path);
+  const [type, setType] = useState<'photos' | 'videos' | 'all'>(directory.type);
+  const [status, setStatus] = useState<ValidationStatus>('idle');
+  const [error, setError] = useState<string | null>(null);
+  const [showPicker, setShowPicker] = useState(false);
+
+  const pathChanged = path.trim() !== directory.path;
+  const typeChanged = type !== directory.type;
+  const needsValidation = pathChanged && status !== 'valid';
+
+  const handleValidate = useCallback(async () => {
+    if (!path.trim()) {
+      setStatus('invalid');
+      setError(t('validationEmptyPath'));
+      return false;
+    }
+    setStatus('validating');
+    setError(null);
+    try {
+      const result = await validatePath.mutateAsync(path.trim());
+      if (result.isValid && result.isAccessible) {
+        setStatus('valid');
+        return true;
+      }
+      setStatus('invalid');
+      setError(result.errorMessage || t('validationInvalid'));
+      return false;
+    } catch {
+      setStatus('invalid');
+      setError(t('validationFailed'));
+      return false;
+    }
+  }, [path, validatePath, t]);
+
+  const handleSave = useCallback(async () => {
+    if (pathChanged) {
+      const isValid = await handleValidate();
+      if (!isValid) return;
+    }
+    try {
+      await updateDirectory.mutateAsync({
+        id: directory.id,
+        data: {
+          ...(pathChanged ? { path: path.trim() } : {}),
+          ...(typeChanged ? { type } : {}),
+        },
+      });
+      onSaved();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t('updateFailed'));
+    }
+  }, [pathChanged, typeChanged, handleValidate, updateDirectory, directory.id, path, type, onSaved, t]);
+
+  return (
+    <div className="space-y-3 rounded-md border bg-muted/30 p-3">
+      <div className="flex items-center justify-between">
+        <Label className="text-sm font-medium">{t('editDir')}</Label>
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor={`edit-path-${directory.id}`} className="text-xs">{t('dirPath')}</Label>
+        <div className="flex gap-2">
+          <div className="relative flex-1">
+            <Input
+              id={`edit-path-${directory.id}`}
+              value={path}
+              onChange={(e) => { setPath(e.target.value); setStatus('idle'); setError(null); }}
+              className={cn(
+                'pr-8 text-sm',
+                status === 'valid' && 'border-green-500 focus-visible:ring-green-500',
+                status === 'invalid' && 'border-destructive focus-visible:ring-destructive'
+              )}
+            />
+            <div className="absolute right-2 top-1/2 -translate-y-1/2">
+              {status === 'validating' && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
+              {status === 'valid' && <CheckCircle2 className="h-4 w-4 text-green-500" />}
+              {status === 'invalid' && <XCircle className="h-4 w-4 text-destructive" />}
+            </div>
+          </div>
+          <Button variant="outline" size="sm" onClick={() => setShowPicker(true)} type="button">
+            <Search className="h-4 w-4" />
+          </Button>
+          {pathChanged && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleValidate}
+              disabled={!path.trim() || validatePath.isPending}
+            >
+              {validatePath.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : t('validate')}
+            </Button>
+          )}
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <Label className="text-xs">{t('mediaType')}</Label>
+        <Select value={type} onValueChange={(v) => setType(v as typeof type)}>
+          <SelectTrigger className="text-sm">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {buildTypeOptions(t).map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                <div className="flex items-center gap-2">
+                  <option.icon className="h-4 w-4" />
+                  <span>{option.label}</span>
+                </div>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {status === 'valid' && pathChanged && (
+        <Alert className="border-green-500 bg-green-50 dark:bg-green-950">
+          <CheckCircle2 className="h-4 w-4 text-green-500" />
+          <AlertDescription className="text-green-700 dark:text-green-300">{t('validationSuccess')}</AlertDescription>
+        </Alert>
+      )}
+
+      {error && (
+        <Alert variant="destructive">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
+
+      <div className="flex justify-end gap-2">
+        <Button variant="ghost" size="sm" onClick={onCancel}>{tc('cancel')}</Button>
+        <Button
+          size="sm"
+          onClick={handleSave}
+          disabled={updateDirectory.isPending || needsValidation || (!pathChanged && !typeChanged)}
+        >
+          {updateDirectory.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+          {t('saveEdit')}
+        </Button>
+      </div>
+
+      <DirectoryPicker
+        open={showPicker}
+        onOpenChange={setShowPicker}
+        onSelect={(p) => { setPath(p); setStatus('idle'); setError(null); }}
+        initialPath={path}
+        title={t('selectMediaDir')}
+        description={t('selectMediaDirDesc')}
+      />
     </div>
   );
 }

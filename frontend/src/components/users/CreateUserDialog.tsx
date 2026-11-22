@@ -35,6 +35,7 @@ import {
 } from 'lucide-react';
 import { useCreateUser } from '@/hooks/useUsers';
 import { RoleSelector } from './RoleSelector';
+import { RolePermissionSummary } from './RolePermissionSummary';
 import { QuotaSettings, QuotaSettingsValue } from './QuotaSettings';
 import type { UserRole } from '@/types/user';
 import { DefaultRoleQuotas } from '@/types/user';
@@ -257,6 +258,7 @@ export function CreateUserDialog({ isOpen, onClose, onSuccess }: CreateUserDialo
                 onChange={setRole}
                 showQuotaInfo={!useCustomQuota}
               />
+              <RolePermissionSummary role={role} className="rounded-md border p-3" />
             </div>
 
             <Separator />

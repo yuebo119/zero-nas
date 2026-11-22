@@ -128,6 +128,8 @@ export function UserPreferencesPanel() {
   const [emailNotificationsEnabled, setEmailNotificationsEnabled] = useState(false);
   const [desktopNotificationsEnabled, setDesktopNotificationsEnabled] = useState(true);
   const [defaultFileView, setDefaultFileView] = useState<FileViewType>("list");
+  const [defaultSortBy, setDefaultSortBy] = useState("name");
+  const [defaultSortOrder, setDefaultSortOrder] = useState<"asc" | "desc">("asc");
 
   // 初始化表单数据
   useEffect(() => {
@@ -143,6 +145,8 @@ export function UserPreferencesPanel() {
       setEmailNotificationsEnabled(preferences.notifications.emailEnabled);
       setDesktopNotificationsEnabled(preferences.notifications.desktopEnabled);
       setDefaultFileView(preferences.fileView.defaultView);
+      setDefaultSortBy(preferences.fileView.sortBy || "name");
+      setDefaultSortOrder(preferences.fileView.sortOrder === "desc" ? "desc" : "asc");
     }
   }, [preferences]);
 
@@ -180,6 +184,8 @@ export function UserPreferencesPanel() {
       emailNotificationsEnabled,
       desktopNotificationsEnabled,
       defaultFileView,
+      defaultSortBy,
+      defaultSortOrder,
     };
 
     try {
@@ -196,6 +202,8 @@ export function UserPreferencesPanel() {
     emailNotificationsEnabled,
     desktopNotificationsEnabled,
     defaultFileView,
+    defaultSortBy,
+    defaultSortOrder,
     updatePreferences,
     t,
   ]);
@@ -389,9 +397,39 @@ export function UserPreferencesPanel() {
           <LayoutGrid className="h-5 w-5 text-primary" />
           <h3 className="text-lg font-semibold">{t('preferences.fileBrowsing.title')}</h3>
         </div>
-        <div className="space-y-2">
-          <Label>{t('preferences.fileBrowsing.defaultView')}</Label>
-          {fileViewButtons}
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <Label>{t('preferences.fileBrowsing.defaultView')}</Label>
+            {fileViewButtons}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="defaultSortBy">{t('preferences.fileBrowsing.defaultSortBy')}</Label>
+              <select
+                id="defaultSortBy"
+                value={defaultSortBy}
+                onChange={(e) => setDefaultSortBy(e.target.value)}
+                className="flex h-10 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              >
+                <option value="name">{t('preferences.fileBrowsing.sortName')}</option>
+                <option value="size">{t('preferences.fileBrowsing.sortSize')}</option>
+                <option value="createdAt">{t('preferences.fileBrowsing.sortCreatedAt')}</option>
+                <option value="updatedAt">{t('preferences.fileBrowsing.sortUpdatedAt')}</option>
+              </select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="defaultSortOrder">{t('preferences.fileBrowsing.defaultSortOrder')}</Label>
+              <select
+                id="defaultSortOrder"
+                value={defaultSortOrder}
+                onChange={(e) => setDefaultSortOrder(e.target.value as "asc" | "desc")}
+                className="flex h-10 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              >
+                <option value="asc">{t('preferences.fileBrowsing.sortAsc')}</option>
+                <option value="desc">{t('preferences.fileBrowsing.sortDesc')}</option>
+              </select>
+            </div>
+          </div>
         </div>
       </Card>
 

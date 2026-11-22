@@ -6,9 +6,8 @@ namespace Nexus.Tests.Integration.Endpoints;
 /// 媒体端点集成测试
 /// 测试 /api/v1/media/* 端点
 /// </summary>
-public class MediaEndpointsTests : IntegrationTestBase
+public class MediaEndpointsTests(NexusWebApplicationFactory factory) : IntegrationTestBase(factory)
 {
-    public MediaEndpointsTests(NexusWebApplicationFactory factory) : base(factory) { }
 
     #region 认证测试
 
