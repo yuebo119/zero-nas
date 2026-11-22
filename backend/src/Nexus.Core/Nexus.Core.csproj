@@ -21,8 +21,8 @@
     
     <!-- PalORM（实体特性与列映射需要 PalORM.Core。
          注意：源生成器必须加在实体所在的程序集，否则运行期报 "not registered" -->
-    <PackageReference Include="PalORM.Core" Version="6.5.0" />
-    <PackageReference Include="palorm.sourcegen" Version="6.5.0" />
+    <PackageReference Include="PalORM.Core" Version="6.6.0" />
+    <PackageReference Include="palorm.sourcegen" Version="6.6.0" />
     
     <!-- 密码哈希 -->
     <PackageReference Include="BCrypt.Net-Next" Version="4.2.0" />

@@ -8,15 +8,15 @@
 
   <ItemGroup>
     <!-- OpenAPI 支持 -->
-    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0-rc.2.26504.105" />
-    <!-- Scalar API 文档 -->
-    <PackageReference Include="Scalar.AspNetCore" Version="2.18.0" />
-    
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" />
+    <!-- Scalar API 文档（3.x 要求 .NET 10+，本项目 net11.0） -->
+    <PackageReference Include="Scalar.AspNetCore" Version="3.1.1" />
+
     <!-- JWT 认证 -->
-    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.0-rc.2.26504.105" />
-    
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.0" />
+
     <!-- Serilog 日志 -->
-    <PackageReference Include="Serilog.AspNetCore" Version="10.0.0" />
+    <PackageReference Include="Serilog.AspNetCore" Version="11.0.0" />
     <PackageReference Include="Serilog.Sinks.Console" Version="6.1.1" />
     <PackageReference Include="Serilog.Enrichers.Environment" Version="3.0.1" />
     <PackageReference Include="Serilog.Enrichers.Thread" Version="4.0.0" />
@@ -26,22 +26,22 @@
     <PackageReference Include="Hangfire.Storage.SQLite" Version="0.4.3" />
     <!-- CVE-2025-6965：Hangfire.Storage.SQLite 0.4.3 经 bundle_green 2.1.11 传递引入
          SQLitePCLRaw.lib.e_sqlite3 2.1.11（捆绑 SQLite 3.49.1，低于 3.50.2 修复线）。
-         显式钉 2.1.14（捆绑 SQLite 3.54.0），直接引用压过传递钉死 -->
-    <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="2.1.14" />
+         显式钉 3.53.3（SQLitePCLRaw 3.x 线），直接引用压过传递钉死 -->
+    <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="3.53.3" />
     
     <!-- 健康检查 UI 响应格式化 -->
     <PackageReference Include="AspNetCore.HealthChecks.UI.Client" Version="9.0.0" />
     
     <!-- OpenTelemetry 核心与 Instrumentation -->
-    <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.20.0" />
-    <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.20.0" />
-    <PackageReference Include="OpenTelemetry.Instrumentation.Http" Version="1.20.0" />
-    <PackageReference Include="OpenTelemetry.Instrumentation.Runtime" Version="1.20.0" />
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.21.0" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.21.0" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.Http" Version="1.21.0" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.Runtime" Version="1.21.0" />
     <PackageReference Include="OpenTelemetry.Instrumentation.Process" Version="1.20.0-rc.1" />
     
     <!-- OpenTelemetry 导出器 -->
     <PackageReference Include="OpenTelemetry.Exporter.Prometheus.AspNetCore" Version="1.20.0-beta.1" />
-    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.20.0" />
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
     
     <!-- Serilog OpenTelemetry 集成 -->
     <PackageReference Include="Serilog.Sinks.OpenTelemetry" Version="4.2.0" />
