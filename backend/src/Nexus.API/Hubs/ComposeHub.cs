@@ -63,7 +63,7 @@ public interface IComposeHubClient
 /// 
 /// Requirements: 3.4, 4.3, 4.4, 9.1, 9.2, 9.3, 9.4
 /// </summary>
-[Authorize]
+[Authorize(Policy = "AdminOnly")]
 public class ComposeHub(ILogger<ComposeHub> logger) : Hub<IComposeHubClient>
 {
     private readonly ILogger<ComposeHub> _logger = logger;

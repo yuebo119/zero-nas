@@ -274,9 +274,25 @@ public class PermissionMiddleware(RequestDelegate next, ILogger<PermissionMiddle
         // 根据 HTTP 方法确定所需权限
         var isWriteOperation = method is "POST" or "PUT" or "PATCH" or "DELETE";
 
-        if (isWriteOperation && WritePermissionMap.TryGetValue(matchedPath, out var writePermission))
+        if (isWriteOperation)
         {
-            return writePermission;
+            // 写权限独立按最长前缀匹配，不能沿用 PathPermissionMap 的匹配结果：
+            // /backup/restore 在读映射中只命中 /backup，否则其专用 BackupRestore 永远失效。
+            string? matchedWritePath = null;
+            var matchedWriteLength = 0;
+            foreach (var key in WritePermissionMap.Keys)
+            {
+                if (key.Length > matchedWriteLength && path.StartsWith(key, StringComparison.OrdinalIgnoreCase))
+                {
+                    matchedWritePath = key;
+                    matchedWriteLength = key.Length;
+                }
+            }
+
+            if (matchedWritePath != null)
+            {
+                return WritePermissionMap[matchedWritePath];
+            }
         }
 
         return PathPermissionMap.GetValueOrDefault(matchedPath, FeaturePermission.None);

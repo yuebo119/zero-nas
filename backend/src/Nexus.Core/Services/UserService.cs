@@ -20,7 +20,8 @@ public class UserService(
     IAuditService auditService,
     IUserDataCleaner userDataCleaner,
     ILogger<UserService> logger,
-    ISecurityService? securityService = null) : IUserService
+    ISecurityService? securityService = null,
+    IPermissionService? permissionService = null) : IUserService
 {
     private readonly IUserRepository _userRepository = userRepository;
     private readonly IFileRepository _fileRepository = fileRepository;
@@ -29,6 +30,7 @@ public class UserService(
     private readonly IUserDataCleaner _userDataCleaner = userDataCleaner;
     private readonly ILogger<UserService> _logger = logger;
     private readonly ISecurityService? _securityService = securityService;
+    private readonly IPermissionService? _permissionService = permissionService;
 
     // 密码强度正则：至少8字符，包含大小写字母和数字
     private static readonly Regex PasswordRegex = new(
@@ -277,6 +279,16 @@ public class UserService(
 
         var user = await _userRepository.GetByIdAsync(userId, cancellationToken) ?? throw new UserNotFoundException();
 
+        // 先封禁并撤销凭据，阻止清理期间继续登录或刷新；已通过认证的在途请求
+        // 仍由后续删除后的资源不存在检查兜底，不能把这两步声称成完整事务。
+        user.IsActive = false;
+        user.UpdatedAt = DateTime.UtcNow;
+        await _userRepository.UpdateAsync(user, cancellationToken);
+        if (_securityService != null)
+        {
+            await _securityService.TerminateAllSessionsAsync(userId, null, cancellationToken);
+        }
+
         // 先清该用户全部数据（单事务 DB + best-effort 物理文件）再删用户行——
         // 顺序反过来的话清理 SQL 按 OwnerId/UserId 就找不到记录了。
         // SQLite 除 UserPreferences 外无外键声明，级联全靠这一下。
@@ -323,6 +335,10 @@ public class UserService(
         if (_securityService != null)
         {
             await _securityService.TerminateAllSessionsAsync(userId, null, cancellationToken);
+        }
+        if (_permissionService != null)
+        {
+            await _permissionService.RefreshUserPermissionCacheAsync(userId);
         }
 
         _logger.LogInformation("用户角色更新成功: UserId={UserId}, NewRole={Role}",
@@ -581,6 +597,10 @@ public class UserService(
         user.PasswordHash = HashPassword(request.NewPassword);
         user.UpdatedAt = DateTime.UtcNow;
         await _userRepository.UpdateAsync(user, cancellationToken);
+        if (_securityService != null)
+        {
+            await _securityService.TerminateAllSessionsAsync(userId, null, cancellationToken);
+        }
 
         // 审计日志
         await _auditService.LogAsync(new CreateAuditLogRequest(
@@ -613,6 +633,10 @@ public class UserService(
         user.PasswordHash = HashPassword(request.NewPassword);
         user.UpdatedAt = DateTime.UtcNow;
         await _userRepository.UpdateAsync(user, cancellationToken);
+        if (_securityService != null)
+        {
+            await _securityService.TerminateAllSessionsAsync(userId, null, cancellationToken);
+        }
 
         // 审计日志
         var adminId = GetCurrentUserId();
@@ -675,11 +699,21 @@ public class UserService(
                         user.IsActive = false;
                         user.UpdatedAt = DateTime.UtcNow;
                         await _userRepository.UpdateAsync(user, cancellationToken);
+                        if (_securityService != null)
+                        {
+                            await _securityService.TerminateAllSessionsAsync(userId, null, cancellationToken);
+                        }
                         break;
 
                     case "delete":
-                        // 与 DeleteUserAsync 同一链路：先清全部数据再删行，
-                        // 直删 Users 行会把 FileItems/ShareLinks 等十几个子表留孤儿
+                        // 与 DeleteUserAsync 同一链路：先封禁撤销，再清数据与删行。
+                        user.IsActive = false;
+                        user.UpdatedAt = DateTime.UtcNow;
+                        await _userRepository.UpdateAsync(user, cancellationToken);
+                        if (_securityService != null)
+                        {
+                            await _securityService.TerminateAllSessionsAsync(userId, null, cancellationToken);
+                        }
                         await _userDataCleaner.DeleteAllUserDataAsync(userId, cancellationToken);
                         await _userRepository.DeleteAsync(userId, cancellationToken);
                         break;
@@ -697,6 +731,10 @@ public class UserService(
                         if (_securityService != null)
                         {
                             await _securityService.TerminateAllSessionsAsync(userId, null, cancellationToken);
+                        }
+                        if (_permissionService != null)
+                        {
+                            await _permissionService.RefreshUserPermissionCacheAsync(userId);
                         }
                         break;
 

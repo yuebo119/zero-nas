@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Nexus.Core.DTOs;
+using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
 
 namespace Nexus.API.Hubs;
@@ -55,6 +56,11 @@ public interface IBackupHubClient
     /// </summary>
     /// <param name="entry">日志条目</param>
     Task OnLogEntry(ExecutionLogEntryDto entry);
+
+    /// <summary>
+    /// 订阅或操作被拒绝时通知调用者。
+    /// </summary>
+    Task Error(string message);
 }
 
 /// <summary>
@@ -63,10 +69,14 @@ public interface IBackupHubClient
 /// 需求: 3.6
 /// </summary>
 [Authorize]
-public class BackupHub(ILogger<BackupHub> logger, IBackupProgressService progressService) : Hub<IBackupHubClient>
+public class BackupHub(
+    ILogger<BackupHub> logger,
+    IBackupProgressService progressService,
+    IPermissionService permissionService) : Hub<IBackupHubClient>
 {
     private readonly ILogger<BackupHub> _logger = logger;
     private readonly IBackupProgressService _progressService = progressService;
+    private readonly IPermissionService _permissionService = permissionService;
 
     // 连接 ID 到用户 ID 的映射（线程安全）
     private static readonly ConcurrentDictionary<string, string> ConnectionUserMap = new();
@@ -136,6 +146,14 @@ public class BackupHub(ILogger<BackupHub> logger, IBackupProgressService progres
         if (string.IsNullOrEmpty(taskId))
         {
             _logger.LogWarning("订阅任务时任务 ID 为空: ConnectionId={ConnectionId}", Context.ConnectionId);
+            return;
+        }
+
+        var userId = GetUserId();
+        if (string.IsNullOrEmpty(userId)
+            || !await _permissionService.HasFeaturePermissionAsync(userId, FeaturePermission.BackupView))
+        {
+            await Clients.Caller.Error("无权订阅备份任务");
             return;
         }
 

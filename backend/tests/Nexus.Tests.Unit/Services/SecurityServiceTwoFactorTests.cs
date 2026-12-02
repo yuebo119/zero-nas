@@ -48,6 +48,25 @@ public class SecurityServiceTwoFactorTests
     }
 
     [Fact]
+    public async Task EnableTwoFactor_已启用时再次初始化应拒绝且保留原凭据()
+    {
+        var repository = new InMemorySecurityRepository();
+        var service = new SecurityService(NullLogger<SecurityService>.Instance, Substitute.For<ISettingsService>(), repository);
+        var userId = $"totp-{Guid.NewGuid():N}";
+        var setup = await EnableAsync(service, userId);
+        var code = new Totp(Base32Encoding.ToBytes(setup.Secret)).ComputeTotp();
+        Assert.True(await service.VerifyTwoFactorCodeAsync(userId, code));
+
+        var act = () => EnableAsync(service, userId);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(act);
+        var stored = await repository.GetTwoFactorAsync(userId);
+        Assert.NotNull(stored);
+        Assert.True(stored.IsEnabled);
+        Assert.Equal(setup.Secret, stored.Secret);
+    }
+
+    [Fact]
     public async Task VerifyTwoFactorCode_WithValidTotp_ShouldPass()
     {
         var service = CreateService();

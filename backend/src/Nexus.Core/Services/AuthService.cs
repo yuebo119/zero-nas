@@ -413,6 +413,10 @@ public class AuthService(
         if (_securityService != null)
         {
             refreshSessionId = await _securityService.GetSessionIdByFamilyAsync(storedToken.FamilyId);
+            if (string.IsNullOrEmpty(refreshSessionId))
+            {
+                throw new TokenExpiredException("会话已终止，请重新登录");
+            }
         }
         var tokens = await GenerateTokens(user, permissionBits, refreshSessionId);
         var newExpiry = DateTime.UtcNow.AddDays(_jwtSettings.RefreshTokenExpirationDays);

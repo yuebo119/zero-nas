@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using Nexus.Core.Entities;
 using Nexus.Core.Interfaces;
 
 // INotificationService, FileChangeType, NotificationLevel are defined in Nexus.Core.Interfaces
@@ -14,9 +15,13 @@ namespace Nexus.API.Hubs;
 /// Requirements: 12.1, 12.2, 12.3, 12.4, 12.5
 /// </summary>
 [Authorize]
-public class NotificationHub(ILogger<NotificationHub> logger, IMetricsService? metricsService = null) : Hub
+public class NotificationHub(
+    ILogger<NotificationHub> logger,
+    IPermissionService permissionService,
+    IMetricsService? metricsService = null) : Hub
 {
     private readonly ILogger<NotificationHub> _logger = logger;
+    private readonly IPermissionService _permissionService = permissionService;
     private readonly IMetricsService? _metricsService = metricsService;
 
     // 连接 ID 到用户 ID 的映射（线程安全）
@@ -89,6 +94,12 @@ public class NotificationHub(ILogger<NotificationHub> logger, IMetricsService? m
     /// <param name="folderId">文件夹 ID，null 表示根目录</param>
     public async Task SubscribeToFolder(string? folderId)
     {
+        if (!await CanReadFolderAsync(folderId))
+        {
+            await Clients.Caller.SendAsync("Error", new { Message = "无权订阅该文件夹" });
+            return;
+        }
+
         var groupName = GetFolderGroupName(folderId);
         await Groups.AddToGroupAsync(Context.ConnectionId, groupName);
         _logger.LogDebug("客户端 {ConnectionId} 订阅文件夹: {FolderId}", Context.ConnectionId, folderId ?? "root");
@@ -129,6 +140,12 @@ public class NotificationHub(ILogger<NotificationHub> logger, IMetricsService? m
     {
         foreach (var folderId in folderIds)
         {
+            if (!await CanReadFolderAsync(folderId))
+            {
+                await Clients.Caller.SendAsync("Error", new { Message = "无权订阅该文件夹", FolderId = folderId });
+                continue;
+            }
+
             var groupName = GetFolderGroupName(folderId);
             await Groups.AddToGroupAsync(Context.ConnectionId, groupName);
         }
@@ -202,6 +219,24 @@ public class NotificationHub(ILogger<NotificationHub> logger, IMetricsService? m
             IsAdmin = isAdmin,
             ConnectedAt = DateTime.UtcNow
         });
+    }
+
+    private async Task<bool> CanReadFolderAsync(string? folderId)
+    {
+        var userId = GetUserId();
+        if (string.IsNullOrEmpty(userId))
+        {
+            return false;
+        }
+
+        // 根目录随用户隔离；具体文件夹必须持有读取权限，继承规则由权限服务统一裁决。
+        if (string.IsNullOrEmpty(folderId))
+        {
+            return true;
+        }
+
+        var permission = await _permissionService.GetEffectiveFolderPermissionAsync(userId, folderId);
+        return permission.HasFlag(ResourcePermission.Read);
     }
 
     /// <summary>

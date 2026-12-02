@@ -19,11 +19,13 @@ namespace Nexus.Core.Services;
 public class SecurityService(
     ILogger<SecurityService> logger,
     ISettingsService settingsService,
-    ISecurityRepository securityRepository) : ISecurityService
+    ISecurityRepository securityRepository,
+    IRefreshTokenRepository? refreshTokenRepository = null) : ISecurityService
 {
     private readonly ILogger<SecurityService> _logger = logger;
     private readonly ISettingsService _settingsService = settingsService;
     private readonly ISecurityRepository _repository = securityRepository;
+    private readonly IRefreshTokenRepository? _refreshTokenRepository = refreshTokenRepository;
 
     /// <summary>
     /// 命中计数写库节流：同一规则 10 秒内最多累加一次，
@@ -353,6 +355,12 @@ public class SecurityService(
 
     public async Task<TwoFactorSetupResponse> EnableTwoFactorAsync(string userId, EnableTwoFactorRequest request, CancellationToken cancellationToken = default)
     {
+        var existing = await _repository.GetTwoFactorAsync(userId, cancellationToken);
+        if (existing?.IsEnabled == true)
+        {
+            throw new InvalidOperationException("两步验证已启用，请先验证当前凭据后再重新设置");
+        }
+
         var secret = GenerateSecret();
         var backupCodes = Enumerable.Range(0, 10).Select(_ => GenerateBackupCode()).ToList();
 
@@ -571,6 +579,12 @@ public class SecurityService(
             return;
         }
 
+        // 只删会话行不够：原 refresh token 仍能刷新出无 sid 的新 access token。
+        if (!string.IsNullOrEmpty(session.TokenFamilyId) && _refreshTokenRepository != null)
+        {
+            await _refreshTokenRepository.RevokeTokenFamilyAsync(session.TokenFamilyId, cancellationToken);
+        }
+
         await RecordSecurityEventAsync(
             SecurityEventType.SessionTerminated,
             "会话已终止",
@@ -601,6 +615,22 @@ public class SecurityService(
 
     public async Task TerminateAllSessionsAsync(string userId, string? exceptSessionId = null, CancellationToken cancellationToken = default)
     {
+        if (_refreshTokenRepository != null)
+        {
+            if (exceptSessionId == null)
+            {
+                await _refreshTokenRepository.RevokeAllUserTokensAsync(userId, cancellationToken);
+            }
+            else
+            {
+                var sessions = await _repository.GetActiveSessionsAsync(userId, cancellationToken);
+                foreach (var session in sessions.Where(s => s.Id != exceptSessionId && !string.IsNullOrEmpty(s.TokenFamilyId)))
+                {
+                    await _refreshTokenRepository.RevokeTokenFamilyAsync(session.TokenFamilyId!, cancellationToken);
+                }
+            }
+        }
+
         var removed = await _repository.DeleteAllSessionsAsync(userId, exceptSessionId, cancellationToken);
         if (removed <= 0)
         {
