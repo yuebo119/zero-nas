@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef } from 'react';
+import axios from 'axios';
 import { api } from '@/lib/api';
 import { useUploadStore, UploadTask } from '@/stores/uploadStore';
 import { useQuotaStore } from '@/stores/quotaStore';
@@ -148,8 +149,8 @@ export function useUploadManager() {
       // 刷新文件列表
       queryClient.invalidateQueries({ queryKey: ['files'] });
     } catch (error: unknown) {
-      if ((error as Error).name === 'CanceledError' || (error as Error).name === 'AbortError') {
-        // 用户取消，不处理
+      if (axios.isCancel(error) || (error as { code?: string }).code === 'ERR_CANCELED') {
+        // 暂停由 pauseTask 设置状态；此处不能覆盖为失败。
         return;
       }
       
@@ -165,22 +166,23 @@ export function useUploadManager() {
    */
   const uploadChunkedFile = useCallback(async (task: UploadTask) => {
     const abortController = new AbortController();
-    const fileId = `${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+    const fileId = task.uploadId ?? `${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
     const totalChunks = Math.ceil(task.fileSize / CHUNK_SIZE);
-    
+
     updateTask(task.id, {
       status: 'uploading',
       startedAt: Date.now(),
       abortController,
+      uploadId: fileId,
       totalChunks,
-      currentChunk: 0,
+      currentChunk: task.currentChunk ?? 0,
     });
 
     try {
-      let uploadedBytes = 0;
+      let uploadedBytes = (task.currentChunk ?? 0) * CHUNK_SIZE;
 
       // 上传每个分片
-      for (let chunkIndex = 0; chunkIndex < totalChunks; chunkIndex++) {
+      for (let chunkIndex = task.currentChunk ?? 0; chunkIndex < totalChunks; chunkIndex++) {
         // 检查是否被取消
         if (abortController.signal.aborted) {
           return;
@@ -235,7 +237,7 @@ export function useUploadManager() {
       // 刷新文件列表
       queryClient.invalidateQueries({ queryKey: ['files'] });
     } catch (error: unknown) {
-      if ((error as Error).name === 'CanceledError' || (error as Error).name === 'AbortError') {
+      if (axios.isCancel(error) || (error as { code?: string }).code === 'ERR_CANCELED') {
         return;
       }
       

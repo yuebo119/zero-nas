@@ -37,6 +37,7 @@ jest.mock('@/lib/api', () => {
     },
     saveTokens: jest.fn(),
     clearTokens: jest.fn(),
+    refreshAuthTokens: jest.fn(),
   };
 });
 
@@ -52,17 +53,20 @@ import { useAuthStore } from '@/stores/authStore';
 describe('AuthGuard', () => {
   let mockGet: jest.Mock;
   let mockPost: jest.Mock;
+  let mockRefresh: jest.Mock;
 
   beforeEach(() => {
     jest.clearAllMocks();
     mockGet = getMockApi().get;
     mockPost = getMockApi().post;
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    mockRefresh = require('@/lib/api').refreshAuthTokens;
     act(() => {
       useAuthStore.getState().reset();
     });
     // 未登录：/users/me 与 /auth/refresh 均失败
     mockGet.mockRejectedValue(new Error('Unauthorized'));
-    mockPost.mockRejectedValue(new Error('Refresh failed'));
+    mockRefresh.mockRejectedValue(new Error('Refresh failed'));
   });
 
   it('未登录时应只做一次认证检查并重定向到登录页（不自持循环）', async () => {
@@ -85,8 +89,23 @@ describe('AuthGuard', () => {
     // 一次检查 = 一次 /users/me + 一次 /auth/refresh，多出来的都是循环
     expect(mockGet).toHaveBeenCalledTimes(1);
     expect(mockGet).toHaveBeenCalledWith('/users/me');
-    expect(mockPost).toHaveBeenCalledTimes(1);
-    expect(mockPost).toHaveBeenCalledWith('/auth/refresh', {});
+    expect(mockRefresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('认证请求超过三秒时应显示重试状态而不是跳转登录页', async () => {
+    jest.useFakeTimers();
+    mockGet.mockReturnValue(new Promise(() => {}));
+    try {
+      render(<AuthGuard><div>Protected Content</div></AuthGuard>);
+      await act(async () => {
+        jest.advanceTimersByTime(3001);
+      });
+
+      expect(screen.getByRole('alert')).toHaveTextContent('requestTimeout');
+      expect(mockReplace).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('已认证且加载完成时应直接放行，不发任何请求', async () => {

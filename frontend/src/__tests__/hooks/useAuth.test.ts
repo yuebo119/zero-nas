@@ -20,6 +20,7 @@ jest.mock('@/lib/api', () => {
       get: mockGet,
     },
     ApiResponse: {},
+    refreshAuthTokens: jest.fn(),
     getRefreshToken: jest.fn(() => 'mock-refresh-token'),
     saveTokens: jest.fn(),
     clearTokens: jest.fn(),
@@ -31,6 +32,11 @@ const getMockApi = () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { api } = require('@/lib/api');
   return api;
+};
+
+const getMockRefresh = () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return require('@/lib/api').refreshAuthTokens as jest.Mock;
 };
 
 // Mock @/i18n/navigation（本地化路由导航）
@@ -337,19 +343,13 @@ describe('useAuth Hook', () => {
      * Validates: Requirements 1.6
      */
     it('Token 刷新成功应返回新 Token', async () => {
-      const mockApi = getMockApi();
       const newTokens: TokenInfo = {
         accessToken: 'new-access-token',
         refreshToken: 'new-refresh-token',
         expiresIn: 3600,
       };
 
-      mockApi.post.mockResolvedValueOnce({
-        data: {
-          success: true,
-          data: newTokens,
-        },
-      });
+      getMockRefresh().mockResolvedValueOnce(newTokens);
 
       const { result } = renderHook(() => useAuth());
 
@@ -360,8 +360,7 @@ describe('useAuth Hook', () => {
       });
 
       expect(refreshResult).toEqual(newTokens);
-      // Cookie 模式：Refresh Token 由 httpOnly Cookie 自动发送，body 为空对象
-      expect(mockApi.post).toHaveBeenCalledWith('/auth/refresh', {});
+      expect(getMockRefresh()).toHaveBeenCalledTimes(1);
     });
 
     /**
@@ -369,8 +368,7 @@ describe('useAuth Hook', () => {
      * Validates: Requirements 1.6
      */
     it('Token 刷新失败应返回 null 并清除认证状态', async () => {
-      const mockApi = getMockApi();
-      mockApi.post.mockRejectedValueOnce(new Error('Token expired'));
+      getMockRefresh().mockRejectedValueOnce(new Error('Token expired'));
 
       const { result } = renderHook(() => useAuth());
 

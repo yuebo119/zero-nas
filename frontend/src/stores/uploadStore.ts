@@ -55,6 +55,8 @@ export interface UploadTask {
   totalChunks?: number;
   /** 取消控制器 */
   abortController?: AbortController;
+  /** 分片上传会话 ID，暂停恢复时必须复用 */
+  uploadId?: string;
 }
 
 /**

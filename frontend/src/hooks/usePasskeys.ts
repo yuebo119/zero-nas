@@ -54,6 +54,7 @@ interface CredentialCreateOptionsJson {
 /** 后端下发的 AssertionOptions */
 interface AssertionOptionsJson {
   challenge: string;
+  nexusChallengeId: string;
   timeout?: number;
   rpId?: string;
   allowCredentials?: Array<{ type: 'public-key'; id: string; transports?: string[] }>;
@@ -210,7 +211,11 @@ export async function loginWithPasskey(username: string): Promise<{
 
   const completeResponse = await api.post<{
     data: { accessToken: string; refreshToken: string };
-  }>('/auth/passkeys/login/complete', { username, clientResponseJson: JSON.stringify(clientResponse) });
+  }>('/auth/passkeys/login/complete', {
+    username,
+    clientResponseJson: JSON.stringify(clientResponse),
+    challengeId: options.nexusChallengeId,
+  });
 
   return completeResponse.data.data;
 }

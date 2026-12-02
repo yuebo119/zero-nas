@@ -130,6 +130,9 @@ export function AuthGuard({
   
   // 本地加载状态，用于首次检查
   const [isChecking, setIsChecking] = useState(true);
+  const [authCheckTimedOut, setAuthCheckTimedOut] = useState(false);
+  const tErrors = useTranslations('errors');
+  const tCommon = useTranslations('common');
 
   // next-intl 的 router 与 useCallback 链上的 router 依赖在渲染间不保证稳定，
   // 用 ref 持有最新引用，避免它们进入 effect 依赖导致 effect 每次渲染都重跑
@@ -140,6 +143,9 @@ export function AuthGuard({
 
   useEffect(() => {
     let cancelled = false;
+    let timedOut = false;
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    setAuthCheckTimedOut(false);
 
     const verifyAuth = async () => {
       // 如果已经认证且不在加载中，直接完成检查
@@ -148,18 +154,18 @@ export function AuthGuard({
         return;
       }
 
-      // 执行认证检查（带超时）
-      const timeoutId = setTimeout(() => {
-        // 超时后直接重定向到登录页
-        const redirectUrl = encodeURIComponent(pathname);
-        routerRef.current.replace(`${ROUTES.LOGIN}?redirect=${redirectUrl}`);
+      // 超时只显示可重试状态，不能在认证请求仍在途时把用户踢到登录页。
+      timeoutId = setTimeout(() => {
+        timedOut = true;
+        setAuthCheckTimedOut(true);
+        setIsChecking(false);
       }, 3000);
 
       const isValid = await checkAuthRef.current();
       clearTimeout(timeoutId);
 
-      // 检查期间组件已卸载或路由已变化，丢弃过期结果
-      if (cancelled) return;
+      // 检查期间组件已卸载、路由已变化或已进入超时状态，丢弃过期结果。
+      if (cancelled || timedOut) return;
 
       if (!isValid) {
         const redirectUrl = encodeURIComponent(pathname);
@@ -173,6 +179,7 @@ export function AuthGuard({
 
     return () => {
       cancelled = true;
+      if (timeoutId) clearTimeout(timeoutId);
     };
     // 依赖只保留 pathname 与 isAuthenticated。曾把 isLoading 列入依赖，
     // 而 checkAuth 内部会切换 isLoading，未登录时 effect 无限重跑、
@@ -180,6 +187,19 @@ export function AuthGuard({
     // router 与 checkAuth 经 ref 读取，不进依赖。
     // eslint-disable-next-line react-hooks/exhaustive-deps -- isLoading/checkAuth/router 的取舍见上方说明
   }, [pathname, isAuthenticated]);
+
+  if (authCheckTimedOut) {
+    return (
+      <div role="alert" className="min-h-screen flex items-center justify-center bg-background">
+        <div className="flex flex-col items-center gap-3">
+          <p>{tErrors('requestTimeout')}</p>
+          <button type="button" className="text-primary underline" onClick={() => window.location.reload()}>
+            {tCommon('retry')}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   // 正在检查认证状态
   if (isChecking || isLoading) {

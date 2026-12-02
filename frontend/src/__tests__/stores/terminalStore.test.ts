@@ -85,9 +85,9 @@ describe('terminalStore', () => {
     });
 
     /**
-     * 测试：添加后续会话不应改变活跃会话
+     * 测试：添加后续会话应激活新会话，避免跨容器活跃 ID 隐藏当前容器
      */
-    it('添加后续会话不应改变当前活跃会话', () => {
+    it('添加后续会话应激活新会话', () => {
       const session1 = createMockSession({ sessionId: 'session-001' });
       const session2 = createMockSession({ sessionId: 'session-002' });
 
@@ -98,7 +98,18 @@ describe('terminalStore', () => {
 
       const state = useTerminalStore.getState();
       expect(state.sessions).toHaveLength(2);
-      expect(state.activeSessionId).toBe('session-001');
+      expect(state.activeSessionId).toBe('session-002');
+    });
+
+    it('重复恢复同一会话应更新而不是追加', () => {
+      const session = createMockSession({ sessionId: 'session-001' });
+      act(() => {
+        useTerminalStore.getState().addSession(session);
+        useTerminalStore.getState().addSession({ ...session, status: 'disconnected' });
+      });
+
+      expect(useTerminalStore.getState().sessions).toHaveLength(1);
+      expect(useTerminalStore.getState().sessions[0].status).toBe('disconnected');
     });
 
     /**
@@ -410,13 +421,13 @@ describe('terminalStore', () => {
 
     it('selectActiveSessionId 应返回活跃会话 ID', () => {
       const activeId = selectActiveSessionId(useTerminalStore.getState());
-      expect(activeId).toBe('session-001');
+      expect(activeId).toBe('session-003');
     });
 
     it('selectActiveSession 应返回活跃会话信息', () => {
       const active = selectActiveSession(useTerminalStore.getState());
       expect(active).not.toBeNull();
-      expect(active?.sessionId).toBe('session-001');
+      expect(active?.sessionId).toBe('session-003');
     });
 
     it('selectActiveSession 无活跃会话时应返回 null', () => {

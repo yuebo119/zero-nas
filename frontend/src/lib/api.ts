@@ -93,9 +93,48 @@ function delay(ms: number): Promise<void> {
 }
 
 /**
- * 是否正在刷新 Token
+ * 全局刷新单飞。拦截器、认证 Hook 与不同标签页的定时器必须复用同一 Promise，
+ * 否则并发携带同一个 Refresh Token 会触发后端家族撤销。
  */
-let isRefreshing = false;
+let refreshPromise: Promise<RefreshTokenResponse> | null = null;
+
+/**
+ * 刷新 Cookie 会话。失败时统一清理并广播登出事件。
+ */
+export function refreshAuthTokens(): Promise<RefreshTokenResponse> {
+  if (refreshPromise) return refreshPromise;
+
+  const request = () => axios.post<ApiResponse<RefreshTokenResponse>>(
+    `${API_BASE_URL}/auth/refresh`,
+    {},
+    { withCredentials: true }
+  );
+  // 跨标签页串行化：第一个标签页更新 Cookie 后，后续标签页在锁内使用新 Cookie。
+  const supportsLocks = typeof navigator !== 'undefined' && 'locks' in navigator;
+  const refreshRequest = supportsLocks
+    ? navigator.locks.request('nexus-auth-refresh', request)
+    : request();
+
+  refreshPromise = refreshRequest.then(({ data }) => {
+    if (!data.success || !data.data) {
+      throw new Error('Token 刷新失败');
+    }
+    saveTokens(data.data.accessToken, data.data.refreshToken);
+    onTokenRefreshed(data.data.accessToken);
+    return data.data;
+  }).catch((error) => {
+    clearTokens();
+    onTokenRefreshFailed(error);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("auth:logout"));
+    }
+    throw error;
+  }).finally(() => {
+    refreshPromise = null;
+  });
+
+  return refreshPromise;
+}
 
 /**
  * 等待 Token 刷新的请求队列
@@ -248,6 +287,11 @@ function createHttpError(status: number, serverError?: ApiError): ApiError {
 api.interceptors.response.use(
   (response) => response,
   async (error: AxiosError<ApiResponse<unknown>>) => {
+    // 暂停/取消是调用方主动控制的生命周期，不能改写成 NETWORK_ERROR。
+    if (axios.isCancel(error)) {
+      return Promise.reject(error);
+    }
+
     const originalRequest = error.config as InternalAxiosRequestConfig & {
       _retry?: boolean;
     };
@@ -265,7 +309,7 @@ api.interceptors.response.use(
       !isAuthEntry
     ) {
       // 如果正在刷新 Token，将请求加入队列等待
-      if (isRefreshing) {
+      if (refreshPromise) {
         return new Promise((resolve, reject) => {
           subscribeTokenRefresh(() => {
             resolve(api(originalRequest));
@@ -273,34 +317,12 @@ api.interceptors.response.use(
         });
       }
 
-      // 标记正在刷新 Token
       originalRequest._retry = true;
-      isRefreshing = true;
-
       try {
-        // Cookie 模式：直接调用 refresh 端点，Refresh Token 由 Cookie 自动发送
-        const { data } = await axios.post<ApiResponse<RefreshTokenResponse>>(
-          `${API_BASE_URL}/auth/refresh`,
-          {},
-          { withCredentials: true }
-        );
-
-        if (data.success && data.data) {
-          // 向后兼容：如果返回了 Token，也保存到 localStorage
-          const { accessToken, refreshToken: newRefreshToken } = data.data;
-          saveTokens(accessToken, newRefreshToken);
-          onTokenRefreshed(accessToken);
-          return api(originalRequest);
-        }
+        await refreshAuthTokens();
+        return api(originalRequest);
       } catch (refreshError) {
-        clearTokens();
-        onTokenRefreshFailed(refreshError);
-        if (typeof window !== "undefined") {
-          window.dispatchEvent(new CustomEvent("auth:logout"));
-        }
         return Promise.reject(refreshError);
-      } finally {
-        isRefreshing = false;
       }
     }
 

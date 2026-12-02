@@ -79,11 +79,16 @@ export const useTerminalStore = create<TerminalStore>()((set, get) => ({
   ...initialState,
 
   addSession: (session) => {
-    set((state) => ({
-      sessions: [...state.sessions, session],
-      // 添加第一个会话时自动设为活跃
-      activeSessionId: state.activeSessionId ?? session.sessionId,
-    }));
+    set((state) => {
+      const exists = state.sessions.some((item) => item.sessionId === session.sessionId);
+      return {
+        sessions: exists
+          ? state.sessions.map((item) => item.sessionId === session.sessionId ? session : item)
+          : [...state.sessions, session],
+        // 新会话默认激活，避免其他容器的活跃 ID 让当前容器会话全部隐藏。
+        activeSessionId: session.sessionId,
+      };
+    });
   },
 
   removeSession: (sessionId) => {

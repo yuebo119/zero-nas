@@ -45,6 +45,8 @@ interface NotificationState {
   markAllAsRead: () => void;
   /** 清除所有通知 */
   clearNotifications: () => void;
+  /** 重置整个会话状态 */
+  reset: () => void;
   /** 移除通知 */
   removeNotification: (id: string) => void;
   /** 添加订阅的文件夹 */
@@ -102,6 +104,13 @@ export const useNotificationStore = create<NotificationState>((set) => ({
   clearNotifications: () => {
     set({ notifications: [], unreadCount: 0 });
   },
+
+  reset: () => set({
+    connectionState: 'disconnected',
+    notifications: [],
+    unreadCount: 0,
+    subscribedFolders: [],
+  }),
 
   removeNotification: (id) => {
     set((state) => {

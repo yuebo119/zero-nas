@@ -12,6 +12,7 @@ import { useParams } from "next/navigation";
 import { useTranslations, useLocale } from "next-intl";
 import { formatDateByLocale, formatDateTimeByLocale } from '@/lib/i18n-utils';
 import { parseContentDispositionFileName } from '@/lib/content-disposition';
+import { saveResponseToFile } from '@/lib/downloadStream';
 import { toast } from 'sonner';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -292,16 +293,20 @@ export default function SharePage() {
       const serverName = parseContentDispositionFileName(
         response.headers.get('content-disposition')
       );
-      const blob = await response.blob();
+      const fileName = serverName || shareInfo?.fileName || 'download';
+      const streamed = await saveResponseToFile(response, fileName);
+      if (streamed === 'streamed') return;
 
+      // 不支持文件流式写入的浏览器保留兼容路径，并延迟撤销 URL 以下载完成。
+      const blob = await response.blob();
       const objectUrl = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = objectUrl;
-      link.setAttribute('download', serverName || shareInfo?.fileName || 'download');
+      link.setAttribute('download', fileName);
       document.body.appendChild(link);
       link.click();
       link.remove();
-      window.URL.revokeObjectURL(objectUrl);
+      window.setTimeout(() => window.URL.revokeObjectURL(objectUrl), 60_000);
     } catch {
       toast.error(t('public.download.failed'));
     } finally {

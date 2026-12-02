@@ -5,7 +5,7 @@
  * Requirements: 2.1, 2.2, 2.3, 5.1, 5.2, 5.3, 5.7
  */
 
-import { useRef, useCallback, useState } from 'react';
+import { useRef, useCallback, useState, useEffect } from 'react';
 import {
   HubConnectionBuilder,
   HubConnection,
@@ -156,8 +156,13 @@ export function useTerminalHub(options: UseTerminalHubOptions = {}): UseTerminal
         .build();
 
       // 注册服务端事件处理器
-      connection.on('SessionCreated', (session: TerminalSessionInfo) => {
+      connection.on('SessionCreated', async (session: TerminalSessionInfo) => {
         optionsRef.current.onSessionCreated?.(session);
+        // GetSessions 复用 SessionCreated 事件；恢复会话后立即申请历史输出。
+        if (connection.state === HubConnectionState.Connected)
+        {
+          await connection.invoke('GetSessionHistory', session.sessionId);
+        }
       });
 
       connection.on('ReceiveOutput', (sessionId: string, data: string) => {
@@ -197,9 +202,10 @@ export function useTerminalHub(options: UseTerminalHubOptions = {}): UseTerminal
         setConnectionState('disconnected');
       });
 
-      await connection.start();
       connectionRef.current = connection;
+      await connection.start();
       setConnectionState('connected');
+      await connection.invoke('GetSessions');
     } catch (error) {
       console.error('终端 Hub 连接失败:', error);
       setConnectionState('disconnected');
@@ -216,6 +222,16 @@ export function useTerminalHub(options: UseTerminalHubOptions = {}): UseTerminal
       setConnectionState('disconnected');
     }
   }, []);
+
+  // 面板卸载或会话清理时断开连接，避免输出继续发往已销毁的监听器。
+  useEffect(() => {
+    const handleDisconnect = () => { void disconnect(); };
+    window.addEventListener('terminal:disconnect', handleDisconnect);
+    return () => {
+      window.removeEventListener('terminal:disconnect', handleDisconnect);
+      void disconnect();
+    };
+  }, [disconnect]);
 
   /**
    * 创建终端会话

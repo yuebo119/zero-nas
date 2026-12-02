@@ -34,8 +34,9 @@ const HUB_URL = '/hubs/notification';
 export function useSignalR() {
   const connectionRef = useRef<HubConnection | null>(null);
   const { isAuthenticated } = useAuthStore();
-  const { setConnectionState, addNotification, addSubscribedFolder, removeSubscribedFolder } =
+  const { setConnectionState, addNotification, addSubscribedFolder, removeSubscribedFolder, subscribedFolders } =
     useNotificationStore();
+  const connectionState = useNotificationStore((state) => state.connectionState);
   const queryClient = useQueryClient();
   const t = useTranslations('errors.signalr');
   const tActions = useTranslations('errors.signalr.fileAction');
@@ -51,7 +52,7 @@ export function useSignalR() {
 
       // 刷新文件列表
       queryClient.invalidateQueries({
-        queryKey: ['files', notification.folderId || 'root'],
+        queryKey: ['files'],
       });
 
       // 显示 Toast（使用翻译后的操作文本）
@@ -152,8 +153,11 @@ export function useSignalR() {
         toast.warning(t('reconnecting'));
       });
 
-      connection.onreconnected(() => {
+      connection.onreconnected(async () => {
         setConnectionState('connected');
+        for (const folderId of useNotificationStore.getState().subscribedFolders) {
+          await connection.invoke('SubscribeToFolder', folderId === 'root' ? null : folderId);
+        }
         toast.success(t('reconnected'));
       });
 
@@ -161,8 +165,8 @@ export function useSignalR() {
         setConnectionState('disconnected');
       });
 
-      await connection.start();
       connectionRef.current = connection;
+      await connection.start();
       setConnectionState('connected');
     } catch (error) {
       console.error('SignalR 连接失败:', error);
@@ -223,6 +227,17 @@ export function useSignalR() {
     };
   }, [isAuthenticated, connect, disconnect]);
 
+  // 连接成功或重连后补订阅，覆盖 start 未完成时调用 subscribeToFolder 的竞态。
+  useEffect(() => {
+    if (connectionState !== 'connected' || connectionRef.current?.state !== HubConnectionState.Connected) {
+      return;
+    }
+    for (const folderId of subscribedFolders) {
+      connectionRef.current.invoke('SubscribeToFolder', folderId === 'root' ? null : folderId)
+        .catch((error) => console.error('恢复文件夹订阅失败', folderId, error));
+    }
+  }, [connectionState, subscribedFolders]);
+
   // 心跳检测
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -240,6 +255,6 @@ export function useSignalR() {
     subscribeToFolder,
     unsubscribeFromFolder,
     ping,
-    isConnected: connectionRef.current?.state === HubConnectionState.Connected,
+    isConnected: connectionState === 'connected',
   };
 }

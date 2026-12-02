@@ -7,6 +7,7 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type { User, TokenInfo } from "@/types/user";
 import { clearTokens, saveTokens } from "@/lib/api";
+import { resetSessionState } from "@/lib/sessionCleanup";
 
 /**
  * 认证状态接口
@@ -202,6 +203,7 @@ export const useAuthStore = create<AuthStore>()(
  */
 if (typeof window !== "undefined") {
   window.addEventListener("auth:logout", () => {
+    resetSessionState();
     useAuthStore.getState().logout();
   });
 }
