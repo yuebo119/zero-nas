@@ -66,8 +66,18 @@ public sealed class PalSessionPool : IAsyncDisposable
         }
         catch
         {
-            // 初始化失败不得把半初始化会话带回池。
-            await session.DisposeAsync().ConfigureAwait(false);
+            // 初始化失败：关闭物理连接。池化会话的 DisposeAsync 是归还而非销毁，
+            // 直接 Dispose 会把未应用 PRAGMA 的半初始化会话带回池；关闭连接后
+            // 下次租出时 PalORM 的 IsConnectionHealthyForRent 判定不健康并丢弃重建。
+            try
+            {
+                session.GetRawConnection().Close();
+            }
+            catch
+            {
+                // 关闭失败不覆盖原始异常。
+            }
+
             throw;
         }
 
