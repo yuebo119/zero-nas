@@ -1,5 +1,4 @@
 using System.Text;
-using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Nexus.Core.DTOs;
 using Nexus.Core.Entities;
@@ -14,12 +13,16 @@ public class CaptchaServiceTests
     private static SecurityService CreateService(ISettingsService settings, InMemorySecurityRepository repository) =>
         new(NullLogger<SecurityService>.Instance, settings, repository);
 
-    private static int ReadAnswer(CaptchaChallengeDto challenge)
+    private static int ReadAnswer(CaptchaChallengeDto challenge, InMemorySecurityRepository repository)
     {
-        var base64 = challenge.SvgDataUrl.Split(',')[1];
-        var svg = Encoding.UTF8.GetString(Convert.FromBase64String(base64));
-        var match = Regex.Match(svg, @"(\d+) \+ (\d+) =");
-        return int.Parse(match.Groups[1].Value) + int.Parse(match.Groups[2].Value);
+        var stored = repository.FindCaptcha(challenge.ChallengeId)!;
+        for (var answer = 4; answer <= 40; answer++)
+        {
+            var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+                Encoding.UTF8.GetBytes($"{stored.Username}:{answer}")));
+            if (hash == stored.AnswerHash) return answer;
+        }
+        throw new InvalidOperationException("未找到验证码答案");
     }
 
     [Fact]
@@ -30,8 +33,9 @@ public class CaptchaServiceTests
         var service = CreateService(settings, repository);
         var challenge = await service.CreateCaptchaChallengeAsync("Alice");
 
-        Assert.True(await service.ValidateCaptchaAsync(challenge.ChallengeId, "alice", ReadAnswer(challenge).ToString()));
-        Assert.False(await service.ValidateCaptchaAsync(challenge.ChallengeId, "alice", ReadAnswer(challenge).ToString()));
+        var answer = ReadAnswer(challenge, repository);
+        Assert.True(await service.ValidateCaptchaAsync(challenge.ChallengeId, "alice", answer.ToString()));
+        Assert.False(await service.ValidateCaptchaAsync(challenge.ChallengeId, "alice", answer.ToString()));
     }
 
     [Fact]
@@ -40,7 +44,7 @@ public class CaptchaServiceTests
         var repository = new InMemorySecurityRepository();
         var service = CreateService(Substitute.For<ISettingsService>(), repository);
         var challenge = await service.CreateCaptchaChallengeAsync("alice");
-        var answer = ReadAnswer(challenge);
+        var answer = ReadAnswer(challenge, repository);
 
         Assert.False(await service.ValidateCaptchaAsync(challenge.ChallengeId, "alice", (answer + 1).ToString()));
         Assert.False(await service.ValidateCaptchaAsync(challenge.ChallengeId, "alice", answer.ToString()));

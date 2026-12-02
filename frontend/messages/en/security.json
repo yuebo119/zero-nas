@@ -192,7 +192,8 @@
     "lockoutDurationHint": "How long a locked account stays locked before automatic unlock",
     "invalidLockout": "Lockout duration must be between {min} and {max} minutes",
     "captcha": "Enable captcha",
-    "captchaHint": "Require a captcha once login failures reach the threshold",
+    "captchaHint": "Require an image captcha on every sign-in when enabled",
+    "captchaEnforcedHint": "Captcha is wired into the login flow and applies to every account.",
     "captchaThreshold": "Captcha trigger threshold",
     "invalidCaptchaThreshold": "Captcha threshold must be between {min} and {max}",
     "ipWhitelist": "Enable IP allowlist",
@@ -201,9 +202,9 @@
     "ipWhitelistCount": "{count} address(es) in total",
     "selfLockWarning": "A very low failure count can lock you out easily. Keep it at 3 or above.",
     "saved": "Login protection settings saved",
-    "enforcedNote": "Failure limits and lockout duration take effect immediately; captcha and IP whitelist are stored but their enforcement is not yet wired into the login flow.",
-    "captchaNotEnforced": "Settings are saved, but the login flow does not yet present a captcha challenge.",
-    "ipWhitelistNotEnforced": "Settings are saved, but the login flow does not yet restrict logins by whitelist."
+    "enforcedNote": "Failure limits, lockout duration, captcha and IP allowlist take effect immediately after saving.",
+    "captchaNotEnforced": "Captcha is wired into the login flow.",
+    "ipWhitelistNotEnforced": "IP allowlist is enforced during sign-in."
   },
   "scoreLevels": {
     "safe": "Safe",

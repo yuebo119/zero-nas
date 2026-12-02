@@ -347,8 +347,7 @@ public class SecurityService(
             var y2 = RandomNumberGenerator.GetInt32(0, 56);
             svg.Append($"<line x1=\"{x1}\" y1=\"{y1}\" x2=\"{x2}\" y2=\"{y2}\" stroke=\"#94a3b8\" stroke-width=\"1\"/>");
         }
-        svg.Append($"<text x=\"90\" y=\"36\" text-anchor=\"middle\" font-family=\"monospace\" font-size=\"28\" font-weight=\"700\" fill=\"#0f172a\" transform=\"rotate({RandomNumberGenerator.GetInt32(-8, 9)} 90 28)\">{left} + {right} = ?</text>")
-            .Append("</svg>");
+        svg.Append(RenderCaptchaExpression(left, right)).Append("</svg>");
         return new CaptchaChallengeDto(challenge.Id, $"data:image/svg+xml;base64,{Convert.ToBase64String(Encoding.UTF8.GetBytes(svg.ToString()))}");
     }
 
@@ -712,6 +711,53 @@ public class SecurityService(
     }
 
     #endregion
+
+    private static readonly Dictionary<char, string> SevenSegmentDigits = new()
+    {
+        ['0'] = "abcdef", ['1'] = "bc", ['2'] = "abged", ['3'] = "abgcd", ['4'] = "fgbc",
+        ['5'] = "afgcd", ['6'] = "afgecd", ['7'] = "abc", ['8'] = "abcdefg", ['9'] = "abcdfg"
+    };
+
+    private static string RenderCaptchaExpression(int left, int right)
+    {
+        var expression = $"{left}+{right}=?";
+        var svg = new StringBuilder("<g stroke=\"#0f172a\" stroke-width=\"3\" fill=\"none\">");
+        var x = 10;
+        foreach (var ch in expression)
+        {
+            if (SevenSegmentDigits.TryGetValue(ch, out var segments))
+            {
+                var rotate = RandomNumberGenerator.GetInt32(-7, 8);
+                svg.Append($"<g transform=\"translate({x} 8) rotate({rotate} 12 20)\">");
+                foreach (var segment in segments)
+                {
+                    svg.Append(segment switch
+                    {
+                        'a' => "<path d=\"M4 2 H20\"/>",
+                        'b' => "<path d=\"M22 4 V20\"/>",
+                        'c' => "<path d=\"M22 22 V38\"/>",
+                        'd' => "<path d=\"M4 40 H20\"/>",
+                        'e' => "<path d=\"M2 22 V38\"/>",
+                        'f' => "<path d=\"M2 4 V20\"/>",
+                        _ => "<path d=\"M4 21 H20\"/>"
+                    });
+                }
+                svg.Append("</g>");
+                x += 28;
+            }
+            else
+            {
+                svg.Append(ch switch
+                {
+                    '+' => $"<path d=\"M{x + 6} 14 V30 M{x - 2} 22 H{x + 14}\"/>",
+                    '=' => $"<path d=\"M{x + 2} 18 H{x + 16} M{x + 2} 27 H{x + 16}\"/>",
+                    _ => $"<text x=\"{x}\" y=\"34\" font-family=\"monospace\" font-size=\"26\" stroke=\"none\" fill=\"#0f172a\">?</text>"
+                });
+                x += 24;
+            }
+        }
+        return svg.Append("</g>").ToString();
+    }
 
     private static string GenerateSecret()
     {

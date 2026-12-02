@@ -300,6 +300,20 @@ public class DownloadService(
             }
         }
         
+        // 删除关联的文件记录与物理文件，避免下载文件继续占用配额。
+        using (var cleanupScope = _scopeFactory.CreateScope())
+        {
+            var files = cleanupScope.ServiceProvider.GetRequiredService<IFileRepository>();
+            var quotas = cleanupScope.ServiceProvider.GetRequiredService<IQuotaService>();
+            var record = await files.GetByPhysicalPathAsync(task.SavePath);
+            if (record != null)
+            {
+                await files.DeleteCascadeByFileIdsAsync([record.Id]);
+                await files.DeleteManyAsync([record.Id]);
+                await quotas.RecalculateStorageUsedAsync(task.OwnerId);
+            }
+        }
+
         // 从数据库删除
         await repo.DeleteAsync(task);
         
@@ -456,6 +470,11 @@ public class DownloadService(
         
         // 支持断点续传
         var partPath = task.SavePath + ".part";
+        // 以 part 文件实际长度为准：崩溃后数据库进度可能落后，直接用旧值会重复追加。
+        if (File.Exists(partPath))
+        {
+            task.DownloadedSize = new FileInfo(partPath).Length;
+        }
         using var request = new HttpRequestMessage(HttpMethod.Get, task.Url);
         if (task.DownloadedSize > 0 && File.Exists(partPath))
         {
@@ -574,6 +593,7 @@ public class DownloadService(
             throw new InvalidOperationException($"下载长度不完整: 期望 {task.TotalSize}，实际 {task.DownloadedSize}");
         }
         File.Move(partPath, task.SavePath, overwrite: true);
+        await RegisterDownloadedFileAsync(task, cancellationToken);
 
         // 下载完成
         using (var scope = _scopeFactory.CreateScope())
@@ -612,6 +632,57 @@ public class DownloadService(
         var partPath = task.SavePath + ".part";
         if (File.Exists(partPath)) return new FileInfo(partPath).Length;
         return File.Exists(task.SavePath) ? new FileInfo(task.SavePath).Length : 0;
+    }
+
+    private async Task RegisterDownloadedFileAsync(DownloadTask task, CancellationToken ct)
+    {
+        using var scope = _scopeFactory.CreateScope();
+        var files = scope.ServiceProvider.GetRequiredService<IFileRepository>();
+        var settings = scope.ServiceProvider.GetRequiredService<ISettingsService>();
+        var quotas = scope.ServiceProvider.GetRequiredService<IQuotaService>();
+        var existing = await files.GetByPhysicalPathAsync(task.SavePath);
+        if (existing != null)
+        {
+            return;
+        }
+
+        var root = await settings.GetRootDirectoryAsync();
+        var userRoot = PathHelper.ResolveUserRoot(root.Path, task.OwnerId);
+        var relative = Path.GetRelativePath(userRoot, task.SavePath).Replace('\\', '/');
+        var segments = relative.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        string? parentId = null;
+        var virtualPath = string.Empty;
+        var physicalPath = userRoot;
+
+        for (var i = 0; i < segments.Length - 1; i++)
+        {
+            virtualPath = string.IsNullOrEmpty(virtualPath) ? segments[i] : $"{virtualPath}/{segments[i]}";
+            physicalPath = Path.Combine(physicalPath, segments[i]);
+            var folder = await files.GetByPhysicalPathAsync(physicalPath);
+            if (folder == null)
+            {
+                folder = await files.CreateAsync(new FileItem
+                {
+                    Name = segments[i], Path = virtualPath, PhysicalPath = physicalPath,
+                    IsDirectory = true, ParentId = parentId, OwnerId = task.OwnerId
+                });
+            }
+            parentId = folder.Id;
+        }
+
+        await files.CreateAsync(new FileItem
+        {
+            Name = Path.GetFileName(task.SavePath),
+            Path = relative,
+            PhysicalPath = task.SavePath,
+            Size = task.DownloadedSize,
+            IsDirectory = false,
+            ParentId = parentId,
+            OwnerId = task.OwnerId,
+            Extension = Path.GetExtension(task.SavePath).ToLowerInvariant(),
+            MimeType = "application/octet-stream"
+        });
+        await quotas.RecalculateStorageUsedAsync(task.OwnerId);
     }
 
     private static async Task WaitForDownloadStopAsync(string taskId)

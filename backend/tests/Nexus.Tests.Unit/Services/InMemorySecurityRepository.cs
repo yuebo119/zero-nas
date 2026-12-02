@@ -206,6 +206,11 @@ internal sealed class InMemorySecurityRepository : ISecurityRepository
         return Task.CompletedTask;
     }
 
+    public LoginCaptchaChallenge? FindCaptcha(string id)
+    {
+        lock (_gate) { return _captchas.FirstOrDefault(c => c.Id == id); }
+    }
+
     public Task<LoginCaptchaChallenge?> GetCaptchaChallengeAsync(string id, CancellationToken ct = default)
     {
         lock (_gate) { return Task.FromResult(_captchas.FirstOrDefault(c => c.Id == id)); }

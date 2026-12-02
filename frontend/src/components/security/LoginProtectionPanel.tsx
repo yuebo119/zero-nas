@@ -184,22 +184,7 @@ export function LoginProtectionPanel() {
               />
             </div>
             {form.captchaEnabled && (
-              <>
-                <div className="space-y-2">
-                  <Label htmlFor="captcha-threshold">{t('captchaThreshold')}</Label>
-                  <Input
-                    id="captcha-threshold"
-                    type="number"
-                    inputMode="numeric"
-                    min={LIMITS.captchaThreshold.min}
-                    max={LIMITS.captchaThreshold.max}
-                    className="max-w-[160px]"
-                    value={form.captchaThreshold}
-                    onChange={(e) => patch({ captchaThreshold: e.target.value })}
-                  />
-                </div>
-                <p className="text-xs text-amber-600 dark:text-amber-400">{t('captchaNotEnforced')}</p>
-              </>
+              <p className="text-xs text-muted-foreground">{t('captchaEnforcedHint')}</p>
             )}
           </div>
 
