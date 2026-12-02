@@ -48,6 +48,8 @@ public static class DbInitializerPalorm
 
         // 2. 缺列补齐（必须先于任何读取，缺列时读写都抛错，探针三实证）
         await FillMissingColumnsAsync(db);
+        await db.ExecuteAsync(FormattableStringFactory.Create(
+            "UPDATE UserQuotas SET ReservedBytes = 0 WHERE ReservedBytes IS NULL"));
 
         // 3. 种子数据
         await SeedRolesAsync(db);

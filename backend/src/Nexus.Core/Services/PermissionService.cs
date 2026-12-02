@@ -292,7 +292,7 @@ public class PermissionService(
         }
 
         // 清除相关缓存
-        await RefreshFolderPermissionCacheAsync(folderId);
+        await ClearAllPermissionCacheAsync();
         InvalidateUserResourcePermissionCache(targetUserId, folderId);
 
         _logger.LogInformation("文件夹权限设置成功: FolderId={FolderId}, TargetUserId={TargetUserId}, Permission={Permission}",
@@ -331,7 +331,7 @@ public class PermissionService(
         {
 
             // 清除相关缓存
-            await RefreshFolderPermissionCacheAsync(folderId);
+            await ClearAllPermissionCacheAsync();
             InvalidateUserResourcePermissionCache(targetUserId, folderId);
 
             _logger.LogInformation("文件夹权限移除成功: FolderId={FolderId}, TargetUserId={TargetUserId}",
@@ -475,7 +475,7 @@ public class PermissionService(
         // 清除相关缓存
         foreach (var folderId in folderIds)
         {
-            await RefreshFolderPermissionCacheAsync(folderId);
+            await ClearAllPermissionCacheAsync();
         }
         foreach (var userId in targetUserIds)
         {
@@ -532,7 +532,7 @@ public class PermissionService(
         // 清除相关缓存（去重后逐文件夹刷新）
         foreach (var folderId in folderIds)
         {
-            await RefreshFolderPermissionCacheAsync(folderId);
+            await ClearAllPermissionCacheAsync();
         }
         foreach (var (FolderId, UserId) in requestList)
         {
@@ -709,15 +709,18 @@ public class PermissionService(
     {
         _logger.LogInformation("清除所有权限缓存");
 
-        // 由于 IMemoryCache 不支持按前缀清除，
-        // 这里我们只能等待缓存自然过期
-        // 在生产环境中，可以考虑使用 Redis 等支持按前缀删除的缓存
-
-        // 如果使用的是 MemoryCache，可以通过重新创建缓存实例来清除
-        // 但这需要在 DI 容器中进行特殊处理
-
-        _logger.LogWarning("MemoryCache 不支持按前缀清除，缓存将在过期后自动清除");
-
+        if (_cache is MemoryCache memoryCache)
+        {
+            foreach (var key in memoryCache.Keys)
+            {
+                if (key is string text
+                    && (text.StartsWith(UserResourcePermissionCacheKeyPrefix, StringComparison.Ordinal)
+                        || text.StartsWith(FolderPermissionsCacheKeyPrefix, StringComparison.Ordinal)))
+                {
+                    memoryCache.Remove(key);
+                }
+            }
+        }
         return Task.CompletedTask;
     }
 

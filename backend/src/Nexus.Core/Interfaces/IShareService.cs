@@ -33,6 +33,12 @@ public interface IShareService
     /// </summary>
     Task<FileDownloadResult> DownloadByShareAsync(string token, string? password = null, CancellationToken ct = default);
 
+    /// <summary>验证密码后签发两分钟有效的一次性下载票据。</summary>
+    Task<string> CreateDownloadTicketAsync(string token, string? password, CancellationToken ct = default);
+
+    /// <summary>使用一次性票据下载，供浏览器直接导航实现流式落盘。</summary>
+    Task<FileDownloadResult> DownloadByTicketAsync(string token, string ticket, CancellationToken ct = default);
+
     /// <summary>
     /// 获取用户的分享列表
     /// </summary>

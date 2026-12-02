@@ -43,8 +43,38 @@ public class WebDavHandlerTests : IDisposable
             .Returns(false);
     }
 
-    private WebDavHandler CreateHandler() =>
-        new(_authService, _securityService, Substitute.For<ILogger<WebDavHandler>>(), _root);
+    [Fact]
+    public async Task Propfind_无ACL权限应返回403而不是500()
+    {
+        var user = new User { Id = "u2", Username = "davuser", Role = UserRole.User };
+        _authService.ValidateCredentialsAsync(ValidUser, ValidPassword, Arg.Any<CancellationToken>()).Returns(user);
+        var files = Substitute.For<IFileRepository>();
+        var record = new FileItem { Id = "f1", OwnerId = "u1", PhysicalPath = Path.Combine(_root, "users", "u2", "secret.txt") };
+        files.GetByPhysicalPathAsync(record.PhysicalPath).Returns(record);
+        var permissions = Substitute.For<IPermissionService>();
+        permissions.GetEffectiveFolderPermissionAsync("u2", "f1").Returns(ResourcePermission.None);
+        var users = Substitute.For<IUserRepository>();
+        users.GetByIdAsync("u2").Returns(user);
+        var handler = new WebDavHandler(_authService, _securityService,
+            Substitute.For<ILogger<WebDavHandler>>(), _root, files,
+            new Nexus.Core.Services.FileAccessPolicy(files, permissions, users, Substitute.For<IFolderPermissionRepository>()));
+        var context = CreateContext("PROPFIND", "/webdav/secret.txt");
+        AddBasicAuth(context, ValidUser, ValidPassword);
+
+        await handler.InvokeAsync(context);
+
+        context.Response.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
+    }
+
+    private WebDavHandler CreateHandler()
+    {
+        var files = Substitute.For<IFileRepository>();
+        var permissions = Substitute.For<IPermissionService>();
+        var users = Substitute.For<IUserRepository>();
+        var folders = Substitute.For<IFolderPermissionRepository>();
+        return new(_authService, _securityService, Substitute.For<ILogger<WebDavHandler>>(), _root,
+            files, new Nexus.Core.Services.FileAccessPolicy(files, permissions, users, folders));
+    }
 
     private static DefaultHttpContext CreateContext(string method, string path, Stream? body = null)
     {

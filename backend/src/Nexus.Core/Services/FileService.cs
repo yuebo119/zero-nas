@@ -29,6 +29,7 @@ public class FileService : IFileService
     private readonly FileExtensionContentTypeProvider _contentTypeProvider;
     private readonly IFullTextSearchService? _fullTextSearchService;
     private readonly IQuotaService? _quotaService;
+    private readonly FileAccessPolicy? _accessPolicy;
 
     // 每用户一把配额锁：把"读用量→比较→写盘→记记录"串行化。
     // SQLite 单实例部署下这就足以消除并发超额；多实例需换成 DB 原子预留。
@@ -48,7 +49,9 @@ public class FileService : IFileService
         ISettingsService settingsService,
         ILogger<FileService> logger,
         IFullTextSearchService? fullTextSearchService = null,
-        IQuotaService? quotaService = null)
+        IQuotaService? quotaService = null,
+        IPermissionService? permissionService = null,
+        IFolderPermissionRepository? folderPermissionRepository = null)
     {
         _fileRepository = fileRepository;
         _userRepository = userRepository;
@@ -58,6 +61,9 @@ public class FileService : IFileService
         _logger = logger;
         _fullTextSearchService = fullTextSearchService;
         _quotaService = quotaService;
+        _accessPolicy = permissionService != null && folderPermissionRepository != null
+            ? new FileAccessPolicy(fileRepository, permissionService, userRepository, folderPermissionRepository)
+            : null;
         _contentTypeProvider = new FileExtensionContentTypeProvider();
         
         // 确保分片临时目录存在
@@ -82,6 +88,65 @@ public class FileService : IFileService
             ? request.SortBy.ToLowerInvariant() 
             : "name";
         var sortOrder = request.SortOrder.ToLowerInvariant() == "desc" ? "desc" : "asc";
+
+        if (_accessPolicy != null)
+        {
+            var candidates = new List<FileItem>();
+            string breadcrumbOwner = currentUser.Id;
+            if (string.IsNullOrEmpty(request.FolderId))
+            {
+                candidates.AddRange((await _fileRepository.GetAllByOwnerAsync(currentUser.Id, includeDeleted: false))
+                    .Where(f => f.ParentId == null));
+                candidates.AddRange(await _accessPolicy.GetSharedRootsAsync(currentUser.Id, ct));
+            }
+            else
+            {
+                var folder = await _accessPolicy.RequireByIdAsync(currentUser.Id, request.FolderId, ResourcePermission.Read, ct)
+                    ?? throw new FileNotFoundException("文件夹不存在");
+                breadcrumbOwner = folder.OwnerId;
+                candidates.AddRange(await _fileRepository.GetChildrenAsync(folder.Id, folder.OwnerId));
+            }
+
+            var visible = new List<FileItem>();
+            foreach (var candidate in candidates.Where(f => !f.IsDeleted))
+            {
+                if (!string.IsNullOrWhiteSpace(request.Search)
+                    && !candidate.Name.Contains(request.Search, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+                if (!string.IsNullOrEmpty(request.Type)
+                    && !string.Equals(request.Type, candidate.IsDirectory ? "folder" : "file", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+                if (await _accessPolicy.CanReadAsync(currentUser.Id, candidate, ct))
+                {
+                    visible.Add(candidate);
+                }
+            }
+
+            visible = sortOrder == "desc"
+                ? visible.OrderByDescending(f => SortValue(f, sortBy)).ToList()
+                : visible.OrderBy(f => SortValue(f, sortBy)).ToList();
+            var page = Math.Max(1, request.Page);
+            var pageSize = Math.Clamp(request.PageSize, 1, 200);
+            var visibleItems = visible.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+            var breadcrumbCandidates = await _fileRepository.GetBreadcrumbsAsync(request.FolderId, breadcrumbOwner);
+            var readableBreadcrumbs = new List<BreadcrumbDto>();
+            foreach (var breadcrumb in breadcrumbCandidates)
+            {
+                var crumbFile = await _fileRepository.GetByIdAsync(breadcrumb.Id);
+                if (crumbFile != null && await _accessPolicy.CanReadAsync(currentUser.Id, crumbFile, ct))
+                {
+                    readableBreadcrumbs.Add(new BreadcrumbDto(breadcrumb.Id, breadcrumb.Name));
+                }
+            }
+            return new FileListResponse(
+                visibleItems.Select(item => FileItemDto.FromEntity(item, ThumbnailBaseUrl)).ToList(),
+                readableBreadcrumbs,
+                PaginationDto.Create(page, pageSize, visible.Count));
+        }
 
         // 查询文件列表
         var (items, total) = await _fileRepository.GetFilesAsync(
@@ -116,7 +181,15 @@ public class FileService : IFileService
         var currentUser = await GetCurrentUserOrThrowAsync();
         
         var file = await _fileRepository.GetByIdWithDetailsAsync(fileId);
-        if (file == null || file.OwnerId != currentUser.Id)
+        if (file == null)
+        {
+            return null;
+        }
+        if (_accessPolicy != null)
+        {
+            await _accessPolicy.RequireAsync(currentUser.Id, file, ResourcePermission.Read, ct);
+        }
+        else if (file.OwnerId != currentUser.Id)
         {
             return null;
         }
@@ -169,17 +242,30 @@ public class FileService : IFileService
         var currentUser = await GetCurrentUserOrThrowAsync();
         var gate = QuotaLocks.GetOrAdd(currentUser.Id, _ => new SemaphoreSlim(1, 1));
         await gate.WaitAsync();
+        var reserved = false;
         try
         {
-            return await UploadCoreAsync(stream, fileName, folderId);
+            if (_quotaService != null)
+            {
+                reserved = await _quotaService.TryReserveStorageAsync(currentUser.Id, stream.Length);
+                if (!reserved)
+                {
+                    throw new QuotaExceededException("存储空间不足");
+                }
+            }
+            return await UploadCoreAsync(stream, fileName, folderId, reserved);
         }
         finally
         {
+            if (reserved && _quotaService != null)
+            {
+                await _quotaService.ReleaseStorageReservationAsync(currentUser.Id, stream.Length);
+            }
             gate.Release();
         }
     }
 
-    private async Task<FileItemDto> UploadCoreAsync(Stream stream, string fileName, string? folderId)
+    private async Task<FileItemDto> UploadCoreAsync(Stream stream, string fileName, string? folderId, bool storageReserved = false)
     {
         var currentUser = await GetCurrentUserOrThrowAsync();
         
@@ -202,7 +288,10 @@ public class FileService : IFileService
         // 检查存储配额
         var fileSize = stream.Length;
         await CheckSingleFileLimitAsync(currentUser.Id, fileSize);
-        await CheckStorageQuotaAsync(currentUser, fileSize);
+        if (!storageReserved)
+        {
+            await CheckStorageQuotaAsync(currentUser, fileSize);
+        }
 
         // 生成唯一文件名（避免冲突）
         var uniqueFileName = await GenerateUniqueFileNameAsync(sanitizedFileName, folderId, currentUser.Id);
@@ -332,14 +421,24 @@ public class FileService : IFileService
             throw new ArgumentException("无效的文件标识");
         }
 
-        // 检查存储配额（仅在第一个分片时检查）
         if (request.ChunkIndex == 0)
         {
-            await CheckStorageQuotaAsync(currentUser, request.TotalSize);
+            await ValidateParentFolderAsync(request.FolderId, currentUser.Id);
         }
 
-        // 创建分片目录
+        // 首个分片一次预留整个文件的临时空间，合并时释放并转入实际占用。
+        if (request.ChunkIndex == 0 && _quotaService != null)
+        {
+            if (!await ChunkQuotaReservations.TryReserveAsync(request.FileId, currentUser.Id, request.TotalSize, _quotaService))
+            {
+                throw new QuotaExceededException("存储空间不足");
+            }
+        }
+
         var chunkDir = Path.Combine(ChunkTempDir, currentUser.Id, request.FileId);
+        try
+        {
+        // 创建分片目录
         Directory.CreateDirectory(chunkDir);
 
         // 保存分片
@@ -363,6 +462,15 @@ public class FileService : IFileService
                 CreatedAt = DateTime.UtcNow
             });
             await File.WriteAllTextAsync(metadataPath, metadata);
+        }
+        }
+        catch
+        {
+            if (request.ChunkIndex == 0 && _quotaService != null)
+            {
+                await ChunkQuotaReservations.ReleaseAsync(request.FileId, _quotaService);
+            }
+            throw;
         }
 
         // 统计已上传的分片数
@@ -394,6 +502,10 @@ public class FileService : IFileService
         }
         finally
         {
+            if (_quotaService != null)
+            {
+                await ChunkQuotaReservations.ReleaseAsync(request.FileId, _quotaService);
+            }
             gate.Release();
         }
     }
@@ -436,9 +548,12 @@ public class FileService : IFileService
         var totalChunks = metadata.RootElement.GetProperty("TotalChunks").GetInt32();
         var totalSize = metadata.RootElement.GetProperty("TotalSize").GetInt64();
 
-        // 合并前在锁内复检配额：chunk0 的检查与真正落盘之间可能被并发上传挤占。
+        // 合并前确保临时分片预留仍有效；已有预留会复用，失败重试则重新预留。
         await CheckSingleFileLimitAsync(currentUser.Id, totalSize);
-        await CheckStorageQuotaAsync(currentUser, totalSize);
+        if (_quotaService != null && !await ChunkQuotaReservations.TryReserveAsync(request.FileId, currentUser.Id, totalSize, _quotaService))
+        {
+            throw new QuotaExceededException("存储空间不足");
+        }
         var folderId = metadata.RootElement.TryGetProperty("FolderId", out var folderIdProp) 
             ? folderIdProp.GetString() 
             : request.FolderId;
@@ -551,8 +666,11 @@ public class FileService : IFileService
 
         var file = await _fileRepository.GetByIdAsync(fileId) ?? throw new FileNotFoundException("文件不存在");
 
-        // 验证权限
-        if (file.OwnerId != currentUser.Id)
+        if (_accessPolicy != null)
+        {
+            await _accessPolicy.RequireAsync(currentUser.Id, file, ResourcePermission.Read);
+        }
+        else if (file.OwnerId != currentUser.Id)
         {
             throw new UnauthorizedAccessException("无权访问此文件");
         }
@@ -687,8 +805,12 @@ public class FileService : IFileService
         // 获取文件
         var file = await _fileRepository.GetByIdAsync(fileId) ?? throw new FileNotFoundException("文件不存在");
 
-        // 验证权限
-        if (file.OwnerId != currentUser.Id)
+        if (_accessPolicy != null)
+        {
+            await _accessPolicy.RequireAsync(currentUser.Id, file, ResourcePermission.Write);
+            await _accessPolicy.RequireSubtreeAsync(currentUser.Id, file, ResourcePermission.Write);
+        }
+        else if (file.OwnerId != currentUser.Id)
         {
             throw new UnauthorizedAccessException("无权操作此文件");
         }
@@ -794,9 +916,19 @@ public class FileService : IFileService
 
         foreach (var itemId in itemIds)
         {
-            if (!itemMap.TryGetValue(itemId, out var item) || item.OwnerId != currentUser.Id)
+            if (!itemMap.TryGetValue(itemId, out var item))
             {
-                _logger.LogWarning("跳过无效或无权限的文件: {ItemId}", itemId);
+                _logger.LogWarning("跳过无效文件: {ItemId}", itemId);
+                continue;
+            }
+            if (_accessPolicy != null)
+            {
+                await _accessPolicy.RequireAsync(currentUser.Id, item, ResourcePermission.Write | ResourcePermission.Delete);
+                await _accessPolicy.RequireSubtreeAsync(currentUser.Id, item, ResourcePermission.Write | ResourcePermission.Delete);
+            }
+            else if (item.OwnerId != currentUser.Id)
+            {
+                _logger.LogWarning("跳过无权限文件: {ItemId}", itemId);
                 continue;
             }
 
@@ -871,7 +1003,20 @@ public class FileService : IFileService
 
         // 批量获取所有文件，避免 N+1 查询
         var allItems = await _fileRepository.GetByIdsAsync(itemIds);
-        var validItems = allItems.Where(i => i.OwnerId == currentUser.Id).ToList();
+        var validItems = new List<FileItem>();
+        foreach (var item in allItems)
+        {
+            if (_accessPolicy != null)
+            {
+                await _accessPolicy.RequireAsync(currentUser.Id, item, ResourcePermission.Read);
+                await _accessPolicy.RequireSubtreeAsync(currentUser.Id, item, ResourcePermission.Read);
+                validItems.Add(item);
+            }
+            else if (item.OwnerId == currentUser.Id)
+            {
+                validItems.Add(item);
+            }
+        }
 
         // 计算总大小（用于进度报告）
         long totalSize = 0;
@@ -881,9 +1026,13 @@ public class FileService : IFileService
             totalSize += await CalculateItemSizeAsync(item);
         }
 
-        // 检查存储配额
-        await CheckStorageQuotaAsync(currentUser, totalSize);
-
+        var reserved = _quotaService != null && await _quotaService.TryReserveStorageAsync(currentUser.Id, totalSize);
+        if (_quotaService != null && !reserved)
+        {
+            throw new QuotaExceededException("存储空间不足");
+        }
+        try
+        {
         // 获取目标文件夹路径
         var targetPath = "";
         if (targetFolderId != null)
@@ -916,6 +1065,14 @@ public class FileService : IFileService
         await UpdateStorageUsedAsync(currentUser.Id);
 
         _logger.LogInformation("文件复制成功: Count={Count}", itemIds.Length);
+        }
+        finally
+        {
+            if (reserved && _quotaService != null)
+            {
+                await _quotaService.ReleaseStorageReservationAsync(currentUser.Id, totalSize);
+            }
+        }
     }
 
     /// <summary>
@@ -957,7 +1114,7 @@ public class FileService : IFileService
             await _fileRepository.CreateAsync(newFolder);
 
             // 递归复制直接子项（每层只查直接子项，递归自然处理深层）
-            var children = await _fileRepository.GetChildrenAsync(item.Id, userId);
+            var children = await _fileRepository.GetChildrenAsync(item.Id, item.OwnerId);
             foreach (var child in children)
             {
                 await CopyItemAsync(child, newFolder.Id, newVirtualPath, userId, null);
@@ -1019,9 +1176,19 @@ public class FileService : IFileService
 
         foreach (var fileId in distinctIds)
         {
-            if (!fileMap.TryGetValue(fileId, out var file) || file.OwnerId != currentUser.Id)
+            if (!fileMap.TryGetValue(fileId, out var file))
             {
-                _logger.LogWarning("跳过无效或无权限的文件: {FileId}", fileId);
+                _logger.LogWarning("跳过无效文件: {FileId}", fileId);
+                continue;
+            }
+            if (_accessPolicy != null)
+            {
+                await _accessPolicy.RequireAsync(currentUser.Id, file, ResourcePermission.Delete);
+                await _accessPolicy.RequireSubtreeAsync(currentUser.Id, file, ResourcePermission.Delete);
+            }
+            else if (file.OwnerId != currentUser.Id)
+            {
+                _logger.LogWarning("跳过无权限文件: {FileId}", fileId);
                 continue;
             }
 
@@ -1210,7 +1377,15 @@ public class FileService : IFileService
         _logger.LogDebug("从回收站恢复: FileId={FileId}", fileId);
 
         var file = await _fileRepository.GetByIdAsync(fileId);
-        if (file == null || file.OwnerId != currentUser.Id)
+        if (file == null)
+        {
+            throw new FileNotFoundException("文件不存在");
+        }
+        if (_accessPolicy != null)
+        {
+            await _accessPolicy.RequireAsync(currentUser.Id, file, ResourcePermission.Write);
+        }
+        else if (file.OwnerId != currentUser.Id)
         {
             throw new FileNotFoundException("文件不存在");
         }
@@ -1369,7 +1544,11 @@ public class FileService : IFileService
         }
 
         var parent = await _fileRepository.GetByIdAsync(parentId) ?? throw new FileNotFoundException("父文件夹不存在");
-        if (parent.OwnerId != userId)
+        if (_accessPolicy != null)
+        {
+            await _accessPolicy.RequireAsync(userId, parent, ResourcePermission.Write);
+        }
+        else if (parent.OwnerId != userId)
         {
             throw new UnauthorizedAccessException("无权访问此文件夹");
         }
@@ -1634,6 +1813,14 @@ public class FileService : IFileService
 
     #endregion
 
+    private static object SortValue(FileItem file, string sortBy) => sortBy.ToLowerInvariant() switch
+    {
+        "size" => file.Size,
+        "createdat" => file.CreatedAt,
+        "updatedat" => file.UpdatedAt,
+        _ => file.Name
+    };
+
     #region 文件预览
 
     /// <summary>
@@ -1682,8 +1869,11 @@ with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/png", "imag
         _logger.LogDebug("文件预览: 找到文件记录, Name={Name}, PhysicalPath={PhysicalPath}", 
             file.Name, file.PhysicalPath);
 
-        // 验证权限
-        if (file.OwnerId != currentUser.Id)
+        if (_accessPolicy != null)
+        {
+            await _accessPolicy.RequireAsync(currentUser.Id, file, ResourcePermission.Read);
+        }
+        else if (file.OwnerId != currentUser.Id)
         {
             throw new UnauthorizedAccessException("无权访问此文件");
         }
@@ -1744,10 +1934,13 @@ with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/png", "imag
         _logger.LogDebug("找到文件: FileId={FileId}, OwnerId={OwnerId}, PhysicalPath={PhysicalPath}", 
             file.Id, file.OwnerId, file.PhysicalPath);
 
-        // 验证权限
-        if (file.OwnerId != currentUser.Id)
+        if (_accessPolicy != null)
         {
-            _logger.LogWarning("缩略图请求失败 - 权限不足: FileId={FileId}, FileOwnerId={FileOwnerId}, CurrentUserId={CurrentUserId}", 
+            await _accessPolicy.RequireAsync(currentUser.Id, file, ResourcePermission.Read);
+        }
+        else if (file.OwnerId != currentUser.Id)
+        {
+            _logger.LogWarning("缩略图请求失败 - 权限不足: FileId={FileId}, FileOwnerId={FileOwnerId}, CurrentUserId={CurrentUserId}",
                 fileId, file.OwnerId, currentUser.Id);
             throw new UnauthorizedAccessException("无权访问此文件");
         }
@@ -1950,7 +2143,21 @@ with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/png", "imag
         // 打包成 ZIP 会让用户下载到 nexus-download-<时间戳>.zip，
         // 与文件列表里显示的文件名不一致，也丢掉了源文件的扩展名。
         var selected = await _fileRepository.GetByIdsAsync(fileIds);
-        var owned = selected.Where(f => f.OwnerId == currentUser.Id && !f.IsDeleted).ToList();
+        var owned = new List<FileItem>();
+        foreach (var file in selected.Where(f => !f.IsDeleted))
+        {
+            if (_accessPolicy != null)
+            {
+                if (await _accessPolicy.CanReadAsync(currentUser.Id, file))
+                {
+                    owned.Add(file);
+                }
+            }
+            else if (file.OwnerId == currentUser.Id)
+            {
+                owned.Add(file);
+            }
+        }
 
         if (owned.Count == 1 && !owned[0].IsDirectory)
         {
@@ -1980,9 +2187,18 @@ with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/png", "imag
             {
                 try
                 {
-                    if (!fileMap.TryGetValue(fileId, out var file) || file.OwnerId != currentUser.Id)
+                    if (!fileMap.TryGetValue(fileId, out var file))
                     {
-                        _logger.LogWarning("跳过无效或无权限的文件: {FileId}", fileId);
+                        _logger.LogWarning("跳过无效文件: {FileId}", fileId);
+                        continue;
+                    }
+                    if (_accessPolicy != null)
+                    {
+                        await _accessPolicy.RequireAsync(currentUser.Id, file, ResourcePermission.Read);
+                    }
+                    else if (file.OwnerId != currentUser.Id)
+                    {
+                        _logger.LogWarning("跳过无权限文件: {FileId}", fileId);
                         continue;
                     }
 
@@ -2035,7 +2251,7 @@ with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/png", "imag
         string userId)
     {
         // 获取文件夹下的所有子项
-        var children = await _fileRepository.GetChildrenAsync(folder.Id, userId);
+        var children = await _fileRepository.GetChildrenAsync(folder.Id, folder.OwnerId);
         
         foreach (var child in children)
         {
@@ -2121,7 +2337,12 @@ with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/png", "imag
                     continue;
                 }
 
-                if (file.OwnerId != currentUser.Id)
+                if (_accessPolicy != null)
+                {
+                    await _accessPolicy.RequireAsync(currentUser.Id, file, ResourcePermission.Delete);
+                    await _accessPolicy.RequireSubtreeAsync(currentUser.Id, file, ResourcePermission.Delete);
+                }
+                else if (file.OwnerId != currentUser.Id)
                 {
                     errors.Add(new BatchOperationError(fileId, file.Name, "ACCESS_DENIED", "无权操作此文件"));
                     continue;
@@ -2205,7 +2426,12 @@ with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/png", "imag
                     continue;
                 }
 
-                if (item.OwnerId != currentUser.Id)
+                if (_accessPolicy != null)
+                {
+                    await _accessPolicy.RequireAsync(currentUser.Id, item, ResourcePermission.Write | ResourcePermission.Delete);
+                    await _accessPolicy.RequireSubtreeAsync(currentUser.Id, item, ResourcePermission.Write | ResourcePermission.Delete);
+                }
+                else if (item.OwnerId != currentUser.Id)
                 {
                     errors.Add(new BatchOperationError(fileId, item.Name, "ACCESS_DENIED", "无权操作此文件"));
                     continue;
@@ -2302,12 +2528,27 @@ with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/png", "imag
 
         // 计算总大小并检查配额
         long totalSize = 0;
-        foreach (var file in allFiles.Where(f => f.OwnerId == currentUser.Id && !f.IsDeleted))
+        foreach (var file in allFiles.Where(f => !f.IsDeleted))
         {
-            totalSize += await CalculateItemSizeAsync(file);
+            if (_accessPolicy != null)
+            {
+                if (await _accessPolicy.CanReadAsync(currentUser.Id, file))
+                {
+                    totalSize += await CalculateItemSizeAsync(file);
+                }
+            }
+            else if (file.OwnerId == currentUser.Id)
+            {
+                totalSize += await CalculateItemSizeAsync(file);
+            }
         }
-        await CheckStorageQuotaAsync(currentUser, totalSize);
-
+        var reserved = _quotaService != null && await _quotaService.TryReserveStorageAsync(currentUser.Id, totalSize);
+        if (_quotaService != null && !reserved)
+        {
+            throw new QuotaExceededException("存储空间不足");
+        }
+        try
+        {
         // 获取目标文件夹路径
         var targetPath = "";
         if (targetFolderId != null)
@@ -2332,7 +2573,12 @@ with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/png", "imag
                     continue;
                 }
 
-                if (item.OwnerId != currentUser.Id)
+                if (_accessPolicy != null)
+                {
+                    await _accessPolicy.RequireAsync(currentUser.Id, item, ResourcePermission.Read);
+                    await _accessPolicy.RequireSubtreeAsync(currentUser.Id, item, ResourcePermission.Read);
+                }
+                else if (item.OwnerId != currentUser.Id)
                 {
                     errors.Add(new BatchOperationError(fileId, item.Name, "ACCESS_DENIED", "无权操作此文件"));
                     continue;
@@ -2363,6 +2609,14 @@ with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/png", "imag
             successCount, errors.Count);
 
         return new BatchOperationResult(successCount, errors.Count, errors);
+        }
+        finally
+        {
+            if (reserved && _quotaService != null)
+            {
+                await _quotaService.ReleaseStorageReservationAsync(currentUser.Id, totalSize);
+            }
+        }
     }
 
     #endregion

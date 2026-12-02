@@ -66,6 +66,11 @@ public static class ShareEndpoints
             .Produces<ApiResponse<bool>>(StatusCodes.Status200OK)
             .Produces<ApiResponse<object>>(StatusCodes.Status404NotFound);
 
+        group.MapPost("/{token}/download-ticket", CreateDownloadTicket)
+            .WithName("CreateShareDownloadTicket")
+            .WithSummary("获取一次性分享下载票据")
+            .RequireRateLimiting("share");
+
         // 通过分享下载文件
         group.MapGet("/{token}/download", DownloadByShare)
             .WithName("DownloadByShare")
@@ -184,18 +189,30 @@ public static class ShareEndpoints
     /// - /{token}/download/{fileName} → fileName 仅用于让 URL 末段带扩展名，
     ///   响应里的文件名仍以实际文件记录为准（防止伪造路径或误导）。
     /// </remarks>
+    private static async Task<IResult> CreateDownloadTicket(
+        string token,
+        [FromBody] ShareDownloadTicketRequest request,
+        IShareService shareService,
+        CancellationToken ct)
+    {
+        var ticket = await shareService.CreateDownloadTicketAsync(token, request.Password, ct);
+        return Results.Ok(ApiResponse<object>.Ok(new { ticket }));
+    }
+
     private static async Task<IResult> DownloadByShare(
         string token,
         [FromQuery] string? password,
+        [FromQuery] string? ticket,
         [FromHeader(Name = "X-Share-Password")] string? headerPassword,
         IShareService shareService,
         CancellationToken ct,
         string? fileName = null)
     {
-        // 优先请求头：密码不再进 URL（避免落入访问日志、浏览器历史与 Referer）。
-        // 查询参数保留仅为兼容旧客户端。
+        // 票据路径供浏览器直接导航，密码不进入 URL；旧客户端仍可走密码头。
         var effectivePassword = string.IsNullOrEmpty(headerPassword) ? password : headerPassword;
-        var result = await shareService.DownloadByShareAsync(token, effectivePassword, ct);
+        var result = !string.IsNullOrEmpty(ticket)
+            ? await shareService.DownloadByTicketAsync(token, ticket, ct)
+            : await shareService.DownloadByShareAsync(token, effectivePassword, ct);
         
         return Results.File(
             result.Stream,
@@ -219,6 +236,8 @@ public static class ShareEndpoints
     /// <summary>
     /// 删除分享链接
     /// </summary>
+    private sealed record ShareDownloadTicketRequest(string? Password);
+
     private static async Task<IResult> DeleteShare(
         string shareId,
         IShareService shareService)

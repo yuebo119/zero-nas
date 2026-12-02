@@ -13,7 +13,12 @@ public record LoginRequest(
     /// 两步验证码。账号启用 2FA 时必填；未启用时忽略。
     /// 首次请求不带该字段，服务端返回 AUTH_2FA_REQUIRED，客户端补传后重新提交。
     /// </summary>
-    string? TwoFactorCode = null
+    string? TwoFactorCode = null,
+    /// <summary>
+    /// 达到失败阈值后要求的登录验证码挑战 ID 与答案。
+    /// </summary>
+    string? CaptchaId = null,
+    string? CaptchaAnswer = null
 );
 
 /// <summary>

@@ -31,7 +31,8 @@ public static class CoreServiceExtensions
         // 认证服务
         services.AddScoped<IAuthService, AuthService>();
 
-        // 文件服务
+        // 文件服务与统一资源 ACL
+        services.AddScoped<FileAccessPolicy>();
         services.AddScoped<IFileService, FileService>();
 
         // 分享服务

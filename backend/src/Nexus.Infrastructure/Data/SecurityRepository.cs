@@ -192,6 +192,35 @@ public class SecurityRepository(PalSessionPool pool) : ISecurityRepository
 
     #endregion
 
+    #region 登录验证码
+
+    public async Task CreateCaptchaChallengeAsync(LoginCaptchaChallenge challenge, CancellationToken ct = default)
+    {
+        await using var db = await _pool.RentAsync(ct);
+        await db.InsertAsync(challenge, ct);
+    }
+
+    public async Task<LoginCaptchaChallenge?> GetCaptchaChallengeAsync(string id, CancellationToken ct = default)
+    {
+        await using var db = await _pool.RentAsync(ct);
+        var rows = await db.From<LoginCaptchaChallenge>().Where($"Id = {id}").ToListAsync(ct);
+        return rows.FirstOrDefault();
+    }
+
+    public async Task<bool> ConsumeCaptchaChallengeAsync(string id, CancellationToken ct = default)
+    {
+        await using var db = await _pool.RentAsync(ct);
+        return await db.ExecuteAsync($"DELETE FROM LoginCaptchaChallenges WHERE Id = {id}", ct) > 0;
+    }
+
+    public async Task DeleteExpiredCaptchaChallengesAsync(DateTime cutoff, CancellationToken ct = default)
+    {
+        await using var db = await _pool.RentAsync(ct);
+        await db.ExecuteAsync($"DELETE FROM LoginCaptchaChallenges WHERE ExpiresAt < {cutoff}", ct);
+    }
+
+    #endregion
+
     #region 活跃会话
 
     public async Task<List<ActiveSession>> GetActiveSessionsAsync(string userId, CancellationToken ct = default)

@@ -28,6 +28,13 @@ public static class AuthEndpoints
             .WithTags("认证")
             .WithDescription("用户认证相关接口");
 
+        // GET /api/v1/auth/captcha - 获取一次性登录验证码
+        group.MapGet("/captcha", GetCaptcha)
+            .WithName("GetLoginCaptcha")
+            .WithSummary("获取登录验证码")
+            .AllowAnonymous()
+            .RequireRateLimiting("auth");
+
         // POST /api/v1/auth/login - 用户登录
         group.MapPost("/login", LoginAsync)
             .WithName("Login")
@@ -77,6 +84,20 @@ public static class AuthEndpoints
     /// <summary>
     /// 用户登录
     /// </summary>
+    private static async Task<IResult> GetCaptcha(
+        [FromQuery] string username,
+        ISecurityService securityService,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(username) || username.Length > 50)
+        {
+            return Results.BadRequest(ApiResponse<object>.Fail("INVALID_USERNAME", "用户名无效"));
+        }
+
+        var challenge = await securityService.CreateCaptchaChallengeAsync(username, cancellationToken);
+        return Results.Ok(ApiResponse<CaptchaChallengeDto>.Ok(challenge));
+    }
+
     private static async Task<IResult> LoginAsync(
         HttpContext httpContext,
         [FromBody] LoginRequest request,

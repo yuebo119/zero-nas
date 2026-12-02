@@ -87,6 +87,20 @@ public class AuthService(
             throw new AccountLockedException("账号已被禁用，请联系管理员");
         }
 
+        if (_securityService != null && await _securityService.IsCaptchaRequiredAsync(user.FailedLoginAttempts))
+        {
+            if (string.IsNullOrWhiteSpace(request.CaptchaId) || string.IsNullOrWhiteSpace(request.CaptchaAnswer))
+            {
+                throw new CaptchaRequiredException();
+            }
+
+            if (!await _securityService.ValidateCaptchaAsync(request.CaptchaId, user.Username, request.CaptchaAnswer))
+            {
+                await HandleFailedLoginAsync(user);
+                throw new CaptchaInvalidException();
+            }
+        }
+
         // 验证密码
         if (!VerifyPassword(request.Password, user.PasswordHash))
         {

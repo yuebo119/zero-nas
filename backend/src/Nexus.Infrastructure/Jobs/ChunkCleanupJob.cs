@@ -1,4 +1,6 @@
 using Microsoft.Extensions.Logging;
+using Nexus.Core.Interfaces;
+using Nexus.Core.Services;
 
 namespace Nexus.Infrastructure.Jobs;
 
@@ -7,9 +9,10 @@ namespace Nexus.Infrastructure.Jobs;
 /// 定期扫描分片临时目录，删除超过 24 小时未修改的分片目录
 /// 解决客户端上传中断后分片文件永远不会被清理的问题
 /// </summary>
-public class ChunkCleanupJob(ILogger<ChunkCleanupJob> logger)
+public class ChunkCleanupJob(ILogger<ChunkCleanupJob> logger, IQuotaService? quotaService = null)
 {
     private readonly ILogger<ChunkCleanupJob> _logger = logger;
+    private readonly IQuotaService? _quotaService = quotaService;
 
     /// <summary>
     /// 分片临时目录（与 FileService.ChunkTempDir 保持一致）
@@ -24,7 +27,7 @@ public class ChunkCleanupJob(ILogger<ChunkCleanupJob> logger)
     /// <summary>
     /// 执行分片孤儿清理
     /// </summary>
-    public Task ExecuteAsync()
+    public async Task ExecuteAsync()
     {
         _logger.LogInformation("开始执行分片孤儿清理任务");
 
@@ -33,7 +36,7 @@ public class ChunkCleanupJob(ILogger<ChunkCleanupJob> logger)
             if (!Directory.Exists(ChunkTempDir))
             {
                 _logger.LogInformation("分片临时目录不存在，跳过清理");
-                return Task.CompletedTask;
+                return;
             }
 
             var cutoff = DateTime.UtcNow - MaxAge;
@@ -84,6 +87,11 @@ public class ChunkCleanupJob(ILogger<ChunkCleanupJob> logger)
                 catch { /* 忽略 */ }
             }
 
+            if (_quotaService != null)
+            {
+                await ChunkQuotaReservations.CleanupExpiredAsync(_quotaService, MaxAge);
+            }
+
             _logger.LogInformation(
                 "分片孤儿清理任务完成: 清理 {Count} 个目录，释放 {Size} bytes",
                 cleanedCount, totalSize);
@@ -94,6 +102,5 @@ public class ChunkCleanupJob(ILogger<ChunkCleanupJob> logger)
             throw;
         }
 
-        return Task.CompletedTask;
     }
 }

@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.DTOs;
@@ -319,6 +320,68 @@ public class SecurityService(
     }
 
     #endregion
+
+    public async Task<CaptchaChallengeDto> CreateCaptchaChallengeAsync(string username, CancellationToken cancellationToken = default)
+    {
+        username = username.Trim().ToLowerInvariant();
+        await _repository.DeleteExpiredCaptchaChallengesAsync(DateTime.UtcNow, cancellationToken);
+        var left = RandomNumberGenerator.GetInt32(2, 20);
+        var right = RandomNumberGenerator.GetInt32(2, 20);
+        var answer = left + right;
+        var challenge = new LoginCaptchaChallenge
+        {
+            Username = username,
+            AnswerHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{username}:{answer}"))),
+            ExpiresAt = DateTime.UtcNow.AddMinutes(5)
+        };
+        await _repository.CreateCaptchaChallengeAsync(challenge, cancellationToken);
+
+        var svg = new StringBuilder()
+            .Append("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"180\" height=\"56\" viewBox=\"0 0 180 56\">")
+            .Append("<rect width=\"180\" height=\"56\" fill=\"#f1f5f9\"/>");
+        for (var i = 0; i < 6; i++)
+        {
+            var x1 = RandomNumberGenerator.GetInt32(0, 180);
+            var y1 = RandomNumberGenerator.GetInt32(0, 56);
+            var x2 = RandomNumberGenerator.GetInt32(0, 180);
+            var y2 = RandomNumberGenerator.GetInt32(0, 56);
+            svg.Append($"<line x1=\"{x1}\" y1=\"{y1}\" x2=\"{x2}\" y2=\"{y2}\" stroke=\"#94a3b8\" stroke-width=\"1\"/>");
+        }
+        svg.Append($"<text x=\"90\" y=\"36\" text-anchor=\"middle\" font-family=\"monospace\" font-size=\"28\" font-weight=\"700\" fill=\"#0f172a\" transform=\"rotate({RandomNumberGenerator.GetInt32(-8, 9)} 90 28)\">{left} + {right} = ?</text>")
+            .Append("</svg>");
+        return new CaptchaChallengeDto(challenge.Id, $"data:image/svg+xml;base64,{Convert.ToBase64String(Encoding.UTF8.GetBytes(svg.ToString()))}");
+    }
+
+    public async Task<bool> IsCaptchaRequiredAsync(int failedAttempts, CancellationToken cancellationToken = default)
+    {
+        var settings = await LoadLoginProtectionAsync(cancellationToken);
+        return settings.CaptchaEnabled && failedAttempts >= Math.Max(1, settings.CaptchaThreshold);
+    }
+
+    public async Task<bool> ValidateCaptchaAsync(string challengeId, string username, string answer, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(challengeId) || string.IsNullOrWhiteSpace(answer))
+        {
+            return false;
+        }
+
+        var challenge = await _repository.GetCaptchaChallengeAsync(challengeId, cancellationToken);
+        if (challenge == null)
+        {
+            return false;
+        }
+
+        // 无论答案正确与否都消费，防止对同一挑战在线猜解。
+        var consumed = await _repository.ConsumeCaptchaChallengeAsync(challengeId, cancellationToken);
+        if (!consumed || challenge.ExpiresAt <= DateTime.UtcNow
+            || !string.Equals(challenge.Username, username.Trim().ToLowerInvariant(), StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var expected = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{challenge.Username}:{answer.Trim()}")));
+        return string.Equals(expected, challenge.AnswerHash, StringComparison.Ordinal);
+    }
 
     #region 两步验证
 

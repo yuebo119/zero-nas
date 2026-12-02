@@ -15,7 +15,7 @@ public static class EndpointMappingExtensions
     /// <summary>
     /// 映射所有 API 端点和 SignalR Hub
     /// </summary>
-    public static WebApplication MapNexusEndpoints(this WebApplication app)
+    public static async Task<WebApplication> MapNexusEndpoints(this WebApplication app)
     {
         // ========================================
         // SignalR Hub 端点
@@ -51,7 +51,7 @@ public static class EndpointMappingExtensions
         app.MapSchedulerEndpoints();
         app.MapSnapshotEndpoints();
         app.MapNotificationEndpoints();
-        app.MapWebDavEndpoints();
+        await app.MapWebDavEndpoints();
         app.MapWebAuthnEndpoints();
         app.MapFullTextSearchEndpoints();
         app.MapMediaScrapeEndpoints();

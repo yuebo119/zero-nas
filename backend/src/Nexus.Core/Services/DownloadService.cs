@@ -203,10 +203,7 @@ public class DownloadService(
             runtime.CancellationTokenSource?.Cancel();
         }
         await WaitForDownloadStopAsync(taskId);
-        if (File.Exists(task.SavePath))
-        {
-            task.DownloadedSize = new FileInfo(task.SavePath).Length;
-        }
+        task.DownloadedSize = GetDownloadedLength(task);
 
         task.Status = DownloadStatus.Paused;
         task.UpdatedAt = DateTime.UtcNow;
@@ -261,10 +258,7 @@ public class DownloadService(
             runtime.CancellationTokenSource?.Cancel();
         }
         await WaitForDownloadStopAsync(taskId);
-        if (File.Exists(task.SavePath))
-        {
-            task.DownloadedSize = new FileInfo(task.SavePath).Length;
-        }
+        task.DownloadedSize = GetDownloadedLength(task);
 
         task.Status = DownloadStatus.Cancelled;
         task.UpdatedAt = DateTime.UtcNow;
@@ -296,15 +290,13 @@ public class DownloadService(
         await WaitForDownloadStopAsync(taskId);
 
         // 删除文件
-        if (deleteFile && File.Exists(task.SavePath))
+        if (deleteFile)
         {
-            try
+            foreach (var path in new[] { task.SavePath, task.SavePath + ".part" })
             {
-                File.Delete(task.SavePath);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "删除下载文件失败: {Path}", task.SavePath);
+                if (!File.Exists(path)) continue;
+                try { File.Delete(path); }
+                catch (Exception ex) { _logger.LogWarning(ex, "删除下载文件失败: {Path}", path); }
             }
         }
         
@@ -463,19 +455,51 @@ public class DownloadService(
         }
         
         // 支持断点续传
+        var partPath = task.SavePath + ".part";
         using var request = new HttpRequestMessage(HttpMethod.Get, task.Url);
-        if (task.DownloadedSize > 0 && File.Exists(task.SavePath))
+        if (task.DownloadedSize > 0 && File.Exists(partPath))
         {
             request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(task.DownloadedSize, null);
+            if (!string.IsNullOrWhiteSpace(task.ETag)
+                && System.Net.Http.Headers.EntityTagHeaderValue.TryParse(task.ETag, out var etag))
+            {
+                request.Headers.IfRange = new System.Net.Http.Headers.RangeConditionHeaderValue(etag);
+            }
+            else if (task.LastModified.HasValue)
+            {
+                request.Headers.IfRange = new System.Net.Http.Headers.RangeConditionHeaderValue(task.LastModified.Value);
+            }
         }
         
         using var response = await SendWithSafeRedirectsAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         response.EnsureSuccessStatusCode();
         
-        // 如果服务器不支持断点续传，重新开始
+        // 服务器不支持续传或 If-Range 判定资源已变化：丢弃旧部分文件从头下载。
         if (response.StatusCode != System.Net.HttpStatusCode.PartialContent && task.DownloadedSize > 0)
         {
+            if (File.Exists(partPath)) File.Delete(partPath);
             task.DownloadedSize = 0;
+        }
+        else if (response.StatusCode == System.Net.HttpStatusCode.PartialContent
+            && response.Content.Headers.ContentRange?.From is long from
+            && from != task.DownloadedSize)
+        {
+            throw new InvalidOperationException("服务器返回的续传起点与本地进度不一致");
+        }
+
+        task.ETag = response.Headers.ETag?.ToString();
+        task.LastModified = response.Content.Headers.LastModified;
+        using (var validatorScope = _scopeFactory.CreateScope())
+        {
+            var validatorRepo = validatorScope.ServiceProvider.GetRequiredService<IDownloadRepository>();
+            var dbTask = await validatorRepo.GetByIdAsync(taskId);
+            if (dbTask != null)
+            {
+                dbTask.ETag = task.ETag;
+                dbTask.LastModified = task.LastModified;
+                dbTask.UpdatedAt = DateTime.UtcNow;
+                await validatorRepo.UpdateAsync(dbTask);
+            }
         }
         
         // 更新总大小
@@ -485,16 +509,22 @@ public class DownloadService(
             _logger.LogInformation("GET 请求获取文件大小: {Size} bytes", task.TotalSize);
         }
 
-        // 配额前置校验：拿到 Content-Length 就能判断，不必等下完才发现超限。
-        // 此前下载中心完全不检查配额，可绕过存储限额往磁盘写任意大小。
-        if (task.TotalSize > 0 && await IsQuotaExceededAsync(task.OwnerId, task.TotalSize, cancellationToken))
+        // 原子预留：已知长度预留总大小；未知长度预留当前全部可用空间并在写入时封顶。
+        using var quotaScope = _scopeFactory.CreateScope();
+        var quotaService = quotaScope.ServiceProvider.GetRequiredService<IQuotaService>();
+        var quota = await quotaService.GetUserQuotaAsync(task.OwnerId);
+        var unlimited = quota.UnlimitedStorage || quota.StorageLimit < 0;
+        var reservedBytes = task.TotalSize > 0 ? task.TotalSize : quota.StorageAvailable;
+        var reserved = !unlimited && await quotaService.TryReserveStorageAsync(task.OwnerId, reservedBytes);
+        if (!unlimited && !reserved)
         {
             throw new QuotaExceededException("存储空间不足：下载已取消");
         }
-        
+        try
+        {
         // 下载文件
         var fileMode = task.DownloadedSize > 0 ? FileMode.Append : FileMode.Create;
-        await using var fileStream = new FileStream(task.SavePath, fileMode, FileAccess.Write, FileShare.None, 81920, true);
+        await using var fileStream = new FileStream(partPath, fileMode, FileAccess.Write, FileShare.None, 81920, true);
         await using var contentStream = await response.Content.ReadAsStreamAsync(cancellationToken);
         
         var buffer = ArrayPool<byte>.Shared.Rent(81920); // 80KB 缓冲区
@@ -509,6 +539,10 @@ public class DownloadService(
             {
                 await fileStream.WriteAsync(buffer.AsMemory(0, bytesRead), cancellationToken);
                 task.DownloadedSize += bytesRead;
+                if (!unlimited && task.DownloadedSize > reservedBytes)
+                {
+                    throw new QuotaExceededException("存储空间不足：下载已取消");
+                }
                 
                 // 每 500ms 更新一次速度
                 var now = DateTime.UtcNow;
@@ -535,6 +569,12 @@ public class DownloadService(
             ArrayPool<byte>.Shared.Return(buffer);
         }
         
+        if (task.TotalSize > 0 && task.DownloadedSize != task.TotalSize)
+        {
+            throw new InvalidOperationException($"下载长度不完整: 期望 {task.TotalSize}，实际 {task.DownloadedSize}");
+        }
+        File.Move(partPath, task.SavePath, overwrite: true);
+
         // 下载完成
         using (var scope = _scopeFactory.CreateScope())
         {
@@ -545,6 +585,8 @@ public class DownloadService(
                 dbTask.Status = DownloadStatus.Completed;
                 dbTask.DownloadedSize = task.DownloadedSize;
                 dbTask.TotalSize = task.TotalSize > 0 ? task.TotalSize : task.DownloadedSize;
+                dbTask.ETag = task.ETag;
+                dbTask.LastModified = task.LastModified;
                 dbTask.CompletedAt = DateTime.UtcNow;
                 dbTask.UpdatedAt = DateTime.UtcNow;
                 await repo.UpdateAsync(dbTask);
@@ -555,8 +597,23 @@ public class DownloadService(
         
         _logger.LogInformation("下载完成: {TaskId}, 文件: {Path}, 大小: {Size}", 
             taskId, task.SavePath, FormatBytes(task.DownloadedSize));
+        }
+        finally
+        {
+            if (reserved)
+            {
+                await quotaService.ReleaseStorageReservationAsync(task.OwnerId, reservedBytes);
+            }
+        }
     }
     
+    private static long GetDownloadedLength(DownloadTask task)
+    {
+        var partPath = task.SavePath + ".part";
+        if (File.Exists(partPath)) return new FileInfo(partPath).Length;
+        return File.Exists(task.SavePath) ? new FileInfo(task.SavePath).Length : 0;
+    }
+
     private static async Task WaitForDownloadStopAsync(string taskId)
     {
         for (var attempt = 0; attempt < 50 && _runtimes.ContainsKey(taskId); attempt++)
@@ -568,17 +625,6 @@ public class DownloadService(
         {
             throw new TimeoutException("下载任务尚未停止，无法安全变更进度或删除文件");
         }
-    }
-
-    /// <summary>
-    /// 存储配额是否会被这次下载突破（负配额表示无限）
-    /// </summary>
-    private async Task<bool> IsQuotaExceededAsync(string userId, long additionalBytes, CancellationToken ct)
-    {
-        using var scope = _scopeFactory.CreateScope();
-        var quotaService = scope.ServiceProvider.GetRequiredService<IQuotaService>();
-        var result = await quotaService.CheckStorageQuotaAsync(userId, additionalBytes);
-        return !result.IsAllowed;
     }
 
     /// <summary>

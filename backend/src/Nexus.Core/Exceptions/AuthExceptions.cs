@@ -77,6 +77,22 @@ public class TwoFactorInvalidException(string message = "两步验证码无效")
 }
 
 /// <summary>
+/// 登录失败次数达到阈值，需要先完成验证码。
+/// </summary>
+public class CaptchaRequiredException(string message = "请输入验证码后继续登录")
+    : AuthException(ErrorCodes.AuthCaptchaRequired, message, 401, new { captchaRequired = true })
+{
+}
+
+/// <summary>
+/// 验证码错误、过期或已被使用。
+/// </summary>
+public class CaptchaInvalidException(string message = "验证码错误或已过期")
+    : AuthException(ErrorCodes.AuthCaptchaInvalid, message, 401)
+{
+}
+
+/// <summary>
 /// 管理员已关闭自助注册
 /// </summary>
 public class RegistrationDisabledException(string message = "系统已关闭用户注册")

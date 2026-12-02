@@ -531,5 +531,23 @@ public class QuotaRepositoryTests : RepositoryTestBase
         retrievedQuota.UnlimitedStorage.Should().BeTrue();
     }
 
+    [Fact]
+    public async Task TryReserveStorage_并发预留不得超过总配额()
+    {
+        var user = await CreateTestUserAsync();
+        await _repository.CreateAsync(new UserQuota
+        {
+            UserId = user.Id,
+            StorageLimit = 100 * GB,
+            StorageUsed = 10 * GB
+        });
+
+        (await _repository.TryReserveStorageAsync(user.Id, 60 * GB)).Should().BeTrue();
+        (await _repository.TryReserveStorageAsync(user.Id, 40 * GB)).Should().BeFalse("已用 10GB 加预留 60GB 后仅剩 30GB");
+
+        await _repository.ReleaseStorageReservationAsync(user.Id, 60 * GB);
+        (await _repository.TryReserveStorageAsync(user.Id, 40 * GB)).Should().BeTrue();
+    }
+
     #endregion
 }

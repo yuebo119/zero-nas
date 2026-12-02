@@ -17,13 +17,15 @@ public class ShareService(
     IFileRepository fileRepository,
     IStorageProvider storageProvider,
     IAuthService authService,
-    ILogger<ShareService> logger) : IShareService
+    ILogger<ShareService> logger,
+    IPermissionService? permissionService = null) : IShareService
 {
     private readonly IShareRepository _shareRepository = shareRepository;
     private readonly IFileRepository _fileRepository = fileRepository;
     private readonly IStorageProvider _storageProvider = storageProvider;
     private readonly IAuthService _authService = authService;
     private readonly ILogger<ShareService> _logger = logger;
+    private readonly IPermissionService? _permissionService = permissionService;
 
     /// <summary>
     /// 创建分享链接
@@ -35,7 +37,21 @@ public class ShareService(
         _logger.LogDebug("创建分享链接: FileId={FileId}", request.FileId);
 
         var file = await _fileRepository.GetByIdAsync(request.FileId);
-        if (file == null || file.OwnerId != currentUser.Id)
+        if (file == null)
+        {
+            throw new FileNotFoundException("文件不存在");
+        }
+        if (_permissionService != null)
+        {
+            var permission = file.OwnerId == currentUser.Id
+                ? ResourcePermission.Owner
+                : await _permissionService.GetEffectiveFolderPermissionAsync(currentUser.Id, file.Id);
+            if (!permission.HasFlag(ResourcePermission.Share))
+            {
+                throw new UnauthorizedAccessException("无权分享该文件");
+            }
+        }
+        else if (file.OwnerId != currentUser.Id)
         {
             throw new FileNotFoundException("文件不存在");
         }
@@ -95,7 +111,21 @@ public class ShareService(
 
         foreach (var fileId in request.FileIds)
         {
-            if (!fileMap.TryGetValue(fileId, out var file) || file.OwnerId != currentUser.Id)
+            if (!fileMap.TryGetValue(fileId, out var file))
+            {
+                throw new FileNotFoundException($"文件不存在: {fileId}");
+            }
+            if (_permissionService != null)
+            {
+                var permission = file.OwnerId == currentUser.Id
+                    ? ResourcePermission.Owner
+                    : await _permissionService.GetEffectiveFolderPermissionAsync(currentUser.Id, file.Id);
+                if (!permission.HasFlag(ResourcePermission.Share))
+                {
+                    throw new UnauthorizedAccessException("无权分享该文件");
+                }
+            }
+            else if (file.OwnerId != currentUser.Id)
             {
                 throw new FileNotFoundException($"文件不存在: {fileId}");
             }
@@ -368,6 +398,58 @@ public class ShareService(
             }
         }
 
+        return await CreateDownloadResultAndConsumeAsync(shareLink, token, ct);
+    }
+
+    public async Task<string> CreateDownloadTicketAsync(string token, string? password, CancellationToken ct = default)
+    {
+        var shareLink = await _shareRepository.GetByTokenAsync(token) ?? throw new ShareNotFoundException(token);
+        if (shareLink.ExpiresAt.HasValue && shareLink.ExpiresAt.Value < DateTime.UtcNow)
+        {
+            throw new ShareLinkExpiredException(token);
+        }
+        if (shareLink.MaxDownloads.HasValue && shareLink.AccessCount >= shareLink.MaxDownloads.Value)
+        {
+            throw new ShareMaxDownloadsException(shareLink.MaxDownloads.Value);
+        }
+        if (shareLink.Password != null)
+        {
+            if (string.IsNullOrEmpty(password)) throw new SharePasswordRequiredException();
+            if (!BCrypt.Net.BCrypt.Verify(password, shareLink.Password)) throw new SharePasswordInvalidException();
+        }
+
+        await _shareRepository.DeleteExpiredDownloadTicketsAsync(DateTime.UtcNow, ct);
+        var ticket = GenerateShareToken();
+        await _shareRepository.CreateDownloadTicketAsync(new ShareDownloadTicket
+        {
+            TicketHash = HashTicket(ticket),
+            ShareToken = token,
+            ExpiresAt = DateTime.UtcNow.AddMinutes(2)
+        }, ct);
+        return ticket;
+    }
+
+    public async Task<FileDownloadResult> DownloadByTicketAsync(string token, string ticket, CancellationToken ct = default)
+    {
+        var stored = await _shareRepository.GetDownloadTicketByHashAsync(HashTicket(ticket), ct);
+        if (stored == null || stored.ExpiresAt <= DateTime.UtcNow
+            || !string.Equals(stored.ShareToken, token, StringComparison.Ordinal)
+            || !await _shareRepository.ConsumeDownloadTicketAsync(stored.Id, ct))
+        {
+            throw new ShareNotFoundException(token);
+        }
+
+        var shareLink = await _shareRepository.GetByTokenAsync(token) ?? throw new ShareNotFoundException(token);
+        if (shareLink.ExpiresAt.HasValue && shareLink.ExpiresAt.Value < DateTime.UtcNow)
+        {
+            throw new ShareLinkExpiredException(token);
+        }
+        return await CreateDownloadResultAndConsumeAsync(shareLink, token, ct);
+    }
+
+    private async Task<FileDownloadResult> CreateDownloadResultAndConsumeAsync(
+        ShareLink shareLink, string token, CancellationToken ct)
+    {
         FileDownloadResult result;
         if (shareLink.IsBatch)
         {
@@ -748,6 +830,10 @@ public class ShareService(
     /// <summary>
     /// 生成分享 Token
     /// </summary>
+    private static string HashTicket(string ticket) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes(ticket)));
+
     private static string GenerateShareToken()
     {
         var bytes = new byte[32];

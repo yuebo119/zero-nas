@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Nexus.Core.DTOs;
 using Nexus.Core.Entities;
 using Nexus.Core.Exceptions;
+using Nexus.Core.Helpers;
 using Nexus.Core.Interfaces;
 
 namespace Nexus.Core.Services;
@@ -277,10 +278,10 @@ public class UserService(
             throw new CannotDeleteSelfException();
         }
 
+        using var userLock = await UserOperationLock.AcquireAsync(userId, cancellationToken);
         var user = await _userRepository.GetByIdAsync(userId, cancellationToken) ?? throw new UserNotFoundException();
 
-        // 先封禁并撤销凭据，阻止清理期间继续登录或刷新；已通过认证的在途请求
-        // 仍由后续删除后的资源不存在检查兜底，不能把这两步声称成完整事务。
+        // 独占该用户写请求后再封禁并撤销凭据，排队请求拿锁后会重新检查账号状态。
         user.IsActive = false;
         user.UpdatedAt = DateTime.UtcNow;
         await _userRepository.UpdateAsync(user, cancellationToken);
@@ -706,7 +707,9 @@ public class UserService(
                         break;
 
                     case "delete":
-                        // 与 DeleteUserAsync 同一链路：先封禁撤销，再清数据与删行。
+                        // 与 DeleteUserAsync 同一链路：先独占写请求、封禁撤销，再清数据与删行。
+                        using (await UserOperationLock.AcquireAsync(userId, cancellationToken))
+                        {
                         user.IsActive = false;
                         user.UpdatedAt = DateTime.UtcNow;
                         await _userRepository.UpdateAsync(user, cancellationToken);
@@ -716,6 +719,7 @@ public class UserService(
                         }
                         await _userDataCleaner.DeleteAllUserDataAsync(userId, cancellationToken);
                         await _userRepository.DeleteAsync(userId, cancellationToken);
+                        }
                         break;
 
                     case "change-role":

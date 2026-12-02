@@ -142,6 +142,34 @@ public class ShareRepository(PalSessionPool pool) : IShareRepository
             ct);
         return affected > 0;
     }
+
+    public async Task CreateDownloadTicketAsync(ShareDownloadTicket ticket, CancellationToken ct = default)
+    {
+        await using var db = await _pool.RentAsync(ct);
+        await db.InsertAsync(ticket, ct);
+    }
+
+    public async Task<ShareDownloadTicket?> GetDownloadTicketByHashAsync(string ticketHash, CancellationToken ct = default)
+    {
+        await using var db = await _pool.RentAsync(ct);
+        var rows = await db.From<ShareDownloadTicket>().Where($"TicketHash = {ticketHash}").ToListAsync(ct);
+        return rows.FirstOrDefault();
+    }
+
+    public async Task<bool> ConsumeDownloadTicketAsync(string id, CancellationToken ct = default)
+    {
+        await using var db = await _pool.RentAsync(ct);
+        var affected = await db.ExecuteAsync(
+            $"UPDATE ShareDownloadTickets SET ConsumedAt = {DateTime.UtcNow} WHERE Id = {id} AND ConsumedAt IS NULL",
+            ct);
+        return affected > 0;
+    }
+
+    public async Task DeleteExpiredDownloadTicketsAsync(DateTime cutoff, CancellationToken ct = default)
+    {
+        await using var db = await _pool.RentAsync(ct);
+        await db.ExecuteAsync($"DELETE FROM ShareDownloadTickets WHERE ExpiresAt < {cutoff}", ct);
+    }
 }
 
 /// <summary>

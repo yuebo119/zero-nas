@@ -3,7 +3,9 @@ using System.Text;
 using System.Xml.Linq;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.Entities;
+using Nexus.Core.Helpers;
 using Nexus.Core.Interfaces;
+using Nexus.Core.Services;
 
 namespace Nexus.API.Middleware;
 
@@ -19,7 +21,9 @@ public class WebDavHandler(
     IAuthService authService,
     ISecurityService securityService,
     ILogger<WebDavHandler> logger,
-    string webDavRoot)
+    string webDavRoot,
+    IFileRepository fileRepository,
+    FileAccessPolicy accessPolicy)
 {
     /// <summary>WebDAV 路由前缀</summary>
     public const string RoutePrefix = "/webdav";
@@ -30,6 +34,9 @@ public class WebDavHandler(
     private readonly ISecurityService _securityService = securityService;
     private readonly ILogger<WebDavHandler> _logger = logger;
     private readonly string _root = Path.GetFullPath(webDavRoot);
+    private readonly IFileRepository _fileRepository = fileRepository;
+    private readonly FileAccessPolicy _accessPolicy = accessPolicy;
+    private User? _currentUser;
 
     /// <summary>
     /// 本次请求的物理根：管理员为共享根，普通用户为其专属子目录 users/{userId}。
@@ -51,7 +58,8 @@ public class WebDavHandler(
             return;
         }
 
-        // 按用户隔离根目录：普通用户只能看到 users/{userId} 子树
+        _currentUser = user;
+        // 按用户隔离根目录：普通用户默认只能看到 users/{userId} 子树，共享目录在解析时映射。
         _userRoot = user.Role == Nexus.Core.Entities.UserRole.Admin
             ? _root
             : Path.GetFullPath(Path.Combine(_root, "users", user.Id));
@@ -65,10 +73,11 @@ public class WebDavHandler(
             return;
         }
 
-        var physicalPath = Path.Combine(_userRoot, relativePath);
+        var physicalPath = await ResolvePhysicalPathAsync(user, relativePath);
 
         try
         {
+            await AuthorizePathAsync(user, physicalPath, context.Request.Method);
             switch (context.Request.Method.ToUpperInvariant())
             {
                 case "OPTIONS":
@@ -100,6 +109,11 @@ public class WebDavHandler(
                     await context.Response.WriteAsync($"WebDAV 方法未实现: {context.Request.Method}");
                     break;
             }
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            _logger.LogWarning("WebDAV 权限拒绝: {Method} {Path}, {Message}", context.Request.Method, context.Request.Path, ex.Message);
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
         }
         catch (Exception ex)
         {
@@ -141,6 +155,100 @@ public class WebDavHandler(
         }
 
         return path.Replace('/', Path.DirectorySeparatorChar);
+    }
+
+    private async Task<string> ResolvePhysicalPathAsync(User user, string relativePath)
+    {
+        var ownPath = Path.Combine(_userRoot, relativePath);
+        if (user.Role == UserRole.Admin || string.IsNullOrEmpty(relativePath))
+        {
+            return ownPath;
+        }
+
+        var firstSegment = relativePath.Split('/', '\\')[0];
+        foreach (var sharedRoot in await _accessPolicy.GetSharedRootsAsync(user.Id))
+        {
+            if (!string.Equals(firstSegment, sharedRoot.Name, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var suffix = relativePath[firstSegment.Length..].TrimStart('/', '\\');
+            return string.IsNullOrEmpty(suffix)
+                ? sharedRoot.PhysicalPath
+                : Path.Combine(sharedRoot.PhysicalPath, suffix);
+        }
+        return ownPath;
+    }
+
+    private async Task AuthorizePathAsync(User user, string physicalPath, string method)
+    {
+        if (method == "OPTIONS")
+        {
+            return;
+        }
+
+        var direct = await _fileRepository.GetByPhysicalPathAsync(physicalPath);
+        var target = direct;
+        var probe = Path.GetFullPath(physicalPath);
+        while (target == null && !string.Equals(probe, _root, StringComparison.OrdinalIgnoreCase))
+        {
+            var parent = Path.GetDirectoryName(probe);
+            if (string.IsNullOrEmpty(parent) || !PathHelper.IsWithinRoot(parent, _root))
+            {
+                break;
+            }
+            target = await _fileRepository.GetByPhysicalPathAsync(parent);
+            probe = parent!;
+        }
+
+        if (target == null)
+        {
+            if (user.Role == UserRole.Admin || PathHelper.IsWithinRoot(physicalPath, _userRoot))
+            {
+                return;
+            }
+            throw new UnauthorizedAccessException("路径未登记且无法确定授权父目录");
+        }
+
+        var required = method switch
+        {
+            "GET" or "HEAD" or "PROPFIND" => ResourcePermission.Read,
+            "PUT" or "MKCOL" => ResourcePermission.Write,
+            "DELETE" => ResourcePermission.Delete,
+            "COPY" => ResourcePermission.Read,
+            "MOVE" => ResourcePermission.Write | ResourcePermission.Delete,
+            _ => ResourcePermission.Read
+        };
+
+        if (direct == null && method is "PUT" or "MKCOL")
+        {
+            await _accessPolicy.RequireAsync(user.Id, target, ResourcePermission.Write);
+            return;
+        }
+
+        await _accessPolicy.RequireAsync(user.Id, target, required);
+        if (direct != null && method is "DELETE" or "COPY" or "MOVE")
+        {
+            await _accessPolicy.RequireSubtreeAsync(user.Id, direct, required);
+        }
+    }
+
+    private async Task<bool> CanReadPathAsync(User user, string physicalPath)
+    {
+        if (user.Role == UserRole.Admin)
+        {
+            return true;
+        }
+
+        var record = await _fileRepository.GetByPhysicalPathAsync(physicalPath);
+        if (record != null)
+        {
+            return await _accessPolicy.CanReadAsync(user.Id, record);
+        }
+
+        // 用户自己物理根内的未登记文件仍可浏览；共享区域外的未登记文件默认拒绝。
+        return PathHelper.IsWithinRoot(physicalPath, _userRoot);
     }
 
     private async Task<User?> AuthenticateBasicAsync(HttpContext context)
@@ -220,7 +328,10 @@ public class WebDavHandler(
         {
             foreach (var child in Directory.EnumerateFileSystemEntries(physicalPath))
             {
-                responses.Add(BuildResponseElement(child, href: BuildHref(context, child)));
+                if (await CanReadPathAsync(_currentUser!, child))
+                {
+                    responses.Add(BuildResponseElement(child, href: BuildHref(context, child)));
+                }
             }
         }
 
@@ -295,7 +406,10 @@ public class WebDavHandler(
             context.Response.ContentType = "text/plain; charset=utf-8";
             foreach (var entry in Directory.EnumerateFileSystemEntries(physicalPath))
             {
-                await context.Response.WriteAsync(Path.GetFileName(entry) + "\n");
+                if (await CanReadPathAsync(_currentUser!, entry))
+                {
+                    await context.Response.WriteAsync(Path.GetFileName(entry) + "\n");
+                }
             }
             return;
         }
@@ -398,7 +512,8 @@ public class WebDavHandler(
             return;
         }
 
-        var destinationPhysical = Path.Combine(_userRoot, destinationRelative);
+        var destinationPhysical = await ResolvePhysicalPathAsync(_currentUser!, destinationRelative);
+        await AuthorizePathAsync(_currentUser!, destinationPhysical, "MOVE");
 
         if (!File.Exists(physicalPath) && !Directory.Exists(physicalPath))
         {
@@ -525,9 +640,11 @@ public static class WebDavEndpointExtensions
     /// <summary>
     /// 注册 WebDAV 端点（/webdav 及子路径，覆盖全部 WebDAV 方法）
     /// </summary>
-    public static IEndpointRouteBuilder MapWebDavEndpoints(this IEndpointRouteBuilder app)
+    public static async Task<WebApplication> MapWebDavEndpoints(this WebApplication app)
     {
-        var webDavRoot = GetWebDavRoot();
+        var settings = app.Services.GetRequiredService<ISettingsService>();
+        var configuredRoot = await settings.GetRootDirectoryAsync();
+        var webDavRoot = string.IsNullOrWhiteSpace(configuredRoot.Path) ? GetWebDavRoot() : configuredRoot.Path;
         var methods = new[] { "OPTIONS", "PROPFIND", "GET", "HEAD", "PUT", "MKCOL", "DELETE", "COPY", "MOVE", "LOCK", "PROPPATCH", "UNLOCK" };
 
         app.MapMethods("/webdav", methods, async context =>
@@ -536,7 +653,9 @@ public static class WebDavEndpointExtensions
                 context.RequestServices.GetRequiredService<Nexus.Core.Interfaces.IAuthService>(),
                 context.RequestServices.GetRequiredService<Nexus.Core.Interfaces.ISecurityService>(),
                 context.RequestServices.GetRequiredService<Microsoft.Extensions.Logging.ILogger<WebDavHandler>>(),
-                webDavRoot);
+                webDavRoot,
+                context.RequestServices.GetRequiredService<IFileRepository>(),
+                context.RequestServices.GetRequiredService<FileAccessPolicy>());
             await handler.InvokeAsync(context);
         });
 
@@ -546,7 +665,9 @@ public static class WebDavEndpointExtensions
                 context.RequestServices.GetRequiredService<Nexus.Core.Interfaces.IAuthService>(),
                 context.RequestServices.GetRequiredService<Nexus.Core.Interfaces.ISecurityService>(),
                 context.RequestServices.GetRequiredService<Microsoft.Extensions.Logging.ILogger<WebDavHandler>>(),
-                webDavRoot);
+                webDavRoot,
+                context.RequestServices.GetRequiredService<IFileRepository>(),
+                context.RequestServices.GetRequiredService<FileAccessPolicy>());
             await handler.InvokeAsync(context);
         });
 

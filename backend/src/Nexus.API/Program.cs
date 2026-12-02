@@ -627,7 +627,7 @@ try
     // ========================================
     // 端点映射（详见 EndpointMappingExtensions）
     // ========================================
-    app.MapNexusEndpoints();
+    await app.MapNexusEndpoints();
 
     Log.Information("Nexus NAS API 启动成功");
     

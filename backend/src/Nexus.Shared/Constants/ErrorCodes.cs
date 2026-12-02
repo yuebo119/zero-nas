@@ -17,6 +17,10 @@ public static class ErrorCodes
     public const string AuthTwoFactorRequired = "AUTH_2FA_REQUIRED";
     /// <summary>两步验证码无效（TOTP 错误或备份码已用）</summary>
     public const string AuthTwoFactorInvalid = "AUTH_2FA_INVALID";
+    /// <summary>登录失败次数达到阈值，需要验证码</summary>
+    public const string AuthCaptchaRequired = "AUTH_CAPTCHA_REQUIRED";
+    /// <summary>验证码错误、过期或已消费</summary>
+    public const string AuthCaptchaInvalid = "AUTH_CAPTCHA_INVALID";
 
     /// <summary>管理员已关闭自助注册</summary>
     public const string AuthRegistrationDisabled = "AUTH_REGISTRATION_DISABLED";

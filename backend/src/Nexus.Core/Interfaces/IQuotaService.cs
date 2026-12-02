@@ -44,6 +44,16 @@ public interface IQuotaService
     Task<QuotaCheckResult> CheckStorageQuotaAsync(string userId, long requiredBytes);
 
     /// <summary>
+    /// 原子预留存储空间；多实例并发写入时只有总占用不超限的请求成功。
+    /// </summary>
+    Task<bool> TryReserveStorageAsync(string userId, long bytes);
+
+    /// <summary>
+    /// 释放未完成的存储预留。
+    /// </summary>
+    Task ReleaseStorageReservationAsync(string userId, long bytes);
+
+    /// <summary>
     /// 检查文件大小是否超过单文件限制
     /// </summary>
     /// <param name="userId">用户 ID</param>

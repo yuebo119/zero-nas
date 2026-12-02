@@ -15,6 +15,7 @@ internal sealed class InMemorySecurityRepository : ISecurityRepository
     private readonly List<TwoFactorCredential> _twoFactors = [];
     private readonly List<SecurityEvent> _events = [];
     private readonly List<ActiveSession> _sessions = [];
+    private readonly List<LoginCaptchaChallenge> _captchas = [];
 
     #region 防火墙规则
 
@@ -194,6 +195,32 @@ internal sealed class InMemorySecurityRepository : ISecurityRepository
 
     public Task<int> GetUserFailedLoginAttemptsAsync(string userId, CancellationToken ct = default)
         => Task.FromResult(FailedLoginAttempts);
+
+    #endregion
+
+    #region 登录验证码
+
+    public Task CreateCaptchaChallengeAsync(LoginCaptchaChallenge challenge, CancellationToken ct = default)
+    {
+        lock (_gate) { _captchas.Add(challenge); }
+        return Task.CompletedTask;
+    }
+
+    public Task<LoginCaptchaChallenge?> GetCaptchaChallengeAsync(string id, CancellationToken ct = default)
+    {
+        lock (_gate) { return Task.FromResult(_captchas.FirstOrDefault(c => c.Id == id)); }
+    }
+
+    public Task<bool> ConsumeCaptchaChallengeAsync(string id, CancellationToken ct = default)
+    {
+        lock (_gate) { return Task.FromResult(_captchas.RemoveAll(c => c.Id == id) > 0); }
+    }
+
+    public Task DeleteExpiredCaptchaChallengesAsync(DateTime cutoff, CancellationToken ct = default)
+    {
+        lock (_gate) { _captchas.RemoveAll(c => c.ExpiresAt < cutoff); }
+        return Task.CompletedTask;
+    }
 
     #endregion
 

@@ -88,6 +88,14 @@
     <value>两步验证码无效</value>
     <comment>认证失败：验证码错误或备份码已使用</comment>
   </data>
+  <data name="AUTH_CAPTCHA_REQUIRED" xml:space="preserve">
+    <value>请输入验证码后继续登录</value>
+    <comment>认证流程：失败次数达到验证码阈值</comment>
+  </data>
+  <data name="AUTH_CAPTCHA_INVALID" xml:space="preserve">
+    <value>验证码错误或已过期</value>
+    <comment>认证失败：验证码无效、过期或已消费</comment>
+  </data>
   <data name="AUTH_REGISTRATION_DISABLED" xml:space="preserve">
     <value>系统已关闭用户注册</value>
     <comment>注册失败：管理员关闭了自助注册</comment>

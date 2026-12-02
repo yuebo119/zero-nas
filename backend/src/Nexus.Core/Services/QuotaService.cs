@@ -188,6 +188,20 @@ public class QuotaService(
     /// <summary>
     /// 检查用户是否有足够的存储空间
     /// </summary>
+    public async Task<bool> TryReserveStorageAsync(string userId, long bytes)
+    {
+        await GetOrCreateUserQuotaAsync(userId);
+        var reserved = await _quotaRepository.TryReserveStorageAsync(userId, bytes);
+        InvalidateUserQuotaCache(userId);
+        return reserved;
+    }
+
+    public async Task ReleaseStorageReservationAsync(string userId, long bytes)
+    {
+        await _quotaRepository.ReleaseStorageReservationAsync(userId, bytes);
+        InvalidateUserQuotaCache(userId);
+    }
+
     public async Task<QuotaCheckResult> CheckStorageQuotaAsync(string userId, long requiredBytes)
     {
         _logger.LogDebug("检查存储配额: UserId={UserId}, RequiredBytes={RequiredBytes}", userId, requiredBytes);

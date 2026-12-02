@@ -42,6 +42,16 @@ public interface IQuotaRepository
     /// 原子增减已用存储（单条 SQL，并发上传不丢更新；delta 为负时钳制在 0 以上）
     /// </summary>
     Task<int> AdjustStorageUsedAsync(string userId, long deltaBytes, CancellationToken ct = default);
+
+    /// <summary>
+    /// 原子预留存储空间；只有已用与预留总和加上本次请求仍不超限时才成功。
+    /// </summary>
+    Task<bool> TryReserveStorageAsync(string userId, long bytes, CancellationToken ct = default);
+
+    /// <summary>
+    /// 释放原子预留，失败或取消时调用。
+    /// </summary>
+    Task ReleaseStorageReservationAsync(string userId, long bytes, CancellationToken ct = default);
     /// <summary>
     /// 检查用户是否有配额记录
     /// </summary>

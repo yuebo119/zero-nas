@@ -54,6 +54,15 @@ public interface ISecurityRepository
 
     #endregion
 
+    #region 登录验证码
+
+    Task CreateCaptchaChallengeAsync(LoginCaptchaChallenge challenge, CancellationToken ct = default);
+    Task<LoginCaptchaChallenge?> GetCaptchaChallengeAsync(string id, CancellationToken ct = default);
+    Task<bool> ConsumeCaptchaChallengeAsync(string id, CancellationToken ct = default);
+    Task DeleteExpiredCaptchaChallengesAsync(DateTime cutoff, CancellationToken ct = default);
+
+    #endregion
+
     #region 活跃会话
 
     Task<List<ActiveSession>> GetActiveSessionsAsync(string userId, CancellationToken ct = default);

@@ -23,6 +23,9 @@ public interface ISecurityService
     Task<LoginProtectionDto> UpdateLoginProtectionAsync(UpdateLoginProtectionRequest request, CancellationToken cancellationToken = default);
     Task RecordFailedLoginAsync(string ipAddress, string? username, CancellationToken cancellationToken = default);
     Task<bool> IsLoginAllowedAsync(string ipAddress, CancellationToken cancellationToken = default);
+    Task<CaptchaChallengeDto> CreateCaptchaChallengeAsync(string username, CancellationToken cancellationToken = default);
+    Task<bool> IsCaptchaRequiredAsync(int failedAttempts, CancellationToken cancellationToken = default);
+    Task<bool> ValidateCaptchaAsync(string challengeId, string username, string answer, CancellationToken cancellationToken = default);
     
     // 两步验证
     Task<TwoFactorSettingsDto> GetTwoFactorSettingsAsync(string userId, CancellationToken cancellationToken = default);

@@ -97,6 +97,11 @@ public record UpdateLoginProtectionRequest
 }
 
 /// <summary>
+/// 登录验证码挑战。SVG 直接作为 data URL 渲染，答案不进入响应。
+/// </summary>
+public record CaptchaChallengeDto(string ChallengeId, string SvgDataUrl);
+
+/// <summary>
 /// 两步验证设置 DTO
 /// </summary>
 public record TwoFactorSettingsDto

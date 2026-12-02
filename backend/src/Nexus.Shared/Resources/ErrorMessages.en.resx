@@ -88,6 +88,14 @@
     <value>Invalid two-factor code</value>
     <comment>Authentication failed: wrong code or backup code already used</comment>
   </data>
+  <data name="AUTH_CAPTCHA_REQUIRED" xml:space="preserve">
+    <value>Complete the verification to continue</value>
+    <comment>Auth flow: failed attempt threshold reached</comment>
+  </data>
+  <data name="AUTH_CAPTCHA_INVALID" xml:space="preserve">
+    <value>Verification is invalid or expired</value>
+    <comment>Authentication failed: invalid, expired, or consumed challenge</comment>
+  </data>
   <data name="AUTH_REGISTRATION_DISABLED" xml:space="preserve">
     <value>User registration is disabled</value>
     <comment>Registration failed: self-service registration disabled by admin</comment>

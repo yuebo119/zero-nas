@@ -1027,8 +1027,15 @@ public class BackupService(
     {
         var selectedFiles = request.SelectedFiles?.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var writtenByThisRestore = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var deletedPaths = new List<string>();
         var processedFiles = 0;
         long processedSize = 0;
+        var parent = Path.GetDirectoryName(Path.GetFullPath(targetPath)) ?? Path.GetTempPath();
+        var stagingPath = Path.Combine(parent, $".nexus-restore-{taskId}");
+        var rollbackPath = Path.Combine(parent, $".nexus-rollback-{taskId}");
+        Directory.CreateDirectory(stagingPath);
+        try
+        {
 
         void ReportProgress(string currentFile)
         {
@@ -1049,7 +1056,7 @@ public class BackupService(
 
             var extracted = await BackupArchive.ExtractArchiveAsync(
                 link.BackupPath,
-                targetPath,
+                stagingPath,
                 password,
                 shouldExtract: relativePath =>
                 {
@@ -1082,11 +1089,11 @@ public class BackupService(
                 {
                     foreach (var deleted in manifest.DeletedPaths)
                     {
-                        var deletedPath = Path.GetFullPath(Path.Combine(targetPath, deleted));
+                        var deletedPath = Path.GetFullPath(Path.Combine(stagingPath, deleted));
 
                         // 删除列表来自归档清单：必须做根包含校验，
                         // 否则被篡改的归档可用 ..\ 删掉恢复目标之外的文件（Zip Slip 的删除变体）。
-                        if (!PathHelper.IsWithinRoot(deletedPath, targetPath))
+                        if (!PathHelper.IsWithinRoot(deletedPath, stagingPath))
                         {
                             _logger.LogWarning("跳过越界删除路径: {Path}", deletedPath);
                             continue;
@@ -1094,20 +1101,22 @@ public class BackupService(
 
                         if (File.Exists(deletedPath))
                         {
-                            try
-                            {
-                                File.Delete(deletedPath);
-                            }
-                            catch (Exception ex)
-                            {
-                                _logger.LogWarning(ex, "应用删除列表失败: {Path}", deletedPath);
-                            }
+                            File.Delete(deletedPath);
                         }
+                        deletedPaths.Add(deleted);
                     }
                 }
             }
 
             _logger.LogInformation("恢复链一层完成: {HistoryId}, 解出 {Count} 个文件", link.Id, extracted);
+        }
+
+        await PublishStagedRestoreAsync(stagingPath, targetPath, rollbackPath, request.OverwriteExisting, deletedPaths, cancellationToken);
+        }
+        finally
+        {
+            if (Directory.Exists(stagingPath)) Directory.Delete(stagingPath, true);
+            if (Directory.Exists(rollbackPath)) Directory.Delete(rollbackPath, true);
         }
 
         if (_restoreProgress.TryGetValue(taskId, out var finalProgress))
@@ -1119,6 +1128,77 @@ public class BackupService(
 
         await LogSafeAsync(_executionLogService.AddInfoAsync(
             taskId, "restore", $"恢复完成，共写入 {processedFiles} 个文件", cancellationToken));
+    }
+
+    private async Task PublishStagedRestoreAsync(
+        string stagingPath,
+        string targetPath,
+        string rollbackPath,
+        bool overwriteExisting,
+        IReadOnlyCollection<string> deletedPaths,
+        CancellationToken cancellationToken)
+    {
+        Directory.CreateDirectory(targetPath);
+        var created = new List<string>();
+        var backedUp = new List<(string Target, string Backup)>();
+
+        async Task BackupAsync(string target)
+        {
+            if (!File.Exists(target)) return;
+            var relative = Path.GetRelativePath(targetPath, target);
+            var backup = Path.Combine(rollbackPath, relative);
+            Directory.CreateDirectory(Path.GetDirectoryName(backup)!);
+            await Task.Run(() => File.Copy(target, backup, overwrite: true), cancellationToken);
+            backedUp.Add((target, backup));
+        }
+
+        try
+        {
+            foreach (var staged in Directory.EnumerateFiles(stagingPath, "*", SearchOption.AllDirectories))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var relative = Path.GetRelativePath(stagingPath, staged);
+                var destination = Path.Combine(targetPath, relative);
+                if (!overwriteExisting && File.Exists(destination))
+                {
+                    continue;
+                }
+
+                Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                var existed = File.Exists(destination);
+                await BackupAsync(destination);
+                File.Move(staged, destination, overwrite: true);
+                if (!existed) created.Add(destination);
+            }
+
+            foreach (var deleted in deletedPaths)
+            {
+                var target = Path.GetFullPath(Path.Combine(targetPath, deleted));
+                if (!PathHelper.IsWithinRoot(target, targetPath) || !File.Exists(target)) continue;
+                await BackupAsync(target);
+                File.Delete(target);
+            }
+        }
+        catch
+        {
+            foreach (var createdFile in created)
+            {
+                try { if (File.Exists(createdFile)) File.Delete(createdFile); } catch { }
+            }
+            foreach (var (target, backup) in backedUp)
+            {
+                try
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                    File.Copy(backup, target, overwrite: true);
+                }
+                catch (Exception restoreError)
+                {
+                    _logger.LogError(restoreError, "恢复回滚失败，保留回滚副本: {Backup}", backup);
+                }
+            }
+            throw;
+        }
     }
 
     /// <summary>

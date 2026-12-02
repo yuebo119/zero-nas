@@ -27,6 +27,10 @@ public partial class DownloadTask
     public long DownloadedSize { get; set; }
     public string SavePath { get; set; } = string.Empty;
     public string? ErrorMessage { get; set; }
+    /// <summary>远端 ETag，用于断点续传时检测资源是否变化</summary>
+    public string? ETag { get; set; }
+    /// <summary>远端 Last-Modified，ETag 缺失时作为 If-Range 校验</summary>
+    public DateTimeOffset? LastModified { get; set; }
 
     // BT 特有属性
     public int? Seeds { get; set; }

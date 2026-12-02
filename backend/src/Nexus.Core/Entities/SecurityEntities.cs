@@ -189,6 +189,17 @@ public partial class SecurityEvent
 /// 原实现声明了 static 字典但从未写入，会话管理页恒为空列表；
 /// 改为落库后，登录写入、登出/踢人删除，页面才有真实数据。
 /// </summary>
+[Table("LoginCaptchaChallenges")]
+public partial class LoginCaptchaChallenge
+{
+    [Key(AutoIncrement = false)]
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string Username { get; set; } = string.Empty;
+    public string AnswerHash { get; set; } = string.Empty;
+    public DateTime ExpiresAt { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
 [Table("ActiveSessions")]
 [Index("IX_ActiveSessions_UserId", nameof(UserId))]
 [Index("IX_ActiveSessions_ExpiresAt", nameof(ExpiresAt))]

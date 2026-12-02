@@ -47,4 +47,9 @@ public interface IShareRepository
     /// 必须在一条 SQL 里完成读-改-写，否则并发下载会突破上限。
     /// </summary>
     Task<bool> TryConsumeDownloadAsync(string id, CancellationToken ct = default);
+
+    Task CreateDownloadTicketAsync(ShareDownloadTicket ticket, CancellationToken ct = default);
+    Task<ShareDownloadTicket?> GetDownloadTicketByHashAsync(string ticketHash, CancellationToken ct = default);
+    Task<bool> ConsumeDownloadTicketAsync(string id, CancellationToken ct = default);
+    Task DeleteExpiredDownloadTicketsAsync(DateTime cutoff, CancellationToken ct = default);
 }

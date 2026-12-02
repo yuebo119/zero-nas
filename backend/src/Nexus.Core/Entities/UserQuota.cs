@@ -33,6 +33,11 @@ public partial class UserQuota
     public long StorageUsed { get; set; }
 
     /// <summary>
+    /// 已预留但尚未完成的写入字节数，用于多实例并发配额判定。
+    /// </summary>
+    public long ReservedBytes { get; set; }
+
+    /// <summary>
     /// 单文件大小限制（字节）
     /// -1 表示无限制
     /// </summary>
@@ -84,7 +89,7 @@ public partial class UserQuota
     [NotMapped]
     public long StorageAvailable => UnlimitedStorage || StorageLimit < 0
         ? long.MaxValue
-        : Math.Max(0, StorageLimit - StorageUsed);
+        : Math.Max(0, StorageLimit - StorageUsed - ReservedBytes);
 
     /// <summary>
     /// 存储使用百分比

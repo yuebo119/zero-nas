@@ -97,6 +97,7 @@ public static class MiddlewarePipelineExtensions
 
         // 认证后中间件链
         app.UseUserIdEnricher();
+        app.UseMiddleware<UserOperationLockMiddleware>();
         app.UseCsrfProtection();
         app.UseMetricsApiKeyAuth();
         app.UseAuditLogging();

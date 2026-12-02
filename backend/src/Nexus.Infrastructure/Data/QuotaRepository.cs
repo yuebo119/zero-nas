@@ -115,6 +115,30 @@ public class QuotaRepository(
         return affected;
     }
 
+    public async Task<bool> TryReserveStorageAsync(string userId, long bytes, CancellationToken ct = default)
+    {
+        if (bytes <= 0) return true;
+        var now = DateTime.UtcNow;
+        await using var db = await _pool.RentAsync(ct);
+        var affected = await db.ExecuteAsync(FormattableStringFactory.Create(
+            "UPDATE UserQuotas SET ReservedBytes = COALESCE(ReservedBytes, 0) + {0}, UpdatedAt = {1} "
+            + "WHERE UserId = {2} AND (UnlimitedStorage = 1 OR StorageLimit < 0 "
+            + "OR COALESCE(StorageUsed, 0) + COALESCE(ReservedBytes, 0) + {0} <= StorageLimit)",
+            bytes, now, userId), ct);
+        InvalidateCache(userId);
+        return affected > 0;
+    }
+
+    public async Task ReleaseStorageReservationAsync(string userId, long bytes, CancellationToken ct = default)
+    {
+        if (bytes <= 0) return;
+        await using var db = await _pool.RentAsync(ct);
+        await db.ExecuteAsync(FormattableStringFactory.Create(
+            "UPDATE UserQuotas SET ReservedBytes = MAX(0, COALESCE(ReservedBytes, 0) - {0}), UpdatedAt = {1} WHERE UserId = {2}",
+            bytes, DateTime.UtcNow, userId), ct);
+        InvalidateCache(userId);
+    }
+
     public async Task<bool> ExistsAsync(string userId, CancellationToken ct = default)
     {
         await using var db = await _pool.RentAsync(ct);

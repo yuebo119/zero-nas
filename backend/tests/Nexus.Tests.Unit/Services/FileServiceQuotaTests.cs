@@ -104,6 +104,7 @@ public class FileServiceQuotaTests : IDisposable
         _userRepository.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
         var quotaService = Substitute.For<IQuotaService>();
         quotaService.CheckSingleFileLimitAsync(user.Id, 16).Returns(QuotaCheckResult.Allowed());
+        quotaService.TryReserveStorageAsync(user.Id, 16).Returns(false);
         quotaService.CheckStorageQuotaAsync(user.Id, 16).Returns(new QuotaCheckResult(false, "QUOTA", "配额服务拒绝", 16, 0, 0));
         var service = new FileService(
             _fileRepository, _userRepository, _storageProvider, _currentUser, _settings, _logger,
@@ -112,7 +113,7 @@ public class FileServiceQuotaTests : IDisposable
 
         var act = () => service.UploadAsync(content, "limited.txt", null);
 
-        await act.Should().ThrowAsync<QuotaExceededException>().WithMessage("*配额服务拒绝*");
+        await act.Should().ThrowAsync<QuotaExceededException>().WithMessage("*存储空间不足*");
         await _storageProvider.DidNotReceive().SaveAsync(Arg.Any<string>(), Arg.Any<Stream>());
     }
 
@@ -125,6 +126,7 @@ public class FileServiceQuotaTests : IDisposable
         _userRepository.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
         var quotaService = Substitute.For<IQuotaService>();
         quotaService.CheckSingleFileLimitAsync(user.Id, 16).Returns(QuotaCheckResult.Allowed());
+        quotaService.TryReserveStorageAsync(user.Id, 16).Returns(true);
         quotaService.CheckStorageQuotaAsync(user.Id, 16).Returns(QuotaCheckResult.Allowed());
         quotaService.RecalculateStorageUsedAsync(user.Id).Returns(16);
         var service = new FileService(

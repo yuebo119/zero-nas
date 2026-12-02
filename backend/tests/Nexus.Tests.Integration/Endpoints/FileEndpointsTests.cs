@@ -229,11 +229,9 @@ public class FileEndpointsTests(NexusWebApplicationFactory factory) : Integratio
         SetAuthHeader(tokenB);
         var response = await Client.GetAsync($"/api/v1/files?folderId={folderId}");
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        using var doc = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        var breadcrumbs = doc.RootElement.GetProperty("data").GetProperty("breadcrumbs");
-        breadcrumbs.GetArrayLength().Should().Be(0, "他人目录名不应出现在自己的面包屑里");
-        doc.RootElement.GetProperty("data").GetProperty("items").GetArrayLength().Should().Be(0);
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden,
+            "未授权目录应在查询前拒绝，不能返回任何面包屑或条目");
+        (await response.Content.ReadAsStringAsync()).Should().NotContain("secret-folder");
 
         ClearAuthHeader();
     }
