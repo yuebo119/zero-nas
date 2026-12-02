@@ -36,7 +36,7 @@ import {
   Popover, PopoverContent, PopoverTrigger,
 } from '@/components/ui/popover';
 import {
-  AuditLogList, AuditLogFilters, AuditLogDetails, AuditStatsCards,
+  AuditLogList, AuditLogFilters, AuditLogDetails,
 } from '@/components/audit';
 import {
   useAuditLogs, useAuditStats, useActionTypes, useEntityTypes,

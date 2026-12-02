@@ -11,7 +11,7 @@
  */
 
 import * as fc from 'fast-check';
-import type { HealthStatus, HealthCheck, HealthSummary } from '@/types/backup';
+import type { HealthCheck, HealthSummary } from '@/types/backup';
 
 // ============================================
 // 测试辅助函数

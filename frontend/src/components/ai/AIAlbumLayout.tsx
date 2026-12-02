@@ -24,7 +24,6 @@ import {
   X,
   Sparkles,
   Brain,
-  ImageIcon,
 } from 'lucide-react';
 import { useIsMobile, useIsTablet } from '@/hooks/useMediaQuery';
 

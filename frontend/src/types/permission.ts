@@ -5,7 +5,7 @@
  * 与后端 PermissionDTOs.cs 对应
  */
 
-import { ResourcePermission, UserRole, UserQuota } from './user';
+import { ResourcePermission } from './user';
 
 /**
  * 文件夹权限 DTO

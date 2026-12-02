@@ -14,7 +14,6 @@ import {
   Collapsible, CollapsibleContent, CollapsibleTrigger,
 } from '@/components/ui/collapsible';
 import { useContainerDetail, useContainerStats } from '@/hooks/useDocker';
-import type { ContainerDetail } from '@/types/docker';
 import { ContainerTerminalPanel } from '@/components/docker/terminal/ContainerTerminalPanel';
 
 interface ContainerDetailPanelProps {

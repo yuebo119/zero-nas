@@ -12,7 +12,6 @@ import {
   QuotaSlider,
   QuotaDisplay,
 } from '@/components/users/QuotaSettings';
-import { DefaultRoleQuotas } from '@/types/user';
 
 // Mock formatStorageSize
 jest.mock('@/hooks/useQuota', () => ({

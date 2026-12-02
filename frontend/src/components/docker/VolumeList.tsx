@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { Plus, Trash2, HardDrive, Loader2, Info } from 'lucide-react';
 import { useTranslations, useLocale } from 'next-intl';
-import { formatDateByLocale, formatDateTimeByLocale } from '@/lib/i18n-utils';
+import { formatDateTimeByLocale } from '@/lib/i18n-utils';
 import { Button } from '@/components/ui/button';
 import { formatStorageSize } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
@@ -19,7 +19,6 @@ import { toast } from 'sonner';
 import { CreateVolumeDialog } from './CreateVolumeDialog';
 import { VolumeDetailDialog } from './VolumeDetailDialog';
 import { Pagination } from '@/components/common';
-import type { DockerVolume } from '@/types/docker';
 
 // Docker 数据源（守护进程）本身不支持分页，列表为全量拉取后的客户端分页
 const PAGE_SIZE = 20;

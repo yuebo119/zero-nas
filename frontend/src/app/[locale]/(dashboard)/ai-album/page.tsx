@@ -5,7 +5,6 @@ import {
   Brain,
   Users,
   RefreshCw,
-  Image as ImageIcon,
   Tag,
   Sparkles,
   AlertCircle,

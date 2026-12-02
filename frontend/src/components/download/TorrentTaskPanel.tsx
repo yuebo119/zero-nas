@@ -25,7 +25,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Download, Pause, Play, Plus, Trash2, Loader2, Magnet } from 'lucide-react';
+import { Pause, Play, Plus, Trash2, Loader2, Magnet } from 'lucide-react';
 
 
 function formatSpeed(bytesPerSecond: number): string {

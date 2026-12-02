@@ -33,7 +33,7 @@ import { formatStorageSize } from '@/hooks/useQuota';
 import {
   HardDrive,
   FileUp,
-  Infinity,
+  Infinity as InfinityIcon,
   AlertTriangle,
   Info,
 } from 'lucide-react';
@@ -300,7 +300,7 @@ export function QuotaSettings({
       {/* 无限存储开关 */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Infinity className="h-4 w-4 text-muted-foreground" />
+          <InfinityIcon className="h-4 w-4 text-muted-foreground" />
           <Label htmlFor="unlimited-storage" className="font-medium">
             {t('quota.unlimitedStorage')}
           </Label>
@@ -596,7 +596,7 @@ export function QuotaDisplay({
           <span className="font-medium">
             {unlimitedStorage ? (
               <span className="flex items-center gap-1 text-green-600">
-                <Infinity className="h-4 w-4" />
+                <InfinityIcon className="h-4 w-4" />
                 {t('quota.unlimited')}
               </span>
             ) : (
@@ -625,7 +625,7 @@ export function QuotaDisplay({
         <span className="font-medium">
           {singleFileLimit < 0 ? (
             <span className="flex items-center gap-1 text-green-600">
-              <Infinity className="h-4 w-4" />
+              <InfinityIcon className="h-4 w-4" />
               {t('quota.unlimited')}
             </span>
           ) : (

@@ -9,7 +9,6 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
 import { UserProfileHeader } from './UserProfileHeader';
-import { StorageUsageChart } from './StorageUsageChart';
 import { ActivityTimeline } from './ActivityTimeline';
 import { QuotaInfoCard } from './QuotaInfoCard';
 import { StorageTrendChart } from './StorageTrendChart';

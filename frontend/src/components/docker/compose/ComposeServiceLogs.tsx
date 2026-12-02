@@ -47,9 +47,7 @@ import {
 import { cn } from '@/lib/utils';
 import {
   useComposeHub,
-  useComposeServiceLogs as useComposeServiceLogsStream,
 } from '@/hooks/useComposeLogs';
-import { useComposeServiceLogs as useComposeServiceLogsHistory } from '@/hooks/useCompose';
 import type { ComposeService, ComposeLogEntry } from '@/types/compose';
 
 // ============================================

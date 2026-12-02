@@ -21,8 +21,6 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import {
   UserRole,
-  UserRoleDisplayName,
-  UserRoleDescription,
   DefaultRoleQuotas,
 } from '@/types/user';
 import { formatStorageSize } from '@/hooks/useQuota';

@@ -11,7 +11,6 @@ import type {
   LoginProtection,
   TwoFactorSettings,
   TwoFactorSetupResponse,
-  SecurityEvent,
   SecurityEventsResponse,
   ActiveSession,
   CreateFirewallRuleRequest,

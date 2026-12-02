@@ -7,7 +7,7 @@
  * **Validates: Requirements 5.1, 5.2, 5.4, 5.6**
  */
 
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import { VersionManager } from '@/components/backup/VersionManager';

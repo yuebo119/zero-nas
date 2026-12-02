@@ -18,7 +18,6 @@ import {
   Image,
   Download,
   Trash2,
-  AlertCircle,
   Network,
   HardDrive,
   Plus,

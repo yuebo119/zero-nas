@@ -24,7 +24,6 @@ import { cn } from '@/lib/utils';
 import { formatStorageSize } from '@/hooks/useQuota';
 import { useStorageTrend } from '@/hooks/useQuota';
 import { TrendingUp, TrendingDown, Minus, AlertTriangle } from 'lucide-react';
-import type { StorageUsageTrend } from '@/types/permission';
 
 interface StorageTrendChartProps {
   /** 天数，默认 30 */

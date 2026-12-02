@@ -3,7 +3,7 @@
 // 卷详情对话框：展示挂载点、选项、标签、被哪些容器使用等 inspect 级信息
 
 import { useTranslations, useLocale } from 'next-intl';
-import { formatDateByLocale, formatDateTimeByLocale } from '@/lib/i18n-utils';
+import { formatDateTimeByLocale } from '@/lib/i18n-utils';
 import { Loader2, HardDrive } from 'lucide-react';
 import {
   Dialog,

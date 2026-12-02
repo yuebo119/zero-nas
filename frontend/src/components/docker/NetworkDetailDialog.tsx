@@ -3,7 +3,7 @@
 // 网络详情对话框：展示 IPAM、接入容器、标签等 inspect 级信息
 
 import { useTranslations, useLocale } from 'next-intl';
-import { formatDateByLocale, formatDateTimeByLocale } from '@/lib/i18n-utils';
+import { formatDateTimeByLocale } from '@/lib/i18n-utils';
 import { Loader2, Network as NetworkIcon } from 'lucide-react';
 import {
   Dialog,

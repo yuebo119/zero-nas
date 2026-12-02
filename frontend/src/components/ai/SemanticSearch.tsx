@@ -7,7 +7,7 @@ import {
   TrendingUp, Tag, Lightbulb, RefreshCw
 } from 'lucide-react';
 import { useTranslations, useLocale } from 'next-intl';
-import { formatDateByLocale, formatDateTimeByLocale } from '@/lib/i18n-utils';
+import { formatDateByLocale } from '@/lib/i18n-utils';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';

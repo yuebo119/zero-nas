@@ -13,7 +13,6 @@ import type {
   HealthCheckData,
   HealthCheckEntry,
   HealthStatus,
-  StatusChange,
 } from '@/types/health';
 
 // ============================================================

@@ -10,7 +10,6 @@ import { persist, createJSONStorage } from "zustand/middleware";
 import {
   UserRole,
   FeaturePermission,
-  RolePermissions,
   UserPermissionInfo,
 } from "@/types/user";
 

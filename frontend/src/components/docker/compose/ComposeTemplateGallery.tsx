@@ -4,7 +4,7 @@
 // 以卡片网格布局展示预置的 Compose 应用模板，支持分类筛选和一键部署
 // Requirements: 6.1, 6.2, 6.5
 
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { useTranslations } from 'next-intl';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -14,7 +14,6 @@ import {
   LayoutGrid,
   Rocket,
   Layers,
-  Loader2,
   AlertCircle,
   Server,
   Container,

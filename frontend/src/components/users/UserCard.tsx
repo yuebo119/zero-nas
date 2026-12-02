@@ -41,7 +41,7 @@ import {
 } from '@/components/ui/tooltip';
 import { cn, formatStorageSize } from '@/lib/utils';
 import { RoleBadge } from './RoleSelector';
-import type { UserListItem, UserRole } from '@/types/user';
+import type { UserListItem } from '@/types/user';
 import { QUOTA_WARNING_THRESHOLD, QUOTA_CRITICAL_THRESHOLD } from '@/stores/quotaStore';
 
 /**

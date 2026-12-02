@@ -1,7 +1,8 @@
 # 前端 lint 与导出审计遗留清单
 
-> 2026-10-17 全量升级后的 lint 整改记录。当前状态：**0 错误**，48 个警告（均为设计内的 warn 级）。
-> 复跑命令：`npm run lint`（eslint src）、`npx knip --include exports`（未使用导出）。
+> 2026-10-17 全量升级后的 lint 整改记录，2026-12-02 起 lint 工具由 ESLint + typescript-eslint 迁移到 oxlint（TypeScript 7 兼容；React Compiler 规则按第二节继续关闭）。
+> 当前状态：**0 错误 0 警告**（oxlint，130 条规则）。
+> 复跑命令：`npm run lint`（oxlint src）、`npx knip --include exports`（未使用导出）。
 
 ## 一、已完成（0 错误的由来）
 

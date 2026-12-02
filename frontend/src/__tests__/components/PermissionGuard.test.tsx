@@ -11,7 +11,6 @@ import {
   AdminGuard,
   PowerUserGuard,
   UserGuard,
-  usePermissionGuard,
 } from '@/components/auth/PermissionGuard';
 import { FeaturePermission, UserRole } from '@/types/user';
 

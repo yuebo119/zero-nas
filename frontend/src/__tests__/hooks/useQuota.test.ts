@@ -14,7 +14,7 @@ import {
   getQuotaStatusColor,
   getQuotaStatusLabel,
 } from '@/hooks/useQuota';
-import { useQuotaStore, QUOTA_WARNING_THRESHOLD, QUOTA_CRITICAL_THRESHOLD } from '@/stores/quotaStore';
+import { useQuotaStore } from '@/stores/quotaStore';
 import { UserQuota } from '@/types/user';
 
 // Mock api 模块

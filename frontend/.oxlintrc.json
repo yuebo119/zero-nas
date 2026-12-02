@@ -1,0 +1,69 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "nextjs", "import", "unicorn"],
+  "rules": {
+    "no-unused-vars": ["warn", { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_" }],
+    "typescript/no-explicit-any": "warn",
+    "typescript/no-empty-interface": "off",
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "warn",
+    "react/set-state-in-effect": "off",
+    "react/preserve-manual-memoization": "off",
+    "react/refs": "off",
+    "react/static-components": "off",
+    "react/immutability": "off",
+    "react/incompatible-library": "off",
+    "react/void-use-memo": "off",
+    "react/purity": "off"
+  },
+  "ignorePatterns": [
+    ".next/**",
+    "node_modules/**",
+    "out/**",
+    "build/**",
+    "coverage/**",
+    "next-env.d.ts",
+    "*.config.js",
+    "*.config.mjs"
+  ],
+  "overrides": [
+    {
+      "files": [
+        "src/components/files/RenameDialog.tsx",
+        "src/components/files/NewFolderDialog.tsx",
+        "src/components/docker/compose/ComposeServiceLogs.tsx",
+        "src/__tests__/components/compose/AnsiColorParsing.property.test.ts"
+      ],
+      "rules": {
+        "no-control-regex": "off"
+      }
+    },
+    {
+      "files": ["src/__tests__/i18n/bilingual-rendering.test.ts"],
+      "rules": {
+        "no-irregular-whitespace": "off"
+      }
+    },
+    {
+      "files": [
+        "src/app/**/media/page.tsx",
+        "src/components/ai/PersonCard.tsx",
+        "src/components/ai/SemanticSearch.tsx",
+        "src/components/ai/TagsView.tsx",
+        "src/components/common/GlobalSearch.tsx",
+        "src/components/files/FileGridItem.tsx",
+        "src/components/files/FilePreview.tsx",
+        "src/components/layout/DashboardSidebar.tsx",
+        "src/components/media/PhotoGrid.tsx",
+        "src/components/media/PhotoViewer.tsx",
+        "src/components/media/VideoGrid.tsx",
+        "src/components/users/UserCard.tsx",
+        "src/components/users/UserProfileHeader.tsx",
+        "src/components/users/UserTableRow.tsx"
+      ],
+      "rules": {
+        "nextjs/no-img-element": "off"
+      }
+    }
+  ]
+}

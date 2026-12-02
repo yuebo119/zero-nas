@@ -15,7 +15,6 @@ import {
 import type {
   HealthCheckData,
   HealthStatus,
-  StatusChange,
 } from '@/types/health';
 
 // Mock api 模块

@@ -15,10 +15,10 @@
  */
 
 import React from 'react';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ComposeProjectList } from '@/components/docker/compose/ComposeProjectList';
-import type { ComposeProject, ComposeProjectStatus, ComposeService } from '@/types/compose';
+import type { ComposeProject, ComposeService } from '@/types/compose';
 
 // ============================================
 // Mock 依赖

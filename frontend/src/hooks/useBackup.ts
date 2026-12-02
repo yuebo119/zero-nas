@@ -15,7 +15,6 @@ import type {
   CreateBackupPlanRequest,
   UpdateBackupPlanRequest,
   RestoreRequest,
-  ExecutionLogEntry,
   ExecutionLogsResponse,
   BackupFileTree,
   VersionComparison,

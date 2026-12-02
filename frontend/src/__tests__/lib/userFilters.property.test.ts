@@ -846,7 +846,6 @@ describe('Property 21: 筛选条件过滤正确性', () => {
 // ============================================================================
 
 import { generateFilterTags } from '@/lib/userFilters';
-import type { FilterCondition } from '@/types/user';
 
 /**
  * Property 22: 筛选标签生成正确性

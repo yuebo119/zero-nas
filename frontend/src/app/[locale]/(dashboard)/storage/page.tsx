@@ -16,7 +16,7 @@ import {
   TempFilesList,
   CleanupDialog,
 } from '@/components/storage';
-import { useStorageStatus, useDuplicateFiles, useTempFiles, useCleanup } from '@/hooks/useStorage';
+import { useStorageStatus, useDuplicateFiles, useTempFiles } from '@/hooks/useStorage';
 import { api } from '@/lib/api';
 import type { ApiResponse } from '@/types';
 import { Loading } from '@/components/common/Loading';

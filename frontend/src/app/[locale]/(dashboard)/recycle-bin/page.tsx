@@ -24,7 +24,7 @@ import {
 import { FileIcon } from '@/components/files';
 import { Pagination } from '@/components/common';
 import { cn } from '@/lib/utils';
-import { formatFileSize , formatDateByLocale, formatDateTimeByLocale} from '@/lib/i18n-utils';
+import { formatFileSize , formatDateByLocale} from '@/lib/i18n-utils';
 import type { FileItem } from '@/types/file';
 
 /**

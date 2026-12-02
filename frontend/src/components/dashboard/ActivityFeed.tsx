@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations, useLocale } from 'next-intl';
-import { formatDateByLocale, formatDateTimeByLocale } from '@/lib/i18n-utils';
+import { formatDateByLocale } from '@/lib/i18n-utils';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import {

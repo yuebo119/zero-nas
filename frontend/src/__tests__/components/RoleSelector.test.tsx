@@ -7,7 +7,6 @@
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { RoleSelector, RoleBadge, RoleLabel } from '@/components/users/RoleSelector';
-import { UserRole, UserRoleDisplayName, DefaultRoleQuotas } from '@/types/user';
 
 // Mock formatStorageSize
 jest.mock('@/hooks/useQuota', () => ({

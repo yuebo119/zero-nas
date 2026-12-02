@@ -43,7 +43,6 @@ import {
   formatFileSize,
 } from "@/hooks/useSettings";
 import type {
-  DatabaseConfigResponse,
   DatabaseInstanceInfo,
   PragmaSettings,
   ValidateConnectionStringResponse,

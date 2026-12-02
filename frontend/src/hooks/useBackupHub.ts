@@ -22,7 +22,6 @@ import {
 } from '@microsoft/signalr';
 import { toast } from 'sonner';
 import { useLocaleStore } from '@/stores/localeStore';
-import { interpolate } from '@/lib/errorHandler';
 
 // 导入语言包 JSON 文件（非 React 上下文中使用）
 import zhCNErrors from '../../messages/zh-CN/errors.json';

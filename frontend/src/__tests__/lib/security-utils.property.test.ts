@@ -21,7 +21,6 @@ import {
   validateFirewallRule,
   isValidIPAddress,
   isValidCIDR,
-  SECURITY_SCORE_THRESHOLDS,
   SECURITY_EVENT_TYPE_TRANSLATIONS,
   VALID_FIREWALL_RULE_TYPES,
 } from '@/lib/security-utils';

@@ -19,12 +19,12 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
-import { formatStorageSize, getQuotaStatusColor, getQuotaStatusLabel } from '@/hooks/useQuota';
+import { formatStorageSize } from '@/hooks/useQuota';
 import { QUOTA_WARNING_THRESHOLD, QUOTA_CRITICAL_THRESHOLD } from '@/stores/quotaStore';
 import {
   HardDrive,
   FileUp,
-  Infinity,
+  Infinity as InfinityIcon,
   AlertTriangle,
   CheckCircle,
   TrendingUp,
@@ -69,7 +69,7 @@ export function QuotaInfoCard({
 
   // 状态图标
   const StatusIcon = useMemo(() => {
-    if (quota.unlimitedStorage) return Infinity;
+    if (quota.unlimitedStorage) return InfinityIcon;
     if (quotaStatus.level === 'critical' || quotaStatus.level === 'warning') {
       return AlertTriangle;
     }
@@ -87,7 +87,7 @@ export function QuotaInfoCard({
           <span className={cn('font-medium', quotaStatus.color)}>
             {quota.unlimitedStorage ? (
               <span className="flex items-center gap-1">
-                <Infinity className="h-4 w-4" />
+                <InfinityIcon className="h-4 w-4" />
                 {t('quota.unlimited')}
               </span>
             ) : (
@@ -170,7 +170,7 @@ export function QuotaInfoCard({
               <div className="text-lg font-semibold">
                 {quota.unlimitedStorage ? (
                   <span className="flex items-center gap-1 text-green-500">
-                    <Infinity className="h-5 w-5" />
+                    <InfinityIcon className="h-5 w-5" />
                     {t('quota.unlimited')}
                   </span>
                 ) : (
@@ -199,7 +199,7 @@ export function QuotaInfoCard({
               <div className={cn('text-lg font-semibold', quotaStatus.color)}>
                 {quota.unlimitedStorage ? (
                   <span className="flex items-center gap-1">
-                    <Infinity className="h-5 w-5" />
+                    <InfinityIcon className="h-5 w-5" />
                     {t('quota.unlimited')}
                   </span>
                 ) : (
@@ -217,7 +217,7 @@ export function QuotaInfoCard({
               <div className="text-lg font-semibold">
                 {quota.singleFileLimit < 0 ? (
                   <span className="flex items-center gap-1 text-green-500">
-                    <Infinity className="h-5 w-5" />
+                    <InfinityIcon className="h-5 w-5" />
                     {t('quota.unlimited')}
                   </span>
                 ) : (

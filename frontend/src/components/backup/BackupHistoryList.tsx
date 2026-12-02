@@ -5,7 +5,7 @@
 import { useState, Fragment } from 'react';
 import { RotateCcw, Trash2, FileArchive, ChevronDown, ChevronRight } from 'lucide-react';
 import { useTranslations, useLocale } from 'next-intl';
-import { formatDateByLocale, formatDateTimeByLocale } from '@/lib/i18n-utils';
+import { formatDateTimeByLocale } from '@/lib/i18n-utils';
 import { Button } from '@/components/ui/button';
 import { formatStorageSize } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';

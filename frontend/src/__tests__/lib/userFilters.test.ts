@@ -12,7 +12,6 @@ import {
   matchesSearchQuery,
   matchesRoleFilter,
   matchesStatusFilter,
-  type FilterOptions,
 } from '@/lib/userFilters';
 import type { UserListItem } from '@/types/user';
 

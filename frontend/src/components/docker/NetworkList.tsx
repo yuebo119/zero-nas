@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { Plus, Trash2, Network, Loader2, Info } from 'lucide-react';
 import { useTranslations, useLocale } from 'next-intl';
-import { formatDateByLocale, formatDateTimeByLocale } from '@/lib/i18n-utils';
+import { formatDateTimeByLocale } from '@/lib/i18n-utils';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -18,7 +18,6 @@ import { toast } from 'sonner';
 import { CreateNetworkDialog } from './CreateNetworkDialog';
 import { NetworkDetailDialog } from './NetworkDetailDialog';
 import { Pagination } from '@/components/common';
-import type { DockerNetwork } from '@/types/docker';
 
 // Docker 数据源（守护进程）本身不支持分页，列表为全量拉取后的客户端分页
 const PAGE_SIZE = 20;

@@ -8,7 +8,7 @@
 import { useState, useCallback } from 'react';
 import { Play, Trash2, Edit, MoreHorizontal, FolderSync, ChevronDown, ChevronRight } from 'lucide-react';
 import { useTranslations, useLocale } from 'next-intl';
-import { formatDateByLocale, formatDateTimeByLocale } from '@/lib/i18n-utils';
+import { formatDateTimeByLocale } from '@/lib/i18n-utils';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';

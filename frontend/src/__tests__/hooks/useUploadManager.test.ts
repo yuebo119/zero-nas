@@ -4,7 +4,7 @@
  * Requirements: 5.1, 5.2, 5.3, 5.4
  */
 
-import { renderHook, act } from '@testing-library/react';
+import { renderHook } from '@testing-library/react';
 
 // Mock stores
 const mockQuotaStore = {
