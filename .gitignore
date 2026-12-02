@@ -117,6 +117,11 @@ forge
 .zzone-pids.json
 [Dd]oc[Hh]elp*/
 [Dd]oc[Ss]tyle*/
+
+# --- 审计临时产物（保留在磁盘，不入库）---
+/tmp/
+/docs/prompts/
+/frontend/contract-audit.json
 [Oo]ut/
 # --- benchmarks ---
 BenchmarkDotNet.Artifacts/
