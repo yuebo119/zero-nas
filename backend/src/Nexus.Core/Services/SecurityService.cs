@@ -355,7 +355,9 @@ public class SecurityService(
     public async Task<bool> IsCaptchaRequiredAsync(int failedAttempts, CancellationToken cancellationToken = default)
     {
         var settings = await LoadLoginProtectionAsync(cancellationToken);
-        return settings.CaptchaEnabled && failedAttempts >= Math.Max(1, settings.CaptchaThreshold);
+        // 一旦启用即对所有登录统一要求验证码：仅对“已存在且达到阈值”的账号要求，
+        // 会让 AUTH_CAPTCHA_REQUIRED 成为用户名是否存在的判定信号。
+        return settings.CaptchaEnabled;
     }
 
     public async Task<bool> ValidateCaptchaAsync(string challengeId, string username, string answer, CancellationToken cancellationToken = default)

@@ -23,7 +23,8 @@ public class WebDavHandler(
     ILogger<WebDavHandler> logger,
     string webDavRoot,
     IFileRepository fileRepository,
-    FileAccessPolicy accessPolicy)
+    FileAccessPolicy accessPolicy,
+    IUserRepository userRepository)
 {
     /// <summary>WebDAV 路由前缀</summary>
     public const string RoutePrefix = "/webdav";
@@ -36,6 +37,7 @@ public class WebDavHandler(
     private readonly string _root = Path.GetFullPath(webDavRoot);
     private readonly IFileRepository _fileRepository = fileRepository;
     private readonly FileAccessPolicy _accessPolicy = accessPolicy;
+    private readonly IUserRepository _userRepository = userRepository;
     private User? _currentUser;
 
     /// <summary>
@@ -58,6 +60,15 @@ public class WebDavHandler(
             return;
         }
 
+        // WebDAV 的 Basic 认证发生在端点内部，必须在这里接入用户删除写锁。
+        using var userGate = await UserOperationLock.AcquireAsync(user.Id, context.RequestAborted);
+        var freshUser = await _userRepository.GetByIdAsync(user.Id, context.RequestAborted);
+        if (freshUser == null || !freshUser.IsActive)
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return;
+        }
+        user = freshUser;
         _currentUser = user;
         // 按用户隔离根目录：普通用户默认只能看到 users/{userId} 子树，共享目录在解析时映射。
         _userRoot = user.Role == Nexus.Core.Entities.UserRole.Admin
@@ -655,7 +666,8 @@ public static class WebDavEndpointExtensions
                 context.RequestServices.GetRequiredService<Microsoft.Extensions.Logging.ILogger<WebDavHandler>>(),
                 webDavRoot,
                 context.RequestServices.GetRequiredService<IFileRepository>(),
-                context.RequestServices.GetRequiredService<FileAccessPolicy>());
+                context.RequestServices.GetRequiredService<FileAccessPolicy>(),
+                context.RequestServices.GetRequiredService<IUserRepository>());
             await handler.InvokeAsync(context);
         });
 
@@ -667,7 +679,8 @@ public static class WebDavEndpointExtensions
                 context.RequestServices.GetRequiredService<Microsoft.Extensions.Logging.ILogger<WebDavHandler>>(),
                 webDavRoot,
                 context.RequestServices.GetRequiredService<IFileRepository>(),
-                context.RequestServices.GetRequiredService<FileAccessPolicy>());
+                context.RequestServices.GetRequiredService<FileAccessPolicy>(),
+                context.RequestServices.GetRequiredService<IUserRepository>());
             await handler.InvokeAsync(context);
         });
 

@@ -1152,6 +1152,9 @@ public class BackupService(
             backedUp.Add((target, backup));
         }
 
+        var finalRelativePaths = Directory.EnumerateFiles(stagingPath, "*", SearchOption.AllDirectories)
+            .Select(path => Path.GetRelativePath(stagingPath, path).Replace('\\', '/'))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         try
         {
             foreach (var staged in Directory.EnumerateFiles(stagingPath, "*", SearchOption.AllDirectories))
@@ -1173,6 +1176,11 @@ public class BackupService(
 
             foreach (var deleted in deletedPaths)
             {
+                // 后续版本重新创建的文件仍存在于 staging，不能被较早版本的删除列表再次删掉。
+                if (finalRelativePaths.Contains(deleted.Replace('\\', '/')))
+                {
+                    continue;
+                }
                 var target = Path.GetFullPath(Path.Combine(targetPath, deleted));
                 if (!PathHelper.IsWithinRoot(target, targetPath) || !File.Exists(target)) continue;
                 await BackupAsync(target);

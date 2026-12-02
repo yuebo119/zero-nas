@@ -47,14 +47,13 @@ public class CaptchaServiceTests
     }
 
     [Fact]
-    public async Task IsCaptchaRequired_仅开启且达到阈值时要求()
+    public async Task IsCaptchaRequired_启用后对所有账号统一要求()
     {
         var settings = Substitute.For<ISettingsService>();
         settings.GetSettingAsync(SystemSettingKeys.CaptchaEnabled, false).Returns(true);
-        settings.GetSettingAsync(SystemSettingKeys.CaptchaThreshold, 3).Returns(3);
         var service = CreateService(settings, new InMemorySecurityRepository());
 
-        Assert.False(await service.IsCaptchaRequiredAsync(2));
-        Assert.True(await service.IsCaptchaRequiredAsync(3));
+        Assert.True(await service.IsCaptchaRequiredAsync(0));
+        Assert.True(await service.IsCaptchaRequiredAsync(10));
     }
 }

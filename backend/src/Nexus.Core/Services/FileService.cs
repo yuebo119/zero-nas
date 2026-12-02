@@ -468,7 +468,7 @@ public class FileService : IFileService
         {
             if (request.ChunkIndex == 0 && _quotaService != null)
             {
-                await ChunkQuotaReservations.ReleaseAsync(request.FileId, _quotaService);
+                await ChunkQuotaReservations.ReleaseAsync(request.FileId, currentUser.Id, _quotaService);
             }
             throw;
         }
@@ -504,7 +504,7 @@ public class FileService : IFileService
         {
             if (_quotaService != null)
             {
-                await ChunkQuotaReservations.ReleaseAsync(request.FileId, _quotaService);
+                await ChunkQuotaReservations.ReleaseAsync(request.FileId, currentUser.Id, _quotaService);
             }
             gate.Release();
         }

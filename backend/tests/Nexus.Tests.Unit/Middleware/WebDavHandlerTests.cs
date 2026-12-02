@@ -57,7 +57,7 @@ public class WebDavHandlerTests : IDisposable
         users.GetByIdAsync("u2").Returns(user);
         var handler = new WebDavHandler(_authService, _securityService,
             Substitute.For<ILogger<WebDavHandler>>(), _root, files,
-            new Nexus.Core.Services.FileAccessPolicy(files, permissions, users, Substitute.For<IFolderPermissionRepository>()));
+            new Nexus.Core.Services.FileAccessPolicy(files, permissions, users, Substitute.For<IFolderPermissionRepository>()), users);
         var context = CreateContext("PROPFIND", "/webdav/secret.txt");
         AddBasicAuth(context, ValidUser, ValidPassword);
 
@@ -71,9 +71,10 @@ public class WebDavHandlerTests : IDisposable
         var files = Substitute.For<IFileRepository>();
         var permissions = Substitute.For<IPermissionService>();
         var users = Substitute.For<IUserRepository>();
+        users.GetByIdAsync("u1").Returns(new User { Id = "u1", Username = ValidUser, Role = UserRole.Admin, IsActive = true });
         var folders = Substitute.For<IFolderPermissionRepository>();
         return new(_authService, _securityService, Substitute.For<ILogger<WebDavHandler>>(), _root,
-            files, new Nexus.Core.Services.FileAccessPolicy(files, permissions, users, folders));
+            files, new Nexus.Core.Services.FileAccessPolicy(files, permissions, users, folders), users);
     }
 
     private static DefaultHttpContext CreateContext(string method, string path, Stream? body = null)

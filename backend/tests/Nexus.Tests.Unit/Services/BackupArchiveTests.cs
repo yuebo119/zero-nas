@@ -415,6 +415,43 @@ public class BackupArchiveTests : IDisposable
     #endregion
 
     [Fact]
+    public async Task 恢复链_文件删除后重建不应被旧删除列表移除()
+    {
+        var repository = new FakeBackupRepository();
+        var service = new BackupService(repository, Substitute.For<IExecutionLogService>(), Substitute.For<ILogger<BackupService>>());
+        var source = Path.Combine(_root, "recreate-src");
+        Directory.CreateDirectory(source);
+        var file = Path.Combine(source, "x.txt");
+        await File.WriteAllTextAsync(file, "v1");
+        var plan = await service.CreatePlanAsync(new CreateBackupPlanRequest
+        {
+            Name = "重建",
+            SourcePath = source,
+            DestinationPath = Path.Combine(_root, "recreate-dest"),
+            Type = BackupType.Incremental
+        }, "user-1");
+
+        var run1 = await service.RunBackupAsync(plan.Id);
+        await WaitForCompletionAsync(service, run1.Id);
+        File.Delete(file);
+        var run2 = await service.RunBackupAsync(plan.Id);
+        await WaitForCompletionAsync(service, run2.Id);
+        await File.WriteAllTextAsync(file, "v3");
+        var run3 = await service.RunBackupAsync(plan.Id);
+        await WaitForCompletionAsync(service, run3.Id);
+
+        var restore = await service.RestoreAsync(new RestoreRequest
+        {
+            BackupId = run3.Id,
+            TargetPath = Path.Combine(_root, "recreate-out"),
+            OverwriteExisting = true
+        });
+        await WaitForRestoreAsync(service, restore.TaskId);
+
+        File.ReadAllText(Path.Combine(_root, "recreate-out", "x.txt")).Should().Be("v3");
+    }
+
+    [Fact]
     public async Task BackupService_MaxVersions不应删除恢复链所需完整基线()
     {
         var repository = new FakeBackupRepository();

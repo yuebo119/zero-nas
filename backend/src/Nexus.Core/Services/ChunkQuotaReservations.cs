@@ -13,12 +13,20 @@ public static class ChunkQuotaReservations
 
     private sealed record Reservation(string UserId, long Bytes, DateTime CreatedAt);
 
+    private static string Key(string userId, string fileId) => $"{userId}:{fileId}";
+
     public static async Task<bool> TryReserveAsync(
         string fileId, string userId, long bytes, IQuotaService quotaService)
     {
-        if (Reservations.ContainsKey(fileId))
+        var key = Key(userId, fileId);
+        if (Reservations.TryGetValue(key, out var existing))
         {
-            return true;
+            if (string.Equals(existing.UserId, userId, StringComparison.Ordinal) && existing.Bytes == bytes)
+            {
+                return true;
+            }
+
+            await ReleaseAsync(fileId, userId, quotaService);
         }
 
         if (!await quotaService.TryReserveStorageAsync(userId, bytes))
@@ -26,13 +34,13 @@ public static class ChunkQuotaReservations
             return false;
         }
 
-        Reservations[fileId] = new Reservation(userId, bytes, DateTime.UtcNow);
+        Reservations[key] = new Reservation(userId, bytes, DateTime.UtcNow);
         return true;
     }
 
-    public static async Task ReleaseAsync(string fileId, IQuotaService quotaService)
+    public static async Task ReleaseAsync(string fileId, string userId, IQuotaService quotaService)
     {
-        if (Reservations.TryRemove(fileId, out var reservation))
+        if (Reservations.TryRemove(Key(userId, fileId), out var reservation))
         {
             await quotaService.ReleaseStorageReservationAsync(reservation.UserId, reservation.Bytes);
         }
