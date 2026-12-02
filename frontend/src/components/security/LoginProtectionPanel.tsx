@@ -218,7 +218,7 @@ export function LoginProtectionPanel() {
                     {t('ipWhitelistCount', { count: whitelistCount })}
                   </p>
                 </div>
-                <p className="text-xs text-amber-600 dark:text-amber-400">{t('ipWhitelistNotEnforced')}</p>
+                <p className="text-xs text-muted-foreground">{t('ipWhitelistEnforcedHint')}</p>
               </>
             )}
           </div>

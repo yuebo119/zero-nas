@@ -203,8 +203,7 @@
     "selfLockWarning": "A very low failure count can lock you out easily. Keep it at 3 or above.",
     "saved": "Login protection settings saved",
     "enforcedNote": "Failure limits, lockout duration, captcha and IP allowlist take effect immediately after saving.",
-    "captchaNotEnforced": "Captcha is wired into the login flow.",
-    "ipWhitelistNotEnforced": "IP allowlist is enforced during sign-in."
+    "ipWhitelistEnforcedHint": "IP allowlist is enforced during sign-in."
   },
   "scoreLevels": {
     "safe": "Safe",

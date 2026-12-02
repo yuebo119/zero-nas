@@ -203,8 +203,7 @@
     "selfLockWarning": "失败次数过低容易把自己锁在门外，建议保持 3 次以上。",
     "saved": "登录保护设置已保存",
     "enforcedNote": "失败次数、锁定时长、验证码与 IP 白名单保存后均立即生效。",
-    "captchaNotEnforced": "验证码已接入登录流程。",
-    "ipWhitelistNotEnforced": "IP 白名单已接入登录拦截。"
+    "ipWhitelistEnforcedHint": "IP 白名单已接入登录拦截。"
   },
   "scoreLevels": {
     "safe": "安全",
