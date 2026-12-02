@@ -212,6 +212,11 @@ public class FileService : IFileService
         
         // 转换为物理路径（用户根：{配置根}/users/{userId}）
         var physicalPath = await ToPhysicalPathAsync(virtualPath, currentUser.Id);
+        physicalPath = await DownloadPathPolicy.ResolveUniquePathAsync(
+            physicalPath,
+            (candidate, ct) => _fileRepository.ExistsByPhysicalPathAsync(candidate, currentUser.Id, ct));
+        uniqueFileName = Path.GetFileName(physicalPath);
+        virtualPath = await BuildVirtualPathAsync(uniqueFileName, folderId);
 
         // 跨用户物理路径碰撞防护：先确认该路径未被其他用户占用，
         // 否则 SaveAsync(FileMode.Create) 会直接覆盖他人文件内容。
@@ -457,12 +462,17 @@ public class FileService : IFileService
         // 构建路径
         var virtualPath = await BuildVirtualPathAsync(uniqueFileName, folderId);
         var physicalPath = await ToPhysicalPathAsync(virtualPath, currentUser.Id);
+        physicalPath = await DownloadPathPolicy.ResolveUniquePathAsync(
+            physicalPath,
+            (candidate, ct) => _fileRepository.ExistsByPhysicalPathAsync(candidate, currentUser.Id, ct));
+        uniqueFileName = Path.GetFileName(physicalPath);
+        virtualPath = await BuildVirtualPathAsync(uniqueFileName, folderId);
 
         // 确保目录存在
         PathHelper.EnsureDirectoryExists(physicalPath);
 
         // 合并分片
-        await using (var destStream = new FileStream(physicalPath, FileMode.Create, FileAccess.Write))
+        await using (var destStream = new FileStream(physicalPath, FileMode.CreateNew, FileAccess.Write))
         {
             foreach (var chunkFile in chunkFiles)
             {
@@ -718,6 +728,7 @@ public class FileService : IFileService
 
         // 目标路径归属校验：重命名/移动同样会覆盖物理文件，必须与上传走同一守卫。
         await EnsurePhysicalPathExclusiveAsync(currentUser.Id, newPhysicalPath, includeDescendants: file.IsDirectory);
+        EnsurePhysicalTargetAvailable(file.PhysicalPath, newPhysicalPath);
 
         // 移动物理文件/目录
         await _storageProvider.MoveAsync(file.PhysicalPath, newPhysicalPath);
@@ -815,6 +826,7 @@ public class FileService : IFileService
 
             // 目标路径归属校验（移动会覆盖目标物理文件/目录）
             await EnsurePhysicalPathExclusiveAsync(currentUser.Id, newPhysicalPath, includeDescendants: item.IsDirectory);
+            EnsurePhysicalTargetAvailable(item.PhysicalPath, newPhysicalPath);
 
             // 移动物理文件
             await _storageProvider.MoveAsync(item.PhysicalPath, newPhysicalPath);
@@ -999,11 +1011,13 @@ public class FileService : IFileService
         _logger.LogDebug("删除文件: FileIds={FileIds}, Permanent={Permanent}", 
             string.Join(",", fileIds), permanent);
 
-        // 批量获取所有文件，避免 N+1 查询
-        var allFiles = await _fileRepository.GetByIdsAsync(fileIds);
+        // 批量获取所有文件，避免 N+1 查询；去重并只处理最上层，避免父项先删后子项再次移动物理路径。
+        var allFiles = await _fileRepository.GetByIdsAsync(fileIds.Distinct(StringComparer.Ordinal).ToArray());
         var fileMap = allFiles.ToDictionary(f => f.Id);
+        var distinctIds = await FilterTopLevelIdsAsync(fileIds, fileMap);
+        var originallyDeleted = allFiles.Where(f => f.IsDeleted).Select(f => f.Id).ToHashSet(StringComparer.Ordinal);
 
-        foreach (var fileId in fileIds)
+        foreach (var fileId in distinctIds)
         {
             if (!fileMap.TryGetValue(fileId, out var file) || file.OwnerId != currentUser.Id)
             {
@@ -1011,14 +1025,14 @@ public class FileService : IFileService
                 continue;
             }
 
-            if (permanent || file.IsDeleted)
+            if (permanent || originallyDeleted.Contains(fileId))
             {
                 // 永久删除
                 await PermanentDeleteAsync(file);
             }
-            else
+            else if (!file.IsDeleted)
             {
-                // 移动到回收站
+                // 父目录先被软删除时，其后代已由父项统一标记，不能再次移动物理路径。
                 await MoveToRecycleBinAsync(file);
             }
         }
@@ -1027,7 +1041,50 @@ public class FileService : IFileService
         await UpdateStorageUsedAsync(currentUser.Id);
 
         _logger.LogInformation("文件删除成功: Count={Count}, Permanent={Permanent}", 
-            fileIds.Length, permanent);
+            distinctIds.Count, permanent);
+    }
+
+    private async Task<List<string>> FilterTopLevelIdsAsync(
+        IEnumerable<string> fileIds, IReadOnlyDictionary<string, FileItem> fileMap)
+    {
+        var selected = fileIds.Distinct(StringComparer.Ordinal).ToHashSet(StringComparer.Ordinal);
+        var result = new List<string>();
+        foreach (var id in selected)
+        {
+            if (!fileMap.TryGetValue(id, out var file))
+            {
+                result.Add(id);
+                continue;
+            }
+
+            var parentId = file.ParentId;
+            var visited = new HashSet<string>(StringComparer.Ordinal);
+            var hasSelectedAncestor = false;
+            while (!string.IsNullOrEmpty(parentId) && visited.Add(parentId))
+            {
+                if (selected.Contains(parentId))
+                {
+                    hasSelectedAncestor = true;
+                    break;
+                }
+
+                if (fileMap.TryGetValue(parentId, out var cachedParent))
+                {
+                    parentId = cachedParent.ParentId;
+                }
+                else
+                {
+                    // 中间节点未被选中时也要继续向上查，不能因预加载列表缺少它而漏掉祖先。
+                    parentId = (await _fileRepository.GetByIdAsync(parentId))?.ParentId;
+                }
+            }
+
+            if (!hasSelectedAncestor)
+            {
+                result.Add(id);
+            }
+        }
+        return result;
     }
 
     /// <summary>
@@ -1066,6 +1123,11 @@ public class FileService : IFileService
     /// </summary>
     private async Task PermanentDeleteAsync(FileItem file)
     {
+        if (file.IsDeleted)
+        {
+            await EnsureNoDeletedAncestorAsync(file);
+        }
+
         // 收集本次要删的全部 ID（自身 + 文件夹后代），先级联清子表再删文件行——
         // 顺序反了子表按 FileId 就找不到记录了
         var ids = new List<string> { file.Id };
@@ -1080,18 +1142,48 @@ public class FileService : IFileService
         // 守卫触发时分享/相册/AI 关联已经被删且无法恢复。
         await EnsurePhysicalPathExclusiveAsync(file.OwnerId, file.PhysicalPath, includeDescendants: true);
 
-        await _fileRepository.DeleteCascadeByFileIdsAsync(ids);
-
-        // 如果文件还在磁盘上，删除它
-        if (File.Exists(file.PhysicalPath) || Directory.Exists(file.PhysicalPath))
+        // 先删物理内容再清关联：删除失败时保留数据库记录，用户仍可重试或恢复。
+        if (file.IsDeleted)
+        {
+            try
+            {
+                await _storageProvider.DeleteFromRecycleBinAsync(file.PhysicalPath);
+            }
+            catch (FileNotFoundException)
+            {
+                _logger.LogWarning("回收站中已无对应项目，继续清理数据库记录: {Path}", file.PhysicalPath);
+            }
+        }
+        else if (File.Exists(file.PhysicalPath) || Directory.Exists(file.PhysicalPath))
         {
             await _storageProvider.DeleteAsync(file.PhysicalPath);
         }
+
+        await _fileRepository.DeleteCascadeByFileIdsAsync(ids);
 
         // 删除数据库记录（自身 + 后代行）
         await _fileRepository.DeleteManyAsync(ids);
 
         _logger.LogInformation("文件已永久删除: FileId={FileId}, 含子项={Count}", file.Id, ids.Count);
+    }
+
+    private async Task EnsureNoDeletedAncestorAsync(FileItem file)
+    {
+        var parentId = file.ParentId;
+        var visited = new HashSet<string>(StringComparer.Ordinal);
+        while (!string.IsNullOrEmpty(parentId) && visited.Add(parentId))
+        {
+            var parent = await _fileRepository.GetByIdAsync(parentId);
+            if (parent == null)
+            {
+                break;
+            }
+            if (parent.IsDeleted)
+            {
+                throw new InvalidOperationException("该文件位于已删除目录内，请通过父目录统一恢复或删除");
+            }
+            parentId = parent.ParentId;
+        }
     }
 
     /// <summary>
@@ -1220,13 +1312,16 @@ public class FileService : IFileService
                     ids.AddRange(children.Select(c => c.Id));
                 }
 
-                await _fileRepository.DeleteCascadeByFileIdsAsync(ids, ct);
-
-                if (File.Exists(item.PhysicalPath) || Directory.Exists(item.PhysicalPath))
+                try
                 {
-                    await _storageProvider.DeleteAsync(item.PhysicalPath);
+                    await _storageProvider.DeleteFromRecycleBinAsync(item.PhysicalPath);
+                }
+                catch (FileNotFoundException)
+                {
+                    _logger.LogWarning("回收站中已无对应项目，继续清理数据库记录: {Path}", item.PhysicalPath);
                 }
 
+                await _fileRepository.DeleteCascadeByFileIdsAsync(ids, ct);
                 await _fileRepository.DeleteManyAsync(ids);
                 deleted++;
             }
@@ -1314,6 +1409,18 @@ public class FileService : IFileService
     /// </summary>
     private async Task CheckStorageQuotaAsync(User user, long additionalSize)
     {
+        // 配额管理 API 修改的是 UserQuotas，实际写入必须通过 QuotaService 读取同一事实源，
+        // 不能继续使用 Users.StorageQuota 的旧副本。
+        if (_quotaService != null)
+        {
+            var result = await _quotaService.CheckStorageQuotaAsync(user.Id, additionalSize);
+            if (!result.IsAllowed)
+            {
+                throw new QuotaExceededException(result.ErrorMessage ?? "存储空间不足");
+            }
+            return;
+        }
+
         // 负数配额表示无限存储（管理员与自定义无限配额用户），与 QuotaService 语义保持一致
         if (user.StorageQuota < 0)
         {
@@ -1438,8 +1545,13 @@ public class FileService : IFileService
         
         foreach (var child in children)
         {
-            // 更新虚拟路径
-            child.Path = child.Path.Replace(oldPath, newPath);
+            // 只替换路径前缀；全局 Replace 会把 docs/docs/a.txt 错改成 archive/archive/a.txt。
+            var prefix = oldPath + "/";
+            if (!child.Path.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException($"子项路径不属于父目录: {child.Path}");
+            }
+            child.Path = newPath + child.Path[oldPath.Length..];
             
             // 更新物理路径（owner 的用户根）
             child.PhysicalPath = PathHelper.CombineUnderUserRoot(userRoot, child.Path);
@@ -1471,6 +1583,19 @@ public class FileService : IFileService
     /// 删除（目录为递归删除）会连带删掉 A 整棵目录。
     /// 这里在写入/删除前确认该物理路径及其子路径没有其他所有者的记录。
     /// </summary>
+    private static void EnsurePhysicalTargetAvailable(string sourcePath, string targetPath)
+    {
+        if (string.Equals(Path.GetFullPath(sourcePath), Path.GetFullPath(targetPath), StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        if (File.Exists(targetPath) || Directory.Exists(targetPath))
+        {
+            throw new InvalidOperationException("目标物理路径已存在，拒绝覆盖");
+        }
+    }
+
     private async Task EnsurePhysicalPathExclusiveAsync(
         string userId, string physicalPath, bool includeDescendants, CancellationToken ct = default)
     {
@@ -1498,6 +1623,12 @@ public class FileService : IFileService
             user.StorageUsed = used;
             user.UpdatedAt = DateTime.UtcNow;
             await _userRepository.UpdateAsync(user);
+        }
+
+        // UserQuotas 是配额检查的事实源；文件变更后必须同步重算并失效缓存。
+        if (_quotaService != null)
+        {
+            await _quotaService.RecalculateStorageUsedAsync(userId);
         }
     }
 
@@ -1971,14 +2102,16 @@ with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/png", "imag
             throw new ArgumentException("请选择要删除的文件");
         }
 
-        // 批量预加载所有文件（消除 N+1）
-        var allFiles = await _fileRepository.GetByIdsAsync(fileIds);
+        // 批量预加载所有文件（消除 N+1），只处理最上层并固定原始删除状态。
+        var allFiles = await _fileRepository.GetByIdsAsync(fileIds.Distinct(StringComparer.Ordinal).ToList());
         var fileMap = allFiles.ToDictionary(f => f.Id);
+        var distinctIds = await FilterTopLevelIdsAsync(fileIds, fileMap);
+        var originallyDeleted = allFiles.Where(f => f.IsDeleted).Select(f => f.Id).ToHashSet(StringComparer.Ordinal);
 
         var successCount = 0;
         var errors = new List<BatchOperationError>();
 
-        foreach (var fileId in fileIds)
+        foreach (var fileId in distinctIds)
         {
             try
             {
@@ -1994,14 +2127,14 @@ with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/png", "imag
                     continue;
                 }
 
-                if (permanent || file.IsDeleted)
+                if (permanent || originallyDeleted.Contains(fileId))
                 {
                     // 永久删除
                     await PermanentDeleteAsync(file);
                 }
-                else
+                else if (!file.IsDeleted)
                 {
-                    // 移动到回收站
+                    // 父目录先被软删除时，其后代已由父项统一标记，不能再次移动物理路径。
                     await MoveToRecycleBinAsync(file);
                 }
 

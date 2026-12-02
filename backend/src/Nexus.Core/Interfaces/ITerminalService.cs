@@ -92,6 +92,11 @@ public interface ITerminalService : IDisposable
     byte[] GetSessionHistory(string sessionId);
 
     /// <summary>
+    /// 重连后将会话输出回调绑定到新的 SignalR 连接。
+    /// </summary>
+    void RebindOutputCallback(string sessionId, string connectionId, Func<string, byte[], Task> onOutput);
+
+    /// <summary>
     /// 检测容器中可用的 shell。
     /// 按照 /bin/bash → /bin/sh 的优先级顺序依次尝试，返回第一个可用的 shell。
     /// </summary>

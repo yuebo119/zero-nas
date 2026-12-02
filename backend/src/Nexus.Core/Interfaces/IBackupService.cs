@@ -52,8 +52,8 @@ public interface IBackupService
     // 恢复
     Task<RestoreProgressDto> RestoreAsync(
         RestoreRequest request, string? ownerId = null, CancellationToken cancellationToken = default);
-    Task<RestoreProgressDto?> GetRestoreProgressAsync(string taskId, CancellationToken cancellationToken = default);
-    Task CancelRestoreAsync(string taskId, CancellationToken cancellationToken = default);
+    Task<RestoreProgressDto?> GetRestoreProgressAsync(string taskId, string? ownerId = null, CancellationToken cancellationToken = default);
+    Task CancelRestoreAsync(string taskId, string? ownerId = null, CancellationToken cancellationToken = default);
 
     // 统计
     Task<BackupStatsDto> GetStatsAsync(CancellationToken cancellationToken = default);

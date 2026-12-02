@@ -368,39 +368,39 @@ public class ShareService(
             }
         }
 
-        // 原子占用一次下载配额（单条条件 UPDATE）
+        FileDownloadResult result;
+        if (shareLink.IsBatch)
+        {
+            result = await DownloadBatchAsZipAsync(shareLink, ct);
+        }
+        else
+        {
+            var file = await _fileRepository.GetByIdAsync(shareLink.FileId);
+            if (file == null || file.IsDeleted)
+            {
+                throw new FileNotFoundException("文件已被删除");
+            }
+
+            if (file.IsDirectory)
+            {
+                result = await DownloadFolderAsZipAsync(file, shareLink.Token);
+            }
+            else
+            {
+                var stream = await _storageProvider.ReadAsync(file.PhysicalPath);
+                result = new FileDownloadResult(stream, file.Name, file.MimeType ?? "application/octet-stream", file.Size);
+            }
+        }
+
+        // 文件读取与 ZIP 打包成功后才占用次数；失败请求不能耗尽合法下载额度。
         if (!await _shareRepository.TryConsumeDownloadAsync(shareLink.Id))
         {
+            result.Stream.Dispose();
             throw new ShareMaxDownloadsException(shareLink.MaxDownloads ?? 0);
         }
 
-        // 批量分享：打包为 ZIP
-        if (shareLink.IsBatch)
-        {
-            return await DownloadBatchAsZipAsync(shareLink, ct);
-        }
-
-        // 单文件分享
-        var file = await _fileRepository.GetByIdAsync(shareLink.FileId);
-        if (file == null || file.IsDeleted)
-        {
-            throw new FileNotFoundException("文件已被删除");
-        }
-
-        // 如果是文件夹，打包为 ZIP 下载
-        if (file.IsDirectory)
-        {
-            return await DownloadFolderAsZipAsync(file, shareLink.Token);
-        }
-
-        // 读取文件流
-        var stream = await _storageProvider.ReadAsync(file.PhysicalPath);
-        var contentType = file.MimeType ?? "application/octet-stream";
-
-        _logger.LogInformation("分享下载成功: Token={Token}, FileName={FileName}", 
-            token, file.Name);
-
-        return new FileDownloadResult(stream, file.Name, contentType, file.Size);
+        _logger.LogInformation("分享下载成功: Token={Token}, FileName={FileName}", token, result.FileName);
+        return result;
     }
 
     /// <summary>
@@ -488,7 +488,9 @@ public class ShareService(
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogWarning(ex, "添加文件到 ZIP 失败: {FileName}", item.Name);
+                    memoryStream.Dispose();
+                    _logger.LogError(ex, "添加文件到 ZIP 失败，本次下载已中止: {FileName}", item.Name);
+                    throw;
                 }
             }
         }

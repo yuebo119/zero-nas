@@ -53,6 +53,30 @@ public class BackupProgressServiceTests
         progress.Status.Should().Be(BackupStatus.Running);
     }
 
+    [Fact]
+    public void CompleteTracking_应保留最终进度并释放运行状态()
+    {
+        _service.StartTracking("task-001", "plan-001", "测试", 10, 100);
+        _service.UpdateProgress(new BackupProgressDto
+        {
+            TaskId = "task-001",
+            PlanId = "plan-001",
+            PlanName = "测试",
+            Status = BackupStatus.Running,
+            TotalFiles = 10,
+            ProcessedFiles = 10,
+            TotalSize = 100,
+            ProcessedSize = 100,
+            Progress = 100
+        });
+
+        _service.CompleteTracking("task-001", BackupStatus.Completed);
+
+        _service.GetProgress("task-001")!.Status.Should().Be(BackupStatus.Completed);
+        _service.GetRunningTasks().Should().BeEmpty();
+        _service.IsTaskRunning("task-001").Should().BeFalse();
+    }
+
     /// <summary>
     /// 空任务 ID 不应创建进度
     /// </summary>

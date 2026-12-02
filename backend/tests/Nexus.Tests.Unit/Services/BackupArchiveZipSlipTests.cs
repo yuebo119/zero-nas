@@ -1,5 +1,7 @@
 using System.IO.Compression;
 using System.Text;
+using System.Security.Cryptography;
+using System.Text.Json;
 using FluentAssertions;
 using Nexus.Core.Services;
 
@@ -29,8 +31,22 @@ public class BackupArchiveZipSlipTests : IDisposable
         var archivePath = Path.Combine(_workDir, $"archive_{Guid.NewGuid():N}.zip");
         using var fs = File.Create(archivePath);
         using var zip = new ZipArchive(fs, ZipArchiveMode.Create);
+        var payload = new UTF8Encoding(false).GetBytes("payload");
+        var manifest = new
+        {
+            type = "Full",
+            createdUtc = DateTime.UtcNow,
+            allFiles = new[] { new { path = entryName, size = payload.LongLength, lastWriteUtc = DateTime.UtcNow, sha256 = Convert.ToHexString(SHA256.HashData(payload)) } },
+            entries = new[] { new { path = entryName, size = payload.LongLength, lastWriteUtc = DateTime.UtcNow, sha256 = Convert.ToHexString(SHA256.HashData(payload)) } },
+            deletedPaths = Array.Empty<string>()
+        };
+        var manifestEntry = zip.CreateEntry(BackupArchive.ManifestEntryName);
+        using (var manifestWriter = new StreamWriter(manifestEntry.Open(), new UTF8Encoding(false)))
+        {
+            manifestWriter.Write(JsonSerializer.Serialize(manifest, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }));
+        }
         var entry = zip.CreateEntry(entryName);
-        using var writer = new StreamWriter(entry.Open(), Encoding.UTF8);
+        using var writer = new StreamWriter(entry.Open(), new UTF8Encoding(false));
         writer.Write("payload");
         return archivePath;
     }

@@ -390,6 +390,49 @@ public class WindowsRecycleBin(ILogger<WindowsRecycleBin> logger) : IRecycleBin
         return Task.CompletedTask;
     }
 
+    public Task DeletePermanentlyByOriginalPathAsync(string originalPath)
+    {
+        var normalized = Path.GetFullPath(originalPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var shellType = Type.GetTypeFromProgID("Shell.Application")
+            ?? throw new InvalidOperationException("Shell.Application 不可用");
+        dynamic? shell = Activator.CreateInstance(shellType);
+        if (shell == null)
+        {
+            throw new InvalidOperationException("无法打开 Windows 回收站");
+        }
+
+        try
+        {
+            dynamic recycleBin = shell.NameSpace(0x0a);
+            dynamic shellItems = recycleBin.Items();
+            foreach (dynamic item in shellItems)
+            {
+                var originalLocation = recycleBin.GetDetailsOf(item, 1) as string;
+                var name = item.Name as string;
+                if (string.IsNullOrEmpty(originalLocation) || string.IsNullOrEmpty(name))
+                {
+                    continue;
+                }
+
+                var candidate = Path.GetFullPath(Path.Combine(originalLocation, name))
+                    .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                if (string.Equals(candidate, normalized, StringComparison.OrdinalIgnoreCase))
+                {
+                    return DeletePermanentlyAsync((string)item.Path);
+                }
+            }
+
+            throw new FileNotFoundException("回收站中未找到原始路径对应的项目", originalPath);
+        }
+        finally
+        {
+            if (shell != null)
+            {
+                Marshal.ReleaseComObject(shell);
+            }
+        }
+    }
+
     #region P/Invoke 声明
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]

@@ -230,14 +230,21 @@ public class SnapshotService(
             var destPath = Path.Combine(targetPath, relativePath);
             Directory.CreateDirectory(Path.GetDirectoryName(destPath)!);
 
-            // 硬链接模式下快照文件与源文件可能是同一 inode，「复制到自身」会被操作系统拒绝；
-            // 先删目标（硬链接计数减一，快照内容仍在）再复制，两种存储模式都走同一条路径
-            if (File.Exists(destPath))
+            // 先写同目录临时文件再原子替换：复制失败或取消时，原目标文件仍然保留。
+            // 临时副本也避免硬链接快照与源文件同 inode 时的“复制到自身”问题。
+            var tempPath = destPath + $".restore-{Guid.NewGuid():N}.tmp";
+            try
             {
-                File.Delete(destPath);
+                File.Copy(file, tempPath);
+                File.Move(tempPath, destPath, overwrite: true);
             }
-
-            File.Copy(file, destPath);
+            finally
+            {
+                if (File.Exists(tempPath))
+                {
+                    File.Delete(tempPath);
+                }
+            }
 
             restoredFiles++;
             restoredSize += new FileInfo(file).Length;

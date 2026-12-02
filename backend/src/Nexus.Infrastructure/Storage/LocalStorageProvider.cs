@@ -32,7 +32,7 @@ public class LocalStorageProvider(
 
         await using var fileStream = new FileStream(
             physicalPath,
-            FileMode.Create,
+            FileMode.CreateNew,
             FileAccess.Write,
             FileShare.None,
             BufferSize,
@@ -200,6 +200,12 @@ public class LocalStorageProvider(
         _logger.LogDebug("从回收站恢复: {Path}", originalPath);
         await _recycleBin.RestoreFromRecycleBinAsync(originalPath);
         _logger.LogInformation("已从回收站恢复: {Path}", originalPath);
+    }
+
+    public Task DeleteFromRecycleBinAsync(string originalPath)
+    {
+        _logger.LogDebug("从回收站永久删除: {Path}", originalPath);
+        return _recycleBin.DeletePermanentlyByOriginalPathAsync(originalPath);
     }
 
     /// <summary>

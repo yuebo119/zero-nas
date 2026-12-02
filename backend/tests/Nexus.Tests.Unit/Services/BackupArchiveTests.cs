@@ -414,6 +414,67 @@ public class BackupArchiveTests : IDisposable
 
     #endregion
 
+    [Fact]
+    public async Task BackupService_MaxVersions不应删除恢复链所需完整基线()
+    {
+        var repository = new FakeBackupRepository();
+        var service = new BackupService(repository, Substitute.For<IExecutionLogService>(), Substitute.For<ILogger<BackupService>>());
+        var sourceDir = Path.Combine(_root, "retention-src");
+        Directory.CreateDirectory(sourceDir);
+        await File.WriteAllTextAsync(Path.Combine(sourceDir, "a.txt"), "v1");
+        var plan = await service.CreatePlanAsync(new CreateBackupPlanRequest
+        {
+            Name = "保留链",
+            SourcePath = sourceDir,
+            DestinationPath = Path.Combine(_root, "retention-dest"),
+            Type = BackupType.Incremental,
+            MaxVersions = 1
+        }, "user-1");
+
+        var run1 = await service.RunBackupAsync(plan.Id);
+        await WaitForCompletionAsync(service, run1.Id);
+        await File.WriteAllTextAsync(Path.Combine(sourceDir, "a.txt"), "v2");
+        var run2 = await service.RunBackupAsync(plan.Id);
+        await WaitForCompletionAsync(service, run2.Id);
+        await File.WriteAllTextAsync(Path.Combine(sourceDir, "a.txt"), "v3");
+        var run3 = await service.RunBackupAsync(plan.Id);
+        await WaitForCompletionAsync(service, run3.Id);
+
+        var histories = await repository.GetHistoryByPlanAsync(plan.Id);
+        histories.Should().Contain(h => h.Id == run1.Id, "最新完整基线必须保留");
+        var restore = await service.RestoreAsync(new RestoreRequest
+        {
+            BackupId = run3.Id,
+            TargetPath = Path.Combine(_root, "retention-restored"),
+            OverwriteExisting = true
+        });
+        await WaitForRestoreAsync(service, restore.TaskId);
+        File.ReadAllText(Path.Combine(_root, "retention-restored", "a.txt")).Should().Be("v3");
+    }
+
+    [Fact]
+    public async Task ExtractArchive_内容被篡改时应拒绝且不发布目标文件()
+    {
+        var sourceDir = Path.Combine(_root, "tamper-src");
+        Directory.CreateDirectory(sourceDir);
+        await File.WriteAllTextAsync(Path.Combine(sourceDir, "a.txt"), "original");
+        var manifest = BackupArchive.BuildManifest(sourceDir, null, true);
+        var archivePath = Path.Combine(_root, "tamper.zip");
+        await BackupArchive.WriteArchiveAsync(sourceDir, manifest, archivePath, false, null);
+        using (var archive = System.IO.Compression.ZipFile.Open(archivePath, System.IO.Compression.ZipArchiveMode.Update))
+        {
+            var entry = archive.GetEntry("a.txt")!;
+            using var writer = new StreamWriter(entry.Open());
+            writer.Write("tampered");
+        }
+        var target = Path.Combine(_root, "tamper-out");
+
+        var act = async () => await BackupArchive.ExtractArchiveAsync(archivePath, target, null);
+
+        await act.Should().ThrowAsync<InvalidDataException>().WithMessage("*哈希*");
+        File.Exists(Path.Combine(target, "a.txt")).Should().BeFalse();
+    }
+
     #region 测试辅助
 
     private static BackupHistory NewHistory(string id, int versionNumber, string type, string status = BackupStatuses.Completed)

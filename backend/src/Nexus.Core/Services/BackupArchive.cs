@@ -163,7 +163,10 @@ public static class BackupArchive
                     cancellationToken.ThrowIfCancellationRequested();
 
                     var sourceFile = Path.Combine(sourcePath, entry.Path);
-                    if (!File.Exists(sourceFile)) continue; // 扫描后被外部删除的文件跳过
+                    if (!File.Exists(sourceFile))
+                    {
+                        throw new FileNotFoundException("扫描后源文件消失，备份已中止", sourceFile);
+                    }
 
                     // zip 条目名统一用 / 分隔（规范要求，保证第三方工具可解压）
                     var zipEntry = archive.CreateEntry(
@@ -172,7 +175,25 @@ public static class BackupArchive
 
                     await using var entryStream = zipEntry.Open();
                     await using var fileStream = File.OpenRead(sourceFile);
-                    await fileStream.CopyToAsync(entryStream, cancellationToken);
+                    if (fileStream.Length != entry.Size)
+                    {
+                        throw new InvalidDataException($"扫描后源文件大小变化，备份已中止: {entry.Path}");
+                    }
+
+                    using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                    var buffer = new byte[81920];
+                    int read;
+                    while ((read = await fileStream.ReadAsync(buffer, cancellationToken)) > 0)
+                    {
+                        hash.AppendData(buffer, 0, read);
+                        await entryStream.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+                    }
+
+                    var actualHash = Convert.ToHexString(hash.GetHashAndReset());
+                    if (!string.Equals(actualHash, entry.Sha256, StringComparison.OrdinalIgnoreCase))
+                    {
+                        throw new InvalidDataException($"扫描后源文件内容变化，备份已中止: {entry.Path}");
+                    }
                 }
             }
 
@@ -273,6 +294,18 @@ public static class BackupArchive
             await using var stream = File.OpenRead(openPath);
             using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
 
+            var manifestEntry = archive.GetEntry(ManifestEntryName)
+                ?? throw new InvalidDataException($"归档缺少 manifest: {archivePath}");
+            BackupManifest manifest;
+            await using (var manifestStream = manifestEntry.Open())
+            {
+                manifest = await JsonSerializer.DeserializeAsync<BackupManifest>(manifestStream, ManifestJsonOptions, cancellationToken)
+                    ?? throw new InvalidDataException("归档 manifest 为空");
+            }
+
+            var expectedByPath = manifest.Entries.ToDictionary(f => f.Path.Replace('\\', '/'), StringComparer.OrdinalIgnoreCase);
+            var extractedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
             foreach (var entry in archive.Entries)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -281,6 +314,10 @@ public static class BackupArchive
                 if (entry.FullName.EndsWith('/') || entry.FullName == ManifestEntryName) continue;
 
                 var relativePath = entry.FullName.Replace('\\', '/');
+                if (!expectedByPath.TryGetValue(relativePath, out var expected))
+                {
+                    throw new InvalidDataException($"归档包含 manifest 未声明的文件: {relativePath}");
+                }
 
                 if (shouldExtract != null && !shouldExtract(relativePath)) continue;
 
@@ -306,16 +343,60 @@ public static class BackupArchive
                     Directory.CreateDirectory(destDirectory);
                 }
 
-                await using var entryStream = entry.Open();
-                await using var fileStream = File.Create(destPath);
-                await entryStream.CopyToAsync(fileStream, cancellationToken);
+                if (entry.Length != expected.Size)
+                {
+                    throw new InvalidDataException($"归档文件大小与 manifest 不一致: {relativePath}");
+                }
 
+                var tempPath = destPath + $".extract-{Guid.NewGuid():N}.tmp";
+                try
+                {
+                    string actualHash;
+                    await using (var entryStream = entry.Open())
+                    await using (var fileStream = File.Create(tempPath))
+                    {
+                        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                        var buffer = new byte[81920];
+                        int read;
+                        while ((read = await entryStream.ReadAsync(buffer, cancellationToken)) > 0)
+                        {
+                            hash.AppendData(buffer, 0, read);
+                            await fileStream.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+                        }
+
+                        actualHash = Convert.ToHexString(hash.GetHashAndReset());
+                    }
+
+                    if (!string.Equals(actualHash, expected.Sha256, StringComparison.OrdinalIgnoreCase))
+                    {
+                        throw new InvalidDataException($"归档文件哈希与 manifest 不一致: {relativePath}");
+                    }
+
+                    File.Move(tempPath, destPath, overwrite: true);
+                }
+                finally
+                {
+                    if (File.Exists(tempPath))
+                    {
+                        File.Delete(tempPath);
+                    }
+                }
+
+                extractedPaths.Add(relativePath);
                 extracted++;
                 onFileExtracted?.Invoke(new ManifestFile(
                     relativePath,
-                    entry.Length,
-                    entry.LastWriteTime.DateTime.ToUniversalTime(),
-                    string.Empty));
+                    expected.Size,
+                    expected.LastWriteUtc,
+                    expected.Sha256));
+            }
+
+            var missing = expectedByPath.Keys
+                .Where(path => !extractedPaths.Contains(path) && (shouldExtract == null || shouldExtract(path)))
+                .ToList();
+            if (missing.Count > 0)
+            {
+                throw new InvalidDataException($"归档缺少 manifest 声明的文件: {string.Join(", ", missing)}");
             }
 
             return extracted;

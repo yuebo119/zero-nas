@@ -156,6 +156,7 @@ public class TerminalService : ITerminalService
             UserId = request.UserId ?? string.Empty,
             UserName = request.UserName ?? string.Empty,
             ConnectionId = request.ConnectionId ?? string.Empty,
+            OutputCallback = onOutput,
             Cols = request.Cols,
             Rows = request.Rows,
             MultiplexedStream = stream
@@ -328,6 +329,14 @@ public class TerminalService : ITerminalService
         return _sessionManager.GetHistory(sessionId);
     }
 
+    public void RebindOutputCallback(string sessionId, string connectionId, Func<string, byte[], Task> onOutput)
+    {
+        var session = _sessionManager.GetSession(sessionId)
+            ?? throw new KeyNotFoundException($"终端会话不存在: {sessionId}");
+        session.ConnectionId = connectionId;
+        session.OutputCallback = onOutput;
+    }
+
     /// <inheritdoc />
     public async Task<string> DetectShellAsync(string containerId, CancellationToken cancellationToken = default)
     {
@@ -462,7 +471,10 @@ public class TerminalService : ITerminalService
                 // 通过回调转发输出数据
                 try
                 {
-                    await onOutput(session.SessionId, data);
+                    if (session.OutputCallback != null)
+                    {
+                        await session.OutputCallback(session.SessionId, data);
+                    }
                 }
                 catch (Exception ex)
                 {

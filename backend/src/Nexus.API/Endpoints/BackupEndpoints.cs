@@ -27,16 +27,19 @@ public static class BackupEndpoints
         
         // 备份任务进度相关端点（需求: 3.1, 8.1, 8.3）
         group.MapGet("/tasks/{taskId}/progress", GetTaskProgress)
+            .RequireAuthorization("AdminOnly")
             .WithName("GetBackupTaskProgress")
             .WithSummary("获取备份任务进度")
             .WithDescription("获取指定备份任务的实时执行进度和状态");
         
         group.MapPost("/tasks/{taskId}/cancel", CancelTask)
+            .RequireAuthorization("AdminOnly")
             .WithName("CancelBackupTask")
             .WithSummary("取消备份任务")
             .WithDescription("取消正在运行的备份任务");
         
         group.MapGet("/tasks/running", GetRunningTasks)
+            .RequireAuthorization("AdminOnly")
             .WithName("GetRunningBackupTasks")
             .WithSummary("获取正在运行的备份任务")
             .WithDescription("获取所有当前正在执行的备份任务列表");
@@ -167,6 +170,19 @@ public static class BackupEndpoints
     /// </summary>
     private static string? CallerOwnerScope(ClaimsPrincipal user) =>
         user.IsInRole("Admin") ? null : user.FindFirstValue(ClaimTypes.NameIdentifier);
+
+    private static async Task<bool> CanReadTaskLogsAsync(
+        string taskId, ClaimsPrincipal user, IBackupService backupService, CancellationToken cancellationToken)
+    {
+        var history = await backupService.GetHistoryByIdAsync(taskId, CallerOwnerScope(user), cancellationToken);
+        if (history == null)
+        {
+            return false;
+        }
+
+        var plan = await backupService.GetPlanByIdAsync(history.PlanId, CallerOwnerScope(user), cancellationToken);
+        return plan != null;
+    }
 
     private static async Task<IResult> GetPlans(
         ClaimsPrincipal user,
@@ -412,10 +428,11 @@ public static class BackupEndpoints
 
     private static async Task<IResult> GetRestoreProgress(
         string taskId,
+        ClaimsPrincipal user,
         IBackupService backupService,
         CancellationToken cancellationToken)
     {
-        var progress = await backupService.GetRestoreProgressAsync(taskId, cancellationToken);
+        var progress = await backupService.GetRestoreProgressAsync(taskId, CallerOwnerScope(user), cancellationToken);
         if (progress == null)
             return Results.NotFound(ApiResponse<object>.Fail("RESTORE_NOT_FOUND", "恢复任务不存在"));
         
@@ -424,10 +441,11 @@ public static class BackupEndpoints
 
     private static async Task<IResult> CancelRestore(
         string taskId,
+        ClaimsPrincipal user,
         IBackupService backupService,
         CancellationToken cancellationToken)
     {
-        await backupService.CancelRestoreAsync(taskId, cancellationToken);
+        await backupService.CancelRestoreAsync(taskId, CallerOwnerScope(user), cancellationToken);
         return Results.Ok(ApiResponse<object>.Ok(null!, "恢复任务已取消"));
     }
 
@@ -504,8 +522,10 @@ public static class BackupEndpoints
     /// <param name="cancellationToken">取消令牌</param>
     private static async Task<IResult> GetTaskLogs(
         string taskId,
+        ClaimsPrincipal user,
         [FromQuery] string? level,
         IExecutionLogService executionLogService,
+        IBackupService backupService,
         CancellationToken cancellationToken,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20)
@@ -525,6 +545,11 @@ public static class BackupEndpoints
                 ApiResponse<object>.Fail("INVALID_LOG_LEVEL", "无效的日志级别，有效值为：info, warning, error"));
         }
 
+        if (!await CanReadTaskLogsAsync(taskId, user, backupService, cancellationToken))
+        {
+            return Results.NotFound(ApiResponse<object>.Fail("BACKUP_TASK_NOT_FOUND", "备份任务不存在"));
+        }
+
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
         var logs = await executionLogService.GetLogsPagedAsync(taskId, level, page, pageSize, cancellationToken);
@@ -540,7 +565,9 @@ public static class BackupEndpoints
     /// <param name="cancellationToken">取消令牌</param>
     private static async Task<IResult> ExportTaskLogs(
         string taskId,
+        ClaimsPrincipal user,
         IExecutionLogService executionLogService,
+        IBackupService backupService,
         CancellationToken cancellationToken)
     {
         // 验证任务 ID
@@ -550,6 +577,11 @@ public static class BackupEndpoints
                 ApiResponse<object>.Fail("INVALID_PARAMS", "任务 ID 不能为空"));
         }
         
+        if (!await CanReadTaskLogsAsync(taskId, user, backupService, cancellationToken))
+        {
+            return Results.NotFound(ApiResponse<object>.Fail("BACKUP_TASK_NOT_FOUND", "备份任务不存在"));
+        }
+
         var logContent = await executionLogService.ExportLogsAsync(taskId, cancellationToken);
         
         // 返回文本文件
@@ -571,7 +603,9 @@ public static class BackupEndpoints
     /// <param name="cancellationToken">取消令牌</param>
     private static async Task<IResult> GetTaskLogStats(
         string taskId,
+        ClaimsPrincipal user,
         IExecutionLogService executionLogService,
+        IBackupService backupService,
         CancellationToken cancellationToken)
     {
         // 验证任务 ID
@@ -581,6 +615,11 @@ public static class BackupEndpoints
                 ApiResponse<object>.Fail("INVALID_PARAMS", "任务 ID 不能为空"));
         }
         
+        if (!await CanReadTaskLogsAsync(taskId, user, backupService, cancellationToken))
+        {
+            return Results.NotFound(ApiResponse<object>.Fail("BACKUP_TASK_NOT_FOUND", "备份任务不存在"));
+        }
+
         var stats = await executionLogService.GetLogStatsAsync(taskId, cancellationToken);
         return Results.Ok(ApiResponse<ExecutionLogStatsDto>.Ok(stats));
     }

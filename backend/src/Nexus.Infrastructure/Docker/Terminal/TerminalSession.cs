@@ -90,6 +90,11 @@ public class TerminalSession : ITerminalSession
     /// </summary>
     public RingBuffer HistoryBuffer { get; } = new(50 * 1024);
 
+    /// <summary>
+    /// 当前输出回调；重连时替换，避免继续写入旧 SignalR 连接。
+    /// </summary>
+    public Func<string, byte[], Task>? OutputCallback { get; set; }
+
     private bool _disposed;
 
     /// <summary>

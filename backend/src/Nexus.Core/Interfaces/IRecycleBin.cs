@@ -33,6 +33,11 @@ public interface IRecycleBin
     /// </summary>
     /// <param name="itemId">回收站项目 ID</param>
     Task DeletePermanentlyAsync(string itemId);
+
+    /// <summary>
+    /// 按原始路径查找并永久删除回收站项目。
+    /// </summary>
+    Task DeletePermanentlyByOriginalPathAsync(string originalPath);
 }
 
 /// <summary>

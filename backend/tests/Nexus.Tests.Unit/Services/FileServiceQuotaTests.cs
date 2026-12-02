@@ -96,6 +96,48 @@ public class FileServiceQuotaTests : IDisposable
     }
 
     [Fact]
+    public async Task Upload_应使用配额服务而非用户表旧字段()
+    {
+        var user = MakeUser(quota: -1);
+        _currentUser.UserId.Returns(user.Id);
+        _currentUser.Username.Returns(user.Username);
+        _userRepository.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+        var quotaService = Substitute.For<IQuotaService>();
+        quotaService.CheckSingleFileLimitAsync(user.Id, 16).Returns(QuotaCheckResult.Allowed());
+        quotaService.CheckStorageQuotaAsync(user.Id, 16).Returns(new QuotaCheckResult(false, "QUOTA", "配额服务拒绝", 16, 0, 0));
+        var service = new FileService(
+            _fileRepository, _userRepository, _storageProvider, _currentUser, _settings, _logger,
+            quotaService: quotaService);
+        using var content = new MemoryStream(new byte[16]);
+
+        var act = () => service.UploadAsync(content, "limited.txt", null);
+
+        await act.Should().ThrowAsync<QuotaExceededException>().WithMessage("*配额服务拒绝*");
+        await _storageProvider.DidNotReceive().SaveAsync(Arg.Any<string>(), Arg.Any<Stream>());
+    }
+
+    [Fact]
+    public async Task Upload_成功后应同步重算配额缓存()
+    {
+        var user = MakeUser(quota: 1024);
+        _currentUser.UserId.Returns(user.Id);
+        _currentUser.Username.Returns(user.Username);
+        _userRepository.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+        var quotaService = Substitute.For<IQuotaService>();
+        quotaService.CheckSingleFileLimitAsync(user.Id, 16).Returns(QuotaCheckResult.Allowed());
+        quotaService.CheckStorageQuotaAsync(user.Id, 16).Returns(QuotaCheckResult.Allowed());
+        quotaService.RecalculateStorageUsedAsync(user.Id).Returns(16);
+        var service = new FileService(
+            _fileRepository, _userRepository, _storageProvider, _currentUser, _settings, _logger,
+            quotaService: quotaService);
+        using var content = new MemoryStream(new byte[16]);
+
+        await service.UploadAsync(content, "quota-sync.txt", null);
+
+        await quotaService.Received(1).RecalculateStorageUsedAsync(user.Id);
+    }
+
+    [Fact]
     public async Task Upload_WithZeroQuota_IsRejected()
     {
         // 0 不是无限：真实语义是「一点空间都没有」，与 -1 必须区分开

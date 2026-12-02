@@ -74,7 +74,6 @@ public class FileServiceRecycleCleanupTests : IDisposable
             .Returns(Task.FromResult(30));
 
         var item = RecycledFile();
-        await File.WriteAllTextAsync(item.PhysicalPath, "payload");
         _fileRepository.GetExpiredRecycledAsync(Arg.Any<DateTime>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new List<FileItem> { item }));
 
@@ -83,7 +82,8 @@ public class FileServiceRecycleCleanupTests : IDisposable
         deleted.Should().Be(1);
         await _fileRepository.Received(1).DeleteCascadeByFileIdsAsync(
             Arg.Is<IEnumerable<string>>(ids => ids.Contains(item.Id)), Arg.Any<CancellationToken>());
-        await _storageProvider.Received(1).DeleteAsync(item.PhysicalPath);
+        await _storageProvider.Received(1).DeleteFromRecycleBinAsync(item.PhysicalPath);
+        await _storageProvider.DidNotReceive().DeleteAsync(item.PhysicalPath);
         await _fileRepository.Received(1).DeleteManyAsync(
             Arg.Is<IEnumerable<string>>(ids => ids.Contains(item.Id)));
     }

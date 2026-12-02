@@ -18,6 +18,16 @@ internal static class TerminalConnectionSessions
         Map.GetOrAdd(connectionId, _ => new ConcurrentDictionary<string, byte>(StringComparer.Ordinal))[sessionId] = 0;
     }
 
+    /// <summary>把会话归属转移到新连接，旧连接断开时不再清理它。</summary>
+    public static void Transfer(string sessionId, string newConnectionId)
+    {
+        foreach (var pair in Map)
+        {
+            pair.Value.TryRemove(sessionId, out _);
+        }
+        Register(newConnectionId, sessionId);
+    }
+
     /// <summary>取出并移除该连接登记的会话（断开时调用）</summary>
     public static IReadOnlyList<string> TakeSessions(string connectionId) =>
         Map.TryRemove(connectionId, out var sessions) ? [.. sessions.Keys] : [];

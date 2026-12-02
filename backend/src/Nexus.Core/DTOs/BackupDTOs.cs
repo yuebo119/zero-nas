@@ -228,6 +228,8 @@ public record RestoreRequest
 public record RestoreProgressDto
 {
     public string TaskId { get; init; } = string.Empty;
+    /// <summary>创建恢复任务的用户；管理员任务为空表示仅管理员可管理。</summary>
+    public string? OwnerId { get; init; }
     public RestoreStatus Status { get; init; }
     public int TotalFiles { get; init; }
     public int ProcessedFiles { get; init; }

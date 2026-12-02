@@ -335,10 +335,17 @@ public class TerminalHub(
         try
         {
             var sessions = await _terminalService.GetActiveSessionsAsync();
+            var userId = GetUserId();
 
-            // 逐个发送会话信息（复用 SessionCreated 事件）
-            foreach (var session in sessions)
+            // 逐个发送当前用户的会话信息（复用 SessionCreated 事件），并重绑输出回调。
+            foreach (var session in sessions.Where(s => s.UserId == userId))
             {
+                async Task OnOutput(string sessionId, byte[] data)
+                {
+                    await Clients.Client(Context.ConnectionId).ReceiveOutput(sessionId, Convert.ToBase64String(data));
+                }
+                _terminalService.RebindOutputCallback(session.SessionId, Context.ConnectionId, OnOutput);
+                TerminalConnectionSessions.Transfer(session.SessionId, Context.ConnectionId);
                 await Clients.Caller.SessionCreated(session);
             }
         }
@@ -346,6 +353,24 @@ public class TerminalHub(
         {
             _logger.LogError(ex, "获取终端会话列表失败");
             await Clients.Caller.SessionError(string.Empty, ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// 读取当前用户终端会话的历史输出，用于重连恢复画面。
+    /// </summary>
+    public async Task GetSessionHistory(string sessionId)
+    {
+        if (!await IsCallerSessionOwnerAsync(sessionId))
+        {
+            await Clients.Caller.SessionError(sessionId, "无权读取该终端会话");
+            return;
+        }
+
+        var history = _terminalService.GetSessionHistory(sessionId);
+        if (history.Length > 0)
+        {
+            await Clients.Caller.ReceiveHistory(sessionId, Convert.ToBase64String(history));
         }
     }
 

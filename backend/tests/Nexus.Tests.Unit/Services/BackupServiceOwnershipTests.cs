@@ -94,6 +94,51 @@ public class BackupServiceOwnershipTests
     }
 
     [Fact]
+    public async Task RestoreProgress_应只向任务所有者返回()
+    {
+        var repository = new FakeBackupRepository();
+        var service = CreateService(repository);
+        var root = Path.Combine(Path.GetTempPath(), "restore-owner-" + Guid.NewGuid().ToString("N"));
+        var source = Path.Combine(root, "src");
+        var destination = Path.Combine(root, "dest");
+        Directory.CreateDirectory(source);
+        await File.WriteAllTextAsync(Path.Combine(source, "a.txt"), "a");
+        try
+        {
+            var plan = await service.CreatePlanAsync(new CreateBackupPlanRequest
+            {
+                Name = "owner-restore",
+                SourcePath = source,
+                DestinationPath = destination,
+                Type = BackupType.Full
+            }, "user-2");
+            var run = await service.RunBackupAsync(plan.Id, "user-2");
+            for (var i = 0; i < 100 && (await repository.GetHistoryByIdAsync(run.Id))?.Status == BackupStatuses.Running; i++)
+            {
+                await Task.Delay(10);
+            }
+            var restore = await service.RestoreAsync(new RestoreRequest
+            {
+                BackupId = run.Id,
+                TargetPath = Path.Combine(root, "out")
+            }, "user-2");
+
+            (await service.GetRestoreProgressAsync(restore.TaskId, "user-1")).Should().BeNull();
+            (await service.GetRestoreProgressAsync(restore.TaskId, "user-2")).Should().NotBeNull();
+            for (var i = 0; i < 100 && (await service.GetRestoreProgressAsync(restore.TaskId, "user-2"))?.Status == RestoreStatus.Running; i++)
+            {
+                await Task.Delay(10);
+            }
+            await service.CancelRestoreAsync(restore.TaskId, "user-1");
+            (await service.GetRestoreProgressAsync(restore.TaskId, "user-2"))!.Status.Should().NotBe(RestoreStatus.Cancelled);
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
     public async Task DeletePlanAsync_WithOtherOwnersPlan_ShouldThrowUnauthorized()
     {
         var repository = new FakeBackupRepository();

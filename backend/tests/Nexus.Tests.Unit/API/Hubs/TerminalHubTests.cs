@@ -595,6 +595,8 @@ public class TerminalHubTests : IDisposable
         await _mockCallerClient.Received(1).SessionCreated(sessions[0]);
         await _mockCallerClient.Received(1).SessionCreated(sessions[1]);
         await _mockCallerClient.Received(1).SessionCreated(sessions[2]);
+        _mockTerminalService.Received(3).RebindOutputCallback(
+            Arg.Any<string>(), TestConnectionId, Arg.Any<Func<string, byte[], Task>>());
     }
 
     /// <summary>
@@ -636,6 +638,18 @@ public class TerminalHubTests : IDisposable
     }
 
     #endregion
+
+    [Fact]
+    public void TerminalConnectionSessions_Transfer应把清理归属迁移到新连接()
+    {
+        TerminalConnectionSessions.Clear();
+        TerminalConnectionSessions.Register("old-connection", "session-1");
+
+        TerminalConnectionSessions.Transfer("session-1", "new-connection");
+
+        TerminalConnectionSessions.PeekSessions("old-connection").Should().BeEmpty();
+        TerminalConnectionSessions.TakeSessions("new-connection").Should().Contain("session-1");
+    }
 
     #region 输出回调测试
 

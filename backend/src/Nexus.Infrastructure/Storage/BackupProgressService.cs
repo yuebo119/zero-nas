@@ -137,6 +137,33 @@ public class BackupProgressService(ILogger<BackupProgressService> logger) : IBac
     }
 
     /// <inheritdoc />
+    public void CompleteTracking(string taskId, BackupStatus status, string? errorMessage = null)
+    {
+        if (_cancellationTokenSources.TryRemove(taskId, out var cts))
+        {
+            cts.Dispose();
+        }
+
+        if (_progressStore.TryGetValue(taskId, out var progress))
+        {
+            var errors = string.IsNullOrWhiteSpace(errorMessage)
+                ? progress.Errors
+                : [.. progress.Errors, errorMessage];
+            _progressStore[taskId] = progress with
+            {
+                Status = status,
+                Progress = status == BackupStatus.Completed ? 100 : progress.Progress,
+                Speed = 0,
+                EstimatedTimeRemaining = 0,
+                Errors = errors
+            };
+        }
+
+        _taskStartTimes.TryRemove(taskId, out _);
+        _lastUpdateInfo.TryRemove(taskId, out _);
+    }
+
+    /// <inheritdoc />
     public List<RunningTaskDto> GetRunningTasks()
     {
         return [.. _progressStore.Values

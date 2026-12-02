@@ -52,6 +52,11 @@ public interface ITerminalSession : IDisposable
     string ConnectionId { get; set; }
 
     /// <summary>
+    /// 当前终端输出回调，重连时可替换。
+    /// </summary>
+    Func<string, byte[], Task>? OutputCallback { get; set; }
+
+    /// <summary>
     /// 会话创建时间（UTC）
     /// </summary>
     DateTime CreatedAt { get; }

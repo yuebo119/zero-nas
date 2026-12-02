@@ -53,30 +53,30 @@ public class WebAuthnServiceTests
         // begin 需要至少一条凭据才会下发 challenge
         _repository.GetByUserAsync("user-alice", Arg.Any<CancellationToken>())
             .Returns(new List<WebAuthnCredential> { NewCredential("cred-disabled") });
-        await service.BeginLoginAsync("alice");
+        var challengeId = await BeginLoginChallengeAsync(service);
         _userRepository.GetByUsernameAsync("alice", Arg.Any<CancellationToken>())
             .Returns(new User { Id = "user-alice", Username = "alice", IsActive = false });
 
-        var act = async () => await service.CompleteLoginAsync("alice", "{}");
+        var act = async () => await service.CompleteLoginAsync("alice", "{}", challengeId);
 
         await act.Should().ThrowAsync<InvalidOperationException>()
             .WithMessage("*禁用或锁定*");
     }
 
     [Fact]
-    public async Task CompleteLogin_TwoFactorEnabled_WithoutCode_ShouldBeRejected()
+    public async Task CompleteLogin_TwoFactorEnabled_无效断言不得验证或消耗备份码()
     {
         var service = CreateService();
         _repository.GetByUserAsync("user-alice", Arg.Any<CancellationToken>())
             .Returns(new List<WebAuthnCredential> { NewCredential("cred-2fa") });
-        await service.BeginLoginAsync("alice");
+        var challengeId = await BeginLoginChallengeAsync(service);
         _securityService.IsTwoFactorEnabledAsync("user-alice", Arg.Any<CancellationToken>())
             .Returns(true);
 
-        var act = async () => await service.CompleteLoginAsync("alice", "{}");
+        var act = async () => await service.CompleteLoginAsync("alice", "{}", challengeId, "12345678");
 
-        await act.Should().ThrowAsync<InvalidOperationException>()
-            .WithMessage("*两步验证*");
+        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*凭据不存在*");
+        await _securityService.DidNotReceive().VerifyTwoFactorCodeAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -154,9 +154,16 @@ public class WebAuthnServiceTests
     {
         var service = CreateService();
 
-        var act = async () => await service.CompleteLoginAsync("alice", "{}");
+        var act = async () => await service.CompleteLoginAsync("alice", "{}", "missing-challenge");
 
         await act.Should().ThrowAsync<InvalidOperationException>();
+    }
+
+    private static async Task<string> BeginLoginChallengeAsync(WebAuthnService service)
+    {
+        var json = await service.BeginLoginAsync("alice");
+        using var document = JsonDocument.Parse(json);
+        return document.RootElement.GetProperty("nexusChallengeId").GetString()!;
     }
 
     [Fact]

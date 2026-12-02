@@ -153,6 +153,10 @@ public class FileSyncService(
 
             // 1. 扫描物理文件
             var physicalFiles = await ScanPhysicalFilesAsync(syncPath, syncRootPath, taskState.Recursive, taskState);
+            if (taskState.Errors.Count > 0)
+            {
+                throw new InvalidOperationException("物理扫描不完整，已取消本次同步以避免误删记录");
+            }
 
             // 同步范围（相对用户根，统一正斜杠）：只对这段子树做增删改，
             // 避免"同步一个子目录却清空该用户其它目录记录"。
@@ -409,6 +413,8 @@ public class FileSyncService(
             .ToList();
         var removedIds = removalCandidates
             .Where(f => !scannedPaths.Contains(f.Path))
+            // 扫描结束后文件可能已由上传/外部写入补齐；删除前再次确认物理路径仍不存在。
+            .Where(f => !File.Exists(f.PhysicalPath) && !Directory.Exists(f.PhysicalPath))
             .Select(f => f.Id)
             .Concat(duplicateIds.Where(id => removalCandidates.Any(f => f.Id == id)))
             .Distinct()

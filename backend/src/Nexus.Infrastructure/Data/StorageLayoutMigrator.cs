@@ -41,6 +41,17 @@ public class StorageLayoutMigrator(
 
         await using var session = await pool.RentAsync(ct);
 
+        // 旧布局允许多个所有者指向同一物理文件。共享源必须复制而非移动，
+        // 否则第一条记录搬走文件后，后续所有者只会得到不存在的目标路径。
+        var allPaths = await session.QueryAsync<FilePathProjection>(
+            FormattableStringFactory.Create("SELECT Id AS Id, OwnerId AS OwnerId, Path AS Path, PhysicalPath AS PhysicalPath, IsDirectory AS IsDirectory FROM FileItems"));
+        var sharedSourcePaths = allPaths
+            .Where(f => !string.IsNullOrWhiteSpace(f.PhysicalPath))
+            .GroupBy(f => Path.GetFullPath(f.PhysicalPath!), StringComparer.OrdinalIgnoreCase)
+            .Where(g => g.Select(f => f.OwnerId).Distinct(StringComparer.Ordinal).Count() > 1)
+            .Select(g => g.Key)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
         while (true)
         {
             ct.ThrowIfCancellationRequested();
@@ -109,7 +120,20 @@ public class StorageLayoutMigrator(
                             continue;
                         }
 
-                        File.Move(row.PhysicalPath, desiredPath);
+                        if (sharedSourcePaths.Contains(Path.GetFullPath(row.PhysicalPath)))
+                        {
+                            File.Copy(row.PhysicalPath, desiredPath);
+                        }
+                        else
+                        {
+                            File.Move(row.PhysicalPath, desiredPath);
+                        }
+                    }
+                    else if (!row.IsDirectory)
+                    {
+                        skipped++;
+                        logger.LogWarning("存储迁移源文件不存在，保留数据库路径: FileId={FileId}, From={From}", row.Id, row.PhysicalPath);
+                        continue;
                     }
 
                     updates.Add((row.Id, desiredPath));

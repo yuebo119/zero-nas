@@ -16,12 +16,14 @@ public class BackupService(
     IBackupRepository repository,
     IExecutionLogService executionLogService,
     ILogger<BackupService> logger,
-    IBackupPathPolicy? pathPolicy = null) : IBackupService
+    IBackupPathPolicy? pathPolicy = null,
+    IBackupProgressService? progressService = null) : IBackupService
 {
     private readonly IBackupRepository _repository = repository;
     private readonly IExecutionLogService _executionLogService = executionLogService;
     private readonly ILogger<BackupService> _logger = logger;
     private readonly IBackupPathPolicy? _pathPolicy = pathPolicy;
+    private readonly IBackupProgressService? _progressService = progressService;
     private readonly ConcurrentDictionary<string, RestoreProgressDto> _restoreProgress = new();
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _runningTasks = new();
 
@@ -286,6 +288,12 @@ public class BackupService(
 
             var isFull = plan.Type != BackupTypes.Incremental || previousManifest == null;
             var manifest = BackupArchive.BuildManifest(plan.SourcePath, previousManifest, isFull, cancellationToken);
+            _progressService?.StartTracking(
+                history.Id,
+                plan.Id,
+                plan.Name,
+                manifest.Entries.Count,
+                manifest.Entries.Sum(e => e.Size));
 
             var archivePath = Path.Combine(
                 plan.DestinationPath,
@@ -358,6 +366,10 @@ public class BackupService(
         }
 
         await _repository.UpdateHistoryAsync(history, cancellationToken);
+        _progressService?.CompleteTracking(
+            history.Id,
+            Enum.TryParse<BackupStatus>(history.Status, out var status) ? status : BackupStatus.Failed,
+            history.ErrorMessage);
     }
 
     public async Task CancelBackupAsync(string historyId, CancellationToken cancellationToken = default)
@@ -380,9 +392,10 @@ public class BackupService(
                 // 清理临时文件（如果存在）
                 await CleanupTempFilesAsync(history.BackupPath, cancellationToken);
                 
+                _progressService?.CompleteTracking(historyId, BackupStatus.Cancelled, history.ErrorMessage);
                 _logger.LogInformation("备份任务已取消并清理: {HistoryId}", historyId);
             }
-            
+
             // 从运行中任务列表移除
             _runningTasks.TryRemove(historyId, out _);
         }
@@ -896,6 +909,7 @@ public class BackupService(
             var legacyProgress = new RestoreProgressDto
             {
                 TaskId = Guid.NewGuid().ToString(),
+                OwnerId = ownerId,
                 Status = RestoreStatus.Running,
                 TotalFiles = history.FileCount,
                 TotalSize = history.TotalSize
@@ -960,6 +974,7 @@ public class BackupService(
         var progress = new RestoreProgressDto
         {
             TaskId = taskId,
+            OwnerId = ownerId,
             Status = RestoreStatus.Running,
             TotalFiles = totalFiles,
             TotalSize = totalSize
@@ -1167,14 +1182,27 @@ public class BackupService(
         await Task.CompletedTask;
     }
 
-    public Task<RestoreProgressDto?> GetRestoreProgressAsync(string taskId, CancellationToken cancellationToken = default)
+    public Task<RestoreProgressDto?> GetRestoreProgressAsync(string taskId, string? ownerId = null, CancellationToken cancellationToken = default)
     {
         _restoreProgress.TryGetValue(taskId, out var progress);
+        if (progress != null && ownerId != null && !string.Equals(progress.OwnerId, ownerId, StringComparison.Ordinal))
+        {
+            return Task.FromResult<RestoreProgressDto?>(null);
+        }
         return Task.FromResult(progress);
     }
 
-    public Task CancelRestoreAsync(string taskId, CancellationToken cancellationToken = default)
+    public Task CancelRestoreAsync(string taskId, string? ownerId = null, CancellationToken cancellationToken = default)
     {
+        if (ownerId != null)
+        {
+            _restoreProgress.TryGetValue(taskId, out var progress);
+            if (progress == null || !string.Equals(progress.OwnerId, ownerId, StringComparison.Ordinal))
+            {
+                return Task.CompletedTask;
+            }
+        }
+
         if (_runningTasks.TryGetValue(taskId, out var cts))
         {
             cts.Cancel();
@@ -1220,8 +1248,19 @@ public class BackupService(
 
     private async Task CleanupOldVersionsAsync(BackupPlan plan, CancellationToken cancellationToken)
     {
-        var oldHistories = await _repository.GetOldHistoriesAsync(plan.Id, plan.MaxVersions, cancellationToken);
-        
+        var completed = (await _repository.GetHistoryByPlanAsync(plan.Id, cancellationToken))
+            .Where(h => h.Status == BackupStatuses.Completed)
+            .OrderByDescending(h => h.VersionNumber)
+            .ToList();
+        var latestFullIndex = completed.FindIndex(h => h.Type == BackupTypes.Full);
+
+        // MaxVersions 是软上限：最新完整备份及其后的全部增量构成最小可恢复链，
+        // 不能为了满足版本数把基线删掉，否则保留的增量全部失效。
+        var oldHistories = completed
+            .Skip(Math.Max(0, plan.MaxVersions))
+            .Where(h => completed.IndexOf(h) > latestFullIndex)
+            .ToList();
+
         foreach (var history in oldHistories)
         {
             if (File.Exists(history.BackupPath))

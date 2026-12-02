@@ -110,6 +110,32 @@ public class FileServiceUserRootTests : IDisposable
         await _mockStorageProvider.DidNotReceive().SaveAsync(Arg.Any<string>(), Arg.Any<Stream>());
     }
 
+    [Fact]
+    public async Task UploadAsync_物理孤儿文件存在时应改名而非覆盖()
+    {
+        var expected = Path.Combine(_testRoot, "users", _userId, "report.txt");
+        Directory.CreateDirectory(Path.GetDirectoryName(expected)!);
+        await File.WriteAllTextAsync(expected, "orphan");
+        var storage = new Nexus.Infrastructure.Storage.LocalStorageProvider(
+            Substitute.For<ILogger<Nexus.Infrastructure.Storage.LocalStorageProvider>>(),
+            Substitute.For<IRecycleBin>());
+        var service = new FileService(
+            _mockFileRepository,
+            _mockUserRepository,
+            storage,
+            _mockCurrentUserService,
+            _mockSettingsService,
+            _mockLogger);
+        _mockFileRepository.CreateAsync(Arg.Any<FileItem>())
+            .Returns(callInfo => Task.FromResult(callInfo.ArgAt<FileItem>(0)));
+        await using var stream = new MemoryStream(new byte[128]);
+
+        await service.UploadAsync(stream, "report.txt", null);
+
+        (await File.ReadAllTextAsync(expected)).Should().Be("orphan");
+        File.Exists(Path.Combine(Path.GetDirectoryName(expected)!, "report (1).txt")).Should().BeTrue();
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_testRoot))

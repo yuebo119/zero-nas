@@ -197,12 +197,17 @@ public class DownloadService(
             return new DownloadOperationResult(false, "任务未在下载中");
         }
         
-        // 取消下载
+        // 取消后等待后台循环退出，再按实际文件长度持久化进度，避免恢复时重复追加。
         if (_runtimes.TryGetValue(taskId, out var runtime))
         {
             runtime.CancellationTokenSource?.Cancel();
         }
-        
+        await WaitForDownloadStopAsync(taskId);
+        if (File.Exists(task.SavePath))
+        {
+            task.DownloadedSize = new FileInfo(task.SavePath).Length;
+        }
+
         task.Status = DownloadStatus.Paused;
         task.UpdatedAt = DateTime.UtcNow;
         await repo.UpdateAsync(task);
@@ -251,12 +256,16 @@ public class DownloadService(
             return new DownloadOperationResult(false, "任务不存在");
         }
         
-        // 取消下载
         if (_runtimes.TryGetValue(taskId, out var runtime))
         {
             runtime.CancellationTokenSource?.Cancel();
         }
-        
+        await WaitForDownloadStopAsync(taskId);
+        if (File.Exists(task.SavePath))
+        {
+            task.DownloadedSize = new FileInfo(task.SavePath).Length;
+        }
+
         task.Status = DownloadStatus.Cancelled;
         task.UpdatedAt = DateTime.UtcNow;
         await repo.UpdateAsync(task);
@@ -279,12 +288,13 @@ public class DownloadService(
             return new DownloadOperationResult(false, "任务不存在");
         }
         
-        // 取消下载
-        if (_runtimes.TryRemove(taskId, out var runtime))
+        // 取消下载并等待写盘结束，随后才能安全删除文件。
+        if (_runtimes.TryGetValue(taskId, out var runtime))
         {
             runtime.CancellationTokenSource?.Cancel();
         }
-        
+        await WaitForDownloadStopAsync(taskId);
+
         // 删除文件
         if (deleteFile && File.Exists(task.SavePath))
         {
@@ -547,25 +557,28 @@ public class DownloadService(
             taskId, task.SavePath, FormatBytes(task.DownloadedSize));
     }
     
+    private static async Task WaitForDownloadStopAsync(string taskId)
+    {
+        for (var attempt = 0; attempt < 50 && _runtimes.ContainsKey(taskId); attempt++)
+        {
+            await Task.Delay(100);
+        }
+
+        if (_runtimes.ContainsKey(taskId))
+        {
+            throw new TimeoutException("下载任务尚未停止，无法安全变更进度或删除文件");
+        }
+    }
+
     /// <summary>
     /// 存储配额是否会被这次下载突破（负配额表示无限）
     /// </summary>
     private async Task<bool> IsQuotaExceededAsync(string userId, long additionalBytes, CancellationToken ct)
     {
         using var scope = _scopeFactory.CreateScope();
-        var userRepository = scope.ServiceProvider
-            .GetRequiredService<Nexus.Core.Interfaces.IUserRepository>();
-        var fileRepository = scope.ServiceProvider
-            .GetRequiredService<Nexus.Core.Interfaces.IFileRepository>();
-
-        var user = await userRepository.GetByIdAsync(userId);
-        if (user == null || user.StorageQuota < 0)
-        {
-            return false;
-        }
-
-        var used = await fileRepository.CalculateStorageUsedAsync(userId);
-        return used + additionalBytes > user.StorageQuota;
+        var quotaService = scope.ServiceProvider.GetRequiredService<IQuotaService>();
+        var result = await quotaService.CheckStorageQuotaAsync(userId, additionalBytes);
+        return !result.IsAllowed;
     }
 
     /// <summary>

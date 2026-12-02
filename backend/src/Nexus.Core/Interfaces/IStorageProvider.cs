@@ -41,6 +41,11 @@ public interface IStorageProvider
     Task RestoreFromRecycleBinAsync(string originalPath);
 
     /// <summary>
+    /// 按原始路径永久删除回收站中的文件或目录。
+    /// </summary>
+    Task DeleteFromRecycleBinAsync(string originalPath);
+
+    /// <summary>
     /// 创建符号链接
     /// </summary>
     Task CreateSymbolicLinkAsync(string source, string target, LinkType type);

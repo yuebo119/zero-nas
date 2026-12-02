@@ -234,6 +234,24 @@ public class LinuxRecycleBin : IRecycleBin
         return Task.CompletedTask;
     }
 
+    public Task DeletePermanentlyByOriginalPathAsync(string originalPath)
+    {
+        foreach (var infoFile in Directory.GetFiles(_trashInfoPath, "*.trashinfo"))
+        {
+            var content = File.ReadAllText(infoFile);
+            if (!string.Equals(Uri.UnescapeDataString(ExtractPathFromTrashInfo(content)), originalPath, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var itemId = Path.GetFileNameWithoutExtension(infoFile);
+            DeletePermanentlyAsync(itemId);
+            return Task.CompletedTask;
+        }
+
+        throw new FileNotFoundException("回收站中未找到原始路径对应的项目", originalPath);
+    }
+
     #region 私有方法
 
     /// <summary>

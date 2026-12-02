@@ -37,6 +37,11 @@ public interface IBackupProgressService
     /// </summary>
     /// <param name="taskId">任务 ID</param>
     void StopTracking(string taskId);
+
+    /// <summary>
+    /// 标记终态并释放取消令牌，保留最终进度供客户端读取。
+    /// </summary>
+    void CompleteTracking(string taskId, BackupStatus status, string? errorMessage = null);
     
     /// <summary>
     /// 获取所有正在运行的任务

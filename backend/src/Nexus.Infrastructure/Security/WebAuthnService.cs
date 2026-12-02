@@ -2,6 +2,7 @@ using System.Buffers.Text;
 using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Fido2NetLib;
 using Fido2NetLib.Objects;
 using Microsoft.Extensions.Logging;
@@ -125,14 +126,17 @@ public class WebAuthnService(
             UserVerification = UserVerificationRequirement.Preferred
         });
 
-        StoreChallenge($"login:{username.ToLowerInvariant()}", options.ToJson());
-        return options.ToJson();
+        var challengeId = Guid.NewGuid().ToString("N");
+        StoreChallenge(challengeId, options.ToJson(), username);
+        var document = JsonNode.Parse(options.ToJson())!.AsObject();
+        document["nexusChallengeId"] = challengeId;
+        return document.ToJsonString();
     }
 
     public async Task<TokenResult> CompleteLoginAsync(
-        string username, string clientResponseJson, string? twoFactorCode = null, CancellationToken ct = default)
+        string username, string clientResponseJson, string challengeId, string? twoFactorCode = null, CancellationToken ct = default)
     {
-        var challenge = TakeChallenge($"login:{username.ToLowerInvariant()}")
+        var challenge = TakeChallenge(challengeId, username)
             ?? throw new InvalidOperationException("登录会话已过期，请重新开始");
 
         var response = JsonSerializer.Deserialize<AuthenticatorAssertionRawResponse>(clientResponseJson)
@@ -146,20 +150,6 @@ public class WebAuthnService(
         {
             _logger.LogWarning("Passkey 登录被拒（账号不可用）: Username={Username}", username);
             throw new InvalidOperationException("账号已被禁用或锁定，无法登录");
-        }
-
-        // 两步验证闸门：启用 2FA 的账号单靠 passkey 不再算完成登录
-        if (await _securityService.IsTwoFactorEnabledAsync(user.Id, ct))
-        {
-            if (string.IsNullOrWhiteSpace(twoFactorCode))
-            {
-                throw new InvalidOperationException("该账号已启用两步验证，请提供验证码");
-            }
-
-            if (!await _securityService.VerifyTwoFactorCodeAsync(user.Id, twoFactorCode, ct))
-            {
-                throw new InvalidOperationException("两步验证码无效");
-            }
         }
 
         var credential = await _repository.GetByCredentialIdAsync(EncodeBase64Url(response.RawId), ct)
@@ -185,6 +175,20 @@ public class WebAuthnService(
             }
         });
 
+        // 必须先验证 authenticator 签名，再验证并消耗第二因素；否则无效断言会烧掉备份码。
+        if (await _securityService.IsTwoFactorEnabledAsync(user.Id, ct))
+        {
+            if (string.IsNullOrWhiteSpace(twoFactorCode))
+            {
+                throw new InvalidOperationException("该账号已启用两步验证，请提供验证码");
+            }
+
+            if (!await _securityService.VerifyTwoFactorCodeAsync(user.Id, twoFactorCode, ct))
+            {
+                throw new InvalidOperationException("两步验证码无效");
+            }
+        }
+
         // 更新签名计数器（防克隆检测：计数器回退说明凭据被复制）
         credential.SignCount = result.SignCount;
         credential.LastUsedAt = DateTime.UtcNow;
@@ -208,16 +212,22 @@ public class WebAuthnService(
         _logger.LogInformation("Passkey 已删除: CredentialId={CredentialId}, UserId={UserId}", credentialId, userId);
     }
 
-    private static void StoreChallenge(string key, string optionsJson)
+    private static void StoreChallenge(string challengeId, string optionsJson, string? username = null)
     {
         CleanupExpiredChallenges();
-        PendingChallenges[key] = new PendingChallenge(optionsJson, DateTime.UtcNow.Add(ChallengeLifetime));
+        PendingChallenges[challengeId] = new PendingChallenge(username, optionsJson, DateTime.UtcNow.Add(ChallengeLifetime));
     }
 
-    private static string? TakeChallenge(string key)
+    private static string? TakeChallenge(string challengeId, string? username = null)
     {
-        if (!PendingChallenges.TryRemove(key, out var pending)) return null;
-        return pending.ExpiresAt > DateTime.UtcNow ? pending.OptionsJson : null;
+        if (!PendingChallenges.TryRemove(challengeId, out var pending)) return null;
+        if (pending.ExpiresAt <= DateTime.UtcNow
+            || !string.Equals(pending.Username, username, StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        return pending.OptionsJson;
     }
 
     private static void CleanupExpiredChallenges()
@@ -247,5 +257,5 @@ public class WebAuthnService(
         LastUsedAt = credential.LastUsedAt
     };
 
-    private sealed record PendingChallenge(string OptionsJson, DateTime ExpiresAt);
+    private sealed record PendingChallenge(string? Username, string OptionsJson, DateTime ExpiresAt);
 }

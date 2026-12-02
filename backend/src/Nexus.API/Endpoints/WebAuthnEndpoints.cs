@@ -54,6 +54,7 @@ public static class WebAuthnEndpoints
             .WithDescription("返回 AssertionOptions JSON，交浏览器 navigator.credentials.get()")
             .Produces(StatusCodes.Status200OK, contentType: "application/json")
             .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
+            .RequireRateLimiting("anonymous")
             .AllowAnonymous();
 
         app.MapPost("/api/v1/auth/passkeys/login/complete", CompleteLoginAsync)
@@ -62,6 +63,7 @@ public static class WebAuthnEndpoints
             .WithDescription("请求体为 authenticator assertion 原始 JSON；成功后返回 JWT 双令牌")
             .Produces<ApiResponse<TokenResult>>(StatusCodes.Status200OK)
             .Produces<ApiResponse<object>>(StatusCodes.Status400BadRequest)
+            .RequireRateLimiting("anonymous")
             .AllowAnonymous();
 
         return app;
@@ -164,7 +166,7 @@ public static class WebAuthnEndpoints
         try
         {
             var tokens = await webAuthnService.CompleteLoginAsync(
-                request.Username, request.ClientResponseJson, request.TwoFactorCode);
+                request.Username, request.ClientResponseJson, request.ChallengeId, request.TwoFactorCode);
 
             // 与口令登录一致地写入 httpOnly Cookie：此前只返回响应体令牌，
             // 前端无法建立 Cookie 会话，刷新页面即丢失登录态。
@@ -188,4 +190,4 @@ public record PasskeyLoginBeginRequest(string Username);
 /// Passkey 登录完成请求（ClientResponseJson 为 authenticator assertion 原始 JSON 字符串）。
 /// 账号启用两步验证时必须同时提供 TwoFactorCode。
 /// </summary>
-public record PasskeyLoginCompleteRequest(string Username, string ClientResponseJson, string? TwoFactorCode = null);
+public record PasskeyLoginCompleteRequest(string Username, string ClientResponseJson, string ChallengeId, string? TwoFactorCode = null);

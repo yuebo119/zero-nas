@@ -416,6 +416,34 @@ public class ShareServicePropertyTests
 
     #endregion
 
+    [Fact]
+    public async Task ShareDownload_文件读取失败时不得消耗次数()
+    {
+        var token = "read-failure-token";
+        var file = new FileItem
+        {
+            Id = "file-1",
+            Name = "missing.txt",
+            PhysicalPath = "/missing.txt",
+            OwnerId = _testUser.Id,
+            Size = 10
+        };
+        _shareRepository.GetByTokenAsync(token).Returns(new ShareLink
+        {
+            Id = "share-1",
+            Token = token,
+            FileId = file.Id,
+            AccessCount = 0
+        });
+        _fileRepository.GetByIdAsync(file.Id).Returns(file);
+        _storageProvider.ReadAsync(file.PhysicalPath).Returns(Task.FromException<Stream>(new FileNotFoundException()));
+
+        var act = async () => await _shareService.DownloadByShareAsync(token);
+
+        await act.Should().ThrowAsync<FileNotFoundException>();
+        await _shareRepository.DidNotReceive().TryConsumeDownloadAsync(Arg.Any<string>());
+    }
+
     #region 过期时间测试
 
     /// <summary>
