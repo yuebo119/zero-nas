@@ -12,9 +12,9 @@ namespace Nexus.Infrastructure.Data;
 /// 注：原 SqlSugar 的 Storageable(WhereColumns(Key)) 按 Key 列 upsert；
 /// PalORM 的 SaveAsync 按主键 upsert（探针二实证），这里用先查后写等价实现。
 /// </summary>
-public class SettingsRepository(DataSessionPool<SqliteProvider> pool, ILogger<SettingsRepository> logger) : ISettingsRepository
+public class SettingsRepository(PalSessionPool pool, ILogger<SettingsRepository> logger) : ISettingsRepository
 {
-    private readonly DataSessionPool<SqliteProvider> _pool = pool;
+    private readonly PalSessionPool _pool = pool;
     private readonly ILogger<SettingsRepository> _logger = logger;
 
     #region 系统设置

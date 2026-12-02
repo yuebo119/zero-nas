@@ -22,7 +22,7 @@ public class WriteBenchmarks
     private const string ExistingSettingKey = "bench.storage.key001";
 
     private int _counter;
-    private DataSessionPool<PalSqliteProvider> _pool = null!;
+    private PalSessionPool _pool = null!;
     private UserRepository _userRepo = null!;
     private FileRepository _fileRepo = null!;
     private AuditRepository _auditRepo = null!;

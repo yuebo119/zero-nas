@@ -9,9 +9,9 @@ namespace Nexus.Infrastructure.Data;
 /// <summary>
 /// 备份仓储实现（PalORM）
 /// </summary>
-public class BackupRepository(DataSessionPool<SqliteProvider> pool) : IBackupRepository
+public class BackupRepository(PalSessionPool pool) : IBackupRepository
 {
-    private readonly DataSessionPool<SqliteProvider> _pool = pool;
+    private readonly PalSessionPool _pool = pool;
 
     public async Task<List<BackupPlan>> GetPlansAsync(CancellationToken cancellationToken = default)
     {

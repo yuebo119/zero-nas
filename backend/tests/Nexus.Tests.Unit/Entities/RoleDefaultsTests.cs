@@ -1,6 +1,7 @@
 namespace Nexus.Tests.Unit.Entities;
 
 using Nexus.Core.Entities;
+using Nexus.Infrastructure.Data;
 using Nexus.Tests.Unit.Helpers;
 using System.Runtime.CompilerServices;
 using PalORM;
@@ -43,7 +44,7 @@ public class RoleDefaultsTests
     /// <summary>
     /// 创建内存数据库用于测试
     /// </summary>
-    private static DataSessionPool<PalSqliteProvider> CreateInMemoryDb()
+    private static PalSessionPool CreateInMemoryDb()
     {
         return TestDbHelper.CreateMemoryDb();
     }
@@ -51,7 +52,7 @@ public class RoleDefaultsTests
     /// <summary>
     /// PalORM 单列等值查询（替代原 SqlSugar Queryable().FirstAsync 模式）
     /// </summary>
-    private static async Task<T?> PalormQuery<T>(DataSessionPool<PalSqliteProvider> pool, string value, string column)
+    private static async Task<T?> PalormQuery<T>(PalSessionPool pool, string value, string column)
         where T : class, new()
     {
         // 注意：列名必须拼进 format 字面量，不能作为插值孔（否则会被参数化成

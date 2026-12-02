@@ -36,11 +36,11 @@ public static class TestDbHelper
     /// <summary>
     /// 创建指向新建临时文件库的 PalORM 会话池（含建表与种子）
     /// </summary>
-    public static DataSessionPool<PalSqliteProvider> CreateMemoryDb()
+    public static PalSessionPool CreateMemoryDb()
     {
         var dbFile = Path.Combine(Path.GetTempPath(), $"nexus_unit_{Guid.NewGuid():N}.db");
         lock (Gate) { CreatedFiles.Add(dbFile); }
-        var pool = DataSessionPool<PalSqliteProvider>.Create(
+        var pool = PalSessionPool.Create(
             new DbOptions { ConnectionString = $"DataSource={dbFile}" }, maxIdleSize: 2);
 
         var session = pool.RentAsync().GetAwaiter().GetResult();

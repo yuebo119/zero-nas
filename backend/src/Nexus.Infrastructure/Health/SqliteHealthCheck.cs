@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
+using Nexus.Infrastructure.Data;
 using PalORM;
 using PalORM.Sqlite;
 
@@ -10,9 +11,9 @@ namespace Nexus.Infrastructure.Health;
 /// SQLite 数据库健康检查（PalORM）
 /// 通过 PalORM 会话池验证数据库连接是否可用
 /// </summary>
-public class SqliteHealthCheck(DataSessionPool<SqliteProvider> pool, ILogger<SqliteHealthCheck> logger) : IHealthCheck
+public class SqliteHealthCheck(PalSessionPool pool, ILogger<SqliteHealthCheck> logger) : IHealthCheck
 {
-    private readonly DataSessionPool<SqliteProvider> _pool = pool ?? throw new ArgumentNullException(nameof(pool));
+    private readonly PalSessionPool _pool = pool ?? throw new ArgumentNullException(nameof(pool));
     private readonly ILogger<SqliteHealthCheck> _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
     /// <summary>

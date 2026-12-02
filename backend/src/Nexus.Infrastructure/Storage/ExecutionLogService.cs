@@ -2,6 +2,7 @@ using System.Text;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.DTOs;
 using Nexus.Core.Interfaces;
+using Nexus.Infrastructure.Data;
 using PalORM;
 using PalORM.Sqlite;
 using System.Runtime.CompilerServices;
@@ -16,7 +17,7 @@ namespace Nexus.Infrastructure.Storage;
 public class ExecutionLogService : IExecutionLogService
 {
     private readonly ILogger<ExecutionLogService> _logger;
-    private readonly DataSessionPool<SqliteProvider> _pool;
+    private readonly PalSessionPool _pool;
     
     /// <summary>
     /// 有效的日志级别
@@ -36,7 +37,7 @@ with(StringComparer.OrdinalIgnoreCase),         "backup", "restore"
 
     public ExecutionLogService(
         ILogger<ExecutionLogService> logger,
-        DataSessionPool<SqliteProvider> pool)
+        PalSessionPool pool)
     {
         _logger = logger;
         _pool = pool;

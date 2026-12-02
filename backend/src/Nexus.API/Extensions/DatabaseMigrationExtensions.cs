@@ -24,7 +24,7 @@ public static class DatabaseMigrationExtensions
     public static async Task InitializeDatabaseAsync(this WebApplication app, WebApplicationBuilder builder)
     {
         // PalORM：PRAGMA + 建表 + 缺列补齐 + 角色/模板种子
-        var palorm = app.Services.GetRequiredService<DataSessionPool<PalSqliteProvider>>();
+        var palorm = app.Services.GetRequiredService<PalSessionPool>();
         var pragmas = app.Services.GetRequiredService<Nexus.Infrastructure.Configuration.DatabaseOptionsStore>()
             .GetEffectivePragmas();
         await using var session = await palorm.RentAsync();

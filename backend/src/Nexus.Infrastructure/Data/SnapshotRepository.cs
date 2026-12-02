@@ -8,9 +8,9 @@ namespace Nexus.Infrastructure.Data;
 /// <summary>
 /// 快照仓储实现（PalORM）
 /// </summary>
-public class SnapshotRepository(DataSessionPool<SqliteProvider> pool) : ISnapshotRepository
+public class SnapshotRepository(PalSessionPool pool) : ISnapshotRepository
 {
-    private readonly DataSessionPool<SqliteProvider> _pool = pool;
+    private readonly PalSessionPool _pool = pool;
 
     public async Task<Snapshot> CreateAsync(Snapshot snapshot, CancellationToken ct = default)
     {

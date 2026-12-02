@@ -20,7 +20,7 @@ public abstract class RepositoryTestBase : IDisposable
     /// <summary>
     /// PalORM 会话池（每个测试实例一个独立临时 SQLite 文件）
     /// </summary>
-    protected readonly DataSessionPool<PalSqliteProvider> PalormPool;
+    protected readonly PalSessionPool PalormPool;
 
     protected readonly IMemoryCache Cache;
 
@@ -34,7 +34,7 @@ public abstract class RepositoryTestBase : IDisposable
         // 创建 PalORM 会话池，使用 SQLite 临时文件库
         // 每个测试实例使用独立的唯一文件名实现隔离
         var dbFile = Path.Combine(Path.GetTempPath(), $"nexus_test_{Guid.NewGuid():N}.db");
-        PalormPool = DataSessionPool<PalSqliteProvider>.Create(
+        PalormPool = PalSessionPool.Create(
             new DbOptions { ConnectionString = $"DataSource={dbFile}" }, maxIdleSize: 2);
 
         // 建表 + 种子（PalORM）

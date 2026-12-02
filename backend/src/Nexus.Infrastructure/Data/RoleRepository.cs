@@ -12,11 +12,11 @@ namespace Nexus.Infrastructure.Data;
 /// 提供角色数据的持久化操作，支持缓存
 /// </summary>
 public class RoleRepository(
-    DataSessionPool<SqliteProvider> pool,
+    PalSessionPool pool,
     IMemoryCache cache,
     ILogger<RoleRepository> logger) : IRoleRepository
 {
-    private readonly DataSessionPool<SqliteProvider> _pool = pool;
+    private readonly PalSessionPool _pool = pool;
     private readonly IMemoryCache _cache = cache;
     private readonly ILogger<RoleRepository> _logger = logger;
 

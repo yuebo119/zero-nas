@@ -245,8 +245,8 @@ export function FileUploader({
         ref={folderInputRef}
         type="file"
         className="hidden"
-        // @ts-expect-error webkitdirectory 是非标准属性
         webkitdirectory=""
+        // @ts-expect-error directory 是非标准属性（旧版 WebKit 兼容）
         directory=""
         multiple
         onChange={handleFileInputChange}

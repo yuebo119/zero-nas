@@ -20,14 +20,14 @@ namespace Nexus.Tests.Unit.Infrastructure;
 public class UserRepositoryCacheTests : IDisposable
 {
     private readonly IMemoryCache _cache;
-    private readonly DataSessionPool<PalSqliteProvider> _pool;
+    private readonly PalSessionPool _pool;
     private readonly UserRepository _repository;
     private readonly string _dbFile;
 
     public UserRepositoryCacheTests()
     {
         _dbFile = Path.Combine(Path.GetTempPath(), $"nexus_cache_{Guid.NewGuid():N}.db");
-        _pool = DataSessionPool<PalSqliteProvider>.Create(
+        _pool = PalSessionPool.Create(
             new DbOptions { ConnectionString = $"DataSource={_dbFile}" }, maxIdleSize: 2);
         var session = _pool.RentAsync().GetAwaiter().GetResult();
         try

@@ -25,9 +25,9 @@ public static class BenchmarkDb
     /// 创建指向基准库的 PalORM 会话池（含 PRAGMA、建表与种子）。
     /// 生产路径与基准路径同用 DbInitializerPalorm，保证 schema 一致。
     /// </summary>
-    public static async Task<DataSessionPool<PalSqliteProvider>> CreateAsync(string dbPath)
+    public static async Task<PalSessionPool> CreateAsync(string dbPath)
     {
-        var pool = DataSessionPool<PalSqliteProvider>.Create(
+        var pool = PalSessionPool.Create(
             new DbOptions { ConnectionString = ConnectionStringFor(dbPath) }, maxIdleSize: 4);
         await using var session = await pool.RentAsync();
         ApplySqlitePragmas(session);
@@ -40,7 +40,7 @@ public static class BenchmarkDb
     /// </summary>
     public static async Task ApplyPragmasAsync(string dbPath)
     {
-        var pool = DataSessionPool<PalSqliteProvider>.Create(
+        var pool = PalSessionPool.Create(
             new DbOptions { ConnectionString = ConnectionStringFor(dbPath) }, maxIdleSize: 1);
         var session = await pool.RentAsync();
         try
@@ -57,8 +57,8 @@ public static class BenchmarkDb
     /// <summary>
     /// PalORM 会话池（表已由模板库或 CreateAsync 建好）
     /// </summary>
-    public static DataSessionPool<PalSqliteProvider> CreatePool(string dbPath) =>
-        DataSessionPool<PalSqliteProvider>.Create(
+    public static PalSessionPool CreatePool(string dbPath) =>
+        PalSessionPool.Create(
             new DbOptions { ConnectionString = ConnectionStringFor(dbPath) }, maxIdleSize: 4);
 
     private static void ApplySqlitePragmas(DataSession<PalSqliteProvider> db)

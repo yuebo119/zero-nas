@@ -14,7 +14,7 @@ namespace Nexus.Infrastructure.Data;
 /// 清理在单事务内完成：要么全清要么全不清，不留半途状态。
 /// </summary>
 public class UserDataCleaner(
-    DataSessionPool<SqliteProvider> pool,
+    PalSessionPool pool,
     IStorageProvider storageProvider,
     ILogger<UserDataCleaner> logger) : IUserDataCleaner
 {

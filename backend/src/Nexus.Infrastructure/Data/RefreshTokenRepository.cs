@@ -11,9 +11,9 @@ namespace Nexus.Infrastructure.Data;
 /// 注：原 SqlSugar 版的 Mapper 自动填充 User 导航已去除，
 /// 调用方（AuthService.RefreshTokenViaTableAsync）只使用 token 自身字段。
 /// </summary>
-public class RefreshTokenRepository(DataSessionPool<SqliteProvider> pool) : IRefreshTokenRepository
+public class RefreshTokenRepository(PalSessionPool pool) : IRefreshTokenRepository
 {
-    private readonly DataSessionPool<SqliteProvider> _pool = pool;
+    private readonly PalSessionPool _pool = pool;
 
     public async Task<RefreshToken?> GetByTokenHashAsync(string tokenHash, CancellationToken ct = default)
     {

@@ -37,7 +37,7 @@ public class SchemaContractTests
         // 临时库文件不主动删除（与 RepositoryTestBase 一致：pool 释放后文件仍可能被占用，
         // %TEMP% 下的测试库由系统清理；删除逻辑只会带来 flaky）
         var dbFile = Path.Combine(Path.GetTempPath(), $"schema_contract_{Guid.NewGuid():N}.db");
-        await using var pool = DataSessionPool<SqliteProvider>.Create(
+        await using var pool = PalSessionPool.Create(
             new DbOptions { ConnectionString = $"DataSource={dbFile}" }, maxIdleSize: 2);
         await using var session = await pool.RentAsync();
         await DbInitializerPalorm.InitializeAsync(session);
@@ -61,7 +61,7 @@ public class SchemaContractTests
     public async Task FreshDatabase_EveryMappedProperty_ShouldHaveColumn()
     {
         var dbFile = Path.Combine(Path.GetTempPath(), $"schema_columns_{Guid.NewGuid():N}.db");
-        await using var pool = DataSessionPool<SqliteProvider>.Create(
+        await using var pool = PalSessionPool.Create(
             new DbOptions { ConnectionString = $"DataSource={dbFile}" }, maxIdleSize: 2);
         await using var session = await pool.RentAsync();
         await DbInitializerPalorm.InitializeAsync(session);

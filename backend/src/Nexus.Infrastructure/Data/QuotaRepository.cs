@@ -13,11 +13,11 @@ namespace Nexus.Infrastructure.Data;
 /// 提供用户配额数据的持久化操作，支持缓存
 /// </summary>
 public class QuotaRepository(
-    DataSessionPool<SqliteProvider> pool,
+    PalSessionPool pool,
     IMemoryCache cache,
     ILogger<QuotaRepository> logger) : IQuotaRepository
 {
-    private readonly DataSessionPool<SqliteProvider> _pool = pool;
+    private readonly PalSessionPool _pool = pool;
     private readonly IMemoryCache _cache = cache;
     private readonly ILogger<QuotaRepository> _logger = logger;
 

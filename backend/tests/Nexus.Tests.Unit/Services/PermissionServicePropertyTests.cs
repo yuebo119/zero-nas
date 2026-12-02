@@ -20,7 +20,7 @@ namespace Nexus.Tests.Unit.Services;
 /// </summary>
 public class PermissionServicePropertyTests : IDisposable
 {
-    private readonly DataSessionPool<PalSqliteProvider> _pool;
+    private readonly PalSessionPool _pool;
     private readonly string _dbFile;
     private readonly IRoleService _roleService;
     private readonly IMemoryCache _cache;
@@ -83,7 +83,7 @@ public class PermissionServicePropertyTests : IDisposable
     {
         // PalORM 迁移后 UserRepository 需要 DataSessionPool；schema 由 DbInitializerPalorm 建表+种子
         _dbFile = Path.Combine(Path.GetTempPath(), $"nexus_perm_{Guid.NewGuid():N}.db");
-        _pool = DataSessionPool<PalSqliteProvider>.Create(
+        _pool = PalSessionPool.Create(
             new DbOptions { ConnectionString = $"DataSource={_dbFile}" }, maxIdleSize: 2);
         var session = _pool.RentAsync().GetAwaiter().GetResult();
         try

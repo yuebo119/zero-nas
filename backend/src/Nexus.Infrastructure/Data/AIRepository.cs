@@ -13,9 +13,9 @@ namespace Nexus.Infrastructure.Data;
 /// InnerJoin 统计与标签搜索走原生 SQL（QueryBuilder 的 InnerJoin 需确认别名约定，
 /// 原生 SQL 更直接）；Mapper 导航保留原批量装配语义。
 /// </summary>
-public class AIRepository(DataSessionPool<SqliteProvider> pool) : IAIRepository
+public class AIRepository(PalSessionPool pool) : IAIRepository
 {
-    private readonly DataSessionPool<SqliteProvider> _pool = pool;
+    private readonly PalSessionPool _pool = pool;
 
     // ============ 文件/照片查询 ============
 

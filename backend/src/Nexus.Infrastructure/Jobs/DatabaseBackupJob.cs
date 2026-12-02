@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.Data;
+using Nexus.Infrastructure.Data;
 using PalORM;
 using PalORM.Sqlite;
 using System.Runtime.CompilerServices;
@@ -12,11 +13,11 @@ namespace Nexus.Infrastructure.Jobs;
 /// 每天对 nexus.db 执行 VACUUM INTO 备份，保留最近 7 天的备份文件
 /// </summary>
 public class DatabaseBackupJob(
-    DataSessionPool<SqliteProvider> sessionPool,
+    PalSessionPool sessionPool,
     IConfiguration configuration,
     ILogger<DatabaseBackupJob> logger)
 {
-    private readonly DataSessionPool<SqliteProvider> _sessionPool = sessionPool;
+    private readonly PalSessionPool _sessionPool = sessionPool;
     private readonly IConfiguration _configuration = configuration;
     private readonly ILogger<DatabaseBackupJob> _logger = logger;
 

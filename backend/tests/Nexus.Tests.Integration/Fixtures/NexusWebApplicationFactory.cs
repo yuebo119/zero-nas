@@ -39,12 +39,12 @@ public class NexusWebApplicationFactory : WebApplicationFactory<Program>
             // PalORM 会话池重定向到测试库
             // （Program.cs 里按生产连接串注册，不替换则测试连到另一个空库）
             var poolDescriptor = services.SingleOrDefault(
-                d => d.ServiceType == typeof(DataSessionPool<PalSqliteProvider>));
+                d => d.ServiceType == typeof(PalSessionPool));
             if (poolDescriptor != null)
             {
                 services.Remove(poolDescriptor);
             }
-            services.AddSingleton(DataSessionPool<PalSqliteProvider>.Create(
+            services.AddSingleton(PalSessionPool.Create(
                 new DbOptions { ConnectionString = $"DataSource={_testDbPath}" }, maxIdleSize: 4));
 
             // 移除 Hangfire 相关服务（测试环境不需要后台任务）

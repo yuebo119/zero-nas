@@ -50,7 +50,7 @@ public static class CoreServiceExtensions
             var fileRepository = sp.GetRequiredService<IFileRepository>();
             var userRepository = sp.GetRequiredService<IUserRepository>();
             var logger = sp.GetRequiredService<ILogger<SystemService>>();
-            var pool = sp.GetRequiredService<DataSessionPool<PalSqliteProvider>>();
+            var pool = sp.GetRequiredService<PalSessionPool>();
             var modelManager = sp.GetRequiredService<OnnxModelManager>();
             var metricsSampler = sp.GetRequiredService<ISystemMetricsSampler>();
 

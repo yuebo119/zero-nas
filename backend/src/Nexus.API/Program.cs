@@ -396,7 +396,7 @@ try
     var sessionPragmas = Nexus.Core.Data.SqlitePragmaInitializer
         .BuildSessionSetupSql(databaseOptionsStore.GetEffectivePragmas());
 
-    builder.Services.AddSingleton(DataSessionPool<PalSqliteProvider>.Create(
+    builder.Services.AddSingleton(PalSessionPool.Create(
         new DbOptions
         {
             ConnectionString = connectionString,

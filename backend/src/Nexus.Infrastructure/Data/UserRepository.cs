@@ -11,9 +11,9 @@ namespace Nexus.Infrastructure.Data;
 /// 用户仓储实现（PalORM）
 /// 提供用户数据的 CRUD 操作，带内存缓存优化
 /// </summary>
-public class UserRepository(DataSessionPool<SqliteProvider> pool, IMemoryCache cache) : IUserRepository
+public class UserRepository(PalSessionPool pool, IMemoryCache cache) : IUserRepository
 {
-    private readonly DataSessionPool<SqliteProvider> _pool = pool;
+    private readonly PalSessionPool _pool = pool;
     private readonly IMemoryCache _cache = cache;
 
     // 缓存配置

@@ -14,11 +14,11 @@ namespace Nexus.Infrastructure.Data;
 /// 导航属性（User/Grantor/Folder）与原实现一致，用批量查询手工装配。
 /// </summary>
 public class FolderPermissionRepository(
-    DataSessionPool<SqliteProvider> pool,
+    PalSessionPool pool,
     IMemoryCache cache,
     ILogger<FolderPermissionRepository> logger) : IFolderPermissionRepository
 {
-    private readonly DataSessionPool<SqliteProvider> _pool = pool;
+    private readonly PalSessionPool _pool = pool;
     private readonly IMemoryCache _cache = cache;
     private readonly ILogger<FolderPermissionRepository> _logger = logger;
 

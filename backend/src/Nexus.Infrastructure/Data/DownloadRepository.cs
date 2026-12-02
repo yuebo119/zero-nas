@@ -10,9 +10,9 @@ namespace Nexus.Infrastructure.Data;
 /// <summary>
 /// 下载任务数据仓储实现（PalORM）
 /// </summary>
-public class DownloadRepository(DataSessionPool<SqliteProvider> pool) : IDownloadRepository
+public class DownloadRepository(PalSessionPool pool) : IDownloadRepository
 {
-    private readonly DataSessionPool<SqliteProvider> _pool = pool;
+    private readonly PalSessionPool _pool = pool;
 
     public async Task<List<DownloadTask>> GetByOwnerAsync(string userId, CancellationToken ct = default)
     {

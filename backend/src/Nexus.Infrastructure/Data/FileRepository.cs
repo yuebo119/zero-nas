@@ -13,12 +13,12 @@ namespace Nexus.Infrastructure.Data;
 /// 动态筛选与排序走 {N} 占位符 + FormattableStringFactory；
 /// 递归 CTE（面包屑/后代）与统计查询走原生 SQL + 实体/投影映射。
 /// </summary>
-public class FileRepository(DataSessionPool<SqliteProvider> pool) : IFileRepository
+public class FileRepository(PalSessionPool pool) : IFileRepository
 {
     /// <summary>IN 列表分片大小，避开 SQLite 变量上限（与 ShareRepository 同口径）</summary>
     private const int FileIdChunkSize = 2000;
 
-    private readonly DataSessionPool<SqliteProvider> _pool = pool;
+    private readonly PalSessionPool _pool = pool;
 
     /// <summary>
     /// 根据 ID 获取文件

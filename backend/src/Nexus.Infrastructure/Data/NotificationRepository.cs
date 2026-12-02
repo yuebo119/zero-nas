@@ -9,9 +9,9 @@ namespace Nexus.Infrastructure.Data;
 /// <summary>
 /// 站内通知仓储实现（PalORM）
 /// </summary>
-public class NotificationRepository(DataSessionPool<SqliteProvider> pool) : INotificationRepository
+public class NotificationRepository(PalSessionPool pool) : INotificationRepository
 {
-    private readonly DataSessionPool<SqliteProvider> _pool = pool;
+    private readonly PalSessionPool _pool = pool;
 
     public async Task<Notification> CreateAsync(Notification notification, CancellationToken ct = default)
     {

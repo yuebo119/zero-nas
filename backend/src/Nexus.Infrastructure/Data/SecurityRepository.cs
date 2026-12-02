@@ -12,9 +12,9 @@ namespace Nexus.Infrastructure.Data;
 /// 备份码消耗用「读-比对-条件写回」的单条 SQL 完成，不做读改写两条语句，
 /// 否则并发登录时同一个码能被用两次。
 /// </summary>
-public class SecurityRepository(DataSessionPool<SqliteProvider> pool) : ISecurityRepository
+public class SecurityRepository(PalSessionPool pool) : ISecurityRepository
 {
-    private readonly DataSessionPool<SqliteProvider> _pool = pool;
+    private readonly PalSessionPool _pool = pool;
 
     #region 防火墙规则
 

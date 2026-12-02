@@ -25,7 +25,7 @@ public class ReadBenchmarks
     private const string DeepFileId = "bench-file-050-02-03-04";
     private const string SettingKey = "bench.storage.key001";
 
-    private DataSessionPool<PalSqliteProvider> _pool = null!;
+    private PalSessionPool _pool = null!;
     private UserRepository _userRepo = null!;
     private FileRepository _fileRepo = null!;
     private MediaRepository _mediaRepo = null!;

@@ -13,9 +13,9 @@ namespace Nexus.Infrastructure.Data;
 /// 动态筛选条件一律 {N} 占位符 + args（FormattableStringFactory 包装），
 /// GroupBy 统计走 [Projection] DTO + 原生 SQL（QueryBuilder 无法做聚合投影）。
 /// </summary>
-public class AuditRepository(DataSessionPool<SqliteProvider> pool) : IAuditRepository
+public class AuditRepository(PalSessionPool pool) : IAuditRepository
 {
-    private readonly DataSessionPool<SqliteProvider> _pool = pool;
+    private readonly PalSessionPool _pool = pool;
 
     /// <summary>
     /// 添加审计日志

@@ -72,7 +72,7 @@ public class SqliteUnificationTests
         var dbPath = Path.Combine(temp.Path, "nexus.db");
         var connectionString = $"Data Source={dbPath}";
 
-        var pool = DataSessionPool<SqliteProvider>.Create(
+        var pool = PalSessionPool.Create(
             new DbOptions { ConnectionString = connectionString }, maxIdleSize: 2);
 
         // 先建库：VACUUM INTO 要求源库文件存在

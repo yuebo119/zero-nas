@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging;
+using Nexus.Infrastructure.Data;
 using Nexus.Infrastructure.Health;
 using PalORM;
 using PalORM.Sqlite;
@@ -16,14 +17,14 @@ namespace Nexus.Tests.Unit.Infrastructure.Health;
 public class SqliteHealthCheckTests : IDisposable
 {
     private readonly string _dbFile;
-    private readonly DataSessionPool<PalSqliteProvider> _pool;
+    private readonly PalSessionPool _pool;
     private readonly ILogger<SqliteHealthCheck> _mockLogger;
     private readonly SqliteHealthCheck _sut;
 
     public SqliteHealthCheckTests()
     {
         _dbFile = Path.Combine(Path.GetTempPath(), $"nexus_health_{Guid.NewGuid():N}.db");
-        _pool = DataSessionPool<PalSqliteProvider>.Create(
+        _pool = PalSessionPool.Create(
             new DbOptions { ConnectionString = $"DataSource={_dbFile}" }, maxIdleSize: 2);
         _mockLogger = Substitute.For<ILogger<SqliteHealthCheck>>();
         _sut = new SqliteHealthCheck(_pool, _mockLogger);
@@ -77,7 +78,7 @@ public class SqliteHealthCheckTests : IDisposable
     {
         // Arrange：指向不存在目录的库路径，租约会话执行 SQL 必然抛错
         var brokenDir = Path.Combine(Path.GetTempPath(), $"no_such_dir_{Guid.NewGuid():N}");
-        var brokenPool = DataSessionPool<PalSqliteProvider>.Create(
+        var brokenPool = PalSessionPool.Create(
             new DbOptions { ConnectionString = $"DataSource={Path.Combine(brokenDir, "broken.db")}" }, maxIdleSize: 1);
         var brokenCheck = new SqliteHealthCheck(brokenPool, _mockLogger);
 

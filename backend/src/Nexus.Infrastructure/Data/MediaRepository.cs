@@ -14,9 +14,9 @@ namespace Nexus.Infrastructure.Data;
 /// 不做实体映射、不改 schema。
 /// InnerJoin 统计与分组查询走原生 SQL；Mapper 导航保留批量装配。
 /// </summary>
-public partial class MediaRepository(DataSessionPool<SqliteProvider> pool) : IMediaRepository
+public partial class MediaRepository(PalSessionPool pool) : IMediaRepository
 {
-    private readonly DataSessionPool<SqliteProvider> _pool = pool;
+    private readonly PalSessionPool _pool = pool;
 
     /// <summary>
     /// 根据文件 ID 获取媒体元数据

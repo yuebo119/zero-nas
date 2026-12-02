@@ -9,9 +9,9 @@ namespace Nexus.Infrastructure.Data;
 /// <summary>
 /// WebAuthn 凭据仓储实现（PalORM）
 /// </summary>
-public class WebAuthnRepository(DataSessionPool<SqliteProvider> pool) : IWebAuthnRepository
+public class WebAuthnRepository(PalSessionPool pool) : IWebAuthnRepository
 {
-    private readonly DataSessionPool<SqliteProvider> _pool = pool;
+    private readonly PalSessionPool _pool = pool;
 
     public async Task<WebAuthnCredential> CreateAsync(WebAuthnCredential credential, CancellationToken ct = default)
     {

@@ -16,7 +16,7 @@ namespace Nexus.Infrastructure.Data;
 /// 该记录仍可通过 DB 中的 PhysicalPath 正常访问，后续重命名/移动时会自动落入新布局。
 /// </summary>
 public class StorageLayoutMigrator(
-    DataSessionPool<SqliteProvider> pool,
+    PalSessionPool pool,
     ISettingsService settingsService,
     ILogger<StorageLayoutMigrator> logger) : IStorageLayoutMigrator
 {
