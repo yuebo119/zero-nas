@@ -5,6 +5,8 @@
   "AUTH_USERNAME_EXISTS": "用户名已存在",
   "AUTH_EMAIL_EXISTS": "邮箱已被注册",
   "AUTH_WEAK_PASSWORD": "密码强度不足",
+  "AUTH_CAPTCHA_REQUIRED": "请输入验证码后继续登录",
+  "AUTH_CAPTCHA_INVALID": "验证码错误或已过期",
   "FILE_NOT_FOUND": "文件不存在",
   "FILE_TOO_LARGE": "文件大小超过限制",
   "FILE_TYPE_NOT_ALLOWED": "不支持的文件类型",

@@ -11,8 +11,7 @@ import { useState, useCallback, useMemo } from "react";
 import { useParams } from "next/navigation";
 import { useTranslations, useLocale } from "next-intl";
 import { formatDateByLocale, formatDateTimeByLocale } from '@/lib/i18n-utils';
-import { parseContentDispositionFileName } from '@/lib/content-disposition';
-import { saveResponseToFile } from '@/lib/downloadStream';
+import { api } from '@/lib/api';
 import { toast } from 'sonner';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -278,35 +277,14 @@ export default function SharePage() {
     );
 
     try {
-      // 用 fetch 取回内容再触发下载：直接 iframe 指向跨域 URL 时，
-      // 部分浏览器会忽略 Content-Disposition，退化成 URL 末段或随机名。
-      // 走 blob 才能可靠地用后端给的原文件名（含扩展名）。
-      // 分享密码走请求头，避免进入 URL/访问日志。
-      const response = await fetch(downloadUrl, {
-        credentials: 'include',
-        headers: shareInfo?.requiresPassword && password
-          ? { 'X-Share-Password': password }
-          : undefined,
-      });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-
-      const serverName = parseContentDispositionFileName(
-        response.headers.get('content-disposition')
+      // 先用密码换一次性票据，再让浏览器直接导航下载。这样文件由浏览器流式落盘，
+      // 不进入页面内存，也不会把分享密码写入 URL。
+      const ticketResponse = await api.post<{ data: { ticket: string } }>(
+        `/share/${encodeURIComponent(token)}/download-ticket`,
+        { password: shareInfo?.requiresPassword ? password : null },
       );
-      const fileName = serverName || shareInfo?.fileName || 'download';
-      const streamed = await saveResponseToFile(response, fileName);
-      if (streamed === 'streamed') return;
-
-      // 不支持文件流式写入的浏览器保留兼容路径，并延迟撤销 URL 以下载完成。
-      const blob = await response.blob();
-      const objectUrl = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = objectUrl;
-      link.setAttribute('download', fileName);
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => window.URL.revokeObjectURL(objectUrl), 60_000);
+      const ticket = ticketResponse.data.data.ticket;
+      window.location.assign(`${downloadUrl}?ticket=${encodeURIComponent(ticket)}`);
     } catch {
       toast.error(t('public.download.failed'));
     } finally {

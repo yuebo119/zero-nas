@@ -5,6 +5,8 @@
   "AUTH_USERNAME_EXISTS": "Username already exists",
   "AUTH_EMAIL_EXISTS": "Email is already registered",
   "AUTH_WEAK_PASSWORD": "Password is too weak",
+  "AUTH_CAPTCHA_REQUIRED": "Complete the verification to continue",
+  "AUTH_CAPTCHA_INVALID": "Verification is invalid or expired",
   "FILE_NOT_FOUND": "File not found",
   "FILE_TOO_LARGE": "File size exceeds the limit",
   "FILE_TYPE_NOT_ALLOWED": "File type not supported",

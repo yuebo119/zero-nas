@@ -357,6 +357,9 @@ export interface LoginRequest {
    * 首次请求不带，服务端返回 AUTH_2FA_REQUIRED，前端补传后重新提交。
    */
   twoFactorCode?: string;
+  /** 登录失败达到阈值后的一次性验证码挑战 */
+  captchaId?: string;
+  captchaAnswer?: string;
 }
 
 /**

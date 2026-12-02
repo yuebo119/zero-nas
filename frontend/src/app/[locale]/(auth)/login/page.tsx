@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useState, useEffect, Suspense } from "react";
+import { useState, useEffect, useCallback, Suspense } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,6 +11,8 @@ import { handleApiError, showSuccess, getTranslatedErrorMessage } from "@/lib/er
 import { useAuthStore } from "@/stores/authStore";
 import { useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
+import Image from "next/image";
+import { api } from "@/lib/api";
 
 /**
  * 登录页面内容组件
@@ -40,6 +42,27 @@ function LoginContent() {
   // 账号启用 2FA 时后端返回 AUTH_2FA_REQUIRED，此开关切换到第二步输入
   const [needsTwoFactor, setNeedsTwoFactor] = useState(false);
   const [twoFactorCode, setTwoFactorCode] = useState("");
+  const [needsCaptcha, setNeedsCaptcha] = useState(false);
+  const [captcha, setCaptcha] = useState<{ challengeId: string; svgDataUrl: string } | null>(null);
+  const [captchaAnswer, setCaptchaAnswer] = useState("");
+  const [captchaLoading, setCaptchaLoading] = useState(false);
+
+  const loadCaptcha = useCallback(async () => {
+    if (!formData.username.trim()) return;
+    setCaptchaLoading(true);
+    try {
+      const response = await api.get<{ data: { challengeId: string; svgDataUrl: string } }>(
+        '/auth/captcha',
+        { params: { username: formData.username.trim() } },
+      );
+      setCaptcha(response.data.data);
+      setCaptchaAnswer('');
+    } catch {
+      setError(t('failedRetry'));
+    } finally {
+      setCaptchaLoading(false);
+    }
+  }, [formData.username, t]);
 
   // 获取重定向地址。
   // 只接受站内绝对路径：外部 URL、协议相对 //evil、含反斜杠的变体一律回退到 dashboard。
@@ -88,6 +111,9 @@ function LoginContent() {
         ...(needsTwoFactor && twoFactorCode.trim()
           ? { twoFactorCode: twoFactorCode.trim() }
           : {}),
+        ...(needsCaptcha && captcha
+          ? { captchaId: captcha.challengeId, captchaAnswer: captchaAnswer.trim() }
+          : {}),
       });
       
       // 登录成功
@@ -103,6 +129,19 @@ function LoginContent() {
       if (apiError.code === "AUTH_2FA_REQUIRED") {
         setNeedsTwoFactor(true);
         setError(null);
+        return;
+      }
+
+      if (apiError.code === "AUTH_CAPTCHA_REQUIRED") {
+        setNeedsCaptcha(true);
+        setError(null);
+        if (!captcha) await loadCaptcha();
+        return;
+      }
+
+      if (apiError.code === "AUTH_CAPTCHA_INVALID") {
+        setError(getTranslatedErrorMessage(apiError.code) || apiError.message || t('failed'));
+        await loadCaptcha();
         return;
       }
 
@@ -245,6 +284,40 @@ function LoginContent() {
                   autoFocus
                 />
                 <p className="text-xs text-muted-foreground">{t('twoFactorRequired')}</p>
+              </div>
+            )}
+
+            {needsCaptcha && (
+              <div className="space-y-2">
+                <Label htmlFor="captchaAnswer">{t('captcha')}</Label>
+                <div className="flex items-center gap-2">
+                  {captcha && (
+                    <Image
+                      src={captcha.svgDataUrl}
+                      alt={t('captcha')}
+                      width={180}
+                      height={56}
+                      unoptimized
+                      className="rounded border border-input"
+                    />
+                  )}
+                  <Button type="button" variant="outline" size="sm" onClick={loadCaptcha} disabled={captchaLoading || isLoading}>
+                    {t('captchaRefresh')}
+                  </Button>
+                </div>
+                <Input
+                  id="captchaAnswer"
+                  name="captchaAnswer"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  placeholder={t('captchaPlaceholder')}
+                  value={captchaAnswer}
+                  onChange={(event) => setCaptchaAnswer(event.target.value)}
+                  required
+                  disabled={isLoading || captchaLoading}
+                />
+                <p className="text-xs text-muted-foreground">{t('captchaRequired')}</p>
               </div>
             )}
 
