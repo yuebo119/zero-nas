@@ -47,6 +47,7 @@
 | 业务路由统一 `/api/v1` | `SourceConventionTests` 扫描 `MapGroup` |
 | i18n 中英键一致 | `frontend/scripts/check-i18n-keys.js`，接入 `npm run verify` 与 `test-all.ps1` |
 | 异常过滤器返回统一信封 | `GlobalExceptionFilter` 改用 `ApiResponse`；补齐 4 个通用错误码的中英文 resx |
+| 防止退役文本被同步脚本或 hook 带回 | `AgentInstructionSurfaceTests`：`AGENTS.md` ≤40 行；禁止 `.windsurf/skills`、`.windsurf/workflows`、`.kiro/specs`、`.kiro/steering`、`.windsurfrules` 重新出现 |
 
 顺带修复的代码缺陷：
 
