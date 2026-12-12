@@ -1,5 +1,6 @@
 # zero-nas：.NET 11 升级 + PalORM 替换 + 性能基准对比方案
 
+> 2026-12-12 注：主分支已由 `master` 改名为 `main`；本文历史叙述中的 `master` 指改名前的状态。
 > 制定日期 2026-10-15。配套文档：`docs/reviews/palorm-replacement-feasibility.md`（可行性分析）。
 > 本文为执行期方案，跨会话恢复时先读本文与当前分支的 checkpoint commit。
 
