@@ -8,6 +8,8 @@
     "analyze": "ANALYZE=true next build",
     "start": "next start -p 3200",
     "lint": "oxlint src",
+    "check:i18n": "node scripts/check-i18n-keys.js",
+    "verify": "npm run check:i18n && npx tsc --noEmit && oxlint src",
     "test": "jest",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",

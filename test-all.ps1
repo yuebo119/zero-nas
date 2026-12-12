@@ -22,14 +22,14 @@ try {
 }
 Write-Host ""
 
-# 2. 前端类型检查
-Write-Host "[2/5] 前端类型检查..." -ForegroundColor Yellow
+# 2. 前端静态检查（i18n 键集合 + 类型 + lint）
+Write-Host "[2/5] 前端静态检查..." -ForegroundColor Yellow
 Push-Location frontend
 try {
-    npx tsc --noEmit
-    Write-Host "前端类型检查通过" -ForegroundColor Green
+    npm run verify
+    Write-Host "前端静态检查通过" -ForegroundColor Green
 } catch {
-    Write-Host "前端类型检查失败！" -ForegroundColor Red
+    Write-Host "前端静态检查失败！" -ForegroundColor Red
     Pop-Location
     exit 1
 }

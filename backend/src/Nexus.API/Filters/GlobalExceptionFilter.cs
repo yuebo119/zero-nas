@@ -1,3 +1,6 @@
+using Nexus.Core.DTOs;
+using Nexus.Shared.Constants;
+
 namespace Nexus.API.Filters;
 
 /// <summary>
@@ -17,21 +20,21 @@ public class GlobalExceptionFilter : IEndpointFilter
         }
         catch (KeyNotFoundException ex)
         {
-            return Results.NotFound(new { error = "NOT_FOUND", message = ex.Message });
+            return Results.NotFound(ApiResponse<object>.Fail(ErrorCodes.NotFound, ex.Message));
         }
         catch (InvalidOperationException ex) when (
             ex.Message.Contains("已存在", StringComparison.Ordinal) ||
             ex.Message.Contains("duplicate", StringComparison.OrdinalIgnoreCase))
         {
-            return Results.Conflict(new { error = "CONFLICT", message = ex.Message });
+            return Results.Conflict(ApiResponse<object>.Fail(ErrorCodes.Conflict, ex.Message));
         }
         catch (InvalidOperationException ex)
         {
-            return Results.BadRequest(new { error = "INVALID_OPERATION", message = ex.Message });
+            return Results.BadRequest(ApiResponse<object>.Fail(ErrorCodes.InvalidOperation, ex.Message));
         }
         catch (ArgumentException ex)
         {
-            return Results.BadRequest(new { error = "INVALID_ARGUMENT", message = ex.Message });
+            return Results.BadRequest(ApiResponse<object>.Fail(ErrorCodes.InvalidArgument, ex.Message));
         }
         catch (OperationCanceledException)
         {

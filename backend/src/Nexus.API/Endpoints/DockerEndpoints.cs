@@ -522,7 +522,7 @@ public static class DockerEndpoints
                     StartInfo = new System.Diagnostics.ProcessStartInfo
                     {
                         FileName = "docker",
-                        Arguments = "version --format {{.Server.Version}}",
+                        ArgumentList = { "version", "--format", "{{.Server.Version}}" },
                         RedirectStandardOutput = true,
                         UseShellExecute = false,
                         CreateNoWindow = true,
@@ -589,7 +589,7 @@ public static class DockerEndpoints
                     StartInfo = new System.Diagnostics.ProcessStartInfo
                     {
                         FileName = "systemctl",
-                        Arguments = "start docker",
+                        ArgumentList = { "start", "docker" },
                         RedirectStandardOutput = true,
                         RedirectStandardError = true,
                         UseShellExecute = false,
@@ -621,7 +621,7 @@ public static class DockerEndpoints
                         StartInfo = new System.Diagnostics.ProcessStartInfo
                         {
                             FileName = "docker",
-                            Arguments = "info",
+                            ArgumentList = { "info" },
                             RedirectStandardOutput = true,
                             RedirectStandardError = true,
                             UseShellExecute = false,

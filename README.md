@@ -1,13 +1,12 @@
 # Nexus NAS - 现代化个人云存储系统
 
 <p align="center">
-  <img src="https://img.shields.io/badge/.NET-10-512BD4?style=flat-square&logo=dotnet" />
+  <img src="https://img.shields.io/badge/.NET-11-512BD4?style=flat-square&logo=dotnet" />
   <img src="https://img.shields.io/badge/Next.js-16-000000?style=flat-square&logo=next.js" />
   <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react" />
   <img src="https://img.shields.io/badge/SQLite-3-003B57?style=flat-square&logo=sqlite" />
-  <img src="https://img.shields.io/badge/TypeScript-5.9-3178C6?style=flat-square&logo=typescript" />
+  <img src="https://img.shields.io/badge/TypeScript-7-3178C6?style=flat-square&logo=typescript" />
   <img src="https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?style=flat-square&logo=tailwindcss" />
-  <img src="https://img.shields.io/badge/Tests-2096_passed-22c55e?style=flat-square" />
 </p>
 
 <p align="center">
@@ -132,7 +131,7 @@ OpenTelemetry 原生集成，生产环境开箱即用：
 |------|------|------|
 | **.NET** | 11.0 | 运行时 |
 | **ASP.NET Core Minimal API** | 11.0 | Web API 框架 |
-| **PalORM** | 6.5 | ORM（源码生成 + MigrateAsync 建表） |
+| **PalORM** | 7.1 | ORM（源码生成 + 运行时补列建表） |
 | **SignalR** | 11.0 | 实时双向通信 |
 | **Hangfire** | 1.8 | 定时/后台任务调度 |
 | **SQLite** | 3.x | 嵌入式数据库（唯一数据存储；PostgreSQL 适配已决策放弃，见批次说明） |
@@ -150,7 +149,7 @@ OpenTelemetry 原生集成，生产环境开箱即用：
 |------|------|------|
 | **Next.js** | 16.4 | React 全栈框架（App Router + Turbopack） |
 | **React** | 19.3 | UI 库 |
-| **TypeScript** | 6.0 | 类型安全（7.0 被 ts-jest peer 阻塞，暂留 6.x） |
+| **TypeScript** | 7.0 | 类型安全 |
 | **Tailwind CSS** | 4.3 | 原子化样式 |
 | **shadcn/ui + Radix** | latest | 无障碍组件库 |
 | **Zustand** | 5.0 | 轻量状态管理 |
@@ -255,9 +254,9 @@ nexus-nas/
 │   │   ├── Nexus.Infrastructure/   # 基础设施（仓储、服务、AI 推理）
 │   │   └── Nexus.Shared/          # 共享工具库
 │   └── tests/
-│       ├── Nexus.Tests.Unit/       # 单元测试 (1915 cases)
-│       ├── Nexus.Tests/            # 补充测试 (84 cases，中间件/Job/服务)
-│       └── Nexus.Tests.Integration/ # 集成测试 (202 cases)
+│       ├── Nexus.Tests.Unit/       # 单元测试
+│       ├── Nexus.Tests/            # 补充测试（中间件/Job/服务）
+│       └── Nexus.Tests.Integration/ # 集成测试
 │
 ├── frontend/                       # Next.js 16 前端
 │   ├── src/
@@ -290,12 +289,14 @@ nexus-nas/
 
 ### 当前测试状态
 
-| 层级 | 框架 | 用例数 | 状态 |
-|------|------|--------|------|
-| **单元测试** | xUnit + FluentAssertions | 1,915 | 全部通过 |
-| **集成测试** | WebApplicationFactory | 202 | 全部通过 |
-| **E2E 测试** | Playwright | - | 框架已就绪 |
-| **前端测试** | Jest + Testing Library | - | 框架已就绪 |
+用例数量随改动变化，不在此写死；以 `test-all` 输出为准。
+
+| 层级 | 框架 | 状态 |
+|------|------|------|
+| **单元测试** | xUnit + FluentAssertions | 通过 |
+| **集成测试** | WebApplicationFactory | 通过 |
+| **E2E 测试** | Playwright | 框架已就绪，需启动服务后手动运行 |
+| **前端测试** | Jest + Testing Library | 通过 |
 
 ### 运行测试
 
@@ -340,11 +341,12 @@ npm run test:e2e
 | [03-任务分解文档](./docs/03-任务分解文档.md) | 详细任务分解与排期 |
 | [04-测试策略文档](./docs/04-测试策略文档.md) | 多层级测试策略 |
 | [05-项目完善建议清单](./docs/05-项目完善建议清单.md) | 项目审视与改进建议 |
-| [06-API 接口文档](./docs/06-API接口文档.md) | RESTful API 设计规范 |
+| [06-API 接口文档](./docs/06-API接口文档.md) | 跨端点约定；接口清单以运行时 OpenAPI/Scalar 为准 |
 | [07-部署运维文档](./docs/07-部署运维文档.md) | Docker 部署、监控、运维 |
-| [08-错误码规范](./docs/08-错误码规范.md) | 统一错误码体系 |
-| [09-日志规范](./docs/09-日志规范.md) | 结构化日志规范 |
-| [10-开发规范](./docs/10-开发规范.md) | 编码风格、Git 工作流、命名约定 |
+| [08-错误码规范](./docs/08-错误码规范.md) | 错误码规则；注册表在 `ErrorCodes.cs` |
+| [09-日志规范](./docs/09-日志规范.md) | 日志级别、脱敏与告警阈值 |
+| [10-开发规范](./docs/10-开发规范.md) | 分支、提交、审查与验证 |
+| [AGENTS.md](./AGENTS.md) | 智能体常驻指令与验证入口 |
 | [迁移方案](./docs/plans/net11-palorm-migration-plan.md) | .NET 11 升级与 PalORM 替换执行方案（含三态性能基准设计） |
 | [性能基准基线](./docs/performance/benchmark-baseline-net10-sqlsugar.md) | R1 基线（net10 + SqlSugar）微基准与负载测试报告 |
 | [功能完善批次说明](./docs/11-功能完善批次-2026-10-18.md) | 2026-10-18 对标主流 NAS 的 13 项功能与已知边界 |

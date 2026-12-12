@@ -84,4 +84,10 @@ public static class ErrorCodes
 
     // 系统错误码 (INTERNAL_*)
     public const string InternalError = "INTERNAL_ERROR";
+
+    // 通用错误（GlobalExceptionFilter 的统一兜底）
+    public const string NotFound = "NOT_FOUND";
+    public const string Conflict = "CONFLICT";
+    public const string InvalidOperation = "INVALID_OPERATION";
+    public const string InvalidArgument = "INVALID_ARGUMENT";
 }
