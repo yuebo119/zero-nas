@@ -289,4 +289,22 @@
     <comment>系统错误：未知内部错误</comment>
   </data>
 
+  <!-- 通用错误（GlobalExceptionFilter 兜底） -->
+  <data name="NOT_FOUND" xml:space="preserve">
+    <value>资源不存在</value>
+    <comment>请求的资源未找到</comment>
+  </data>
+  <data name="CONFLICT" xml:space="preserve">
+    <value>资源冲突，可能已存在</value>
+    <comment>请求与现有资源冲突</comment>
+  </data>
+  <data name="INVALID_OPERATION" xml:space="preserve">
+    <value>当前状态不允许此操作</value>
+    <comment>操作与当前资源状态冲突</comment>
+  </data>
+  <data name="INVALID_ARGUMENT" xml:space="preserve">
+    <value>请求参数无效</value>
+    <comment>参数校验失败</comment>
+  </data>
+
 </root>

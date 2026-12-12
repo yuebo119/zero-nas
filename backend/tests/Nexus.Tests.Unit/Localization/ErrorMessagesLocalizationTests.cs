@@ -93,6 +93,11 @@ public class ErrorMessagesLocalizationTests : IDisposable
         ["TERM_007"] = "会话因空闲超时被关闭",
         // 系统错误
         ["INTERNAL_ERROR"] = "服务器内部错误，请稍后重试",
+        // 通用错误
+        ["NOT_FOUND"] = "资源不存在",
+        ["CONFLICT"] = "资源冲突，可能已存在",
+        ["INVALID_OPERATION"] = "当前状态不允许此操作",
+        ["INVALID_ARGUMENT"] = "请求参数无效",
     };
 
     /// <summary>
@@ -157,6 +162,11 @@ public class ErrorMessagesLocalizationTests : IDisposable
         ["TERM_007"] = "Session closed due to idle timeout",
         // 系统错误
         ["INTERNAL_ERROR"] = "Internal server error, please try again later",
+        // Generic errors
+        ["NOT_FOUND"] = "Resource not found",
+        ["CONFLICT"] = "Resource conflict, it may already exist",
+        ["INVALID_OPERATION"] = "Operation not allowed in the current state",
+        ["INVALID_ARGUMENT"] = "Invalid request argument",
     };
 
     public ErrorMessagesLocalizationTests()

@@ -289,4 +289,22 @@
     <comment>System error: unknown internal error</comment>
   </data>
 
+  <!-- Generic errors (GlobalExceptionFilter fallback) -->
+  <data name="NOT_FOUND" xml:space="preserve">
+    <value>Resource not found</value>
+    <comment>The requested resource was not found</comment>
+  </data>
+  <data name="CONFLICT" xml:space="preserve">
+    <value>Resource conflict, it may already exist</value>
+    <comment>The request conflicts with an existing resource</comment>
+  </data>
+  <data name="INVALID_OPERATION" xml:space="preserve">
+    <value>Operation not allowed in the current state</value>
+    <comment>The operation conflicts with the resource state</comment>
+  </data>
+  <data name="INVALID_ARGUMENT" xml:space="preserve">
+    <value>Invalid request argument</value>
+    <comment>Argument validation failed</comment>
+  </data>
+
 </root>
