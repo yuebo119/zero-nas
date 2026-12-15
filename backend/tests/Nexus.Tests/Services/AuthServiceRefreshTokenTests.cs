@@ -154,7 +154,7 @@ public class AuthServiceRefreshTokenTests
             Id = "user-ok",
             Username = "testuser",
             Email = "test@test.com",
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword("Test@123"),
+            PasswordHash = BCryptNet.BCrypt.HashPassword("Test@123"),
             IsActive = true,
             Role = UserRole.User
         };
@@ -207,7 +207,7 @@ public class AuthServiceRefreshTokenTests
             Id = "user-family",
             Username = "familyuser",
             Email = "family@test.com",
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword("Test@123"),
+            PasswordHash = BCryptNet.BCrypt.HashPassword("Test@123"),
             IsActive = true,
             Role = UserRole.User
         };
@@ -251,7 +251,7 @@ public class AuthServiceRefreshTokenTests
             Id = "user-chain",
             Username = "chainuser",
             Email = "chain@test.com",
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword("Test@123"),
+            PasswordHash = BCryptNet.BCrypt.HashPassword("Test@123"),
             IsActive = true,
             Role = UserRole.User
         };
@@ -294,7 +294,7 @@ public class AuthServiceRefreshTokenTests
             Id = "user-race",
             Username = "raceuser",
             Email = "race@test.com",
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword("Test@123"),
+            PasswordHash = BCryptNet.BCrypt.HashPassword("Test@123"),
             IsActive = true,
             Role = UserRole.User
         };

@@ -863,7 +863,7 @@ public class UserService(
     /// </summary>
     private static string HashPassword(string password)
     {
-        return BCrypt.Net.BCrypt.HashPassword(password, BCrypt.Net.BCrypt.GenerateSalt(12));
+        return BCryptNet.BCrypt.HashPassword(password, 12);
     }
 
     /// <summary>
@@ -871,7 +871,7 @@ public class UserService(
     /// </summary>
     private static bool VerifyPassword(string password, string passwordHash)
     {
-        return BCrypt.Net.BCrypt.Verify(password, passwordHash);
+        return BCryptNet.BCrypt.Verify(password, passwordHash);
     }
 
     #endregion

@@ -166,7 +166,7 @@ public static class DatabaseMigrationExtensions
                 Id = Guid.NewGuid().ToString(),
                 Username = "admin",
                 Email = adminEmail,
-                PasswordHash = BCrypt.Net.BCrypt.HashPassword(adminPassword),
+                PasswordHash = BCryptNet.BCrypt.HashPassword(adminPassword),
                 Role = UserRole.Admin,
                 StorageQuota = -1,
                 IsActive = true,

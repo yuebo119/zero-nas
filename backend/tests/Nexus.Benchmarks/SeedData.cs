@@ -40,7 +40,7 @@ public static class SeedData
         await using var session = await pool.RentAsync();
         var startedAt = DateTime.UtcNow;
 
-        var passwordHash = BCrypt.Net.BCrypt.HashPassword(BenchPassword);
+        var passwordHash = BCryptNet.BCrypt.HashPassword(BenchPassword);
         var users = BuildUsers(passwordHash);
         var quotas = users.Select(u => new UserQuota
         {

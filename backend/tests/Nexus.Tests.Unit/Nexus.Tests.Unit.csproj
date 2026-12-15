@@ -10,9 +10,9 @@
 
   <ItemGroup>
     <!-- 测试框架 -->
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
@@ -33,7 +33,7 @@
     
     <!-- EF Core 核心（仅 TestAsyncQueryProvider 的 IAsyncQueryProvider 编译期需要；
          InMemory/Sqlite 提供程序包无实际使用，升级时已移除） -->
-    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="11.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="11.0.1" />
     
     <!-- Serilog 测试支持 -->
     <PackageReference Include="Serilog.Sinks.InMemory" Version="2.0.0" />

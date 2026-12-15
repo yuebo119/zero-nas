@@ -53,7 +53,7 @@ public class AuthService(
     // 不存在用户时也做一次等价 BCrypt 校验：否则"用户不存在"立即返回、
     // "密码错误"要等 BCrypt，响应时间差可用来枚举有效用户名。
     private static readonly string DummyPasswordHash =
-        BCrypt.Net.BCrypt.HashPassword("nexus-dummy-password", BCrypt.Net.BCrypt.GenerateSalt(12));
+        BCryptNet.BCrypt.HashPassword("nexus-dummy-password", 12);
 
     /// <summary>
     /// 用户登录
@@ -679,7 +679,7 @@ public class AuthService(
     /// </summary>
     private static string HashPassword(string password)
     {
-        return BCrypt.Net.BCrypt.HashPassword(password, BCrypt.Net.BCrypt.GenerateSalt(12));
+        return BCryptNet.BCrypt.HashPassword(password, 12);
     }
 
     /// <summary>
@@ -687,7 +687,7 @@ public class AuthService(
     /// </summary>
     private static bool VerifyPassword(string password, string passwordHash)
     {
-        return BCrypt.Net.BCrypt.Verify(password, passwordHash);
+        return BCryptNet.BCrypt.Verify(password, passwordHash);
     }
 
     /// <summary>

@@ -21,15 +21,18 @@
     
     <!-- PalORM（实体特性与列映射需要 PalORM.Core。
          注意：源生成器必须加在实体所在的程序集，否则运行期报 "not registered" -->
-    <PackageReference Include="PalORM.Core" Version="7.1.0" />
-    <PackageReference Include="palorm.sourcegen" Version="7.1.0" />
+    <PackageReference Include="PalORM.Core" Version="7.7.0" />
+    <PackageReference Include="palorm.sourcegen" Version="7.7.0" />
     
     <!-- 密码哈希 -->
-    <PackageReference Include="BCrypt.Net-Next" Version="4.2.0" />
+    <PackageReference Include="BCrypt.Net-Next" Version="5.0.0-beta.1" />
     
     <!-- JWT Token -->
     <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.25.0" />
     <PackageReference Include="Microsoft.IdentityModel.Tokens" Version="8.25.0" />
+    <!-- CVE-2026-128145：IdentityModel 8.25.0 传递引入 Microsoft.Bcl.Cryptography 10.0.2
+         （>=10.0.0 <=10.0.15 受影响，High），显式钉 11.0.1 修复线（与 net11.0 运行时同轨） -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
     
     <!-- 图像处理（Six Labors Split License：zero-nas 为 MIT 开源项目，
          按许可证第一条按 Apache 2.0 授权；4.x 构建期需 sixlabors.lic，
@@ -37,7 +40,7 @@
     <PackageReference Include="SixLabors.ImageSharp" Version="4.1.4" />
     
     <!-- EXIF 元数据提取 -->
-    <PackageReference Include="MetadataExtractor" Version="2.9.3" />
+    <PackageReference Include="MetadataExtractor" Version="2.10.0" />
     
     <!-- 输入验证 -->
     <PackageReference Include="FluentValidation" Version="12.2.0" />

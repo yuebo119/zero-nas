@@ -135,7 +135,7 @@ public class ShareServicePropertyTests
     {
         // Arrange
         var token = "test-token";
-        var hashedPassword = BCrypt.Net.BCrypt.HashPassword(correctPassword);
+        var hashedPassword = BCryptNet.BCrypt.HashPassword(correctPassword);
         var shareLink = new ShareLink
         {
             Id = Guid.NewGuid().ToString(),
@@ -168,7 +168,7 @@ public class ShareServicePropertyTests
     {
         // Arrange
         var token = "test-token";
-        var hashedPassword = BCrypt.Net.BCrypt.HashPassword(correctPassword);
+        var hashedPassword = BCryptNet.BCrypt.HashPassword(correctPassword);
         var shareLink = new ShareLink
         {
             Id = Guid.NewGuid().ToString(),
@@ -234,7 +234,7 @@ public class ShareServicePropertyTests
 
             // Arrange
             var token = $"test-token-{i}";
-            var hashedPassword = BCrypt.Net.BCrypt.HashPassword(password);
+            var hashedPassword = BCryptNet.BCrypt.HashPassword(password);
             var shareLink = new ShareLink
             {
                 Id = Guid.NewGuid().ToString(),

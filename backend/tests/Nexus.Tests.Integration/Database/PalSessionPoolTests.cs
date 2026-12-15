@@ -25,8 +25,9 @@ public class PalSessionPoolTests
             var cacheSize = await session.ScalarAsync<long>(
                 FormattableStringFactory.Create("PRAGMA cache_size", []), false);
 
-            // 未配置 SessionSetupSql 时包装层不额外执行任何 PRAGMA，值为 Provider 默认（-65536）
-            cacheSize.Should().Be(-65536, "包装层在未配置 SessionSetupSql 时不应注入额外命令");
+            // 未配置 SessionSetupSql 时包装层不额外执行任何 PRAGMA，值为 Provider 默认（-2000，即 2MB；
+            // PalORM 7.2.0 起 SQLite 每连接页缓存由 64MB 下调为引擎默认 2MB）
+            cacheSize.Should().Be(-2000, "包装层在未配置 SessionSetupSql 时不应注入额外命令");
         }
         finally
         {

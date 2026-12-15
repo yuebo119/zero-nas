@@ -23,7 +23,7 @@ public class AuthCaptchaTests
         {
             Id = "u1",
             Username = "alice",
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword("CorrectPass123"),
+            PasswordHash = BCryptNet.BCrypt.HashPassword("CorrectPass123"),
             IsActive = true,
             FailedLoginAttempts = 5
         });

@@ -230,7 +230,7 @@ public class AuthServicePropertyTests
             var user = CreateTestUser(
                 id: Guid.NewGuid().ToString(),
                 username: username,
-                passwordHash: BCrypt.Net.BCrypt.HashPassword(password));
+                passwordHash: BCryptNet.BCrypt.HashPassword(password));
 
             _userRepository.GetByUsernameAsync(username).Returns(user);
             _userRepository.UpdateAsync(Arg.Any<User>()).Returns(Task.CompletedTask);
@@ -259,7 +259,7 @@ public class AuthServicePropertyTests
         var user = CreateTestUser(
             username: username,
             email: email,
-            passwordHash: BCrypt.Net.BCrypt.HashPassword(password));
+            passwordHash: BCryptNet.BCrypt.HashPassword(password));
         user.Role = role;
 
         _userRepository.GetByUsernameAsync(username).Returns(user);
@@ -290,7 +290,7 @@ public class AuthServicePropertyTests
     {
         // Arrange
         var password = "ValidPass123";
-        var user = CreateTestUser(passwordHash: BCrypt.Net.BCrypt.HashPassword(password));
+        var user = CreateTestUser(passwordHash: BCryptNet.BCrypt.HashPassword(password));
 
         _userRepository.GetByUsernameAsync(user.Username).Returns(user);
         _userRepository.UpdateAsync(Arg.Any<User>()).Returns(Task.CompletedTask);
@@ -340,7 +340,7 @@ public class AuthServicePropertyTests
     {
         // Arrange
         var password = "ValidPass123";
-        var user = CreateTestUser(passwordHash: BCrypt.Net.BCrypt.HashPassword(password));
+        var user = CreateTestUser(passwordHash: BCryptNet.BCrypt.HashPassword(password));
 
         _userRepository.GetByUsernameAsync(user.Username).Returns(user);
         _userRepository.UpdateAsync(Arg.Any<User>()).Returns(Task.CompletedTask);
@@ -379,7 +379,7 @@ public class AuthServicePropertyTests
             var user = CreateTestUser(
                 id: Guid.NewGuid().ToString(),
                 username: $"user{i}",
-                passwordHash: BCrypt.Net.BCrypt.HashPassword(password));
+                passwordHash: BCryptNet.BCrypt.HashPassword(password));
 
             _userRepository.GetByUsernameAsync(user.Username).Returns(user);
             _userRepository.UpdateAsync(Arg.Any<User>()).Returns(Task.CompletedTask);
@@ -402,7 +402,7 @@ public class AuthServicePropertyTests
     {
         // Arrange
         var password = "ValidPass123";
-        var user = CreateTestUser(passwordHash: BCrypt.Net.BCrypt.HashPassword(password));
+        var user = CreateTestUser(passwordHash: BCryptNet.BCrypt.HashPassword(password));
 
         _userRepository.GetByUsernameAsync(user.Username).Returns(user);
         _userRepository.UpdateAsync(Arg.Any<User>()).Returns(Task.CompletedTask);
@@ -433,7 +433,7 @@ public class AuthServicePropertyTests
             Id = id ?? Guid.NewGuid().ToString(),
             Username = username ?? "testuser",
             Email = email ?? "test@example.com",
-            PasswordHash = passwordHash ?? BCrypt.Net.BCrypt.HashPassword("DefaultPass123"),
+            PasswordHash = passwordHash ?? BCryptNet.BCrypt.HashPassword("DefaultPass123"),
             Role = UserRole.User,
             IsActive = true,
             FailedLoginAttempts = 0,

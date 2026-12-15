@@ -30,9 +30,9 @@
     <PackageReference Include="Lucene.Net.Analysis.Common" Version="4.8.0-beta00018" />
     <PackageReference Include="Lucene.Net.QueryParser" Version="4.8.0-beta00018" />
     <PackageReference Include="MonoTorrent" Version="3.9.0-alpha.unstable.rev0000" />
-    <PackageReference Include="PalORM.Sqlite" Version="7.1.0" />
-    <PackageReference Include="palorm.sourcegen" Version="7.1.0" />
-    <PackageReference Include="Sdcb.SimdPaddleOCR" Version="2.2.0" />
+    <PackageReference Include="PalORM.Sqlite" Version="7.7.0" />
+    <PackageReference Include="palorm.sourcegen" Version="7.7.0" />
+    <PackageReference Include="Sdcb.SimdPaddleOCR" Version="3.0.0" />
     <PackageReference Include="Sdcb.SimdPaddleOCR.Models.ChineseV6Tiny" Version="1.0.1" />
     
     <!-- 图像处理（Split License：本项目 MIT 开源，按 Apache 2.0 授权；
@@ -49,14 +49,14 @@
     <PackageReference Include="Docker.DotNet" Version="3.125.15" />
     
     <!-- YAML 解析（用于 Docker Compose 文件验证） -->
-    <PackageReference Include="YamlDotNet" Version="18.1.0" />
+    <PackageReference Include="YamlDotNet" Version="18.1.1" />
     
     <!-- Hangfire 核心（用于健康检查访问 JobStorage） -->
     <PackageReference Include="Hangfire.Core" Version="1.8.25" />
     
     
     <!-- OpenTelemetry 核心（BaseProcessor<Activity> 用于慢请求标记处理器） -->
-    <PackageReference Include="OpenTelemetry" Version="1.22.0-rc.1" />
+    <PackageReference Include="OpenTelemetry" Version="1.22.0" />
   </ItemGroup>
 
 </Project>

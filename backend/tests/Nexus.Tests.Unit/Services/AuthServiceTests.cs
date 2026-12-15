@@ -67,7 +67,7 @@ public class AuthServiceTests
     {
         // Arrange
         var password = "ValidPass123";
-        var passwordHash = BCrypt.Net.BCrypt.HashPassword(password);
+        var passwordHash = BCryptNet.BCrypt.HashPassword(password);
         var user = CreateTestUser(passwordHash: passwordHash);
 
         _userRepository.GetByUsernameAsync(user.Username).Returns(user);
@@ -114,7 +114,7 @@ public class AuthServiceTests
     public async Task LoginAsync_WithInvalidPassword_ShouldThrowInvalidCredentialsException()
     {
         // Arrange
-        var user = CreateTestUser(passwordHash: BCrypt.Net.BCrypt.HashPassword("CorrectPass123"));
+        var user = CreateTestUser(passwordHash: BCryptNet.BCrypt.HashPassword("CorrectPass123"));
         _userRepository.GetByUsernameAsync(user.Username).Returns(user);
         _userRepository.UpdateAsync(Arg.Any<User>()).Returns(Task.CompletedTask);
 
@@ -177,7 +177,7 @@ public class AuthServiceTests
     {
         // Arrange
         var password = "CorrectPass123";
-        var user = CreateTestUser(passwordHash: BCrypt.Net.BCrypt.HashPassword(password));
+        var user = CreateTestUser(passwordHash: BCryptNet.BCrypt.HashPassword(password));
         user.FailedLoginAttempts = 4; // 已经失败4次
 
         _userRepository.GetByUsernameAsync(user.Username).Returns(user);
@@ -209,7 +209,7 @@ public class AuthServiceTests
         _settingsService.GetSettingAsync(SystemSettingKeys.MaxLoginAttempts, Arg.Any<int>()).Returns(3);
 
         var password = "CorrectPass123";
-        var user = CreateTestUser(passwordHash: BCrypt.Net.BCrypt.HashPassword(password));
+        var user = CreateTestUser(passwordHash: BCryptNet.BCrypt.HashPassword(password));
         user.FailedLoginAttempts = 2; // 已失败2次，本次是第3次
 
         _userRepository.GetByUsernameAsync(user.Username).Returns(user);
@@ -238,7 +238,7 @@ public class AuthServiceTests
         _settingsService.GetSettingAsync(SystemSettingKeys.LoginProtectionEnabled, Arg.Any<bool>()).Returns(false);
 
         var password = "CorrectPass123";
-        var user = CreateTestUser(passwordHash: BCrypt.Net.BCrypt.HashPassword(password));
+        var user = CreateTestUser(passwordHash: BCryptNet.BCrypt.HashPassword(password));
         user.FailedLoginAttempts = 99; // 远超任何阈值
 
         _userRepository.GetByUsernameAsync(user.Username).Returns(user);
@@ -262,7 +262,7 @@ public class AuthServiceTests
     {
         // Arrange
         var password = "ValidPass123";
-        var user = CreateTestUser(passwordHash: BCrypt.Net.BCrypt.HashPassword(password));
+        var user = CreateTestUser(passwordHash: BCryptNet.BCrypt.HashPassword(password));
         user.FailedLoginAttempts = 3; // 之前有3次失败
 
         _userRepository.GetByUsernameAsync(user.Username).Returns(user);
@@ -478,7 +478,7 @@ public class AuthServiceTests
     {
         // Arrange - 先生成一个有效的 Token
         var password = "ValidPass123";
-        var user = CreateTestUser(passwordHash: BCrypt.Net.BCrypt.HashPassword(password));
+        var user = CreateTestUser(passwordHash: BCryptNet.BCrypt.HashPassword(password));
         
         _userRepository.GetByUsernameAsync(user.Username).Returns(user);
         _userRepository.UpdateAsync(Arg.Any<User>()).Returns(Task.CompletedTask);
@@ -514,7 +514,7 @@ public class AuthServiceTests
     {
         // Arrange - 先生成一个有效的 Token
         var password = "ValidPass123";
-        var user = CreateTestUser(passwordHash: BCrypt.Net.BCrypt.HashPassword(password));
+        var user = CreateTestUser(passwordHash: BCryptNet.BCrypt.HashPassword(password));
         
         _userRepository.GetByUsernameAsync(user.Username).Returns(user);
         _userRepository.UpdateAsync(Arg.Any<User>()).Returns(Task.CompletedTask);
@@ -550,7 +550,7 @@ public class AuthServiceTests
             Id = id ?? Guid.NewGuid().ToString(),
             Username = username ?? "testuser",
             Email = email ?? "test@example.com",
-            PasswordHash = passwordHash ?? BCrypt.Net.BCrypt.HashPassword("DefaultPass123"),
+            PasswordHash = passwordHash ?? BCryptNet.BCrypt.HashPassword("DefaultPass123"),
             Role = UserRole.User,
             IsActive = true,
             FailedLoginAttempts = 0,

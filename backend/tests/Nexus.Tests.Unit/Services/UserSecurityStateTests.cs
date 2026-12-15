@@ -62,7 +62,7 @@ public class UserSecurityStateTests
         {
             Id = "user-1",
             Username = "alice",
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword("CurrentPass123"),
+            PasswordHash = BCryptNet.BCrypt.HashPassword("CurrentPass123"),
             IsActive = true
         };
         _users.GetByIdAsync("user-1").Returns(user);
