@@ -1,6 +1,4 @@
 using System.Globalization;
-using System.Text;
-using System.Text.RegularExpressions;
 using Lucene.Net.Analysis;
 using Lucene.Net.Analysis.Cjk;
 using Lucene.Net.Analysis.Core;
@@ -13,6 +11,7 @@ using Lucene.Net.Store;
 using Lucene.Net.Util;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.Entities;
+using Nexus.Core.Helpers;
 using Nexus.Core.Interfaces;
 
 namespace Nexus.Infrastructure.Search;
@@ -25,19 +24,6 @@ namespace Nexus.Infrastructure.Search;
 /// </summary>
 public partial class LuceneFullTextSearchService : IFullTextSearchService, IDisposable
 {
-    /// <summary>单文件内容索引大小上限（5MB，超出只索引文件名）</summary>
-    private const long MaxIndexableFileSize = 5 * 1024 * 1024;
-
-    /// <summary>内容读取上限（前 1MB 文本）</summary>
-    private const int MaxContentReadBytes = 1024 * 1024;
-
-    private static readonly string[] IndexableExtensions =
-    [
-        ".txt", ".md", ".markdown", ".json", ".xml", ".csv", ".tsv", ".log",
-        ".cs", ".ts", ".tsx", ".js", ".jsx", ".java", ".py", ".go", ".rs",
-        ".c", ".h", ".cpp", ".sql", ".html", ".htm", ".css", ".yaml", ".yml", ".ini", ".toml"
-    ];
-
     private readonly ILogger<LuceneFullTextSearchService> _logger;
     private readonly FSDirectory _directory;
     // 按字段选择分析器：name 用 SimpleAnalyzer（按字母切分+小写，photo.png → photo/png；
@@ -96,16 +82,13 @@ public partial class LuceneFullTextSearchService : IFullTextSearchService, IDisp
 
         try
         {
-            var extension = Path.GetExtension(file.Name).ToLowerInvariant();
-            var isIndexableExtension = IndexableExtensions.Contains(extension);
-
             string? content = null;
-            if (isIndexableExtension && File.Exists(file.PhysicalPath))
+            if (IndexableTextReader.IsIndexable(file.Name) && File.Exists(file.PhysicalPath))
             {
                 var fileInfo = new FileInfo(file.PhysicalPath);
-                if (fileInfo.Length <= MaxIndexableFileSize)
+                if (fileInfo.Length <= IndexableTextReader.MaxIndexableFileSize)
                 {
-                    content = ReadTextContent(file.PhysicalPath);
+                    content = IndexableTextReader.ReadTextContent(file.PhysicalPath);
                 }
             }
 
@@ -275,34 +258,6 @@ public partial class LuceneFullTextSearchService : IFullTextSearchService, IDisp
         {
             OpenMode = OpenMode.CREATE_OR_APPEND
         });
-
-    private static string? ReadTextContent(string physicalPath)
-    {
-        try
-        {
-            using var stream = new FileStream(physicalPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-
-            var buffer = new char[MaxContentReadBytes];
-            var read = reader.ReadBlock(buffer, 0, buffer.Length);
-            var text = new string(buffer, 0, read);
-
-            // 含大量 NUL 字节按二进制处理
-            if (text.Count(c => c == '\0') > text.Length / 10)
-            {
-                return null;
-            }
-
-            return NormalizeWhitespace(text);
-        }
-        catch (Exception)
-        {
-            return null;
-        }
-    }
-
-    private static string NormalizeWhitespace(string text) =>
-        Regex.Replace(text, @"\s+", " ").Trim();
 
     public void Dispose()
     {

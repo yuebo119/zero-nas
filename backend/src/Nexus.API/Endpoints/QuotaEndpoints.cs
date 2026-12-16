@@ -63,47 +63,15 @@ public static class QuotaEndpoints
             .Produces<ApiResponse<object>>(401)
             .Produces<ApiResponse<object>>(403);
 
-        // PUT /api/v1/quota/users/{userId} - 更新用户配额（管理员）
-        group.MapPut("/users/{userId}", UpdateUserQuota)
-            .WithName("UpdateUserQuotaByAdmin")
-            .WithSummary("更新用户配额")
-            .WithDescription("更新指定用户的存储配额设置（需要管理员权限）")
-            .RequireAuthorization("AdminOnly")
-            .Produces<ApiResponse<UserQuotaDto>>(200)
-            .Produces<ApiResponse<object>>(400)
-            .Produces<ApiResponse<object>>(401)
-            .Produces<ApiResponse<object>>(403)
-            .Produces<ApiResponse<object>>(404);
-
-        // GET /api/v1/quota/users/{userId} - 获取指定用户配额（管理员）
-        group.MapGet("/users/{userId}", GetUserQuota)
-            .WithName("GetUserQuotaByAdmin")
-            .WithSummary("获取用户配额")
-            .WithDescription("获取指定用户的存储配额信息（需要管理员权限）")
-            .RequireAuthorization("AdminOnly")
-            .Produces<ApiResponse<UserQuotaDto>>(200)
-            .Produces<ApiResponse<object>>(401)
-            .Produces<ApiResponse<object>>(403)
-            .Produces<ApiResponse<object>>(404);
-
         // GET /api/v1/quota/users/{userId}/trend - 获取指定用户存储趋势（管理员）
+        // 注：/quota/users/{userId} 的读写与 recalculate 曾与 /users/{id}/quota、
+        // /users/{id}/recalculate-storage 完全重复且无调用方，已删除；趋势查询只有此处提供。
         group.MapGet("/users/{userId}/trend", GetUserStorageUsageTrend)
             .WithName("GetUserStorageUsageTrend")
             .WithSummary("获取用户存储趋势")
             .WithDescription("获取指定用户的存储使用趋势数据（需要管理员权限）")
             .RequireAuthorization("AdminOnly")
             .Produces<ApiResponse<IEnumerable<StorageUsageTrendDto>>>(200)
-            .Produces<ApiResponse<object>>(401)
-            .Produces<ApiResponse<object>>(403)
-            .Produces<ApiResponse<object>>(404);
-
-        // POST /api/v1/quota/users/{userId}/recalculate - 重新计算用户存储（管理员）
-        group.MapPost("/users/{userId}/recalculate", RecalculateUserStorage)
-            .WithName("RecalculateUserStorage")
-            .WithSummary("重新计算用户存储")
-            .WithDescription("重新计算指定用户的实际存储使用量（需要管理员权限）")
-            .RequireAuthorization("AdminOnly")
-            .Produces<ApiResponse<UserQuotaDto>>(200)
             .Produces<ApiResponse<object>>(401)
             .Produces<ApiResponse<object>>(403)
             .Produces<ApiResponse<object>>(404);
@@ -278,38 +246,6 @@ public static class QuotaEndpoints
     }
 
     /// <summary>
-    /// 更新用户配额
-    /// </summary>
-    private static async Task<IResult> UpdateUserQuota(
-        string userId,
-        [FromBody] UpdateUserQuotaRequest request,
-        HttpContext httpContext,
-        IQuotaService quotaService)
-    {
-        var adminId = httpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        if (string.IsNullOrEmpty(adminId))
-        {
-            return Results.Unauthorized();
-        }
-
-        await quotaService.UpdateUserQuotaAsync(adminId, userId, request);
-        
-        var updatedQuota = await quotaService.GetUserQuotaAsync(userId);
-        return Results.Ok(ApiResponse<UserQuotaDto>.Ok(updatedQuota, "用户配额更新成功"));
-    }
-
-    /// <summary>
-    /// 获取指定用户配额
-    /// </summary>
-    private static async Task<IResult> GetUserQuota(
-        string userId,
-        IQuotaService quotaService)
-    {
-        var quota = await quotaService.GetUserQuotaAsync(userId);
-        return Results.Ok(ApiResponse<UserQuotaDto>.Ok(quota));
-    }
-
-    /// <summary>
     /// 获取指定用户存储趋势
     /// </summary>
     private static async Task<IResult> GetUserStorageUsageTrend(
@@ -322,19 +258,6 @@ public static class QuotaEndpoints
 
         var trend = await quotaService.GetStorageUsageTrendAsync(userId, days);
         return Results.Ok(ApiResponse<IEnumerable<StorageUsageTrendDto>>.Ok(trend));
-    }
-
-    /// <summary>
-    /// 重新计算用户存储
-    /// </summary>
-    private static async Task<IResult> RecalculateUserStorage(
-        string userId,
-        IQuotaService quotaService)
-    {
-        await quotaService.RecalculateStorageUsedAsync(userId);
-        
-        var updatedQuota = await quotaService.GetUserQuotaAsync(userId);
-        return Results.Ok(ApiResponse<UserQuotaDto>.Ok(updatedQuota, "存储使用量重新计算完成"));
     }
 
     /// <summary>

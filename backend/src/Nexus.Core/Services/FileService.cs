@@ -1964,43 +1964,60 @@ with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/png", "imag
             throw new InvalidOperationException($"不支持生成此类型文件的缩略图: {mimeType}");
         }
 
-        // 限制缩略图尺寸
-        width = Math.Clamp(width, 50, 800);
-        height = Math.Clamp(height, 50, 800);
+        // 尺寸档位归一化：任意 width/height 都会生成独立缓存文件，
+        // 50..800 自由组合最多可打出数十万份变体；收敛到固定档位既保住清晰度，
+        // 又把单文件缓存上限压到固定数量级。
+        (width, height) = NormalizeThumbnailDimensions(width, height);
 
         // 检查是否已有缓存的缩略图
         var thumbnailPath = GetThumbnailCachePath(file.Id, width, height);
-        if (File.Exists(thumbnailPath))
+        var gate = ThumbnailGates.GetOrAdd(thumbnailPath, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(ct);
+        try
         {
-            var cachedStream = new FileStream(thumbnailPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-            var cachedSize = new FileInfo(thumbnailPath).Length;
-            return new ThumbnailResult(cachedStream, "image/jpeg", cachedSize);
+            // 同一张图被网格里多张卡片并发请求时，只让第一个请求解码，
+            // 其余请求等锁后直接命中刚写入的缓存，避免重复解码大图。
+            if (File.Exists(thumbnailPath))
+            {
+                var cachedStream = new FileStream(thumbnailPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+                var cachedSize = new FileInfo(thumbnailPath).Length;
+                return new ThumbnailResult(cachedStream, "image/jpeg", cachedSize);
+            }
+
+            // 生成缩略图（缓存未命中才会走到这里，解码大图可能耗时数百毫秒）
+            var (thumbnailStream, isFallback) = await GenerateThumbnailAsync(file.PhysicalPath, width, height, ct);
+
+            // 兜底分支返回的是未经解码的原图字节：此时若仍声明 image/jpeg，
+            // 响应又带着 X-Content-Type-Options: nosniff，浏览器会拒绝渲染
+            // （实测：不可解码的 PNG 被标为 image/jpeg，body 却是 PNG 签名）。
+            var contentType = isFallback
+                ? (file.MimeType ?? "application/octet-stream")
+                : "image/jpeg";
+
+            // 缓存缩略图。
+            // 兜底结果不写缓存：缓存文件固定按 .jpg 命名、命中分支固定声明 image/jpeg，
+            // 把原图字节写进去会让「缓存命中」这条旁路重现同一个 MIME 错标问题。
+            if (!isFallback)
+            {
+                await CacheThumbnailAsync(thumbnailPath, thumbnailStream, ct);
+            }
+
+            thumbnailStream.Position = 0;
+
+            _logger.LogInformation("缩略图生成完成: FileId={FileId}, Size={Width}x{Height}, Fallback={Fallback}",
+                fileId, width, height, isFallback);
+
+            return new ThumbnailResult(thumbnailStream, contentType, thumbnailStream.Length);
         }
-
-        // 生成缩略图（缓存未命中才会走到这里，解码大图可能耗时数百毫秒）
-        var (thumbnailStream, isFallback) = await GenerateThumbnailAsync(file.PhysicalPath, width, height, ct);
-
-        // 兜底分支返回的是未经解码的原图字节：此时若仍声明 image/jpeg，
-        // 响应又带着 X-Content-Type-Options: nosniff，浏览器会拒绝渲染
-        // （实测：不可解码的 PNG 被标为 image/jpeg，body 却是 PNG 签名）。
-        var contentType = isFallback
-            ? (file.MimeType ?? "application/octet-stream")
-            : "image/jpeg";
-
-        // 缓存缩略图。
-        // 兜底结果不写缓存：缓存文件固定按 .jpg 命名、命中分支固定声明 image/jpeg，
-        // 把原图字节写进去会让「缓存命中」这条旁路重现同一个 MIME 错标问题。
-        if (!isFallback)
+        finally
         {
-            await CacheThumbnailAsync(thumbnailPath, thumbnailStream, ct);
+            gate.Release();
+            // 无等待者时回收锁对象；极少数与释放竞态的情况只会多生成一次，不影响正确性
+            if (gate.CurrentCount == 1)
+            {
+                ThumbnailGates.TryRemove(new KeyValuePair<string, SemaphoreSlim>(thumbnailPath, gate));
+            }
         }
-
-        thumbnailStream.Position = 0;
-
-        _logger.LogInformation("缩略图生成完成: FileId={FileId}, Size={Width}x{Height}, Fallback={Fallback}",
-            fileId, width, height, isFallback);
-
-        return new ThumbnailResult(thumbnailStream, contentType, thumbnailStream.Length);
     }
 
     /// <summary>
@@ -2017,6 +2034,42 @@ with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/png", "imag
     private static bool IsThumbnailable(string mimeType)
     {
         return ThumbnailableMimeTypes.Contains(mimeType);
+    }
+
+    /// <summary>
+    /// 缩略图支持的标准尺寸档位（像素）。请求尺寸按最近档位归一化，
+    /// 缓存键从 751×751 自由组合收敛到 13×13 固定集合。
+    /// </summary>
+    private static readonly int[] ThumbnailDimensionBuckets = [50, 64, 80, 100, 128, 160, 200, 256, 320, 400, 480, 640, 800];
+
+    /// <summary>
+    /// 缩略图缓存并发闸门：同一缓存键同时只允许一个请求生成。
+    /// </summary>
+    private static readonly ConcurrentDictionary<string, SemaphoreSlim> ThumbnailGates = new();
+
+    /// <summary>
+    /// 把任意请求尺寸归一化为最近的标准档位（保持 50..800 边界钳制）。
+    /// </summary>
+    private static (int Width, int Height) NormalizeThumbnailDimensions(int width, int height)
+    {
+        static int Snap(int value)
+        {
+            var clamped = Math.Clamp(value, 50, 800);
+            var best = ThumbnailDimensionBuckets[0];
+            var bestDistance = Math.Abs(clamped - best);
+            foreach (var bucket in ThumbnailDimensionBuckets)
+            {
+                var distance = Math.Abs(clamped - bucket);
+                if (distance < bestDistance)
+                {
+                    best = bucket;
+                    bestDistance = distance;
+                }
+            }
+            return best;
+        }
+
+        return (Snap(width), Snap(height));
     }
 
     /// <summary>
@@ -2097,6 +2150,7 @@ with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/png", "imag
     /// </summary>
     private static async Task CacheThumbnailAsync(string cachePath, Stream thumbnailStream, CancellationToken ct = default)
     {
+        var tempPath = $"{cachePath}.{Guid.NewGuid():N}.tmp";
         try
         {
             var directory = Path.GetDirectoryName(cachePath);
@@ -2105,18 +2159,36 @@ with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/png", "imag
                 Directory.CreateDirectory(directory);
             }
 
-            await using var fileStream = new FileStream(cachePath, FileMode.Create, FileAccess.Write, FileShare.None);
-            thumbnailStream.Position = 0;
-            await thumbnailStream.CopyToAsync(fileStream, ct);
+            // 先写同目录临时文件再原子重命名：并发读者永远看不到半截缩略图
+            await using (var fileStream = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                thumbnailStream.Position = 0;
+                await thumbnailStream.CopyToAsync(fileStream, ct);
+            }
+            File.Move(tempPath, cachePath, overwrite: true);
         }
         catch (OperationCanceledException)
         {
             // 取消直接上抛；缓存写入本身失败仍不影响主流程
+            TryDeleteTempFile(tempPath);
             throw;
         }
         catch (Exception)
         {
             // 缓存失败不影响主流程
+            TryDeleteTempFile(tempPath);
+        }
+    }
+
+    private static void TryDeleteTempFile(string path)
+    {
+        try
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+        catch
+        {
+            // 清理失败忽略
         }
     }
 

@@ -98,6 +98,10 @@ public class ErrorMessagesLocalizationTests : IDisposable
         ["CONFLICT"] = "资源冲突，可能已存在",
         ["INVALID_OPERATION"] = "当前状态不允许此操作",
         ["INVALID_ARGUMENT"] = "请求参数无效",
+        // AI 助手
+        ["AI_ASSISTANT_CONFIG_INVALID"] = "AI 助手配置无效",
+        ["AI_ASSISTANT_NOT_CONFIGURED"] = "AI 助手尚未配置或未启用",
+        ["AI_ASSISTANT_UPSTREAM_ERROR"] = "模型服务调用失败",
     };
 
     /// <summary>
@@ -167,6 +171,10 @@ public class ErrorMessagesLocalizationTests : IDisposable
         ["CONFLICT"] = "Resource conflict, it may already exist",
         ["INVALID_OPERATION"] = "Operation not allowed in the current state",
         ["INVALID_ARGUMENT"] = "Invalid request argument",
+        // AI assistant
+        ["AI_ASSISTANT_CONFIG_INVALID"] = "Invalid AI assistant configuration",
+        ["AI_ASSISTANT_NOT_CONFIGURED"] = "AI assistant is not configured or enabled",
+        ["AI_ASSISTANT_UPSTREAM_ERROR"] = "Model service request failed",
     };
 
     public ErrorMessagesLocalizationTests()

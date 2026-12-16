@@ -1,0 +1,54 @@
+{
+  "title": "AI Assistant",
+  "subtitle": "Ask questions about your files, with cited sources",
+  "status": {
+    "configured": "Ready",
+    "notConfigured": "Model not configured",
+    "model": "Model: {model}",
+    "indexed": "{count} documents indexed"
+  },
+  "settings": {
+    "open": "Model settings",
+    "close": "Hide settings",
+    "title": "Model settings (OpenAI-compatible endpoint)",
+    "description": "Works with local Ollama / llama.cpp / vLLM or any OpenAI Chat Completions compatible service. File content is only sent to the model service you configure.",
+    "loading": "Loading configuration...",
+    "enabled": "Enable AI Assistant",
+    "baseUrl": "Service URL",
+    "baseUrlPlaceholder": "http://localhost:11434/v1",
+    "baseUrlHint": "Include the version prefix (e.g. /v1); /chat/completions is appended automatically",
+    "model": "Model name",
+    "modelPlaceholder": "qwen2.5:7b",
+    "apiKey": "API Key (optional)",
+    "apiKeyPlaceholder": "Usually empty for local models; required by remote services",
+    "apiKeyConfigured": "Saved: {masked}",
+    "apiKeyKeepHint": "Leave empty to keep the existing key; plaintext is never returned",
+    "save": "Save configuration",
+    "saved": "Configuration saved",
+    "test": "Test connection",
+    "testing": "Testing...",
+    "clearKey": "Clear key",
+    "keyCleared": "API key cleared"
+  },
+  "chat": {
+    "title": "Knowledge base Q&A",
+    "welcomeTitle": "Ask your NAS",
+    "welcomeDescription": "I will search your files (text documents, code, and OCR text in images) first, then have the model answer with citations based on the retrieved material.",
+    "examples": [
+      "What is the total budget in my annual budget report?",
+      "What warranty period appears in my photos?",
+      "How do I deploy this project according to the README?"
+    ],
+    "inputPlaceholder": "Type a question, Enter to send, Shift+Enter for a new line...",
+    "send": "Send",
+    "sending": "Thinking...",
+    "clear": "Clear chat",
+    "sources": "Sources",
+    "noSources": "No relevant material found; the model was not called",
+    "notConfiguredTitle": "AI Assistant is not configured",
+    "notConfiguredDescription": "Ask an administrator to enter an OpenAI-compatible service URL and model name in Model settings and enable it.",
+    "openSettings": "Open model settings",
+    "adminOnlySettings": "Only administrators can change model settings",
+    "askFailed": "Request failed: {message}"
+  }
+}

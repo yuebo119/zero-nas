@@ -44,10 +44,7 @@ public class UserDataCleaner(
             await Exec(session, "DELETE FROM AlbumPhotos WHERE PhotoId IN (SELECT Id FROM FileItems WHERE OwnerId = {0})", userId);
             await Exec(session, "DELETE FROM Albums WHERE OwnerId = {0}", userId);
 
-            // 分享（ShareLinkFiles 死表现在顺带清理；ShareLinks 按创建者与文件两条线，
-            // 修掉"删用户后分享链接仍可下载"的泄漏）
-            await Exec(session, "DELETE FROM ShareLinkFiles WHERE ShareLinkId IN (SELECT Id FROM ShareLinks WHERE CreatedBy = {0})", userId);
-            await Exec(session, "DELETE FROM ShareLinkFiles WHERE FileId IN (SELECT Id FROM FileItems WHERE OwnerId = {0})", userId);
+            // 分享（ShareLinks 按创建者与文件两条线，修掉"删用户后分享链接仍可下载"的泄漏）
             await Exec(session, "DELETE FROM ShareLinks WHERE CreatedBy = {0}", userId);
             await Exec(session, "DELETE FROM ShareLinks WHERE FileId IN (SELECT Id FROM FileItems WHERE OwnerId = {0})", userId);
 

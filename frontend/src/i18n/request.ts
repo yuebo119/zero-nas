@@ -18,6 +18,7 @@ import { routing } from './routing';
  * - settings: 系统设置页面文本
  * - media: 媒体管理页面文本
  * - ai: AI 相册页面文本
+ * - assistant: AI 助手（知识库问答）页面文本
  * - dashboard: 仪表盘页面文本
  * - errors: 错误消息
  * - docker: Docker 管理页面文本
@@ -49,6 +50,7 @@ export default getRequestConfig(async ({ requestLocale }) => {
     settings,
     media,
     ai,
+    assistant,
     dashboard,
     errors,
     docker,
@@ -69,6 +71,7 @@ export default getRequestConfig(async ({ requestLocale }) => {
     import(`../../messages/${locale}/settings.json`),
     import(`../../messages/${locale}/media.json`),
     import(`../../messages/${locale}/ai.json`),
+    import(`../../messages/${locale}/assistant.json`),
     import(`../../messages/${locale}/dashboard.json`),
     import(`../../messages/${locale}/errors.json`),
     import(`../../messages/${locale}/docker.json`),
@@ -93,6 +96,7 @@ export default getRequestConfig(async ({ requestLocale }) => {
       settings: settings.default,
       media: media.default,
       ai: ai.default,
+      assistant: assistant.default,
       dashboard: dashboard.default,
       errors: errors.default,
       docker: docker.default,

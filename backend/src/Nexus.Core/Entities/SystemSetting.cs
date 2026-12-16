@@ -200,4 +200,10 @@ public static class SystemSettingKeys
 
     // 回收站保留天数：0 或负数表示不自动清理（由用户手动清空）
     public const string RecycleBinRetentionDays = "recycle.retention_days";
+
+    // AI 助手（OpenAI Chat Completions 兼容端点，BYOM：本地 Ollama/llama.cpp/vLLM 或远端服务）
+    public const string AiAssistantEnabled = "ai.assistant.enabled";
+    public const string AiAssistantBaseUrl = "ai.assistant.base_url";
+    public const string AiAssistantModel = "ai.assistant.model";
+    public const string AiAssistantApiKey = "ai.assistant.api_key";
 }

@@ -67,6 +67,12 @@ public static class InfraServiceExtensions
         services.AddScoped<IAIService, AIService>();
         // OCR（PP-OCRv6 纯托管推理）：单例，模型从嵌入资源加载一次后复用
         services.AddSingleton<IOcrService, OcrService>();
+        // AI 知识库问答：OpenAI Chat Completions 兼容客户端 + 检索增强服务
+        services.AddHttpClient<ILlmClient, OpenAiCompatibleLlmClient>(client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(60);
+        });
+        services.AddScoped<IAiAssistantService, AiAssistantService>();
 
         // 后台任务
         services.AddScoped<PhotoProcessingJob>();

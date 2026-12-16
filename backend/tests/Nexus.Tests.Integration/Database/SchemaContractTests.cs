@@ -16,9 +16,9 @@ namespace Nexus.Tests.Integration.Database;
 public class SchemaContractTests
 {
     /// <summary>
-    /// 全部应有表的清单（30 张）：25 个 PalORM 映射实体 + AlbumPhotos/ShareLinkFiles
-    /// 显式 DDL + Notifications/Snapshots/WebAuthnCredentials 三个在映射清单外、
-    /// 依赖 MigrateAsync 自动发现的表。
+    /// 全部应有表的清单（29 张）：25 个 PalORM 映射实体 + AlbumPhotos 显式 DDL
+    /// + Notifications/Snapshots/WebAuthnCredentials 三个依赖 MigrateAsync 自动发现的表。
+    /// 原预留未启用的 ShareLinkFiles 已随死模型移除。
     /// </summary>
     private static readonly string[] ExpectedTables =
     [
@@ -27,7 +27,7 @@ public class SchemaContractTests
         "BackupPlans", "BackupHistories", "MediaDirectories", "DownloadTasks", "Roles",
         "UserQuotas", "FolderPermissions", "StorageUsageHistories", "ComposeProjects",
         "ComposeVersions", "ComposeEnvironments", "ComposeTemplates", "RefreshTokens",
-        "Albums", "AlbumPhotos", "ShareLinkFiles",
+        "Albums", "AlbumPhotos",
         "Notifications", "Snapshots", "WebAuthnCredentials",
     ];
 

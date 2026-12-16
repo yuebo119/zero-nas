@@ -43,6 +43,7 @@ const pages = [
   { file: 'src/app/[locale]/(dashboard)/scheduler/page.tsx', ns: 'scheduler' },
   { file: 'src/app/[locale]/(dashboard)/audit/page.tsx', ns: 'audit' },
   { file: 'src/app/[locale]/(dashboard)/docker/page.tsx', ns: 'docker' },
+  { file: 'src/app/[locale]/(dashboard)/assistant/page.tsx', ns: 'assistant' },
   { file: 'src/app/[locale]/(dashboard)/access-denied/page.tsx', ns: 'common', keyPrefix: 'accessDenied' },
   { file: 'src/app/[locale]/offline/page.tsx', ns: 'common', keyPrefix: 'offline' },
 ];

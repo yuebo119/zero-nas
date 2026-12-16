@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.DTOs;
 using Nexus.Core.Entities;
@@ -21,12 +22,14 @@ public class SecurityService(
     ILogger<SecurityService> logger,
     ISettingsService settingsService,
     ISecurityRepository securityRepository,
-    IRefreshTokenRepository? refreshTokenRepository = null) : ISecurityService
+    IRefreshTokenRepository? refreshTokenRepository = null,
+    IMemoryCache? cache = null) : ISecurityService
 {
     private readonly ILogger<SecurityService> _logger = logger;
     private readonly ISettingsService _settingsService = settingsService;
     private readonly ISecurityRepository _repository = securityRepository;
     private readonly IRefreshTokenRepository? _refreshTokenRepository = refreshTokenRepository;
+    private readonly IMemoryCache? _cache = cache;
 
     /// <summary>
     /// 命中计数写库节流：同一规则 10 秒内最多累加一次，
@@ -34,6 +37,59 @@ public class SecurityService(
     /// 这里只放「上次写库时刻」，丢了也只是多写一次，不影响拦截判定。
     /// </summary>
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTime> LastHitWrite = new();
+
+    /// <summary>
+    /// 防火墙规则快照缓存。IpFirewallMiddleware 在每个请求上调用 IsLoginAllowedAsync，
+    /// 若每次查库等于每个请求多一次 SQLite 往返；规则变更频率极低，用 30 秒快照 +
+    /// 变更时显式失效即可。原中间件注释声称已有该缓存，实际每请求直查数据库。
+    /// </summary>
+    private const string FirewallRulesCacheKey = "security:firewall:enabled-rules";
+    private static readonly TimeSpan FirewallRulesCacheTtl = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// 会话有效性正缓存时长。JWT 校验对每个带 sid 的请求都会查 ActiveSessions，
+    /// 5 秒缓存显著减少数据库往返；登出/踢下线/改密走显式失效，不依赖 TTL。
+    /// </summary>
+    private static readonly TimeSpan SessionValidityCacheTtl = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// 用户级会话缓存版本号：TerminateAllSessionsAsync 递增版本即可让该用户
+    /// 所有旧的缓存键立即不可达（IMemoryCache 不支持按前缀清除）。
+    /// </summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, long> SessionGenerations = new();
+
+    private static string BuildSessionCacheKey(string sessionId, string userId, long generation) =>
+        $"security:session-valid:{userId}:{generation}:{sessionId}";
+
+    private async Task<List<FirewallRule>> GetEnabledFirewallRulesCachedAsync(CancellationToken cancellationToken)
+    {
+        if (_cache != null &&
+            _cache.TryGetValue(FirewallRulesCacheKey, out List<FirewallRule>? cached) &&
+            cached != null)
+        {
+            return cached;
+        }
+
+        var rules = await _repository.GetEnabledFirewallRulesAsync(cancellationToken);
+        _cache?.Set(FirewallRulesCacheKey, rules, FirewallRulesCacheTtl);
+        return rules;
+    }
+
+    private void InvalidateFirewallRulesCache() => _cache?.Remove(FirewallRulesCacheKey);
+
+    private void InvalidateSessionCacheEntry(string sessionId, string userId)
+    {
+        if (_cache == null)
+        {
+            return;
+        }
+
+        var generation = SessionGenerations.GetValueOrDefault(userId, 0L);
+        _cache.Remove(BuildSessionCacheKey(sessionId, userId, generation));
+    }
+
+    private static void InvalidateAllSessionCacheEntries(string userId) =>
+        SessionGenerations.AddOrUpdate(userId, 1, (_, current) => current + 1);
 
     /// <summary>
     /// 从系统设置加载登录保护策略（默认值与历史内存默认一致）
@@ -145,6 +201,7 @@ public class SecurityService(
         };
 
         await _repository.CreateFirewallRuleAsync(rule, cancellationToken);
+        InvalidateFirewallRulesCache();
         _logger.LogInformation("创建防火墙规则: {RuleName}, IP: {IpAddress}", rule.Name, rule.IpAddress);
         return ToDto(rule);
     }
@@ -162,6 +219,7 @@ public class SecurityService(
         existing.Description = request.Description ?? existing.Description;
 
         await _repository.UpdateFirewallRuleAsync(existing, cancellationToken);
+        InvalidateFirewallRulesCache();
         _logger.LogInformation("更新防火墙规则: {RuleId}", id);
         return ToDto(existing);
     }
@@ -169,6 +227,7 @@ public class SecurityService(
     public async Task DeleteFirewallRuleAsync(string id, CancellationToken cancellationToken = default)
     {
         await _repository.DeleteFirewallRuleAsync(id, cancellationToken);
+        InvalidateFirewallRulesCache();
         _logger.LogInformation("删除防火墙规则: {RuleId}", id);
     }
 
@@ -179,7 +238,7 @@ public class SecurityService(
     /// </summary>
     public async Task<bool> IsIpAllowedAsync(string ipAddress, CancellationToken cancellationToken = default)
     {
-        var rules = await _repository.GetEnabledFirewallRulesAsync(cancellationToken);
+        var rules = await GetEnabledFirewallRulesCachedAsync(cancellationToken);
 
         foreach (var rule in rules.Where(r => r.Type == FirewallRuleType.Block))
         {
@@ -643,6 +702,8 @@ public class SecurityService(
             return;
         }
 
+        InvalidateSessionCacheEntry(sessionId, userId);
+
         // 只删会话行不够：原 refresh token 仍能刷新出无 sid 的新 access token。
         if (!string.IsNullOrEmpty(session.TokenFamilyId) && _refreshTokenRepository != null)
         {
@@ -660,10 +721,36 @@ public class SecurityService(
 
     public async Task<bool> IsSessionValidAsync(string sessionId, string userId, CancellationToken cancellationToken = default)
     {
+        if (string.IsNullOrEmpty(sessionId) || string.IsNullOrEmpty(userId))
+        {
+            return false;
+        }
+
+        var cacheKey = _cache == null
+            ? null
+            : BuildSessionCacheKey(sessionId, userId, SessionGenerations.GetValueOrDefault(userId, 0L));
+
+        if (cacheKey != null && _cache!.TryGetValue(cacheKey, out bool cached) && cached)
+        {
+            return true;
+        }
+
         var session = await _repository.GetSessionAsync(sessionId, cancellationToken);
-        return session != null
+        var valid = session != null
             && string.Equals(session.UserId, userId, StringComparison.Ordinal)
             && session.ExpiresAt > DateTime.UtcNow;
+
+        if (valid && cacheKey != null)
+        {
+            var remaining = session!.ExpiresAt - DateTime.UtcNow;
+            var ttl = remaining < SessionValidityCacheTtl ? remaining : SessionValidityCacheTtl;
+            if (ttl > TimeSpan.Zero)
+            {
+                _cache!.Set(cacheKey, true, ttl);
+            }
+        }
+
+        return valid;
     }
 
     public async Task<string?> GetSessionIdByFamilyAsync(string tokenFamilyId, CancellationToken cancellationToken = default)
@@ -679,6 +766,9 @@ public class SecurityService(
 
     public async Task TerminateAllSessionsAsync(string userId, string? exceptSessionId = null, CancellationToken cancellationToken = default)
     {
+        // 先递增会话缓存版本：即使后续清理中途失败，也不会让被撤销的会话继续命中旧正缓存
+        InvalidateAllSessionCacheEntries(userId);
+
         if (_refreshTokenRepository != null)
         {
             if (exceptSessionId == null)

@@ -307,4 +307,18 @@
     <comment>参数校验失败</comment>
   </data>
 
+  <!-- AI 助手错误码 (AI_ASSISTANT_*) -->
+  <data name="AI_ASSISTANT_CONFIG_INVALID" xml:space="preserve">
+    <value>AI 助手配置无效</value>
+    <comment>AI 助手配置校验失败（地址、模型或启用条件）</comment>
+  </data>
+  <data name="AI_ASSISTANT_NOT_CONFIGURED" xml:space="preserve">
+    <value>AI 助手尚未配置或未启用</value>
+    <comment>AI 助手未配置模型服务</comment>
+  </data>
+  <data name="AI_ASSISTANT_UPSTREAM_ERROR" xml:space="preserve">
+    <value>模型服务调用失败</value>
+    <comment>AI 助手上游模型服务返回错误或不可达</comment>
+  </data>
+
 </root>

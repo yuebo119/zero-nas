@@ -81,7 +81,7 @@ OpenTelemetry 原生集成，生产环境开箱即用：
 
 ## 🚀 功能全景
 
-### 17 个功能页面
+### 功能页面
 
 | 模块 | 页面 | 主要功能 |
 |------|------|----------|
@@ -89,6 +89,7 @@ OpenTelemetry 原生集成，生产环境开箱即用：
 | **文件管理** | Files | 上传/下载/预览/移动/复制、拖拽操作、分块上传 |
 | **媒体中心** | Media | 照片墙、视频库、按日期/目录浏览 |
 | **AI 相册** | AI Album | 人脸识别、语义搜索、自动标签、SignalR 实时进度 |
+| **AI 助手** | AI Assistant | 本地知识库问答（Lucene + OCR 检索引用，OpenAI 兼容 BYOM 模型，管理员可配置端点与连接测试） |
 | **下载中心** | Download | HTTP/HTTPS 下载任务管理、进度追踪 |
 | **分享管理** | Shares | 链接分享、密码保护、有效期、访问统计 |
 | **回收站** | Recycle Bin | 已删除文件恢复、永久删除、批量操作 |
@@ -116,6 +117,7 @@ OpenTelemetry 原生集成，生产环境开箱即用：
 - **WebDAV** - /webdav 文件协议端点（PROPFIND/PUT/MKCOL/COPY/MOVE，Basic 认证）
 - **Passkey** - FIDO2/WebAuthn 无密码登录（注册/断言两阶段）
 - **全文检索** - Lucene.NET 索引文件名与文本内容（中英文分词）
+- **AI 知识库问答** - 用户文件（正文/OCR 文字）检索 + OpenAI Chat Completions 兼容模型生成带引用回答（支持本地 Ollama/llama.cpp/vLLM）
 - **影视刮削** - TMDB 元数据（海报/简介/评分），批量补刮
 - **外网访问** - frpc 配置生成与进程托管
 - **性能优化** - OutputCache、内存缓存、数据库索引、动态导入
@@ -353,6 +355,7 @@ npm run test:e2e
 | [迁移方案](./docs/plans/net11-palorm-migration-plan.md) | .NET 11 升级与 PalORM 替换执行方案（含三态性能基准设计） |
 | [性能基准基线](./docs/performance/benchmark-baseline-net10-sqlsugar.md) | R1 基线（net10 + SqlSugar）微基准与负载测试报告 |
 | [功能完善批次说明](./docs/11-功能完善批次-2026-10-18.md) | 2026-10-18 对标主流 NAS 的 13 项功能与已知边界 |
+| [性能优化与 AI 助手](./docs/12-性能优化与AI助手-2026-12-17.md) | 2026-12-17 请求链路/缩略图性能优化、功能取舍与 Ask AI 知识库问答 |
 
 ---
 

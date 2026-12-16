@@ -82,6 +82,14 @@ public static class ErrorCodes
     /// <summary>会话因空闲超时被关闭 (408)</summary>
     public const string TermIdleTimeout = "TERM_007";
 
+    // AI 助手错误码 (AI_ASSISTANT_*)
+    /// <summary>AI 助手配置不合法（地址协议、模型名或启用条件）</summary>
+    public const string AiAssistantConfigInvalid = "AI_ASSISTANT_CONFIG_INVALID";
+    /// <summary>AI 助手未配置或未启用，无法回答</summary>
+    public const string AiAssistantNotConfigured = "AI_ASSISTANT_NOT_CONFIGURED";
+    /// <summary>上游模型服务调用失败</summary>
+    public const string AiAssistantUpstreamError = "AI_ASSISTANT_UPSTREAM_ERROR";
+
     // 系统错误码 (INTERNAL_*)
     public const string InternalError = "INTERNAL_ERROR";
 

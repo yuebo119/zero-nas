@@ -307,4 +307,18 @@
     <comment>Argument validation failed</comment>
   </data>
 
+  <!-- AI Assistant error codes (AI_ASSISTANT_*) -->
+  <data name="AI_ASSISTANT_CONFIG_INVALID" xml:space="preserve">
+    <value>Invalid AI assistant configuration</value>
+    <comment>AI assistant configuration validation failed</comment>
+  </data>
+  <data name="AI_ASSISTANT_NOT_CONFIGURED" xml:space="preserve">
+    <value>AI assistant is not configured or enabled</value>
+    <comment>AI assistant model service is not configured</comment>
+  </data>
+  <data name="AI_ASSISTANT_UPSTREAM_ERROR" xml:space="preserve">
+    <value>Model service request failed</value>
+    <comment>Upstream model service returned an error or is unreachable</comment>
+  </data>
+
 </root>

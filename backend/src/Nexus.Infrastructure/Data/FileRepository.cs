@@ -450,8 +450,6 @@ public class FileRepository(PalSessionPool pool) : IFileRepository
             await db.ExecuteAsync(FormattableStringFactory.Create(
                 $"DELETE FROM MediaMetadata WHERE FileId IN ({placeholders})", args));
             await db.ExecuteAsync(FormattableStringFactory.Create(
-                $"DELETE FROM ShareLinkFiles WHERE FileId IN ({placeholders})", args));
-            await db.ExecuteAsync(FormattableStringFactory.Create(
                 $"DELETE FROM ShareLinks WHERE FileId IN ({placeholders})", args));
             await db.ExecuteAsync(FormattableStringFactory.Create(
                 $"DELETE FROM AlbumPhotos WHERE PhotoId IN ({placeholders})", args));
@@ -495,11 +493,7 @@ public class FileRepository(PalSessionPool pool) : IFileRepository
             await db.ExecuteAsync(FormattableStringFactory.Create(
                 "DELETE FROM Persons WHERE OwnerId = {0}", ownerId));
 
-            // 5. 删除分享（创建者 + 文件两条线，清理关联表）
-            await db.ExecuteAsync(FormattableStringFactory.Create(
-                "DELETE FROM ShareLinkFiles WHERE ShareLinkId IN (SELECT Id FROM ShareLinks WHERE CreatedBy = {0})", ownerId));
-            await db.ExecuteAsync(FormattableStringFactory.Create(
-                "DELETE FROM ShareLinkFiles WHERE FileId IN (SELECT Id FROM FileItems WHERE OwnerId = {0})", ownerId));
+            // 5. 删除分享（创建者 + 文件两条线）
             await db.ExecuteAsync(FormattableStringFactory.Create(
                 "DELETE FROM ShareLinks WHERE CreatedBy = {0}", ownerId));
             await db.ExecuteAsync(FormattableStringFactory.Create(

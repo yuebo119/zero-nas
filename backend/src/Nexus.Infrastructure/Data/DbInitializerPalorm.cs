@@ -18,7 +18,7 @@ public static class DbInitializerPalorm
     /// AlbumPhoto 是复合主键，PalORM 不支持（PALORM019），不做映射也不在列；
     /// 该表由 ExtraTablesDdl 显式 DDL 创建（含索引）。
     /// 其余全部 [Table] 实体按程序集自动发现——手工清单曾漏过
-    /// Notification/Snapshot/WebAuthnCredential/ShareLinkFile 四个，
+    /// Notification/Snapshot/WebAuthnCredential 三个，
     /// 漏一个实体，该表将来加列时存量库不会 ALTER 补齐（FileItems 列序漂移同款事故）。
     /// </summary>
     private static readonly Type[] PalormEntityTypes = DiscoverTableEntities();
@@ -59,18 +59,14 @@ public static class DbInitializerPalorm
     /// <summary>
     /// PalORM 实体映射之外的表的 DDL。
     /// AlbumPhotos：AlbumPhoto 复合主键不映射（PALORM019），历史上从未被任何初始化
-    /// 路径创建，必须显式建。ShareLinkFiles：ShareLinkFile 单键可映射、MigrateAsync
-    /// 会建，这里保留 IF NOT EXISTS 作兜底（列与实体一致）。
+    /// 路径创建，必须显式建。（原预留未启用的 ShareLinkFiles 表已随死模型一起移除；
+    /// 存量库中残留的空表无害，不再新建也不参与级联清理。）
     /// </summary>
     private static readonly string[] ExtraTablesDdl =
     [
         "CREATE TABLE IF NOT EXISTS AlbumPhotos (AlbumId TEXT NOT NULL, PhotoId TEXT NOT NULL, " +
             "SortOrder INTEGER NOT NULL DEFAULT 0, AddedAt TEXT NOT NULL, PRIMARY KEY (AlbumId, PhotoId))",
-        "CREATE INDEX IF NOT EXISTS IX_AlbumPhotos_PhotoId ON AlbumPhotos(PhotoId)",
-        "CREATE TABLE IF NOT EXISTS ShareLinkFiles (Id TEXT NOT NULL PRIMARY KEY, ShareLinkId TEXT NOT NULL, " +
-            "FileId TEXT NOT NULL, SortOrder INTEGER NOT NULL DEFAULT 0, AddedAt TEXT NOT NULL)",
-        "CREATE INDEX IF NOT EXISTS IX_ShareLinkFiles_ShareLinkId ON ShareLinkFiles(ShareLinkId)",
-        "CREATE INDEX IF NOT EXISTS IX_ShareLinkFiles_FileId ON ShareLinkFiles(FileId)"
+        "CREATE INDEX IF NOT EXISTS IX_AlbumPhotos_PhotoId ON AlbumPhotos(PhotoId)"
     ];
 
     /// <summary>

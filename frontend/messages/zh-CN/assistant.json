@@ -1,0 +1,54 @@
+{
+  "title": "AI 助手",
+  "subtitle": "基于你的文件内容回答问题，答案附带引用来源",
+  "status": {
+    "configured": "已就绪",
+    "notConfigured": "未配置模型",
+    "model": "模型：{model}",
+    "indexed": "已索引 {count} 个文档"
+  },
+  "settings": {
+    "open": "模型设置",
+    "close": "收起设置",
+    "title": "模型设置（OpenAI 兼容端点）",
+    "description": "支持本地 Ollama / llama.cpp / vLLM 或任何 OpenAI Chat Completions 兼容服务。文件内容只会发送到你配置的模型服务。",
+    "loading": "加载配置...",
+    "enabled": "启用 AI 助手",
+    "baseUrl": "服务地址",
+    "baseUrlPlaceholder": "http://localhost:11434/v1",
+    "baseUrlHint": "需包含版本前缀（如 /v1），系统会自动追加 /chat/completions",
+    "model": "模型名称",
+    "modelPlaceholder": "qwen2.5:7b",
+    "apiKey": "API Key（可选）",
+    "apiKeyPlaceholder": "本地模型通常留空；远端服务填写",
+    "apiKeyConfigured": "已保存：{masked}",
+    "apiKeyKeepHint": "留空表示保持现有密钥，不会回显明文",
+    "save": "保存配置",
+    "saved": "配置已保存",
+    "test": "测试连接",
+    "testing": "测试中...",
+    "clearKey": "清除密钥",
+    "keyCleared": "密钥已清除"
+  },
+  "chat": {
+    "title": "知识库问答",
+    "welcomeTitle": "向你的 NAS 提问",
+    "welcomeDescription": "我会先在你的文件（文本文档、代码以及图片 OCR 文字）中检索资料，再请模型基于资料回答并标注引用。",
+    "examples": [
+      "我的年度预算报告里总预算多少？",
+      "照片里出现过的设备保修期是多久？",
+      "README 文档里如何部署这个项目？"
+    ],
+    "inputPlaceholder": "输入问题，Enter 发送，Shift+Enter 换行...",
+    "send": "发送",
+    "sending": "思考中...",
+    "clear": "清空对话",
+    "sources": "引用来源",
+    "noSources": "未检索到相关资料，未调用模型",
+    "notConfiguredTitle": "AI 助手尚未配置",
+    "notConfiguredDescription": "请管理员在「模型设置」中填写 OpenAI 兼容服务地址与模型名称并启用。",
+    "openSettings": "打开模型设置",
+    "adminOnlySettings": "只有管理员可以修改模型设置",
+    "askFailed": "提问失败：{message}"
+  }
+}

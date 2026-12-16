@@ -68,6 +68,12 @@ const mainNavItems: NavItemConfig[] = [
     permissions: [FeaturePermission.AIAlbumView],
   },
   { 
+    href: ROUTES.ASSISTANT, 
+    icon: '✨', 
+    labelKey: 'assistant',
+    permissions: [FeaturePermission.AIAlbumView],
+  },
+  { 
     href: ROUTES.STORAGE, 
     icon: '💾', 
     labelKey: 'storage',

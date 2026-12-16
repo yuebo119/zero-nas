@@ -109,6 +109,7 @@ export const ROUTES = {
   FILES: "/files",
   MEDIA: "/media",
   AI_ALBUM: "/ai-album",
+  ASSISTANT: "/assistant",
   STORAGE: "/storage",
   DOCKER: "/docker",
   DOWNLOAD: "/download",

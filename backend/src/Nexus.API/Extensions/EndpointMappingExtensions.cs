@@ -39,6 +39,7 @@ public static class EndpointMappingExtensions
         app.MapQuotaEndpoints();
         app.MapSystemEndpoints();
         app.MapAIEndpoints();
+        app.MapAiAssistantEndpoints();
         app.MapStorageEndpoints();
         app.MapSettingsEndpoints();
         app.MapDatabaseConfigEndpoints();

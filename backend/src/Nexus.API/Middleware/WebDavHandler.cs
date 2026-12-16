@@ -653,7 +653,10 @@ public static class WebDavEndpointExtensions
     /// </summary>
     public static async Task<WebApplication> MapWebDavEndpoints(this WebApplication app)
     {
-        var settings = app.Services.GetRequiredService<ISettingsService>();
+        // ISettingsService 是 Scoped：必须从 scope 解析，否则在开启作用域校验的环境
+        // （Testing/开发）根容器解析会直接让应用启动失败。
+        using var scope = app.Services.CreateScope();
+        var settings = scope.ServiceProvider.GetRequiredService<ISettingsService>();
         var configuredRoot = await settings.GetRootDirectoryAsync();
         var webDavRoot = string.IsNullOrWhiteSpace(configuredRoot.Path) ? GetWebDavRoot() : configuredRoot.Path;
         var methods = new[] { "OPTIONS", "PROPFIND", "GET", "HEAD", "PUT", "MKCOL", "DELETE", "COPY", "MOVE", "LOCK", "PROPPATCH", "UNLOCK" };
