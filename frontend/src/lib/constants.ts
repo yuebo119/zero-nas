@@ -30,7 +30,7 @@ export const API_BASE_URL =
  * 开发环境 localhost:5000 > 生产环境同主机 5000 端口（compose 默认发布该端口）。
  * 反向代理部署通过 NEXT_PUBLIC_API_ORIGIN 覆盖。
  */
-export function getApiOrigin(): string {
+function getApiOrigin(): string {
   const explicit = process.env.NEXT_PUBLIC_API_ORIGIN;
   if (explicit) {
     return explicit.replace(/\/$/, "");
@@ -65,31 +65,6 @@ export function getHubUrl(path: string): string {
 }
 
 /**
- * 应用名称
- */
-export const APP_NAME = "Nexus NAS";
-
-/**
- * 应用版本
- */
-export const APP_VERSION = "0.1.0";
-
-/**
- * 默认分页大小
- */
-export const DEFAULT_PAGE_SIZE = 20;
-
-/**
- * 最大文件上传大小（100MB）
- */
-export const MAX_FILE_SIZE = 100 * 1024 * 1024;
-
-/**
- * 分片上传阈值（10MB）
- */
-export const CHUNK_UPLOAD_THRESHOLD = 10 * 1024 * 1024;
-
-/**
  * 分片大小（5MB）
  */
 export const CHUNK_SIZE = 5 * 1024 * 1024;
@@ -101,100 +76,6 @@ export const TOKEN_KEYS = {
   ACCESS_TOKEN: "nexus_access_token",
   REFRESH_TOKEN: "nexus_refresh_token",
 } as const;
-
-/**
- * 主题存储键名
- */
-export const THEME_STORAGE_KEY = "nexus_theme";
-
-/**
- * 颜色模式存储键名
- */
-export const COLOR_MODE_STORAGE_KEY = "nexus_color_mode";
-
-/**
- * 支持的图片格式
- */
-export const SUPPORTED_IMAGE_FORMATS = [
-  "image/jpeg",
-  "image/png",
-  "image/gif",
-  "image/webp",
-  "image/svg+xml",
-  "image/bmp",
-];
-
-/**
- * 支持的视频格式
- */
-export const SUPPORTED_VIDEO_FORMATS = [
-  "video/mp4",
-  "video/webm",
-  "video/ogg",
-  "video/quicktime",
-];
-
-/**
- * 支持的音频格式
- */
-export const SUPPORTED_AUDIO_FORMATS = [
-  "audio/mpeg",
-  "audio/wav",
-  "audio/ogg",
-  "audio/flac",
-  "audio/aac",
-];
-
-/**
- * 文件图标映射
- */
-export const FILE_ICONS: Record<string, string> = {
-  // 图片
-  jpg: "🖼️",
-  jpeg: "🖼️",
-  png: "🖼️",
-  gif: "🖼️",
-  webp: "🖼️",
-  svg: "🖼️",
-  // 视频
-  mp4: "🎬",
-  webm: "🎬",
-  mkv: "🎬",
-  avi: "🎬",
-  mov: "🎬",
-  // 音频
-  mp3: "🎵",
-  wav: "🎵",
-  ogg: "🎵",
-  flac: "🎵",
-  // 文档
-  pdf: "📄",
-  doc: "📝",
-  docx: "📝",
-  xls: "📊",
-  xlsx: "📊",
-  ppt: "📽️",
-  pptx: "📽️",
-  txt: "📃",
-  md: "📃",
-  // 压缩包
-  zip: "📦",
-  rar: "📦",
-  "7z": "📦",
-  tar: "📦",
-  gz: "📦",
-  // 代码
-  js: "💻",
-  ts: "💻",
-  jsx: "💻",
-  tsx: "💻",
-  html: "🌐",
-  css: "🎨",
-  json: "📋",
-  // 默认
-  default: "📄",
-  folder: "📁",
-};
 
 /**
  * 错误码消息映射（国际化）

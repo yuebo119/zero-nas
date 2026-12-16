@@ -12,18 +12,6 @@ public record PersonDto(
 );
 
 /// <summary>
-/// 人物详情 DTO
-/// </summary>
-public record PersonDetailDto(
-    string Id,
-    string? Name,
-    string? CoverPhotoUrl,
-    int PhotoCount,
-    List<PhotoDto> Photos,
-    DateTime CreatedAt
-);
-
-/// <summary>
 /// 人物命名请求
 /// </summary>
 public record NamePersonRequest(string Name);

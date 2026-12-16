@@ -8,6 +8,6 @@
 dotnet_diagnostic.PALORM002.severity = none
 
 # PALORM005「循环内数据库调用可能 N+1」保持 warning 可见。
-# 已排查的站点与处置见 docs/lint-backlog.md 的「后端 N+1 提示」一节，
+# 已排查的站点与处置见 docs/lint-backlog.md 的「未处置：PALORM005 循环内数据库调用」一节，
 # 未处置前不要为了消警告而抑制本条。
 dotnet_diagnostic.PALORM005.severity = warning

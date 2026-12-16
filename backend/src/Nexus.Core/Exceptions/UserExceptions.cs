@@ -1,4 +1,5 @@
 using Nexus.Shared.Constants;
+using Nexus.Shared.Helpers;
 
 namespace Nexus.Core.Exceptions;
 
@@ -28,23 +29,10 @@ public class StorageQuotaExceededException : UserException
 
     public StorageQuotaExceededException(long required, long available)
         : base(ErrorCodes.StorageQuotaExceeded, 
-            $"存储空间不足，需要 {FormatSize(required)}，可用 {FormatSize(available)}", 
+            $"存储空间不足，需要 {ByteSizeFormatter.FormatBytes(required)}，可用 {ByteSizeFormatter.FormatBytes(available)}",
             507,
             new { Required = required, Available = available })
     {
-    }
-
-    private static string FormatSize(long bytes)
-    {
-        string[] sizes = ["B", "KB", "MB", "GB", "TB"];
-        int order = 0;
-        double size = bytes;
-        while (size >= 1024 && order < sizes.Length - 1)
-        {
-            order++;
-            size /= 1024;
-        }
-        return $"{size:0.##} {sizes[order]}";
     }
 }
 

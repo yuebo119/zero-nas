@@ -488,5 +488,3 @@ export const DashboardSidebar = memo(function DashboardSidebar({
     </aside>
   );
 });
-
-export default DashboardSidebar;

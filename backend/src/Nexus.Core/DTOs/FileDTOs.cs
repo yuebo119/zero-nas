@@ -281,22 +281,6 @@ public record ValidateSharePasswordRequest(
 );
 
 /// <summary>
-/// 分享链接详情 DTO（包含文件信息）
-/// </summary>
-public record ShareLinkDetailDto(
-    string Id,
-    string Token,
-    string Url,
-    DateTime? ExpiresAt,
-    bool HasPassword,
-    int? MaxDownloads,
-    int AccessCount,
-    DateTime CreatedAt,
-    FileItemDto File
-);
-
-
-/// <summary>
 /// 文件预览结果
 /// </summary>
 public record FilePreviewResult(

@@ -161,16 +161,6 @@ public record DiskInfo(
 );
 
 /// <summary>
-/// 所有磁盘信息（用于详细查询）
-/// </summary>
-public record AllDisksInfo(
-    /// <summary>
-    /// 所有磁盘列表
-    /// </summary>
-    DiskInfo[] Disks
-);
-
-/// <summary>
 /// 网络信息
 /// </summary>
 public record NetworkInfo(

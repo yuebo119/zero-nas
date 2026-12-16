@@ -122,7 +122,7 @@ public static class OpenTelemetryExtensions
         // 映射 Prometheus scraping 端点（默认路径 /metrics）
         // 添加 OpenAPI 元数据，确保在 Scalar 文档中正确显示
         // 注意：MapPrometheusScrapingEndpoint() 返回 IEndpointConventionBuilder，
-        // 不支持 Produces<T>()。响应 Schema 通过 HealthCheckOpenApiTransformer 补充。
+        // 不支持 Produces<T>()。响应 Schema 通过 HealthCheckOpenApiEnricher 补充。
         app.MapPrometheusScrapingEndpoint()
             .WithTags("可观测性")
             .WithName("PrometheusMetrics")

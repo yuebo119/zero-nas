@@ -200,7 +200,7 @@ public class FileSyncService(
             {
                 try
                 {
-                    var relativePath = GetRelativePath(rootPath, entry.FullName);
+                    var relativePath = PathHelper.GetRelativePathNormalized(rootPath, entry.FullName);
 
                     // 隐藏项不登记，但必须记录被跳过的路径：删除判定要排除它们，
                     // 否则“扫描看不见”会被当成“物理缺失”，一次同步就删掉记录。
@@ -376,7 +376,7 @@ public class FileSyncService(
                 return true;
             }
 
-            var parent = GetParentPath(item.Path);
+            var parent = PathHelper.GetParentPath(item.Path);
             return string.Equals(parent, scanPrefix, StringComparison.OrdinalIgnoreCase);
         }
 
@@ -447,7 +447,7 @@ public class FileSyncService(
 
         foreach (var item in newItems.Concat(updates))
         {
-            var parentPath = GetParentPath(item.Path);
+            var parentPath = PathHelper.GetParentPath(item.Path);
             item.ParentId = !string.IsNullOrEmpty(parentPath) && pathToId.TryGetValue(parentPath, out var parentId)
                 ? parentId
                 : null;
@@ -514,22 +514,6 @@ public class FileSyncService(
             CreatedAt = physicalFile.CreatedAt,
             UpdatedAt = physicalFile.LastModified
         };
-    }
-
-    /// <summary>
-    /// 获取相对路径（使用 PathHelper 统一处理）
-    /// </summary>
-    private static string GetRelativePath(string rootPath, string fullPath)
-    {
-        return PathHelper.GetRelativePathNormalized(rootPath, fullPath);
-    }
-
-    /// <summary>
-    /// 获取父路径（使用 PathHelper 统一处理）
-    /// </summary>
-    private static string GetParentPath(string path)
-    {
-        return PathHelper.GetParentPath(path);
     }
 
     /// <summary>

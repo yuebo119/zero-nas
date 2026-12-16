@@ -11,14 +11,14 @@ export interface DockerStats {
 }
 
 // 端口映射
-export interface PortMapping {
+interface PortMapping {
   privatePort: number;
   publicPort: number | null;
   type: string;
 }
 
 // 容器资源使用情况
-export interface ContainerResourceUsage {
+interface ContainerResourceUsage {
   cpuPercent: number;
   memoryUsage: number;
   memoryLimit: number;
@@ -98,7 +98,7 @@ export interface VolumeMountRequest {
 // ============================================
 
 // 容器配置
-export interface ContainerConfig {
+interface ContainerConfig {
   hostname: string;
   user: string;
   workingDir: string;
@@ -108,7 +108,7 @@ export interface ContainerConfig {
 }
 
 // 网络信息
-export interface NetworkInfo {
+interface NetworkInfo {
   networkId: string;
   endpointId: string;
   gateway: string;
@@ -118,19 +118,19 @@ export interface NetworkInfo {
 }
 
 // 端口绑定
-export interface PortBinding {
+interface PortBinding {
   hostIp: string;
   hostPort: string;
 }
 
 // 网络设置
-export interface NetworkSettings {
+interface NetworkSettings {
   networks: Record<string, NetworkInfo>;
   ports: Record<string, PortBinding[]>;
 }
 
 // 挂载点
-export interface Mount {
+interface Mount {
   type: string;
   source: string;
   destination: string;
@@ -139,13 +139,13 @@ export interface Mount {
 }
 
 // 重启策略
-export interface RestartPolicy {
+interface RestartPolicy {
   name: string;
   maximumRetryCount: number;
 }
 
 // 主机配置
-export interface HostConfig {
+interface HostConfig {
   memory: number;
   memorySwap: number;
   cpuShares: number;
@@ -178,20 +178,20 @@ export interface DockerNetwork {
 }
 
 // IPAM 池配置
-export interface IpamPoolConfig {
+interface IpamPoolConfig {
   subnet: string;
   gateway: string;
   ipRange?: string;
 }
 
 // IPAM 配置
-export interface IpamConfig {
+interface IpamConfig {
   driver: string;
   config: IpamPoolConfig[];
 }
 
 // 容器端点
-export interface ContainerEndpoint {
+interface ContainerEndpoint {
   name: string;
   endpointId: string;
   macAddress: string;
@@ -296,7 +296,7 @@ export interface BatchContainerOperationRequest {
 }
 
 // 单个容器操作结果
-export interface ContainerOperationResultItem {
+interface ContainerOperationResultItem {
   containerId: string;
   containerName: string;
   success: boolean;

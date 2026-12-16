@@ -4,7 +4,7 @@ import type { Pagination } from './file';
 
 export type BackupType = 'Full' | 'Incremental';
 export type BackupStatus = 'Pending' | 'Running' | 'Completed' | 'Failed' | 'Cancelled';
-export type RestoreStatus = 'Pending' | 'Running' | 'Completed' | 'Failed' | 'Cancelled';
+type RestoreStatus = 'Pending' | 'Running' | 'Completed' | 'Failed' | 'Cancelled';
 export type ScheduleFrequency = 'Hourly' | 'Daily' | 'Weekly' | 'Monthly';
 
 export interface BackupSchedule {
@@ -181,11 +181,6 @@ export interface HealthCheck {
 }
 
 /**
- * 健康检查状态类型
- */
-export type HealthCheckStatus = 'pass' | 'warning' | 'fail';
-
-/**
  * 整体健康状态
  * 表示备份系统的整体运行状况
  * 需求: 7.1
@@ -195,11 +190,6 @@ export interface HealthStatus {
   checks: HealthCheck[];
   lastCheckTime: string;
 }
-
-/**
- * 整体健康状态类型
- */
-export type OverallHealthStatus = 'healthy' | 'warning' | 'error';
 
 /**
  * 备份文件树节点
@@ -213,11 +203,6 @@ export interface BackupFileTree {
   size: number;
   children?: BackupFileTree[];
 }
-
-/**
- * 文件树节点类型
- */
-export type FileTreeNodeType = 'file' | 'directory';
 
 /**
  * 版本比较结果
@@ -249,34 +234,6 @@ export interface RunningTask {
  * 任务类型
  */
 export type TaskType = 'backup' | 'restore';
-
-/**
- * 计划详情数据
- * 用于详情面板显示
- */
-export interface PlanDetailData {
-  plan: BackupPlan;
-  recentHistory: BackupHistory[];  // 最近5次执行
-  versions: BackupVersion[];       // 所有版本
-  nextRunTime: string | null;
-}
-
-/**
- * 恢复选项
- * 用于增强版恢复对话框
- */
-export interface RestoreOptions {
-  backupId: string;
-  versionId?: string;
-  targetPath?: string;
-  selectedPaths: string[];
-  conflictResolution: 'overwrite' | 'skip' | 'rename';
-}
-
-/**
- * 冲突解决策略类型
- */
-export type ConflictResolution = 'overwrite' | 'skip' | 'rename';
 
 /**
  * 健康检查摘要

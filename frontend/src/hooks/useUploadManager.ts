@@ -7,11 +7,7 @@ import { useUploadStore, UploadTask } from '@/stores/uploadStore';
 import { useQuotaStore } from '@/stores/quotaStore';
 import { useQueryClient } from '@tanstack/react-query';
 import { getQuotaErrorMessage } from '@/types/permission';
-
-/**
- * 分片大小（5MB）
- */
-const CHUNK_SIZE = 5 * 1024 * 1024;
+import { CHUNK_SIZE } from '@/lib/constants';
 
 /**
  * 上传管理器 Hook

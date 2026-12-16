@@ -427,13 +427,3 @@ public static class MediaEndpoints
 /// 创建相册请求
 /// </summary>
 public record CreateAlbumRequest(string Name, string[] PhotoIds);
-
-/// <summary>
-/// 语义搜索请求
-/// </summary>
-public record SemanticSearchRequest(string Query, int Limit = 20);
-
-/// <summary>
-/// 验证路径请求
-/// </summary>
-public record ValidatePathRequest(string Path);

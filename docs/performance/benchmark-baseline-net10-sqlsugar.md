@@ -46,7 +46,7 @@ BDN 的 JIT 优化校验器被显式关闭：SqlSugarCore 5.1.4.211 包体带禁
 
 ### 4.3 负载测试
 
-自研 HTTP 负载器（`load` 模式），每个场景 30 秒，重复 3 次取中位数。场景：health（/health/live 地板）、login（POST 登录，含 BCrypt 校验）、files、search、media、mixed（files 50% / search 25% / media 15% / health 10% 加权）。并发 8 与 32 两档。每组使用全新模板库副本与全新宿主进程，组内 3 次重复背靠背执行。指标：RPS、延迟分位、错误数、服务端进程 CPU 与工作集（500ms 采样）。原始结果存于 `docs/performance/raw/r1-*.json`，聚合用 `backend/tests/Nexus.Benchmarks/tools/aggregate-load.mjs`。
+自研 HTTP 负载器（`load` 模式），每个场景 30 秒，重复 3 次取中位数。场景：health（/health/live 地板）、login（POST 登录，含 BCrypt 校验）、files、search、media、mixed（files 50% / search 25% / media 15% / health 10% 加权）。并发 8 与 32 两档。每组使用全新模板库副本与全新宿主进程，组内 3 次重复背靠背执行。指标：RPS、延迟分位、错误数、服务端进程 CPU 与工作集（500ms 采样）。原始结果曾存于 `docs/performance/raw/r1-*.json`（2026-12-16 已随历史产物清理），聚合用 `backend/tests/Nexus.Benchmarks/tools/aggregate-load.mjs`。
 
 ## 五、基线过程修复的生产缺陷
 
@@ -139,7 +139,7 @@ dotnet run -c Release --project backend/tests/Nexus.Benchmarks -- load \
 node backend/tests/Nexus.Benchmarks/tools/aggregate-load.mjs docs/performance/raw
 ```
 
-原始数据：`docs/performance/raw/r1-*.json`（负载，18 个文件）与 `docs/performance/raw/Nexus.Benchmarks.*-report.csv`（微基准，2 个文件）。
+原始数据（`docs/performance/raw/r1-*.json` 与 `docs/performance/raw/Nexus.Benchmarks.*-report.csv`，共 20 个文件）已于 2026-12-16 清理；本报告保留汇总结果。
 
 ## 九、遗留登记
 

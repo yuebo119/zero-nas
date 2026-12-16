@@ -49,14 +49,6 @@ with(StringComparer.OrdinalIgnoreCase),         ".mp4", ".mov", ".avi", ".mkv", 
     }
 
     /// <summary>
-    /// 判断文件是否为媒体文件
-    /// </summary>
-    public static bool IsMediaFile(string filePath)
-    {
-        return IsImageFile(filePath) || IsVideoFile(filePath);
-    }
-
-    /// <summary>
     /// 提取媒体文件元数据
     /// </summary>
     public async Task<MediaMetadataResult> ExtractMetadataAsync(string filePath)

@@ -34,11 +34,10 @@ done
 
 ### 3. BenchmarkDotNet
 
-当前 `0.16.0-preview.2`（Nexus.Benchmarks 与 PalOrmProbes）。GA 后切最新稳定版：
+当前 `0.16.0-preview.2`（Nexus.Benchmarks）。GA 后切最新稳定版：
 
 ```bash
 dotnet add backend/tests/Nexus.Benchmarks package BenchmarkDotNet
-dotnet add backend/probes/PalOrmProbes package BenchmarkDotNet
 ```
 
 ### 4. Dockerfile（2 处）

@@ -122,11 +122,3 @@ const themeMap: Record<ThemeType, TerminalTheme> = {
 export function getTerminalTheme(themeName: ThemeType): TerminalTheme {
   return themeMap[themeName] ?? spaceosTheme;
 }
-
-/**
- * 获取所有可用的终端主题名称
- * @returns 主题名称数组
- */
-export function getAvailableThemeNames(): ThemeType[] {
-  return Object.keys(themeMap) as ThemeType[];
-}

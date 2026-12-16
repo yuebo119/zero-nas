@@ -75,14 +75,3 @@ public partial class ComposeProject
 
     #endregion
 }
-
-/// <summary>
-/// Compose 项目状态常量
-/// </summary>
-public static class ComposeProjectStatuses
-{
-    public const string Running = "running";
-    public const string Stopped = "stopped";
-    public const string Partial = "partial";
-    public const string Error = "error";
-}

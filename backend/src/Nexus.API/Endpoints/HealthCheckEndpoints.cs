@@ -9,7 +9,7 @@ namespace Nexus.API.Endpoints;
 /// 健康检查端点映射
 /// 提供 /health、/health/ready、/health/live、/health/startup 四个标准端点
 /// 所有端点在 Scalar API 文档中归类于「健康检查」分组
-/// 响应 Schema 和示例通过 HealthCheckOpenApiTransformer 在 OpenAPI 文档生成阶段补充
+/// 响应 Schema 和示例通过 HealthCheckOpenApiEnricher 在 OpenAPI 文档生成阶段补充
 /// </summary>
 public static class HealthCheckEndpoints
 {
@@ -24,7 +24,7 @@ public static class HealthCheckEndpoints
     /// - /health/startup — 启动探针（SQLite + AI 模型），匿名访问
     /// 
     /// 注意：MapHealthChecks() 返回 IEndpointConventionBuilder（非 RouteHandlerBuilder），
-    /// 不支持 Produces&lt;T&gt;() 扩展方法。响应类型注解通过 HealthCheckOpenApiTransformer 添加。
+    /// 不支持 Produces&lt;T&gt;() 扩展方法。响应类型注解通过 HealthCheckOpenApiEnricher 添加。
     /// </remarks>
     public static IEndpointRouteBuilder MapHealthCheckEndpoints(
         this IEndpointRouteBuilder app)

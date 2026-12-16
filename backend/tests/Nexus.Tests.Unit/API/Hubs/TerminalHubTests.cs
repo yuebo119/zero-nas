@@ -68,7 +68,7 @@ public class TerminalHubTests : IDisposable
                 DateTime.UtcNow, TestUserId, TestUserName)));
 
         // 创建 Hub 实例
-        _hub = new TerminalHub(_mockTerminalService, _mockSessionManager, _logger);
+        _hub = new TerminalHub(_mockTerminalService, _logger);
 
         // Mock Hub 上下文
         _mockHubContext = Substitute.For<HubCallerContext>();

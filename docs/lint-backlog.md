@@ -1,33 +1,36 @@
 # Lint 与编译警告台账
 
-本文件登记**已知但不处置**的静态检查项，附判定理由与复活触发条件。
+本文件登记**已知但不处置**的静态检查项与清理记录，附判定理由与复活触发条件。
 目标不是把数字归零，而是让每一条残留都可解释、可检索。
 
 处置优先级：能在不改变行为的前提下一行修掉的，直接修（已做完的见文末「已清零」）；
 需要改数据访问层、改全局序列化约定或改产品行为的，登记在这里等明确决策。
 
-## 前端 eslint
+## 前端静态检查
 
-### 已豁免：`@next/next/no-img-element`（14 个文件）
+### oxlint（2026-12-02 从 ESLint 迁移）
 
-这些 `<img>` 的 src 是带 access token 的跨域 API 地址，形如
-`http://localhost:5000/api/v1/files/{id}/thumbnail?token=xxx`。改用 `next/image`
-会有两个问题：服务端优化器会把带 token 的 URL 整体缓存（token 泄漏），以及用户重新
-登录后 token 变化导致缓存全部失效。这些图片本身已由 `LazyImage` 或原生
-`loading="lazy"` 做懒加载，优化收益有限。
+当前状态：**0 错误 0 警告**（`npx oxlint src`，130 条规则），配置见 `frontend/.oxlintrc.json`。
+复跑：`cd frontend && npm run verify`（i18n 键 + `tsc --noEmit` + oxlint）。
 
-豁免按文件列在 `frontend/eslint.config.mjs` 的 override 块里，并附了同样说明。
-新增 `<img>` 若不属于此类（例如静态资源、公网图片），应改回 `<Image />` 并同步
-从该列表移除对应文件。
+- `react/rules-of-hooks`、`react/exhaustive-deps`（warn）保持经典基线。
+- `typescript/no-explicit-any`（warn）开发阶段有意放宽。
+- `no-unused-vars`（warn）带 `^_` 忽略模式，用于保留有副作用的 `const _spy = ...` 等。
+- `nextjs/no-img-element` 按文件豁免（带 access token 的跨域图片与自定义尺寸场景），
+  豁免列表在 `frontend/.oxlintrc.json`。
+- React Compiler 规则集未启用（项目不使用 React Compiler，`next.config.ts` 无相关配置）；
+  存量 102 处（set-state-in-effect 60、preserve-manual-memoization 13、immutability 12、
+  refs 11、static-components 6、void-use-memo 1、purity 1）。复活触发：项目决定采纳
+  React Compiler 时开启并整改。
 
-### 未处置：React Compiler 规则集（102 处）
+### knip 未使用文件/导出
 
-`eslint-plugin-react-hooks` 7.x 的 recommended 预设打包了 React Compiler 规则
-（set-state-in-effect / immutability / refs 等）。本项目未启用 React Compiler，
-因此 `frontend/eslint.config.mjs` 只启用了经典两条（rules-of-hooks +
-exhaustive-deps）。
-
-复活触发：项目决定采纳 React Compiler 时开启该规则集，并按这 102 处清单整改。
+2026-12-16 清理轮移除了 1 个未使用文件（`hooks/useTheme.ts`）、5 个未使用组件
+（`AuditStatsCards`、`LazyImage`、`PasswordStrengthIndicator`、`StorageQuotaSlider`、
+`StorageUsageChart` 等）与约 230 个未使用导出/类型；`npx knip --include exports,files,types`
+当前仅剩 2 条误报：`useComposeServiceLogs` / `useComposeServiceStatus` 被测试通过
+`require('@/hooks/useComposeLogs')` 动态调用，静态分析无法识别，故保留导出。
+`tailwindcss` 的 devDependency 提示为 CSS `@import` 不被分析导致的误报，保留依赖。
 
 ## 后端编译警告
 

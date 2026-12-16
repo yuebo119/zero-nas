@@ -333,24 +333,6 @@ public record UpdateRoleRequest(
 #region 权限检查相关 DTO
 
 /// <summary>
-/// 功能权限检查请求
-/// </summary>
-/// <param name="Permission">要检查的权限</param>
-public record CheckFeaturePermissionRequest(
-    string Permission
-);
-
-/// <summary>
-/// 资源权限检查请求
-/// </summary>
-/// <param name="ResourceId">资源 ID</param>
-/// <param name="Permission">要检查的权限</param>
-public record CheckResourcePermissionRequest(
-    string ResourceId,
-    ResourcePermission Permission
-);
-
-/// <summary>
 /// 权限检查结果
 /// </summary>
 /// <param name="HasPermission">是否拥有权限</param>
@@ -365,16 +347,6 @@ public record PermissionCheckResult(
 #endregion
 
 #region 配额预检查相关 DTO
-
-/// <summary>
-/// 上传预检查请求
-/// </summary>
-/// <param name="FileSize">文件大小（字节）</param>
-/// <param name="FileName">文件名（可选，用于日志）</param>
-public record PreCheckUploadRequest(
-    long FileSize,
-    string? FileName = null
-);
 
 /// <summary>
 /// 批量上传预检查请求

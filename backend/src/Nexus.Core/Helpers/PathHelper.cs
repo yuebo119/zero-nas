@@ -22,11 +22,6 @@ public static class PathHelper
     public static readonly bool IsWindows = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
 
     /// <summary>
-    /// 当前系统的路径分隔符
-    /// </summary>
-    public static readonly char SystemSeparator = Path.DirectorySeparatorChar;
-
-    /// <summary>
     /// 数据库存储使用的标准路径分隔符（统一使用正斜杠）
     /// </summary>
     public static readonly char DatabaseSeparator = '/';
@@ -76,47 +71,6 @@ public static class PathHelper
     {
         var relativePath = Path.GetRelativePath(rootPath, fullPath);
         return NormalizeForDatabase(relativePath);
-    }
-
-    /// <summary>
-    /// 组合路径并规范化为当前操作系统格式
-    /// </summary>
-    /// <param name="paths">路径片段</param>
-    /// <returns>组合后的路径</returns>
-    public static string CombineForFileSystem(params string[] paths)
-    {
-        var combined = Path.Combine(paths);
-        return NormalizeForFileSystem(combined);
-    }
-
-    /// <summary>
-    /// 组合路径并规范化为数据库格式
-    /// </summary>
-    /// <param name="paths">路径片段</param>
-    /// <returns>组合后的路径</returns>
-    public static string CombineForDatabase(params string[] paths)
-    {
-        var combined = Path.Combine(paths);
-        return NormalizeForDatabase(combined);
-    }
-
-    /// <summary>
-    /// 比较两个路径是否相等（忽略分隔符差异和大小写）
-    /// </summary>
-    /// <param name="path1">路径1</param>
-    /// <param name="path2">路径2</param>
-    /// <returns>是否相等</returns>
-    public static bool PathEquals(string path1, string path2)
-    {
-        if (string.IsNullOrEmpty(path1) && string.IsNullOrEmpty(path2))
-            return true;
-        if (string.IsNullOrEmpty(path1) || string.IsNullOrEmpty(path2))
-            return false;
-
-        var normalized1 = NormalizeForDatabase(path1);
-        var normalized2 = NormalizeForDatabase(path2);
-
-        return string.Equals(normalized1, normalized2, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

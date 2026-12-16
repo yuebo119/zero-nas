@@ -18,7 +18,7 @@ import enErrors from "../../messages/en/errors.json";
 /**
  * 获取当前语言的错误消息
  */
-function getLocalizedErrorMessage(key: 'defaultError' | 'requestFailed' | 'uploadFailed'): string {
+function getLocalizedErrorMessage(key: 'defaultError' | 'requestFailed'): string {
   const locale = useLocaleStore.getState().locale;
   const messages = locale === 'en' ? enErrors : zhCNErrors;
   return messages[key];
@@ -177,13 +177,6 @@ function onTokenRefreshFailed(reason: unknown): void {
  * @deprecated Cookie 模式下不再使用 localStorage 存储 Token
  */
 export function getAccessToken(): string | null {
-  return null;
-}
-
-/**
- * @deprecated Cookie 模式下不再使用 localStorage 存储 Token
- */
-export function getRefreshToken(): string | null {
   return null;
 }
 
@@ -422,32 +415,4 @@ export async function del<T = void>(
     return response.data.data as T;
   }
   throw response.data.error || new Error(getLocalizedErrorMessage('requestFailed'));
-}
-
-/**
- * 文件上传请求
- */
-export async function uploadFile<T>(
-  url: string,
-  file: File,
-  onProgress?: (percent: number) => void
-): Promise<T> {
-  const formData = new FormData();
-  formData.append("file", file);
-
-  const response = await api.post<ApiResponse<T>>(url, formData, {
-    onUploadProgress: (progressEvent) => {
-      if (progressEvent.total && onProgress) {
-        const percent = Math.round(
-          (progressEvent.loaded * 100) / progressEvent.total
-        );
-        onProgress(percent);
-      }
-    },
-  });
-
-  if (response.data.success && response.data.data !== undefined) {
-    return response.data.data;
-  }
-  throw response.data.error || new Error(getLocalizedErrorMessage('uploadFailed'));
 }

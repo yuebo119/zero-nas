@@ -1,6 +1,5 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
 
 /**
@@ -67,68 +66,6 @@ export function Loading({
       {text && (
         <p className="text-sm text-muted-foreground">{text}</p>
       )}
-    </div>
-  );
-}
-
-/**
- * 全屏加载组件
- */
-export function FullPageLoading({ text }: { text?: string }) {
-  const t = useTranslations('common.status');
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background">
-      <Loading size="lg" text={text || t('loading')} />
-    </div>
-  );
-}
-
-/**
- * 骨架屏组件
- */
-interface SkeletonProps {
-  className?: string;
-}
-
-export function Skeleton({ className }: SkeletonProps) {
-  return (
-    <div
-      className={cn(
-        'animate-pulse rounded-md bg-muted',
-        className
-      )}
-    />
-  );
-}
-
-/**
- * 卡片骨架屏
- */
-export function CardSkeleton() {
-  return (
-    <div className="rounded-lg border bg-card p-4">
-      <Skeleton className="mb-4 h-4 w-1/3" />
-      <Skeleton className="mb-2 h-8 w-full" />
-      <Skeleton className="h-4 w-2/3" />
-    </div>
-  );
-}
-
-/**
- * 列表骨架屏
- */
-export function ListSkeleton({ count = 5 }: { count?: number }) {
-  return (
-    <div className="space-y-3">
-      {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="flex items-center gap-4">
-          <Skeleton className="h-10 w-10 rounded" />
-          <div className="flex-1 space-y-2">
-            <Skeleton className="h-4 w-1/3" />
-            <Skeleton className="h-3 w-1/4" />
-          </div>
-        </div>
-      ))}
     </div>
   );
 }

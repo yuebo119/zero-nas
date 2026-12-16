@@ -267,16 +267,15 @@ nexus-nas/
 │   │   ├── app/[locale]/           # App Router（i18n 路由）
 │   │   │   ├── (auth)/             #   认证页面（登录/注册）
 │   │   │   └── (dashboard)/        #   17 个功能页面
-│   │   ├── components/             # 19 个组件模块
-│   │   ├── hooks/                  # 34 个自定义 Hooks
+│   │   ├── components/             # 18 个组件模块
+│   │   ├── hooks/                  # 35 个自定义 Hooks
 │   │   ├── stores/                 # Zustand 状态管理
-│   │   ├── services/               # API 服务层（Axios）
+│   │   ├── lib/                    # 工具函数与 API 客户端
 │   │   ├── types/                  # TypeScript 类型定义
 │   │   └── i18n/                   # 国际化配置
 │   └── public/
 │
-├── docs/                           # 项目文档（10 份）
-├── prototypes/                     # 高保真可交互原型（3 主题）
+├── docs/                           # 项目文档
 ├── ci/                             # CI/CD 配置
 ├── scripts/                        # 工具脚本
 ├── docker-compose.yml              # Docker 编排

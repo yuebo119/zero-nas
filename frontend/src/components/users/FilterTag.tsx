@@ -25,7 +25,7 @@ interface FilterTagProps {
  * 
  * Requirements: 7.5
  */
-export function FilterTag({ filter, onRemove, className }: FilterTagProps) {
+function FilterTag({ filter, onRemove, className }: FilterTagProps) {
   const t = useTranslations('users');
   // 根据筛选类型获取样式变体
   const getVariant = () => {

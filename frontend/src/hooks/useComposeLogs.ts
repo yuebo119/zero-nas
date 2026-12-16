@@ -53,7 +53,7 @@ const MAX_LOG_LINES = 5000;
 // ============================================
 
 /** 连接状态 */
-export type ComposeConnectionState = 'disconnected' | 'connecting' | 'connected' | 'reconnecting';
+type ComposeConnectionState = 'disconnected' | 'connecting' | 'connected' | 'reconnecting';
 
 /** 部署失败错误信息 */
 export interface ComposeDeployError {
@@ -114,7 +114,7 @@ export interface UseComposeDeployProgressOptions {
 /**
  * useComposeServiceLogs Hook 配置选项
  */
-export interface UseComposeServiceLogsOptions {
+interface UseComposeServiceLogsOptions {
   /** 日志缓冲区最大行数（默认 5000） */
   maxLines?: number;
   /** 新日志行回调 */
@@ -124,7 +124,7 @@ export interface UseComposeServiceLogsOptions {
 /**
  * useComposeServiceStatus Hook 配置选项
  */
-export interface UseComposeServiceStatusOptions {
+interface UseComposeServiceStatusOptions {
   /** 状态变更回调 */
   onStatusChanged?: (status: ComposeServiceStatusChanged) => void;
 }

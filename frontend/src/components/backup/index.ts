@@ -2,14 +2,8 @@
 
 export { EnhancedStatsCards } from './EnhancedStatsCards';
 export { BackupPlanList } from './BackupPlanList';
-export { BackupPlanDetailPanel } from './BackupPlanDetailPanel';
 export { BackupHistoryList } from './BackupHistoryList';
 export { NewBackupPlanDialog } from './NewBackupPlanDialog';
 export { RestoreDialog } from './RestoreDialog';
 export { RunningTasksPanel } from './RunningTasksPanel';
-export { PlanHistoryList } from './PlanHistoryList';
-export { ExecutionTimeline } from './ExecutionTimeline';
-export { VersionManager } from './VersionManager';
-export { VersionCompareDialog } from './VersionCompareDialog';
-export { VersionFilesDialog } from './VersionFilesDialog';
 export { HealthStatusIndicator } from './HealthStatusIndicator';

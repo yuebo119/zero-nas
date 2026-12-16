@@ -53,7 +53,7 @@ export interface StorageStatusResponse {
 /**
  * 大文件信息
  */
-export interface LargeFileInfo {
+interface LargeFileInfo {
   /** 文件 ID */
   id: string;
   /** 文件名 */
@@ -85,7 +85,7 @@ export interface LargeFilesResponse {
 /**
  * 重复文件信息
  */
-export interface DuplicateFileInfo {
+interface DuplicateFileInfo {
   /** 文件 ID */
   id: string;
   /** 文件名 */
@@ -129,7 +129,7 @@ export interface DuplicatesResponse {
 /**
  * 临时文件信息
  */
-export interface TempFileInfo {
+interface TempFileInfo {
   /** 文件 ID（如果在数据库中） */
   id: string | null;
   /** 文件名 */
@@ -177,7 +177,7 @@ export interface CleanupRequest {
 /**
  * 清理详情
  */
-export interface CleanupDetail {
+interface CleanupDetail {
   /** 清理类型: duplicate, temp, cache */
   type: 'duplicate' | 'temp' | 'cache';
   /** 清理的文件数量 */

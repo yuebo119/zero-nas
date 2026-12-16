@@ -138,13 +138,6 @@ export function useSemanticSearch() {
   });
 }
 
-// 获取缩略图 URL
-export function getThumbnailUrl(fileId: string, size: 'small' | 'medium' | 'large' = 'medium'): string {
-  const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
-  return `${baseUrl}/files/${fileId}/thumbnail?size=${size}`;
-}
-
-
 // ==================== 媒体目录管理 ====================
 
 /**

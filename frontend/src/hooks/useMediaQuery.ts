@@ -4,7 +4,7 @@
 
 import { useState, useEffect } from 'react';
 
-export function useMediaQuery(query: string): boolean {
+function useMediaQuery(query: string): boolean {
   const [matches, setMatches] = useState(false);
 
   useEffect(() => {
@@ -31,26 +31,4 @@ export function useIsMobile(): boolean {
 
 export function useIsTablet(): boolean {
   return useMediaQuery('(min-width: 768px) and (max-width: 1023px)');
-}
-
-export function useIsDesktop(): boolean {
-  return useMediaQuery('(min-width: 1024px)');
-}
-
-export function useIsLargeDesktop(): boolean {
-  return useMediaQuery('(min-width: 1920px)');
-}
-
-// 获取当前断点
-export type Breakpoint = 'mobile' | 'tablet' | 'desktop' | 'large';
-
-export function useBreakpoint(): Breakpoint {
-  const isMobile = useIsMobile();
-  const isTablet = useIsTablet();
-  const isLargeDesktop = useIsLargeDesktop();
-
-  if (isMobile) return 'mobile';
-  if (isTablet) return 'tablet';
-  if (isLargeDesktop) return 'large';
-  return 'desktop';
 }

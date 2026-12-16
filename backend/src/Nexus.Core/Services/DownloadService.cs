@@ -10,6 +10,7 @@ using Nexus.Core.Entities;
 using Nexus.Core.Exceptions;
 using Nexus.Core.Helpers;
 using Nexus.Core.Interfaces;
+using Nexus.Shared.Helpers;
 
 namespace Nexus.Core.Services;
 
@@ -616,7 +617,7 @@ public class DownloadService(
         runtime.CurrentSpeed = 0;
         
         _logger.LogInformation("下载完成: {TaskId}, 文件: {Path}, 大小: {Size}", 
-            taskId, task.SavePath, FormatBytes(task.DownloadedSize));
+            taskId, task.SavePath, ByteSizeFormatter.FormatBytes(task.DownloadedSize));
         }
         finally
         {
@@ -696,22 +697,6 @@ public class DownloadService(
         {
             throw new TimeoutException("下载任务尚未停止，无法安全变更进度或删除文件");
         }
-    }
-
-    /// <summary>
-    /// 格式化字节大小
-    /// </summary>
-    private static string FormatBytes(long bytes)
-    {
-        string[] sizes = ["B", "KB", "MB", "GB", "TB"];
-        double len = bytes;
-        int order = 0;
-        while (len >= 1024 && order < sizes.Length - 1)
-        {
-            order++;
-            len /= 1024;
-        }
-        return $"{len:0.##} {sizes[order]}";
     }
 
     /// <summary>

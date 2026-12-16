@@ -95,5 +95,3 @@ export const DashboardHeader = memo(function DashboardHeader({
     </header>
   );
 });
-
-export default DashboardHeader;

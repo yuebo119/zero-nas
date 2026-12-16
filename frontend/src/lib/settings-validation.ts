@@ -196,30 +196,6 @@ export function validateRange(
   return { valid: true };
 }
 
-/**
- * 验证安全设置字段值
- * 
- * 根据字段类型自动选择对应的验证规则进行范围验证。
- * 
- * @param field - 安全设置字段名称
- * @param value - 要验证的输入值
- * @returns 验证结果
- * 
- * @example
- * validateSecuritySetting('maxLoginAttempts', '10') // => { valid: true }
- * validateSecuritySetting('lockoutDuration', '1500') // => { valid: false, error: '值必须在 1 到 1440 之间' }
- * validateSecuritySetting('sessionTimeout', '3') // => { valid: false, error: '值必须在 5 到 10080 之间' }
- * 
- * @see 需求 10.1, 10.2, 10.3
- */
-export function validateSecuritySetting(
-  field: SecuritySettingField,
-  value: string | number
-): ValidationResult {
-  const rule = VALIDATION_RULES[field];
-  return validateRange(value, rule);
-}
-
 // ============================================================================
 // SMTP 端口验证函数
 // ============================================================================
@@ -414,87 +390,4 @@ export function validateMergeRequest(request: MergePersonsRequest): ValidationRe
   }
   
   return { valid: true };
-}
-
-// ============================================================================
-// 辅助函数
-// ============================================================================
-
-/**
- * 获取安全设置字段的验证规则
- * 
- * @param field - 安全设置字段名称
- * @returns 对应的范围规则
- * 
- * @example
- * getSecuritySettingRule('maxLoginAttempts') // => { min: 1, max: 20 }
- */
-export function getSecuritySettingRule(field: SecuritySettingField): RangeRule {
-  return VALIDATION_RULES[field];
-}
-
-/**
- * 获取安全设置字段的中文名称
- * 
- * @param field - 安全设置字段名称
- * @returns 中文名称
- * 
- * @example
- * getSecuritySettingLabel('maxLoginAttempts') // => '最大登录尝试次数'
- */
-export function getSecuritySettingLabel(field: SecuritySettingField): string {
-  const labels: Record<SecuritySettingField, string> = {
-    maxLoginAttempts: '最大登录尝试次数',
-    lockoutDuration: '账户锁定时长',
-    sessionTimeout: '会话超时时间',
-  };
-  return labels[field];
-}
-
-/**
- * 批量验证多个字段
- * 
- * @param validations - 验证函数数组
- * @returns 第一个失败的验证结果，或成功结果
- * 
- * @example
- * const result = validateAll([
- *   () => validatePositiveNumber('10'),
- *   () => validateEmail('user@example.com'),
- * ]);
- */
-export function validateAll(
-  validations: Array<() => ValidationResult>
-): ValidationResult {
-  for (const validate of validations) {
-    const result = validate();
-    if (!result.valid) {
-      return result;
-    }
-  }
-  return { valid: true };
-}
-
-/**
- * 验证存储配额输入
- * 
- * @param value - 存储配额值（GB）
- * @returns 验证结果
- * 
- * @see 需求 9.3
- */
-export function validateStorageQuota(value: string | number): ValidationResult {
-  return validatePositiveNumber(value, '存储配额');
-}
-
-/**
- * 验证最大文件大小输入
- * 
- * @param value - 最大文件大小值（GB）
- * @returns 验证结果
- * 
- * @see 需求 9.4
- */
-export function validateMaxFileSize(value: string | number): ValidationResult {
-  return validatePositiveNumber(value, '文件大小');
 }

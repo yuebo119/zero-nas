@@ -16,7 +16,7 @@ import type {
 /**
  * 搜索查询键
  */
-export const searchKeys = {
+const searchKeys = {
   all: ['search'] as const,
   search: (query: string, type?: SearchResultType) => 
     [...searchKeys.all, 'results', query, type] as const,

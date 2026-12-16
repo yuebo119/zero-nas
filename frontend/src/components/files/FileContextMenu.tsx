@@ -22,7 +22,7 @@ import type { FileItem } from '@/types/file';
  * 提供文件操作的快捷菜单
  */
 
-export interface ContextMenuPosition {
+interface ContextMenuPosition {
   x: number;
   y: number;
 }

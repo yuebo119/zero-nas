@@ -8,7 +8,7 @@
  */
 
 import { useCallback, useMemo, useEffect, useRef } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   useQuotaStore,
   QUOTA_WARNING_THRESHOLD,
@@ -19,10 +19,6 @@ import { UserQuota, QuotaCheckResult } from '@/types/user';
 import {
   StorageUsageTrend,
   SystemQuotaStats,
-  UpdateUserQuotaExtendedRequest,
-  PreCheckUploadRequest,
-  BatchPreCheckUploadRequest,
-  BatchPreCheckUploadResult,
 } from '@/types/permission';
 
 // ============================================================================
@@ -38,35 +34,6 @@ async function fetchMyQuota(): Promise<UserQuota> {
     return response.data.data;
   }
   throw response.data.error || new Error('获取配额信息失败');
-}
-
-/**
- * 预检查上传配额
- */
-async function preCheckUpload(request: PreCheckUploadRequest): Promise<QuotaCheckResult> {
-  const response = await api.get<ApiResponse<QuotaCheckResult>>('/quota/check', {
-    params: { fileSize: request.fileSize, fileName: request.fileName },
-  });
-  if (response.data.success && response.data.data) {
-    return response.data.data;
-  }
-  throw response.data.error || new Error('配额检查失败');
-}
-
-/**
- * 批量预检查上传配额
- */
-async function batchPreCheckUpload(
-  request: BatchPreCheckUploadRequest
-): Promise<BatchPreCheckUploadResult> {
-  const response = await api.post<ApiResponse<BatchPreCheckUploadResult>>(
-    '/quota/check/batch',
-    request
-  );
-  if (response.data.success && response.data.data) {
-    return response.data.data;
-  }
-  throw response.data.error || new Error('批量配额检查失败');
 }
 
 /**
@@ -117,7 +84,7 @@ export interface QuotaWarningUser {
 }
 
 /** 配额预警响应 */
-export interface QuotaWarnings {
+interface QuotaWarnings {
   warningThreshold: number;
   criticalThreshold: number;
   nearLimitUsers: QuotaWarningUser[];
@@ -135,28 +102,11 @@ async function fetchQuotaWarnings(): Promise<QuotaWarnings> {
   throw response.data.error || new Error('获取配额预警失败');
 }
 
-/**
- * 更新用户配额（管理员）
- */
-async function updateUserQuota(
-  userId: string,
-  request: UpdateUserQuotaExtendedRequest
-): Promise<UserQuota> {
-  const response = await api.put<ApiResponse<UserQuota>>(
-    `/users/${userId}/quota`,
-    request
-  );
-  if (response.data.success && response.data.data) {
-    return response.data.data;
-  }
-  throw response.data.error || new Error('更新配额失败');
-}
-
 // ============================================================================
 // Query Keys
 // ============================================================================
 
-export const quotaKeys = {
+const quotaKeys = {
   all: ['quota'] as const,
   me: () => [...quotaKeys.all, 'me'] as const,
   trend: (days: number) => [...quotaKeys.all, 'trend', days] as const,
@@ -285,24 +235,6 @@ export function useQuota() {
 }
 
 /**
- * 上传预检查 Hook
- */
-export function usePreCheckUpload() {
-  return useMutation({
-    mutationFn: preCheckUpload,
-  });
-}
-
-/**
- * 批量上传预检查 Hook
- */
-export function useBatchPreCheckUpload() {
-  return useMutation({
-    mutationFn: batchPreCheckUpload,
-  });
-}
-
-/**
  * 存储使用趋势 Hook
  * 传 userId 时查该用户的趋势（管理员查看他人），否则查当前用户
  */
@@ -336,29 +268,6 @@ export function useQuotaWarnings() {
     queryKey: quotaKeys.warnings(),
     queryFn: fetchQuotaWarnings,
     staleTime: 60 * 1000, // 1 分钟
-  });
-}
-
-/**
- * 更新用户配额 Hook（管理员）
- */
-export function useUpdateUserQuota() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: ({
-      userId,
-      request,
-    }: {
-      userId: string;
-      request: UpdateUserQuotaExtendedRequest;
-    }) => updateUserQuota(userId, request),
-    onSuccess: (data, variables) => {
-      // 更新用户配额缓存
-      queryClient.setQueryData(quotaKeys.user(variables.userId), data);
-      // 刷新系统统计
-      queryClient.invalidateQueries({ queryKey: quotaKeys.stats() });
-    },
   });
 }
 
@@ -410,16 +319,6 @@ export function getQuotaStatusColor(usagePercent: number, isUnlimited: boolean):
   if (usagePercent >= QUOTA_CRITICAL_THRESHOLD) return 'text-red-500';
   if (usagePercent >= QUOTA_WARNING_THRESHOLD) return 'text-yellow-500';
   return 'text-green-500';
-}
-
-/**
- * 获取配额状态背景颜色
- */
-export function getQuotaStatusBgColor(usagePercent: number, isUnlimited: boolean): string {
-  if (isUnlimited) return 'bg-green-500';
-  if (usagePercent >= QUOTA_CRITICAL_THRESHOLD) return 'bg-red-500';
-  if (usagePercent >= QUOTA_WARNING_THRESHOLD) return 'bg-yellow-500';
-  return 'bg-green-500';
 }
 
 /**

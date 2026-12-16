@@ -1,5 +1,5 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
+using Nexus.API.Helpers;
 using Nexus.Core.DTOs;
 using Nexus.Core.Interfaces;
 
@@ -100,7 +100,7 @@ public static class MediaScrapeEndpoints
         HttpContext context,
         ITmdbService tmdbService)
     {
-        var (userId, isAdmin) = GetCaller(context);
+        var (userId, isAdmin) = CallerHelper.GetCaller(context);
         if (string.IsNullOrEmpty(userId))
         {
             return Results.Unauthorized();
@@ -128,7 +128,7 @@ public static class MediaScrapeEndpoints
         HttpContext context,
         ITmdbService tmdbService)
     {
-        var (userId, isAdmin) = GetCaller(context);
+        var (userId, isAdmin) = CallerHelper.GetCaller(context);
         if (string.IsNullOrEmpty(userId))
         {
             return Results.Unauthorized();
@@ -146,10 +146,6 @@ public static class MediaScrapeEndpoints
             return Results.BadRequest(ApiResponse<object>.Fail("SCRAPE_NOT_CONFIGURED", ex.Message));
         }
     }
-
-    /// <summary>调用者身份：管理员返回 (id, true)，普通用户 (id, false)</summary>
-    private static (string? UserId, bool IsAdmin) GetCaller(HttpContext context) =>
-        (context.User.FindFirstValue(ClaimTypes.NameIdentifier), context.User.IsInRole("Admin"));
 }
 
 /// <summary>

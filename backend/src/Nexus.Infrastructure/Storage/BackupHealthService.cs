@@ -2,6 +2,7 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.DTOs;
 using Nexus.Core.Interfaces;
+using Nexus.Shared.Helpers;
 
 namespace Nexus.Infrastructure.Storage;
 
@@ -194,19 +195,19 @@ public class BackupHealthService(
             if (minAvailableSpace < StorageErrorThreshold)
             {
                 status = HealthCheckStatus.Fail;
-                message = $"存储空间严重不足: {FormatSize(minAvailableSpace)} 可用";
+                message = $"存储空间严重不足: {ByteSizeFormatter.FormatBytes(minAvailableSpace)} 可用";
                 suggestion = "请立即清理磁盘空间或更换存储位置";
             }
             else if (minAvailableSpace < StorageWarningThreshold)
             {
                 status = HealthCheckStatus.Warning;
-                message = $"存储空间不足: {FormatSize(minAvailableSpace)} 可用";
+                message = $"存储空间不足: {ByteSizeFormatter.FormatBytes(minAvailableSpace)} 可用";
                 suggestion = "建议清理旧备份或扩展存储空间";
             }
             else
             {
                 status = HealthCheckStatus.Pass;
-                message = $"存储空间充足: {FormatSize(minAvailableSpace)} 可用";
+                message = $"存储空间充足: {ByteSizeFormatter.FormatBytes(minAvailableSpace)} 可用";
             }
             
             return new HealthCheckDto
@@ -545,25 +546,5 @@ public class BackupHealthService(
         public int Minute { get; set; }
         public int? DayOfWeek { get; set; }
         public int? DayOfMonth { get; set; }
-    }
-
-    /// <summary>
-    /// 格式化文件大小
-    /// </summary>
-    /// <param name="bytes">字节数</param>
-    /// <returns>格式化后的字符串</returns>
-    private static string FormatSize(long bytes)
-    {
-        string[] sizes = ["B", "KB", "MB", "GB", "TB"];
-        double len = bytes;
-        int order = 0;
-        
-        while (len >= 1024 && order < sizes.Length - 1)
-        {
-            order++;
-            len /= 1024;
-        }
-        
-        return $"{len:0.##} {sizes[order]}";
     }
 }

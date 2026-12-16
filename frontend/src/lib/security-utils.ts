@@ -55,16 +55,6 @@ export interface LevelStyleInfo {
 }
 
 /**
- * 验证结果接口
- */
-export interface ValidationResult {
-  /** 验证是否通过 */
-  valid: boolean;
-  /** 验证失败时的错误消息 */
-  error?: string;
-}
-
-/**
  * 防火墙规则验证结果
  */
 export interface FirewallRuleValidationResult {
@@ -90,7 +80,7 @@ export interface FirewallRuleValidationResult {
  * - 40-59: 一般 (Fair)
  * - 0-39: 危险 (Danger)
  */
-export const SECURITY_SCORE_THRESHOLDS = {
+const SECURITY_SCORE_THRESHOLDS = {
   SAFE: 80,
   GOOD: 60,
   FAIR: 40,
@@ -216,16 +206,6 @@ export function getSecurityLevel(score: number): SecurityLevelInfo {
  */
 export function translateEventType(eventType: SecurityEventType): string {
   return SECURITY_EVENT_TYPE_TRANSLATIONS[eventType];
-}
-
-/**
- * 检查事件类型是否有对应的翻译
- * 
- * @param eventType - 安全事件类型
- * @returns 是否有对应的翻译
- */
-export function hasEventTypeTranslation(eventType: string): eventType is SecurityEventType {
-  return eventType in SECURITY_EVENT_TYPE_TRANSLATIONS;
 }
 
 // ============================================================================
@@ -465,20 +445,6 @@ export function validateFirewallRule(
 // ============================================================================
 
 /**
- * 获取安全评分的颜色类名
- * 
- * @param score - 安全评分（0-100）
- * @returns Tailwind CSS 颜色类名
- * 
- * @example
- * getScoreColorClass(95) // => 'text-green-600'
- * getScoreColorClass(30) // => 'text-red-600'
- */
-export function getScoreColorClass(score: number): string {
-  return getSecurityLevel(score).color;
-}
-
-/**
  * 获取安全评分的进度条颜色类名
  * 
  * @param score - 安全评分（0-100）
@@ -516,38 +482,4 @@ export function getScoreProgressColorClass(score: number): string {
  */
 export function formatSecurityScore(score: number): string {
   return Math.round(Math.max(0, Math.min(100, score))).toString();
-}
-
-/**
- * 获取所有安全事件类型的翻译列表
- * 
- * @returns 事件类型和翻译的数组
- */
-export function getAllEventTypeTranslations(): Array<{ type: SecurityEventType; label: string }> {
-  return Object.entries(SECURITY_EVENT_TYPE_TRANSLATIONS).map(([type, label]) => ({
-    type: type as SecurityEventType,
-    label,
-  }));
-}
-
-/**
- * 解析 CIDR 格式，提取 IP 地址和前缀长度
- * 
- * @param cidr - CIDR 格式字符串
- * @returns 解析结果，如果格式无效则返回 null
- * 
- * @example
- * parseCIDR('192.168.1.0/24') // => { ip: '192.168.1.0', prefixLength: 24 }
- * parseCIDR('invalid') // => null
- */
-export function parseCIDR(cidr: string): { ip: string; prefixLength: number } | null {
-  if (!isValidCIDR(cidr)) {
-    return null;
-  }
-  
-  const [ip, prefix] = cidr.trim().split('/');
-  return {
-    ip,
-    prefixLength: parseInt(prefix, 10),
-  };
 }

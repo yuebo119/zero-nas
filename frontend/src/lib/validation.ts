@@ -35,10 +35,10 @@ export const USERNAME_MIN_LENGTH = 3;
 export const USERNAME_MAX_LENGTH = 32;
 
 /** 用户名格式正则表达式（只能包含字母、数字和下划线） */
-export const USERNAME_PATTERN = /^[a-zA-Z0-9_]+$/;
+const USERNAME_PATTERN = /^[a-zA-Z0-9_]+$/;
 
 /** 邮箱格式正则表达式 */
-export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** 密码最小长度 */
 export const PASSWORD_MIN_LENGTH = 6;

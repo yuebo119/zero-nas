@@ -16,13 +16,12 @@ import type {
   UpdateUserRoleRequest,
   ResetPasswordRequest,
   ChangePasswordRequest,
-  StorageQuotaCheckResult,
 } from '@/types/user';
 
 /**
  * 用户查询键
  */
-export const userKeys = {
+const userKeys = {
   all: ['users'] as const,
   lists: () => [...userKeys.all, 'list'] as const,
   list: (params: GetUsersRequest) => [...userKeys.lists(), params] as const,
@@ -50,13 +49,6 @@ async function getUsers(params: GetUsersRequest): Promise<UserListResponse> {
  */
 async function getCurrentUser(): Promise<UserDetail> {
   return get<UserDetail>('/users/me');
-}
-
-/**
- * 获取用户详情
- */
-async function getUserById(id: string): Promise<UserDetail> {
-  return get<UserDetail>(`/users/${id}`);
 }
 
 /**
@@ -139,13 +131,6 @@ async function deleteUser(id: string): Promise<void> {
 }
 
 /**
- * 获取用户存储配额
- */
-async function getUserQuota(id: string): Promise<StorageQuotaCheckResult> {
-  return get<StorageQuotaCheckResult>(`/users/${id}/quota`);
-}
-
-/**
  * 重新计算用户存储使用量
  */
 async function recalculateStorage(id: string): Promise<number> {
@@ -173,18 +158,6 @@ export function useCurrentUser() {
     queryKey: userKeys.me(),
     queryFn: getCurrentUser,
     staleTime: 60 * 1000, // 1 分钟
-  });
-}
-
-/**
- * 获取用户详情 Hook
- */
-export function useUser(id: string) {
-  return useQuery({
-    queryKey: userKeys.detail(id),
-    queryFn: () => getUserById(id),
-    enabled: !!id,
-    staleTime: 30 * 1000,
   });
 }
 
@@ -326,18 +299,6 @@ export function useDeleteUser() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: userKeys.lists() });
     },
-  });
-}
-
-/**
- * 获取用户配额 Hook
- */
-export function useUserQuota(id: string) {
-  return useQuery({
-    queryKey: userKeys.quota(id),
-    queryFn: () => getUserQuota(id),
-    enabled: !!id,
-    staleTime: 30 * 1000,
   });
 }
 

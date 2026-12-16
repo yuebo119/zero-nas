@@ -106,7 +106,7 @@ interface ScrapePanelProps {
  * 影视刮削面板
  * 从一个视频文件名出发：解析标题 → TMDB 搜索 → 选择候选 → 写入元数据
  */
-export function ScrapePanel({ target }: ScrapePanelProps) {
+function ScrapePanel({ target }: ScrapePanelProps) {
   const t = useTranslations('media.scrape');
   const { data: status } = useScrapeStatus();
   const search = useScrapeSearch();

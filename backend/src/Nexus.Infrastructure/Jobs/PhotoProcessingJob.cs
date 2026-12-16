@@ -254,34 +254,4 @@ public class PhotoProcessingJob(
             throw;
         }
     }
-
-    /// <summary>
-    /// 清理孤立的人物记录
-    /// </summary>
-    public async Task CleanupOrphanedPersonsAsync()
-    {
-        _logger.LogInformation("开始清理孤立的人物记录");
-        
-        try
-        {
-            // 找出没有关联人脸的人物
-            var orphanedPersons = await _aiRepository.GetOrphanedPersonsAsync();
-            
-            if (orphanedPersons.Count > 0)
-            {
-                await _aiRepository.RemovePersonsAsync(orphanedPersons);
-                
-                _logger.LogInformation("清理了 {Count} 个孤立的人物记录", orphanedPersons.Count);
-            }
-            else
-            {
-                _logger.LogInformation("没有孤立的人物记录需要清理");
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "清理孤立人物记录失败");
-            throw;
-        }
-    }
 }

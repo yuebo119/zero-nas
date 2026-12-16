@@ -220,32 +220,3 @@ export function AuthGuard({
   return <>{children}</>;
 }
 
-/**
- * 高阶组件：为页面添加认证保护
- * 
- * @param Component - 需要保护的组件
- * @param options - 配置选项
- * @returns 包装后的组件
- * 
- * @example
- * ```tsx
- * // 基本用法
- * export default withAuth(DashboardPage);
- * 
- * // 需要管理员权限
- * export default withAuth(AdminPage, { requireAdmin: true });
- * ```
- */
-export function withAuth<P extends object>(
-  Component: React.ComponentType<P>,
-  options: Omit<AuthGuardProps, "children"> = {}
-) {
-  return function ProtectedComponent(props: P) {
-    return (
-      <AuthGuard {...options}>
-        <Component {...props} />
-      </AuthGuard>
-    );
-  };
-}
-

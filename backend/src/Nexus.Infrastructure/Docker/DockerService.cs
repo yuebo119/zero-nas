@@ -6,6 +6,7 @@ using Docker.DotNet.Models;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.DTOs;
 using Nexus.Core.Interfaces;
+using Nexus.Shared.Helpers;
 
 namespace Nexus.Infrastructure.Docker;
 
@@ -588,7 +589,7 @@ public class DockerService : IDockerService, IDisposable
             
             return new DockerOperationResult(
                 true, 
-                $"已清理 {deletedCount} 个未使用镜像，释放 {FormatBytes(reclaimedSpace)} 空间"
+                $"已清理 {deletedCount} 个未使用镜像，释放 {ByteSizeFormatter.FormatBytes(reclaimedSpace)} 空间"
             );
         }
         catch (Exception ex)
@@ -596,19 +597,6 @@ public class DockerService : IDockerService, IDisposable
             _logger.LogError(ex, "清理未使用镜像失败");
             return new DockerOperationResult(false, ex.Message);
         }
-    }
-
-    private static string FormatBytes(ulong bytes)
-    {
-        string[] sizes = ["B", "KB", "MB", "GB", "TB"];
-        double len = bytes;
-        int order = 0;
-        while (len >= 1024 && order < sizes.Length - 1)
-        {
-            order++;
-            len /= 1024;
-        }
-        return $"{len:0.##} {sizes[order]}";
     }
 
     // ============================================

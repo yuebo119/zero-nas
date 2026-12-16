@@ -51,18 +51,6 @@ public sealed class FileAccessPolicy(
         }
     }
 
-    public async Task RequireParentWriteAsync(string userId, string? folderId, CancellationToken ct = default)
-    {
-        if (string.IsNullOrEmpty(folderId))
-        {
-            return;
-        }
-
-        var folder = await fileRepository.GetByIdAsync(folderId)
-            ?? throw new FileNotFoundException("目标文件夹不存在");
-        await RequireAsync(userId, folder, ResourcePermission.Write, ct);
-    }
-
     public async Task RequireSubtreeAsync(
         string userId, FileItem root, ResourcePermission required, CancellationToken ct = default)
     {

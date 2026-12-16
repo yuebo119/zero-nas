@@ -6,14 +6,7 @@ export { UserBatchToolbar } from './UserBatchToolbar';
 
 // 搜索筛选组件
 export { SearchFilterBar } from './SearchFilterBar';
-export { FilterTag, FilterTagList } from './FilterTag';
-export { ViewModeToggle } from './ViewModeToggle';
-
-// 用户卡片和表格组件
-export { UserCard, type UserQuickAction } from './UserCard';
-export { UserCardGrid } from './UserCardGrid';
-export { UserTableRow } from './UserTableRow';
-export { UserTable } from './UserTable';
+export type { UserQuickAction } from './UserCard';
 
 // 用户列表视图组件
 export { UserListView } from './UserListView';
@@ -22,17 +15,8 @@ export { EmptyState } from './EmptyState';
 
 // 用户详情面板组件
 export { UserDetailPanel } from './UserDetailPanel';
-export { RolePermissionSummary } from './RolePermissionSummary';
 export { QuotaWarningsPanel } from './QuotaWarningsPanel';
 export { SystemQuotaStatsBar } from './SystemQuotaStatsBar';
-export { UserProfileHeader } from './UserProfileHeader';
-export { StorageUsageChart } from './StorageUsageChart';
-export { ActivityTimeline } from './ActivityTimeline';
 
-// 表单组件
-export { PasswordStrengthIndicator } from './PasswordStrengthIndicator';
-export { StorageQuotaSlider } from './StorageQuotaSlider';
-
-// 页面头部和统计组件
+// 页面头部
 export { PageHeader } from './PageHeader';
-export { StatsCards } from './StatsCards';

@@ -71,7 +71,7 @@ flowchart LR
 - SqlSugarCore 保持 5.1.4.211（可升 5.1.4.221），首日验证全量测试 + 冒烟启动（netstandard2.1 可加载不等于运行安全）
 - Dockerfile sdk/aspnet:10.0-preview → 11.0-preview（GA 后切稳定 tag）
 - `ci/ci.yml` DOTNET_VERSION 10.0.x → 11.0.x；是否复制到 `.github/workflows/` 激活 CI 属用户决定，不代做
-- 文档三方一致：README 技术栈、`docs/07-部署运维文档.md`、`docs/README.md` 过期 ORM 描述（顺手修正，grep 旧事实值零残留）
+- 文档一致：README 技术栈与 `docs/07-部署运维文档.md` 过期 ORM 描述（顺手修正，grep 旧事实值零残留）
 
 出口：Release 构建 0 错误；全量测试绿（贴计数行）；跑 R2 基准，核心端点 P95 相对 R1 变化超过 10% 必须归因；通过后本分支可先合并 master（net11 升级有独立价值，与 PalORM 决策解耦）。提交 `checkpoint: net11 升级`。
 

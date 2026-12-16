@@ -6,7 +6,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, get, post, put } from '@/lib/api';
 import type {
-  AuditLog,
   AuditLogListResponse,
   AuditLogStats,
   ActionTypeInfo,
@@ -51,17 +50,6 @@ export function useAuditLogs(params: GetAuditLogsParams = {}) {
   return useQuery({
     queryKey: AUDIT_KEYS.logs(params),
     queryFn: () => get<AuditLogListResponse>('/audit/logs', buildAuditParams(params)),
-  });
-}
-
-/**
- * 获取单条审计日志
- */
-export function useAuditLog(id: string) {
-  return useQuery({
-    queryKey: AUDIT_KEYS.log(id),
-    queryFn: () => get<AuditLog>(`/audit/logs/${id}`),
-    enabled: !!id,
   });
 }
 

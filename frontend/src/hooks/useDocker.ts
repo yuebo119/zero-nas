@@ -146,18 +146,6 @@ export function useContainers(all: boolean = true) {
   });
 }
 
-// 获取容器详情
-export function useContainer(id: string) {
-  return useQuery({
-    queryKey: DOCKER_KEYS.container(id),
-    queryFn: async () => {
-      const { data } = await api.get<Container>(`/docker/containers/${id}`);
-      return data;
-    },
-    enabled: !!id,
-  });
-}
-
 // 获取容器完整详情（包含配置、网络、挂载等信息）
 export function useContainerDetail(id: string) {
   return useQuery({

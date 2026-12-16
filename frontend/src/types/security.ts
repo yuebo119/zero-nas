@@ -28,7 +28,7 @@ export interface SecurityStatus {
   recommendations: SecurityRecommendation[];
 }
 
-export interface SecurityRecommendation {
+interface SecurityRecommendation {
   id: string;
   title: string;
   description: string;

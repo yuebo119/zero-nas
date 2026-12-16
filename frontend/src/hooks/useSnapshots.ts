@@ -131,7 +131,7 @@ export function useDeleteSnapshot() {
 }
 
 /** 冷热分布报告 */
-export interface TemperatureBucket {
+interface TemperatureBucket {
   fileCount: number;
   totalSize: number;
 }

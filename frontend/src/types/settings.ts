@@ -5,7 +5,7 @@
 /**
  * 站点设置
  */
-export interface SiteSettings {
+interface SiteSettings {
   /** 站点名称 */
   name: string;
   /** 站点描述 */
@@ -17,7 +17,7 @@ export interface SiteSettings {
 /**
  * 注册设置
  */
-export interface RegistrationSettings {
+interface RegistrationSettings {
   /** 是否允许注册 */
   allowRegistration: boolean;
   /** 是否需要邮箱验证 */
@@ -27,7 +27,7 @@ export interface RegistrationSettings {
 /**
  * 存储设置
  */
-export interface StorageSettingsConfig {
+interface StorageSettingsConfig {
   /** 默认存储配额（字节） */
   defaultQuota: number;
   /** 最大文件大小（字节） */
@@ -39,7 +39,7 @@ export interface StorageSettingsConfig {
 /**
  * 安全设置
  */
-export interface SecuritySettings {
+interface SecuritySettings {
   /** 最大登录尝试次数 */
   maxLoginAttempts: number;
   /** 锁定时长（分钟） */
@@ -51,7 +51,7 @@ export interface SecuritySettings {
 /**
  * 维护设置
  */
-export interface MaintenanceSettings {
+interface MaintenanceSettings {
   /** 是否处于维护模式 */
   isEnabled: boolean;
   /** 维护消息 */
@@ -61,7 +61,7 @@ export interface MaintenanceSettings {
 /**
  * 通知设置
  */
-export interface NotificationSettingsConfig {
+interface NotificationSettingsConfig {
   /** 是否启用 SMTP */
   smtpEnabled: boolean;
   /** SMTP 主机 */
@@ -77,7 +77,7 @@ export interface NotificationSettingsConfig {
 /**
  * 时区和时间设置
  */
-export interface TimeZoneSettings {
+interface TimeZoneSettings {
   /** IANA 时区标识符（如 Asia/Shanghai） */
   timeZoneId: string;
   /** 时间格式：24h 或 12h */
@@ -115,7 +115,7 @@ export interface SystemSettingsResponse {
 /**
  * 更新站点设置请求
  */
-export interface UpdateSiteSettingsRequest {
+interface UpdateSiteSettingsRequest {
   name?: string;
   description?: string;
   logo?: string;
@@ -124,7 +124,7 @@ export interface UpdateSiteSettingsRequest {
 /**
  * 更新注册设置请求
  */
-export interface UpdateRegistrationSettingsRequest {
+interface UpdateRegistrationSettingsRequest {
   allowRegistration?: boolean;
   requireEmailVerification?: boolean;
 }
@@ -132,7 +132,7 @@ export interface UpdateRegistrationSettingsRequest {
 /**
  * 更新存储设置请求
  */
-export interface UpdateStorageSettingsRequest {
+interface UpdateStorageSettingsRequest {
   defaultQuota?: number;
   maxFileSize?: number;
   allowedFileTypes?: string[];
@@ -141,7 +141,7 @@ export interface UpdateStorageSettingsRequest {
 /**
  * 更新安全设置请求
  */
-export interface UpdateSecuritySettingsRequest {
+interface UpdateSecuritySettingsRequest {
   maxLoginAttempts?: number;
   lockoutDurationMinutes?: number;
   sessionTimeoutMinutes?: number;
@@ -150,7 +150,7 @@ export interface UpdateSecuritySettingsRequest {
 /**
  * 更新维护设置请求
  */
-export interface UpdateMaintenanceSettingsRequest {
+interface UpdateMaintenanceSettingsRequest {
   isEnabled?: boolean;
   message?: string;
 }
@@ -158,7 +158,7 @@ export interface UpdateMaintenanceSettingsRequest {
 /**
  * 更新通知设置请求
  */
-export interface UpdateNotificationSettingsRequest {
+interface UpdateNotificationSettingsRequest {
   smtpEnabled?: boolean;
   smtpHost?: string;
   smtpPort?: number;
@@ -171,7 +171,7 @@ export interface UpdateNotificationSettingsRequest {
 /**
  * 更新时区设置请求
  */
-export interface UpdateTimeZoneSettingsRequest {
+interface UpdateTimeZoneSettingsRequest {
   timeZoneId?: string;
   timeFormat?: string;
   ntpEnabled?: boolean;
@@ -194,7 +194,7 @@ export interface UpdateSystemSettingsRequest {
 /**
  * 用户通知偏好
  */
-export interface UserNotificationPreferences {
+interface UserNotificationPreferences {
   /** 是否启用通知 */
   enabled: boolean;
   /** 是否启用邮件通知 */
@@ -206,7 +206,7 @@ export interface UserNotificationPreferences {
 /**
  * 文件浏览偏好
  */
-export interface FileViewPreferences {
+interface FileViewPreferences {
   /** 默认视图：list, grid */
   defaultView: "list" | "grid";
   /** 默认排序字段 */
@@ -255,15 +255,6 @@ export interface PublicSiteSettingsResponse {
   logo?: string;
   allowRegistration: boolean;
 }
-
-/**
- * 维护状态响应
- */
-export interface MaintenanceStatusResponse {
-  isEnabled: boolean;
-  message?: string;
-}
-
 
 /**
  * 根目录配置响应

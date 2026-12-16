@@ -1,5 +1,5 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
+using Nexus.API.Helpers;
 using Nexus.Core.DTOs;
 using Nexus.Core.Interfaces;
 
@@ -82,7 +82,7 @@ public static class SnapshotEndpoints
         ISnapshotService snapshotService,
         CancellationToken ct)
     {
-        var (userId, isAdmin) = GetCaller(context);
+        var (userId, isAdmin) = CallerHelper.GetCaller(context);
         if (string.IsNullOrEmpty(userId))
         {
             return Results.Unauthorized();
@@ -108,7 +108,7 @@ public static class SnapshotEndpoints
         ISnapshotService snapshotService,
         CancellationToken ct)
     {
-        var (userId, isAdmin) = GetCaller(context);
+        var (userId, isAdmin) = CallerHelper.GetCaller(context);
         if (string.IsNullOrEmpty(userId))
         {
             return Results.Unauthorized();
@@ -126,7 +126,7 @@ public static class SnapshotEndpoints
         ISnapshotService snapshotService,
         CancellationToken ct)
     {
-        var (userId, isAdmin) = GetCaller(context);
+        var (userId, isAdmin) = CallerHelper.GetCaller(context);
         if (string.IsNullOrEmpty(userId))
         {
             return Results.Unauthorized();
@@ -144,7 +144,7 @@ public static class SnapshotEndpoints
         ISnapshotService snapshotService,
         CancellationToken ct)
     {
-        var (userId, isAdmin) = GetCaller(context);
+        var (userId, isAdmin) = CallerHelper.GetCaller(context);
         if (string.IsNullOrEmpty(userId))
         {
             return Results.Unauthorized();
@@ -168,7 +168,7 @@ public static class SnapshotEndpoints
         ISnapshotService snapshotService,
         CancellationToken ct)
     {
-        var (userId, isAdmin) = GetCaller(context);
+        var (userId, isAdmin) = CallerHelper.GetCaller(context);
         if (string.IsNullOrEmpty(userId))
         {
             return Results.Unauthorized();
@@ -197,7 +197,7 @@ public static class SnapshotEndpoints
         ISnapshotService snapshotService,
         CancellationToken ct)
     {
-        var (userId, isAdmin) = GetCaller(context);
+        var (userId, isAdmin) = CallerHelper.GetCaller(context);
         if (string.IsNullOrEmpty(userId))
         {
             return Results.Unauthorized();
@@ -220,7 +220,7 @@ public static class SnapshotEndpoints
         ISnapshotService snapshotService,
         CancellationToken ct)
     {
-        var (userId, isAdmin) = GetCaller(context);
+        var (userId, isAdmin) = CallerHelper.GetCaller(context);
         if (string.IsNullOrEmpty(userId))
         {
             return Results.Unauthorized();
@@ -243,7 +243,7 @@ public static class SnapshotEndpoints
         ISnapshotService snapshotService,
         CancellationToken ct)
     {
-        var (userId, isAdmin) = GetCaller(context);
+        var (userId, isAdmin) = CallerHelper.GetCaller(context);
         if (string.IsNullOrEmpty(userId))
         {
             return Results.Unauthorized();
@@ -259,8 +259,4 @@ public static class SnapshotEndpoints
             return Results.BadRequest(ApiResponse<object>.Fail("SNAPSHOT_ERROR", ex.Message));
         }
     }
-
-    /// <summary>调用者身份与管理员标记</summary>
-    private static (string? UserId, bool IsAdmin) GetCaller(HttpContext context) =>
-        (context.User.FindFirstValue(ClaimTypes.NameIdentifier), context.User.IsInRole("Admin"));
 }

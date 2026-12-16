@@ -3,7 +3,7 @@
 import type { Pagination } from './file';
 
 // 下载类型
-export type DownloadType = 'Http' | 'Https' | 'Torrent' | 'Magnet';
+type DownloadType = 'Http' | 'Https' | 'Torrent' | 'Magnet';
 
 // 下载状态
 export type DownloadStatus = 'Pending' | 'Downloading' | 'Paused' | 'Completed' | 'Failed' | 'Cancelled';

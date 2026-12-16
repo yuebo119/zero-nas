@@ -110,17 +110,6 @@ public class QuotaException(string errorCode, string message, int statusCode = 4
 }
 
 /// <summary>
-/// 单文件大小超限异常
-/// 当文件大小超过单文件限制时抛出
-/// </summary>
-public class SingleFileLimitExceededException(long fileSize, long maxAllowedSize) : QuotaException(ErrorCodes.SingleFileLimitExceeded,
-           $"文件大小 {fileSize} 字节超过限制 {maxAllowedSize} 字节",
-           413,
-           new { FileSize = fileSize, MaxAllowedSize = maxAllowedSize })
-{
-}
-
-/// <summary>
 /// 无效配额值异常
 /// 当配额值无效时抛出（必须为正数或 -1）
 /// </summary>
@@ -128,16 +117,6 @@ public class InvalidQuotaValueException(string fieldName, long value) : QuotaExc
            $"配额值无效: {fieldName} = {value}，必须为正数或 -1（无限）",
            400,
            new { FieldName = fieldName, Value = value })
-{
-}
-
-/// <summary>
-/// 配额记录不存在异常
-/// </summary>
-public class QuotaNotFoundException(string userId) : QuotaException(ErrorCodes.QuotaNotFound,
-           $"用户配额记录不存在: {userId}",
-           404,
-           new { UserId = userId })
 {
 }
 

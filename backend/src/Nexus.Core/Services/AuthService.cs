@@ -2,7 +2,6 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -11,6 +10,7 @@ using Nexus.Core.Configuration;
 using Nexus.Core.DTOs;
 using Nexus.Core.Entities;
 using Nexus.Core.Exceptions;
+using Nexus.Core.Helpers;
 using Nexus.Core.Interfaces;
 
 namespace Nexus.Core.Services;
@@ -45,15 +45,10 @@ public class AuthService(
     // 活跃会话计数器（线程安全）
     private static int _activeSessionCount;
 
-    // 密码强度正则：至少8字符，包含大小写字母和数字
-    private static readonly Regex PasswordRegex = new(
-        @"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$",
-        RegexOptions.Compiled);
-
     // 不存在用户时也做一次等价 BCrypt 校验：否则"用户不存在"立即返回、
     // "密码错误"要等 BCrypt，响应时间差可用来枚举有效用户名。
     private static readonly string DummyPasswordHash =
-        BCryptNet.BCrypt.HashPassword("nexus-dummy-password", 12);
+        PasswordHelper.Hash("nexus-dummy-password");
 
     /// <summary>
     /// 用户登录
@@ -67,7 +62,7 @@ public class AuthService(
         if (user == null)
         {
             // 与真实用户路径耗时对齐，降低用户名枚举的时序信号
-            VerifyPassword(request.Password, DummyPasswordHash);
+            PasswordHelper.Verify(request.Password, DummyPasswordHash);
             _logger.LogWarning("登录失败: 用户不存在 - {Username}", request.Username);
             throw new InvalidCredentialsException();
         }
@@ -102,7 +97,7 @@ public class AuthService(
         }
 
         // 验证密码
-        if (!VerifyPassword(request.Password, user.PasswordHash))
+        if (!PasswordHelper.Verify(request.Password, user.PasswordHash))
         {
             await HandleFailedLoginAsync(user);
             _logger.LogWarning("登录失败: 密码错误 - {Username}, 失败次数: {Count}", 
@@ -237,7 +232,7 @@ public class AuthService(
         }
 
         // 验证密码强度
-        ValidatePasswordStrength(request.Password);
+        PasswordHelper.ValidateStrength(request.Password);
 
         // 检查用户名是否已存在
         if (await _userRepository.ExistsByUsernameAsync(request.Username))
@@ -266,7 +261,7 @@ public class AuthService(
             Id = Guid.NewGuid().ToString(),
             Username = request.Username,
             Email = request.Email.ToLowerInvariant(),
-            PasswordHash = HashPassword(request.Password),
+            PasswordHash = PasswordHelper.Hash(request.Password),
             Role = role,
             StorageQuota = defaultQuota.StorageLimit,
             StorageUsed = 0,
@@ -557,7 +552,7 @@ public class AuthService(
             return null;
         }
 
-        return VerifyPassword(password, user.PasswordHash) ? user : null;
+        return PasswordHelper.Verify(password, user.PasswordHash) ? user : null;
     }
 
     /// <summary>
@@ -654,40 +649,12 @@ public class AuthService(
     #region 私有方法
 
     /// <summary>
-    /// 验证密码强度
-    /// 要求：至少8字符，包含大小写字母和数字
-    /// </summary>
-    private void ValidatePasswordStrength(string password)
-    {
-        if (string.IsNullOrWhiteSpace(password) || !PasswordRegex.IsMatch(password))
-        {
-            throw new WeakPasswordException();
-        }
-    }
-
-    /// <summary>
     /// 使用 SHA256 哈希 Refresh Token（用于安全存储）
     /// </summary>
     private static string HashToken(string token)
     {
         var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(token));
         return Convert.ToBase64String(bytes);
-    }
-
-    /// <summary>
-    /// 使用 BCrypt 哈希密码
-    /// </summary>
-    private static string HashPassword(string password)
-    {
-        return BCryptNet.BCrypt.HashPassword(password, 12);
-    }
-
-    /// <summary>
-    /// 验证密码
-    /// </summary>
-    private static bool VerifyPassword(string password, string passwordHash)
-    {
-        return BCryptNet.BCrypt.Verify(password, passwordHash);
     }
 
     /// <summary>

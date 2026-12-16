@@ -16,7 +16,7 @@ export interface PersistedNotification {
 }
 
 /** 通知查询键 */
-export const NOTIFICATION_KEYS = {
+const NOTIFICATION_KEYS = {
   all: ['notifications'] as const,
   list: (unreadOnly: boolean, page: number) => ['notifications', 'list', unreadOnly, page] as const,
   unreadCount: ['notifications', 'unread-count'] as const,

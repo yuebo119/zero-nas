@@ -1277,14 +1277,6 @@ function getPreviewUrl(file: FileItem): string {
 }
 
 /**
- * 获取缩略图 URL（带认证 token）
- */
-function getThumbnailUrl(file: FileItem): string {
-  const token = getAccessToken();
-  return `${API_BASE_URL}/files/${file.id}/thumbnail?token=${encodeURIComponent(token || '')}`;
-}
-
-/**
  * 格式化时间
  */
 function formatTime(seconds: number): string {
@@ -1305,4 +1297,4 @@ function formatFileSize(bytes: number): string {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
 }
 
-export { isPreviewable, getPreviewType, getThumbnailUrl };
+export { isPreviewable };

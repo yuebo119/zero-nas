@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.OutputCaching;
 using Nexus.Core.DTOs;
 using Nexus.Core.Interfaces;
+using Nexus.Shared.Helpers;
 
 namespace Nexus.API.Endpoints;
 
@@ -193,28 +194,10 @@ public static class StorageEndpoints
 
         var result = await storageAnalyzerService.CleanupAsync(request, userId, ct);
         
-        var message = result.Success 
-            ? $"清理完成，释放 {FormatBytes(result.FreedSpace)} 空间" 
+        var message = result.Success
+            ? $"清理完成，释放 {ByteSizeFormatter.FormatBytes(result.FreedSpace)} 空间"
             : "清理过程中出现错误";
             
         return Results.Ok(ApiResponse<CleanupResponse>.Ok(result, message));
-    }
-
-    /// <summary>
-    /// 格式化字节数为可读字符串
-    /// </summary>
-    private static string FormatBytes(long bytes)
-    {
-        string[] sizes = ["B", "KB", "MB", "GB", "TB"];
-        double len = bytes;
-        int order = 0;
-        
-        while (len >= 1024 && order < sizes.Length - 1)
-        {
-            order++;
-            len /= 1024;
-        }
-        
-        return $"{len:0.##} {sizes[order]}";
     }
 }

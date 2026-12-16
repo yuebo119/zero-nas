@@ -152,18 +152,6 @@ public record ComposeVersionDto(
     DateTime CreatedAt
 );
 
-/// <summary>
-/// 版本详情 DTO（包含完整内容，用于回滚预览）
-/// </summary>
-public record ComposeVersionDetailDto(
-    string Id,
-    int VersionNumber,
-    string ComposeContent,
-    string? EnvSnapshot,
-    string? ChangeSummary,
-    DateTime CreatedAt
-);
-
 // ============================================
 // 模板相关 DTO
 // ============================================

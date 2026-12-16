@@ -11,7 +11,6 @@ import type {
   UserPreferencesResponse,
   UpdateUserPreferencesRequest,
   PublicSiteSettingsResponse,
-  MaintenanceStatusResponse,
   RootDirectoryResponse,
   SetRootDirectoryRequest,
   DirectorySettingsResponse,
@@ -101,18 +100,6 @@ export function usePublicSiteSettings() {
     queryKey: QUERY_KEYS.publicSiteSettings,
     queryFn: () => get<PublicSiteSettingsResponse>("/public/settings/site"),
     staleTime: 10 * 60 * 1000, // 10 分钟
-  });
-}
-
-/**
- * 获取维护状态（无需认证）
- */
-export function useMaintenanceStatus() {
-  return useQuery({
-    queryKey: QUERY_KEYS.maintenanceStatus,
-    queryFn: () => get<MaintenanceStatusResponse>("/public/settings/maintenance"),
-    staleTime: 1 * 60 * 1000, // 1 分钟
-    refetchInterval: 5 * 60 * 1000, // 每 5 分钟自动刷新
   });
 }
 
@@ -237,24 +224,4 @@ export function formatFileSize(bytes: number): string {
   const sizes = ["B", "KB", "MB", "GB", "TB"];
   const i = Math.floor(Math.log(bytes) / Math.log(k));
   return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
-}
-
-/**
- * 解析文件大小字符串为字节数
- */
-export function parseFileSize(sizeStr: string): number {
-  const units: Record<string, number> = {
-    B: 1,
-    KB: 1024,
-    MB: 1024 * 1024,
-    GB: 1024 * 1024 * 1024,
-    TB: 1024 * 1024 * 1024 * 1024,
-  };
-
-  const match = sizeStr.match(/^(\d+(?:\.\d+)?)\s*(B|KB|MB|GB|TB)$/i);
-  if (!match) return 0;
-
-  const value = parseFloat(match[1]);
-  const unit = match[2].toUpperCase();
-  return Math.round(value * (units[unit] || 1));
 }

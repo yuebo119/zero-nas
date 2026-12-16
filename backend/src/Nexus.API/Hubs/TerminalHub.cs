@@ -72,11 +72,9 @@ public interface ITerminalHubClient
 [Authorize(Policy = "AdminOnly")]
 public class TerminalHub(
     ITerminalService terminalService,
-    ITerminalSessionManager sessionManager,
     ILogger<TerminalHub> logger) : Hub<ITerminalHubClient>
 {
     private readonly ITerminalService _terminalService = terminalService;
-    private readonly ITerminalSessionManager _sessionManager = sessionManager;
     private readonly ILogger<TerminalHub> _logger = logger;
 
     /// <summary>

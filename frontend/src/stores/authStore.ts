@@ -207,31 +207,3 @@ if (typeof window !== "undefined") {
     useAuthStore.getState().logout();
   });
 }
-
-/**
- * 选择器：获取用户信息
- */
-export const selectUser = (state: AuthStore) => state.user;
-
-/**
- * 选择器：获取认证状态
- */
-export const selectIsAuthenticated = (state: AuthStore) => state.isAuthenticated;
-
-/**
- * 选择器：获取加载状态
- */
-export const selectIsLoading = (state: AuthStore) => state.isLoading;
-
-/**
- * 选择器：获取存储使用信息
- */
-export const selectStorageInfo = (state: AuthStore) => {
-  const user = state.user;
-  if (!user) return null;
-  return {
-    used: user.storageUsed,
-    quota: user.storageQuota,
-    percent: user.storageUsagePercent,
-  };
-};

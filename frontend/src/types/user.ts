@@ -10,17 +10,6 @@
 export type UserRole = "admin" | "power" | "user" | "guest";
 
 /**
- * 用户角色数值映射
- * 用于与后端 API 交互时的数值转换
- */
-export const UserRoleValue = {
-  admin: 0,
-  power: 1,
-  user: 2,
-  guest: 3,
-} as const;
-
-/**
  * 用户角色显示名称
  */
 export const UserRoleDisplayName: Record<UserRole, string> = {
@@ -92,36 +81,6 @@ export enum FeaturePermission {
 }
 
 /**
- * 功能权限名称映射
- */
-export const FeaturePermissionName: Record<number, string> = {
-  [FeaturePermission.FileRead]: "文件读取",
-  [FeaturePermission.FileWrite]: "文件写入",
-  [FeaturePermission.FileDelete]: "文件删除",
-  [FeaturePermission.FileShare]: "文件分享",
-  [FeaturePermission.ShareCreate]: "创建分享",
-  [FeaturePermission.ShareManage]: "管理分享",
-  [FeaturePermission.DownloadView]: "查看下载",
-  [FeaturePermission.DownloadCreate]: "创建下载",
-  [FeaturePermission.DownloadManage]: "管理下载",
-  [FeaturePermission.AIAlbumView]: "查看AI相册",
-  [FeaturePermission.AIAlbumManage]: "管理AI相册",
-  [FeaturePermission.DockerView]: "查看Docker",
-  [FeaturePermission.DockerManage]: "管理Docker",
-  [FeaturePermission.UserView]: "查看用户",
-  [FeaturePermission.UserCreate]: "创建用户",
-  [FeaturePermission.UserEdit]: "编辑用户",
-  [FeaturePermission.UserDelete]: "删除用户",
-  [FeaturePermission.SettingsView]: "查看设置",
-  [FeaturePermission.SettingsEdit]: "编辑设置",
-  [FeaturePermission.BackupView]: "查看备份",
-  [FeaturePermission.BackupCreate]: "创建备份",
-  [FeaturePermission.BackupRestore]: "恢复备份",
-  [FeaturePermission.AuditView]: "查看审计",
-  [FeaturePermission.AuditExport]: "导出审计",
-};
-
-/**
  * 预定义角色权限组合
  */
 export const RolePermissions = {
@@ -171,17 +130,6 @@ export enum ResourcePermission {
   Full = Read | Write | Delete | Share,
   Owner = Read | Write | Delete | Share | Admin,
 }
-
-/**
- * 资源权限名称映射
- */
-export const ResourcePermissionName: Record<number, string> = {
-  [ResourcePermission.Read]: "读取",
-  [ResourcePermission.Write]: "写入",
-  [ResourcePermission.Delete]: "删除",
-  [ResourcePermission.Share]: "分享",
-  [ResourcePermission.Admin]: "管理",
-};
 
 /**
  * 用户配额信息
@@ -301,7 +249,7 @@ export type ColorMode = "light" | "dark" | "system";
 /**
  * 用户偏好设置
  */
-export interface UserPreferences {
+interface UserPreferences {
   /** 主题类型 */
   theme: ThemeType;
   /** 颜色模式 */
@@ -567,22 +515,6 @@ export interface ResetPasswordRequest {
   newPassword: string;
 }
 
-/**
- * 存储配额检查结果
- */
-export interface StorageQuotaCheckResult {
-  /** 是否有配额 */
-  hasQuota: boolean;
-  /** 存储配额（字节） */
-  storageQuota: number;
-  /** 已使用存储（字节） */
-  storageUsed: number;
-  /** 可用空间（字节） */
-  availableSpace: number;
-  /** 使用百分比 */
-  usagePercent: number;
-}
-
 
 // ============================================================================
 // 用户管理中心重新设计 - 扩展类型定义
@@ -617,36 +549,6 @@ export interface ActivityLogItem {
   userAgent?: string;
   /** 创建时间 */
   createdAt: string;
-}
-
-/**
- * 登录历史项
- * 用于展示用户的登录记录
- */
-export interface LoginHistoryItem {
-  /** 记录 ID */
-  id: string;
-  /** 登录时间 */
-  loginAt: string;
-  /** IP 地址 */
-  ipAddress: string;
-  /** 用户代理 */
-  userAgent: string;
-  /** 是否成功 */
-  success: boolean;
-  /** 失败原因 */
-  failureReason?: string;
-}
-
-/**
- * 扩展的用户列表项（包含活动信息）
- * 用于用户详情面板展示
- */
-export interface UserListItemExtended extends UserListItem {
-  /** 最近活动记录 */
-  recentActivities?: ActivityLogItem[];
-  /** 登录历史 */
-  loginHistory?: LoginHistoryItem[];
 }
 
 /**
@@ -697,88 +599,4 @@ export interface FilterCondition {
   value: string;
   /** 显示标签 */
   label: string;
-}
-
-/**
- * 用户批量操作结果
- * 用于展示用户批量操作的执行结果
- * 注意：与 file.ts 中的 BatchOperationResult 不同，这里是用户管理专用
- */
-export interface UserBatchOperationResult {
-  /** 成功数量 */
-  success: number;
-  /** 失败数量 */
-  failed: number;
-  /** 错误详情 */
-  errors: Array<{ userId: string; error: string }>;
-}
-
-/**
- * 用户管理错误类型
- * 用于统一错误处理
- */
-export type UserManagementError =
-  | { type: 'NETWORK_ERROR'; message: string }
-  | { type: 'VALIDATION_ERROR'; field: string; message: string }
-  | { type: 'PERMISSION_DENIED'; action: string }
-  | { type: 'USER_NOT_FOUND'; userId: string }
-  | { type: 'DUPLICATE_USERNAME'; username: string }
-  | { type: 'DUPLICATE_EMAIL'; email: string }
-  | { type: 'SELF_OPERATION_DENIED'; action: string }
-  | { type: 'BATCH_PARTIAL_FAILURE'; results: UserBatchOperationResult };
-
-// ============================================================================
-// API 响应类型
-// ============================================================================
-
-/**
- * 用户活动记录响应
- */
-export interface GetUserActivitiesResponse {
-  /** 活动记录列表 */
-  items: ActivityLogItem[];
-  /** 总数 */
-  total: number;
-  /** 当前页 */
-  page: number;
-  /** 每页数量 */
-  pageSize: number;
-  /** 是否有更多 */
-  hasMore: boolean;
-}
-
-/**
- * 用户统计响应
- */
-export interface GetUserStatsResponse {
-  /** 统计数据 */
-  stats: UserStats;
-}
-
-/**
- * 批量操作请求
- */
-export interface BatchOperationRequest {
-  /** 用户 ID 列表 */
-  userIds: string[];
-  /** 操作类型 */
-  operation: 'enable' | 'disable' | 'delete' | 'change-role';
-  /** 新角色（仅 change-role 操作需要） */
-  newRole?: UserRole;
-}
-
-/**
- * 批量操作响应
- */
-export interface BatchOperationResponse {
-  /** 成功数量 */
-  success: number;
-  /** 失败数量 */
-  failed: number;
-  /** 错误详情 */
-  errors: Array<{
-    userId: string;
-    username: string;
-    error: string;
-  }>;
 }

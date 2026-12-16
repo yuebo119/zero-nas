@@ -5,5 +5,4 @@
 export { AuditLogList } from './AuditLogList';
 export { AuditLogFilters } from './AuditLogFilters';
 export { AuditLogDetails } from './AuditLogDetails';
-export { AuditStatsCards } from './AuditStatsCards';
 

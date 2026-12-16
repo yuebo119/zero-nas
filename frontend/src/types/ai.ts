@@ -11,11 +11,6 @@ export interface Person {
   createdAt: string;
 }
 
-// 人物详情
-export interface PersonDetail extends Person {
-  photos: Photo[];
-}
-
 // 照片（简化版）
 export interface Photo {
   id: string;
@@ -27,7 +22,7 @@ export interface Photo {
 }
 
 // 人脸信息
-export interface FaceInfo {
+interface FaceInfo {
   id: string;
   photoId: string;
   x: number;
@@ -39,7 +34,7 @@ export interface FaceInfo {
 }
 
 // 图像标签
-export interface ImageTag {
+interface ImageTag {
   tag: string;
   confidence: number;
 }
@@ -107,23 +102,6 @@ export interface SingleModelDownloadProgress {
   currentSourceIndex: number;
   error?: string;
   hasError: boolean;
-}
-
-// 所有模型下载进度
-export type AllModelsDownloadProgress = Record<string, SingleModelDownloadProgress>;
-
-// 模型下载进度（兼容旧接口）
-export interface ModelDownloadProgress {
-  isDownloading: boolean;
-  currentModel: string;
-  progress: number;
-  totalModels: number;
-  completedModels: number;
-  message: string;
-  downloadUrl: string;
-  error?: string;
-  hasError: boolean;
-  currentSourceIndex: number;
 }
 
 // 语义搜索结果

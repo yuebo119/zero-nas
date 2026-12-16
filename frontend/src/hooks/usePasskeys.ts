@@ -51,16 +51,6 @@ interface CredentialCreateOptionsJson {
   attestation?: AttestationConveyancePreference;
 }
 
-/** 后端下发的 AssertionOptions */
-interface AssertionOptionsJson {
-  challenge: string;
-  nexusChallengeId: string;
-  timeout?: number;
-  rpId?: string;
-  allowCredentials?: Array<{ type: 'public-key'; id: string; transports?: string[] }>;
-  userVerification?: UserVerificationRequirement;
-}
-
 // ============ 查询与变更 ============
 
 /** 我的 Passkey 列表 */
@@ -156,66 +146,4 @@ export function useRegisterPasskey() {
       queryClient.invalidateQueries({ queryKey: PASSKEY_KEYS.all });
     },
   });
-}
-
-/**
- * Passkey 免密登录（登录页使用，本 hook 供需要程序化登录的场景复用）
- */
-export async function loginWithPasskey(username: string): Promise<{
-  accessToken: string;
-  refreshToken: string;
-}> {
-  if (!window.PublicKeyCredential) {
-    throw new Error('当前浏览器不支持 WebAuthn（Passkey）');
-  }
-
-  // 1. begin
-  const beginResponse = await api.post<AssertionOptionsJson>('/auth/passkeys/login/begin', { username });
-  const options = beginResponse.data;
-
-  // 2. 浏览器取断言
-  const publicKey: PublicKeyCredentialRequestOptions = {
-    challenge: base64UrlToBuffer(options.challenge),
-    timeout: options.timeout,
-    rpId: options.rpId,
-    allowCredentials: options.allowCredentials?.map((credential) => ({
-      ...credential,
-      id: base64UrlToBuffer(credential.id),
-      transports: credential.transports as AuthenticatorTransport[] | undefined,
-    })),
-    userVerification: options.userVerification,
-  };
-
-  const assertion = (await navigator.credentials.get({ publicKey })) as PublicKeyCredential | null;
-  if (!assertion) {
-    throw new Error('认证器未返回断言');
-  }
-
-  const assertionResponse = assertion.response as AuthenticatorAssertionResponse;
-
-  // 3. complete
-  const clientResponse = {
-    id: assertion.id,
-    rawId: bufferToBase64Url(assertion.rawId),
-    type: assertion.type,
-    response: {
-      authenticatorData: bufferToBase64Url(assertionResponse.authenticatorData),
-      signature: bufferToBase64Url(assertionResponse.signature),
-      clientDataJSON: bufferToBase64Url(assertionResponse.clientDataJSON),
-      userHandle: assertionResponse.userHandle
-        ? bufferToBase64Url(assertionResponse.userHandle)
-        : null,
-    },
-    clientExtensionResults: assertion.getClientExtensionResults(),
-  };
-
-  const completeResponse = await api.post<{
-    data: { accessToken: string; refreshToken: string };
-  }>('/auth/passkeys/login/complete', {
-    username,
-    clientResponseJson: JSON.stringify(clientResponse),
-    challengeId: options.nexusChallengeId,
-  });
-
-  return completeResponse.data.data;
 }

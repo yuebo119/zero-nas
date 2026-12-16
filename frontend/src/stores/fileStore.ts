@@ -355,35 +355,3 @@ export const useFileStore = create<FileStore>()((set, get) => ({
     set(initialState);
   },
 }));
-
-/**
- * 选择器：获取当前文件夹 ID
- */
-export const selectCurrentFolderId = (state: FileStore) => state.currentFolderId;
-
-/**
- * 选择器：获取文件列表
- */
-export const selectFiles = (state: FileStore) => state.files;
-
-/**
- * 选择器：获取选中的文件数量
- */
-export const selectSelectedCount = (state: FileStore) => state.selectedIds.size;
-
-/**
- * 选择器：检查文件是否被选中
- */
-export const selectIsFileSelected = (state: FileStore, id: string) =>
-  state.selectedIds.has(id);
-
-/**
- * 选择器：获取剪贴板状态
- */
-export const selectClipboard = (state: FileStore) => state.clipboard;
-
-/**
- * 选择器：检查是否有剪贴板内容
- */
-export const selectHasClipboard = (state: FileStore) =>
-  state.clipboard.items.length > 0;

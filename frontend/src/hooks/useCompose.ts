@@ -9,7 +9,6 @@ import type {
   ComposeProjectsResponse,
   ComposeProjectDetail,
   ComposeService,
-  ComposeServiceLogs,
   ComposeEnvVar,
   ComposeValidationResult,
   ComposeVersion,
@@ -305,34 +304,6 @@ export function useComposeServices(projectId: string) {
 }
 
 /**
- * 获取 Compose 服务的日志内容
- *
- * @param projectId - 项目唯一标识
- * @param serviceName - 服务名称
- * @param tail - 返回的日志行数，默认 100
- * @returns TanStack Query 查询结果，包含服务日志
- *
- * Requirements: 4.2
- */
-export function useComposeServiceLogs(
-  projectId: string,
-  serviceName: string,
-  tail: number = 100,
-) {
-  return useQuery({
-    queryKey: COMPOSE_KEYS.serviceLogs(projectId, serviceName, tail),
-    queryFn: async () => {
-      const { data } = await api.get<{ data: ComposeServiceLogs }>(
-        `${COMPOSE_API}/projects/${projectId}/services/${serviceName}/logs`,
-        { params: { tail } },
-      );
-      return data.data;
-    },
-    enabled: !!projectId && !!serviceName, // 仅在参数有效时启用查询
-  });
-}
-
-/**
  * 扩缩容 Compose 服务（调整副本数量，有效范围 0-10）
  * 成功后自动刷新项目详情和服务列表缓存
  *
@@ -479,29 +450,6 @@ export function useImportComposeEnvironment() {
         queryKey: COMPOSE_KEYS.environment(variables.projectId),
       });
     },
-  });
-}
-
-/**
- * 导出 Compose 项目的环境变量为 .env 格式字符串
- *
- * @param projectId - 项目唯一标识
- * @returns TanStack Query 查询结果，包含 .env 格式的字符串内容
- *
- * Requirements: 5.5
- */
-export function useExportComposeEnvironment(projectId: string) {
-  return useQuery({
-    queryKey: [...COMPOSE_KEYS.environment(projectId), 'export'] as const,
-    queryFn: async () => {
-      const { data } = await api.get<string>(
-        `${COMPOSE_API}/projects/${projectId}/env/export`,
-      );
-      return data;
-    },
-    enabled: !!projectId, // 仅在 projectId 有效时启用查询
-    // 导出操作通常是按需触发，不自动刷新
-    staleTime: 0,
   });
 }
 

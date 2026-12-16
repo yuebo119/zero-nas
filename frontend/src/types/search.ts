@@ -52,12 +52,12 @@ export interface SearchResponse {
 /**
  * 搜索建议类型
  */
-export type SuggestionType = 'recent' | 'popular' | 'file' | 'folder' | 'setting';
+type SuggestionType = 'recent' | 'popular' | 'file' | 'folder' | 'setting';
 
 /**
  * 搜索建议
  */
-export interface SearchSuggestion {
+interface SearchSuggestion {
   /** 建议文本 */
   text: string;
   /** 建议类型 */
@@ -77,7 +77,7 @@ export interface SearchSuggestionsResponse {
 /**
  * 搜索历史记录
  */
-export interface SearchHistoryItem {
+interface SearchHistoryItem {
   /** 记录 ID */
   id: string;
   /** 搜索关键词 */

@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.DTOs;
@@ -32,11 +31,6 @@ public class UserService(
     private readonly ILogger<UserService> _logger = logger;
     private readonly ISecurityService? _securityService = securityService;
     private readonly IPermissionService? _permissionService = permissionService;
-
-    // 密码强度正则：至少8字符，包含大小写字母和数字
-    private static readonly Regex PasswordRegex = new(
-        @"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$",
-        RegexOptions.Compiled);
 
     // 默认存储配额：10GB
     private const long DefaultStorageQuota = 10L * 1024 * 1024 * 1024;
@@ -124,7 +118,7 @@ public class UserService(
         await EnsureAdminAsync();
 
         // 验证密码强度
-        ValidatePasswordStrength(request.Password);
+        PasswordHelper.ValidateStrength(request.Password);
 
         // 验证角色
         if (!Enum.TryParse<UserRole>(request.Role, ignoreCase: true, out var role))
@@ -150,7 +144,7 @@ public class UserService(
             Id = Guid.NewGuid().ToString(),
             Username = request.Username,
             Email = request.Email.ToLowerInvariant(),
-            PasswordHash = HashPassword(request.Password),
+            PasswordHash = PasswordHelper.Hash(request.Password),
             Role = role,
             StorageQuota = request.StorageQuota ?? DefaultStorageQuota,
             IsActive = true,
@@ -586,16 +580,16 @@ public class UserService(
         var user = await _userRepository.GetByIdAsync(userId, cancellationToken) ?? throw new UserNotFoundException();
 
         // 验证当前密码
-        if (!VerifyPassword(request.CurrentPassword, user.PasswordHash))
+        if (!PasswordHelper.Verify(request.CurrentPassword, user.PasswordHash))
         {
             throw new InvalidCredentialsException("当前密码错误");
         }
 
         // 验证新密码强度
-        ValidatePasswordStrength(request.NewPassword);
+        PasswordHelper.ValidateStrength(request.NewPassword);
 
         // 更新密码
-        user.PasswordHash = HashPassword(request.NewPassword);
+        user.PasswordHash = PasswordHelper.Hash(request.NewPassword);
         user.UpdatedAt = DateTime.UtcNow;
         await _userRepository.UpdateAsync(user, cancellationToken);
         if (_securityService != null)
@@ -628,10 +622,10 @@ public class UserService(
         var user = await _userRepository.GetByIdAsync(userId, cancellationToken) ?? throw new UserNotFoundException();
 
         // 验证新密码强度
-        ValidatePasswordStrength(request.NewPassword);
+        PasswordHelper.ValidateStrength(request.NewPassword);
 
         // 更新密码
-        user.PasswordHash = HashPassword(request.NewPassword);
+        user.PasswordHash = PasswordHelper.Hash(request.NewPassword);
         user.UpdatedAt = DateTime.UtcNow;
         await _userRepository.UpdateAsync(user, cancellationToken);
         if (_securityService != null)
@@ -845,34 +839,5 @@ public class UserService(
             throw new PermissionDeniedException("需要管理员权限");
         }
     }
-
-    /// <summary>
-    /// 验证密码强度
-    /// 要求：至少8字符，包含大小写字母和数字
-    /// </summary>
-    private static void ValidatePasswordStrength(string password)
-    {
-        if (string.IsNullOrWhiteSpace(password) || !PasswordRegex.IsMatch(password))
-        {
-            throw new WeakPasswordException();
-        }
-    }
-
-    /// <summary>
-    /// 使用 BCrypt 哈希密码
-    /// </summary>
-    private static string HashPassword(string password)
-    {
-        return BCryptNet.BCrypt.HashPassword(password, 12);
-    }
-
-    /// <summary>
-    /// 验证密码
-    /// </summary>
-    private static bool VerifyPassword(string password, string passwordHash)
-    {
-        return BCryptNet.BCrypt.Verify(password, passwordHash);
-    }
-
     #endregion
 }

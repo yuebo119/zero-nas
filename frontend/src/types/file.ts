@@ -79,50 +79,6 @@ export interface FileListResponse {
 }
 
 /**
- * 获取文件列表请求参数
- */
-export interface GetFilesRequest {
-  /** 文件夹 ID */
-  folderId?: string;
-  /** 搜索关键词 */
-  search?: string;
-  /** 文件类型筛选 */
-  type?: string;
-  /** 排序字段 */
-  sortBy?: "name" | "size" | "createdAt" | "updatedAt";
-  /** 排序方向 */
-  sortOrder?: "asc" | "desc";
-  /** 页码 */
-  page?: number;
-  /** 每页数量 */
-  pageSize?: number;
-}
-
-/**
- * 分享链接信息
- */
-export interface ShareLink {
-  /** 分享链接 ID */
-  id: string;
-  /** 文件 ID */
-  fileId: string;
-  /** 分享 Token */
-  token: string;
-  /** 分享 URL */
-  url: string;
-  /** 是否需要密码 */
-  hasPassword: boolean;
-  /** 过期时间 */
-  expiresAt?: string;
-  /** 最大下载次数 */
-  maxDownloads?: number;
-  /** 已下载次数 */
-  downloadCount: number;
-  /** 创建时间 */
-  createdAt: string;
-}
-
-/**
  * 创建分享链接请求
  */
 export interface CreateShareRequest {
@@ -134,24 +90,6 @@ export interface CreateShareRequest {
   expiresAt?: string;
   /** 最大下载次数（可选） */
   maxDownloads?: number;
-}
-
-/**
- * 上传进度信息
- */
-export interface UploadProgress {
-  /** 文件名 */
-  fileName: string;
-  /** 已上传字节数 */
-  loaded: number;
-  /** 总字节数 */
-  total: number;
-  /** 上传百分比 */
-  percent: number;
-  /** 上传状态 */
-  status: "pending" | "uploading" | "paused" | "completed" | "error";
-  /** 错误信息 */
-  error?: string;
 }
 
 /**
@@ -323,7 +261,7 @@ export interface SyncStatusResponse {
 /**
  * 批量操作错误详情
  */
-export interface BatchOperationError {
+interface BatchOperationError {
   /** 文件 ID */
   fileId: string;
   /** 文件名 */
@@ -344,42 +282,4 @@ export interface BatchOperationResult {
   failureCount: number;
   /** 错误详情列表 */
   errors: BatchOperationError[];
-}
-
-/**
- * 批量下载请求
- */
-export interface BatchDownloadRequest {
-  /** 要下载的文件 ID 列表 */
-  fileIds: string[];
-}
-
-/**
- * 批量删除请求
- */
-export interface BatchDeleteRequest {
-  /** 要删除的文件 ID 列表 */
-  fileIds: string[];
-  /** 是否永久删除（默认移动到回收站） */
-  permanent?: boolean;
-}
-
-/**
- * 批量移动请求
- */
-export interface BatchMoveRequest {
-  /** 要移动的文件 ID 列表 */
-  fileIds: string[];
-  /** 目标文件夹 ID（为空表示根目录） */
-  targetFolderId?: string | null;
-}
-
-/**
- * 批量复制请求
- */
-export interface BatchCopyRequest {
-  /** 要复制的文件 ID 列表 */
-  fileIds: string[];
-  /** 目标文件夹 ID（为空表示根目录） */
-  targetFolderId?: string | null;
 }

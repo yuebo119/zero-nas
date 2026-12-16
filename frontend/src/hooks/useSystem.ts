@@ -2,7 +2,7 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import type { SystemStatus, SystemStats, ActivityItem } from '@/types/system';
+import type { SystemStatus, ActivityItem } from '@/types/system';
 
 /**
  * 后端 API 响应的系统状态格式
@@ -123,22 +123,6 @@ export function useSystemStatus() {
     ...query,
     retry,
   };
-}
-
-/**
- * 系统统计 Hook
- * 获取系统统计信息
- */
-export function useSystemStats() {
-  return useQuery({
-    queryKey: ['system', 'stats'],
-    queryFn: async (): Promise<SystemStats> => {
-      const response = await api.get<{ data: SystemStats }>('/system/stats');
-      return response.data.data;
-    },
-    refetchInterval: 30000, // 每 30 秒刷新一次
-    staleTime: 10000,
-  });
 }
 
 /**

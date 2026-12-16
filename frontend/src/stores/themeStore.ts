@@ -27,7 +27,7 @@ export interface ThemeConfig {
 /**
  * 主题 CSS 变量
  */
-export interface ThemeVariables {
+interface ThemeVariables {
   /** 背景色 */
   background: string;
   /** 前景色 */
@@ -427,19 +427,3 @@ if (typeof window !== "undefined") {
     }
   });
 }
-
-/**
- * 选择器：获取当前主题
- */
-export const selectTheme = (state: ThemeStore) => state.theme;
-
-/**
- * 选择器：获取颜色模式
- */
-export const selectColorMode = (state: ThemeStore) => state.colorMode;
-
-/**
- * 选择器：获取解析后的颜色模式
- */
-export const selectResolvedColorMode = (state: ThemeStore) =>
-  state.resolvedColorMode;

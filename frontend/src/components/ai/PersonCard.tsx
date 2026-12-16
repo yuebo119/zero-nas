@@ -42,7 +42,7 @@ type LazyImageState = 'idle' | 'loading' | 'loaded' | 'error';
 /**
  * 照片类型（用于最近照片预览）
  */
-export interface Photo {
+interface Photo {
   id: string;
   thumbnailUrl: string;
   name?: string;
@@ -51,7 +51,7 @@ export interface Photo {
 /**
  * 卡片变体类型
  */
-export type PersonCardVariant = 'default' | 'compact' | 'detailed';
+type PersonCardVariant = 'default' | 'compact' | 'detailed';
 
 /**
  * 人物卡片属性

@@ -44,18 +44,6 @@ export function useBackupPlans(page = 1, pageSize = 20) {
   });
 }
 
-// 获取单个备份计划
-export function useBackupPlan(id: string) {
-  return useQuery({
-    queryKey: BACKUP_KEYS.plan(id),
-    queryFn: async () => {
-      const response = await api.get<{ data: BackupPlan }>(`/backup/plans/${id}`);
-      return response.data.data;
-    },
-    enabled: !!id,
-  });
-}
-
 // 创建备份计划
 export function useCreateBackupPlan() {
   const queryClient = useQueryClient();
@@ -422,7 +410,7 @@ export function useExportExecutionLogs() {
 // 需求: 7.1, 7.6
 // ============================================
 
-import type { HealthStatus, RunningTask, BackupProgress } from '@/types/backup';
+import type { HealthStatus, RunningTask } from '@/types/backup';
 
 /**
  * 健康检查查询键
@@ -497,31 +485,6 @@ export function useRunningTasks() {
     },
     // 每 5 秒自动刷新
     refetchInterval: 5000,
-  });
-}
-
-/**
- * 获取备份任务进度
- * 
- * @param taskId - 任务 ID
- * @param enabled - 是否启用查询
- * @returns 任务进度数据
- * 
- * 需求: 3.1
- */
-export function useBackupTaskProgress(taskId: string, enabled = true) {
-  return useQuery({
-    queryKey: HEALTH_KEYS.taskProgress(taskId),
-    queryFn: async () => {
-      const response = await api.get<{ data: BackupProgress }>(`/backup/tasks/${taskId}/progress`);
-      return response.data.data;
-    },
-    enabled: enabled && !!taskId,
-    // 运行中时每秒刷新
-    refetchInterval: (query) => {
-      if (query.state.data?.status === 'Running') return 1000;
-      return false;
-    },
   });
 }
 

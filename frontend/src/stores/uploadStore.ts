@@ -62,7 +62,7 @@ export interface UploadTask {
 /**
  * 上传统计信息
  */
-export interface UploadStats {
+interface UploadStats {
   /** 总任务数 */
   total: number;
   /** 等待中数量 */
@@ -514,21 +514,3 @@ export const useUploadStore = create<UploadStore>()((set, get) => ({
     set({ maxConcurrent: max });
   },
 }));
-
-/**
- * 选择器：获取上传面板状态
- */
-export const selectIsPanelOpen = (state: UploadStore) => state.isPanelOpen;
-
-/**
- * 选择器：获取是否有进行中的上传
- */
-export const selectHasActiveUploads = (state: UploadStore) => {
-  const tasks = Array.from(state.tasks.values());
-  return tasks.some((t) => t.status === "uploading" || t.status === "pending");
-};
-
-/**
- * 选择器：获取上传统计
- */
-export const selectUploadStats = (state: UploadStore) => state.getStats();

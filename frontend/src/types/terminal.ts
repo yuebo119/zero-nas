@@ -36,21 +36,6 @@ export interface TerminalSessionInfo {
 }
 
 /**
- * 创建终端会话请求
- * 对应后端 CreateTerminalSessionRequest
- */
-export interface CreateTerminalSessionRequest {
-  /** 目标容器 ID */
-  containerId: string;
-  /** Shell 类型，不指定时自动检测 */
-  shell?: string;
-  /** 终端列数，默认 120 */
-  cols?: number;
-  /** 终端行数，默认 30 */
-  rows?: number;
-}
-
-/**
  * 终端主题配置
  * 包含终端前景色、背景色和 ANSI 16 色
  */

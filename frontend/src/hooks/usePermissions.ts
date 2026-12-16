@@ -20,7 +20,6 @@ import {
 import {
   FolderPermission,
   RoleDefinition,
-  PermissionCheckResult,
   SetFolderPermissionRequest,
   BatchSetFolderPermissionsRequest,
 } from '@/types/permission';
@@ -41,17 +40,6 @@ async function fetchMyPermissions(): Promise<UserPermissionInfo> {
 }
 
 /**
- * 获取所有角色定义
- */
-async function fetchRoles(): Promise<RoleDefinition[]> {
-  const response = await api.get<ApiResponse<RoleDefinition[]>>('/permissions/roles');
-  if (response.data.success && response.data.data) {
-    return response.data.data;
-  }
-  throw response.data.error || new Error('获取角色定义失败');
-}
-
-/**
  * 获取指定角色的默认权限与配额配置
  */
 async function fetchRoleDefaults(role: string): Promise<RoleDefinition> {
@@ -60,37 +48,6 @@ async function fetchRoleDefaults(role: string): Promise<RoleDefinition> {
     return response.data.data;
   }
   throw response.data.error || new Error('获取角色配置失败');
-}
-
-/**
- * 检查功能权限
- */
-async function checkFeaturePermission(permission: string): Promise<PermissionCheckResult> {
-  const response = await api.get<ApiResponse<PermissionCheckResult>>(
-    '/permissions/check/feature',
-    { params: { permission } }
-  );
-  if (response.data.success && response.data.data) {
-    return response.data.data;
-  }
-  throw response.data.error || new Error('权限检查失败');
-}
-
-/**
- * 检查资源权限（文件夹/文件级别）
- */
-async function _checkResourcePermission(
-  resourceId: string,
-  permission: string
-): Promise<PermissionCheckResult> {
-  const response = await api.get<ApiResponse<PermissionCheckResult>>(
-    '/permissions/check/resource',
-    { params: { resourceId, permission } }
-  );
-  if (response.data.success && response.data.data) {
-    return response.data.data;
-  }
-  throw response.data.error || new Error('权限检查失败');
 }
 
 /**
@@ -173,7 +130,7 @@ async function batchSetFolderPermissions(
 // Query Keys
 // ============================================================================
 
-export const permissionKeys = {
+const permissionKeys = {
   all: ['permissions'] as const,
   me: () => [...permissionKeys.all, 'me'] as const,
   roles: () => [...permissionKeys.all, 'roles'] as const,
@@ -291,18 +248,6 @@ export function usePermissions() {
 }
 
 /**
- * 获取所有角色定义 Hook
- */
-export function useRoles() {
-  return useQuery({
-    queryKey: permissionKeys.roles(),
-    queryFn: fetchRoles,
-    staleTime: 30 * 60 * 1000, // 30 分钟
-    gcTime: 60 * 60 * 1000, // 1 小时
-  });
-}
-
-/**
  * 获取指定角色默认配置 Hook
  */
 export function useRoleDefaults(role: string | null) {
@@ -376,18 +321,6 @@ export function useRemoveFolderPermission() {
   });
 }
 
-/**
- * 权限检查 Hook（服务端验证）
- */
-export function useCheckPermission(permission: string) {
-  return useQuery({
-    queryKey: permissionKeys.check(permission),
-    queryFn: () => checkFeaturePermission(permission),
-    staleTime: 60 * 1000, // 1 分钟
-    enabled: !!permission,
-  });
-}
-
 // ============================================================================
 // 便捷权限检查 Hooks
 // ============================================================================
@@ -421,113 +354,6 @@ export function useUserManagementPermissions() {
       canCreate: can(FeaturePermission.UserCreate),
       canEdit: can(FeaturePermission.UserEdit),
       canDelete: can(FeaturePermission.UserDelete),
-    }),
-    [can]
-  );
-}
-
-/**
- * 系统设置权限检查
- */
-export function useSettingsPermissions() {
-  const { can } = usePermissions();
-
-  return useMemo(
-    () => ({
-      canView: can(FeaturePermission.SettingsView),
-      canEdit: can(FeaturePermission.SettingsEdit),
-    }),
-    [can]
-  );
-}
-
-/**
- * 备份恢复权限检查
- */
-export function useBackupPermissions() {
-  const { can } = usePermissions();
-
-  return useMemo(
-    () => ({
-      canView: can(FeaturePermission.BackupView),
-      canCreate: can(FeaturePermission.BackupCreate),
-      canRestore: can(FeaturePermission.BackupRestore),
-    }),
-    [can]
-  );
-}
-
-/**
- * 审计日志权限检查
- */
-export function useAuditPermissions() {
-  const { can } = usePermissions();
-
-  return useMemo(
-    () => ({
-      canView: can(FeaturePermission.AuditView),
-      canExport: can(FeaturePermission.AuditExport),
-    }),
-    [can]
-  );
-}
-
-/**
- * Docker 管理权限检查
- */
-export function useDockerPermissions() {
-  const { can } = usePermissions();
-
-  return useMemo(
-    () => ({
-      canView: can(FeaturePermission.DockerView),
-      canManage: can(FeaturePermission.DockerManage),
-    }),
-    [can]
-  );
-}
-
-/**
- * AI 相册权限检查
- */
-export function useAIAlbumPermissions() {
-  const { can } = usePermissions();
-
-  return useMemo(
-    () => ({
-      canView: can(FeaturePermission.AIAlbumView),
-      canManage: can(FeaturePermission.AIAlbumManage),
-    }),
-    [can]
-  );
-}
-
-/**
- * 下载中心权限检查
- */
-export function useDownloadPermissions() {
-  const { can } = usePermissions();
-
-  return useMemo(
-    () => ({
-      canView: can(FeaturePermission.DownloadView),
-      canCreate: can(FeaturePermission.DownloadCreate),
-      canManage: can(FeaturePermission.DownloadManage),
-    }),
-    [can]
-  );
-}
-
-/**
- * 分享管理权限检查
- */
-export function useSharePermissions() {
-  const { can } = usePermissions();
-
-  return useMemo(
-    () => ({
-      canCreate: can(FeaturePermission.ShareCreate),
-      canManage: can(FeaturePermission.ShareManage),
     }),
     [can]
   );

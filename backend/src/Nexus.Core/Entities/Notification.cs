@@ -35,14 +35,3 @@ public partial class Notification
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? ReadAt { get; set; }
 }
-
-/// <summary>
-/// 通知级别常量
-/// </summary>
-public static class NotificationLevels
-{
-    public const string Info = "Info";
-    public const string Success = "Success";
-    public const string Warning = "Warning";
-    public const string Error = "Error";
-}

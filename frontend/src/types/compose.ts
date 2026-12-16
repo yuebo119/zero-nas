@@ -11,13 +11,13 @@ import type { Pagination } from './file';
 export type ComposeProjectStatus = 'running' | 'stopped' | 'partial' | 'error';
 
 /** Compose 服务运行状态 */
-export type ComposeServiceStatus = 'running' | 'stopped' | 'error';
+type ComposeServiceStatus = 'running' | 'stopped' | 'error';
 
 /** 部署阶段 */
 export type ComposeDeployStage = 'pulling' | 'creating' | 'starting' | 'completed' | 'failed';
 
 /** 模板参数类型 */
-export type TemplateParameterType = 'text' | 'password' | 'number' | 'port';
+type TemplateParameterType = 'text' | 'password' | 'number' | 'port';
 
 /** 模板分类 */
 export type TemplateCategory = '数据库' | 'Web 服务器' | '开发工具' | '应用平台';
@@ -107,21 +107,6 @@ export interface ComposeService {
   memoryUsage: number | null;
 }
 
-/**
- * 服务日志
- * 对应后端 ComposeServiceLogsDto
- */
-export interface ComposeServiceLogs {
-  /** 所属项目 ID */
-  projectId: string;
-  /** 服务名称 */
-  serviceName: string;
-  /** 日志内容 */
-  logs: string;
-  /** 日志获取时间（ISO 8601 格式） */
-  timestamp: string;
-}
-
 // ============================================
 // 环境变量相关类型
 // ============================================
@@ -201,17 +186,6 @@ export interface ComposeVersion {
   changeSummary: string | null;
   /** 版本创建时间（ISO 8601 格式） */
   createdAt: string;
-}
-
-/**
- * Compose 版本详情（包含完整内容，用于回滚预览）
- * 对应后端 ComposeVersionDetailDto
- */
-export interface ComposeVersionDetail extends ComposeVersion {
-  /** 该版本的 Compose 文件 YAML 内容 */
-  composeContent: string;
-  /** 该版本的环境变量快照（JSON 格式） */
-  envSnapshot: string | null;
 }
 
 // ============================================
@@ -362,45 +336,6 @@ export interface ScaleServiceRequest {
 // ============================================
 // CLI 执行相关类型
 // ============================================
-
-/**
- * Compose CLI 执行结果
- * 对应后端 ComposeExecutionResult
- */
-export interface ComposeExecutionResult {
-  /** 执行是否成功 */
-  success: boolean;
-  /** 进程退出码 */
-  exitCode: number;
-  /** 标准输出内容 */
-  output: string;
-  /** 标准错误输出内容 */
-  error: string;
-  /** 执行耗时（毫秒） */
-  durationMs: number;
-}
-
-// ============================================
-// 辅助类型
-// ============================================
-
-/**
- * Compose 项目搜索/过滤参数
- */
-export interface ComposeProjectFilter {
-  /** 搜索关键词（按项目名称模糊匹配） */
-  keyword?: string;
-  /** 按状态过滤 */
-  status?: ComposeProjectStatus;
-}
-
-/**
- * Compose 服务日志查询参数
- */
-export interface ComposeServiceLogQuery {
-  /** 返回的日志行数（默认 100） */
-  tail?: number;
-}
 
 /**
  * SignalR Hub 事件名称常量

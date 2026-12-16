@@ -117,8 +117,3 @@ export const useLocaleStore = create<LocaleStore>()(
     }
   )
 );
-
-/**
- * 选择器：获取当前语言
- */
-export const selectLocale = (state: LocaleStore) => state.locale;

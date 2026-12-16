@@ -5,12 +5,12 @@
 /**
  * 通知级别
  */
-export type NotificationLevel = 'info' | 'success' | 'warning' | 'error';
+type NotificationLevel = 'info' | 'success' | 'warning' | 'error';
 
 /**
  * 文件变更类型
  */
-export type FileChangeType = 'created' | 'updated' | 'deleted' | 'moved' | 'renamed';
+type FileChangeType = 'created' | 'updated' | 'deleted' | 'moved' | 'renamed';
 
 /**
  * 系统通知
@@ -94,32 +94,6 @@ export interface UploadFailedNotification {
   error: string;
   /** 时间戳 */
   timestamp: string;
-}
-
-/**
- * 订阅确认
- */
-export interface SubscriptionConfirmed {
-  /** 订阅类型 */
-  type: 'folder' | 'user';
-  /** 订阅 ID */
-  id: string;
-  /** 时间戳 */
-  timestamp: string;
-}
-
-/**
- * SignalR 连接信息
- */
-export interface SignalRConnectionInfo {
-  /** 连接 ID */
-  connectionId: string;
-  /** 用户 ID */
-  userId: string;
-  /** 是否为管理员 */
-  isAdmin: boolean;
-  /** 连接时间 */
-  connectedAt: string;
 }
 
 /**

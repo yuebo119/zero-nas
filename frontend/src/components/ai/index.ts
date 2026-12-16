@@ -1,12 +1,9 @@
-export { PersonCard } from './PersonCard';
 export { PersonGrid } from './PersonGrid';
 export { AIStatusCard } from './AIStatusCard';
 export { SemanticSearch } from './SemanticSearch';
 export { TagsView } from './TagsView';
 export { ModelDownloadDialog } from './ModelDownloadDialog';
 export { AIAlbumLayout } from './AIAlbumLayout';
-export type { AIAlbumLayoutProps, ViewMode } from './AIAlbumLayout';
+export type { ViewMode } from './AIAlbumLayout';
 export { WelcomeGuide } from './WelcomeGuide';
-export type { WelcomeGuideProps } from './WelcomeGuide';
 export { EmptyState } from './EmptyState';
-export type { EmptyStateProps, EmptyStateType } from './EmptyState';

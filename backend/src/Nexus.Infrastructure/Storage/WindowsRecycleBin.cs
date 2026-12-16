@@ -461,12 +461,5 @@ public class WindowsRecycleBin(ILogger<WindowsRecycleBin> logger) : IRecycleBin
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     private static extern int SHEmptyRecycleBin(IntPtr hwnd, string? pszRootPath, int dwFlags);
 
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
-    private static extern int SHGetKnownFolderPath(
-        ref Guid rfid,
-        uint dwFlags,
-        IntPtr hToken,
-        out string pszPath);
-
     #endregion
 }

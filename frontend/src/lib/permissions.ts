@@ -249,13 +249,6 @@ export const ROLE_PERMISSIONS: Record<UserRole, number> = {
 };
 
 /**
- * 获取角色的权限值
- */
-export function getRolePermissionValue(role: UserRole): number {
-  return ROLE_PERMISSIONS[role];
-}
-
-/**
  * 获取角色的权限列表
  */
 export function getRolePermissions(role: UserRole): FeaturePermission[] {
@@ -432,15 +425,6 @@ export function getAllRoles(): UserRole[] {
   return ['admin', 'power', 'user', 'guest'];
 }
 
-/**
- * 角色选项（用于下拉框）
- */
-export const ROLE_OPTIONS = getAllRoles().map((role) => ({
-  value: role,
-  label: getRoleDisplayName(role),
-  description: getRoleDescription(role),
-}));
-
 // ============================================================================
 // 权限分组函数
 // ============================================================================
@@ -463,20 +447,6 @@ export function getPermissionsByCategory(
     },
     {} as Record<PermissionCategory, PermissionInfo[]>
   );
-}
-
-/**
- * 获取权限分类列表
- */
-export function getPermissionCategories(): PermissionCategory[] {
-  return Object.keys(CATEGORY_LABELS) as PermissionCategory[];
-}
-
-/**
- * 获取权限分类显示名称
- */
-export function getCategoryLabel(category: PermissionCategory): string {
-  return CATEGORY_LABELS[category];
 }
 
 // ============================================================================
@@ -509,43 +479,4 @@ export function permissionValueToNames(value: number): string[] {
     const info = ALL_PERMISSIONS.find((i) => i.id === p);
     return info?.name || String(p);
   });
-}
-
-// ============================================================================
-// 导出旧版兼容类型（向后兼容）
-// ============================================================================
-
-/**
- * @deprecated 使用 FeaturePermission 代替
- */
-export type Permission =
-  | 'file:read'
-  | 'file:write'
-  | 'file:delete'
-  | 'file:share'
-  | 'user:read'
-  | 'user:write'
-  | 'user:delete'
-  | 'system:settings'
-  | 'system:backup'
-  | 'system:audit';
-
-/**
- * @deprecated 使用 roleHasPermission 代替
- */
-export function hasLegacyPermission(role: UserRole, permission: Permission): boolean {
-  const permissionMap: Record<Permission, FeaturePermission> = {
-    'file:read': FeaturePermission.FileRead,
-    'file:write': FeaturePermission.FileWrite,
-    'file:delete': FeaturePermission.FileDelete,
-    'file:share': FeaturePermission.FileShare,
-    'user:read': FeaturePermission.UserView,
-    'user:write': FeaturePermission.UserEdit,
-    'user:delete': FeaturePermission.UserDelete,
-    'system:settings': FeaturePermission.SettingsEdit,
-    'system:backup': FeaturePermission.BackupCreate,
-    'system:audit': FeaturePermission.AuditView,
-  };
-
-  return roleHasPermission(role, permissionMap[permission]);
 }

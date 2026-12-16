@@ -43,7 +43,7 @@ export interface SetFolderPermissionRequest {
 /**
  * 批量设置文件夹权限请求项
  */
-export interface FolderPermissionRequest {
+interface FolderPermissionRequest {
   /** 文件夹 ID */
   folderId: string;
   /** 目标用户 ID */
@@ -89,110 +89,6 @@ export interface RoleDefinition {
 }
 
 /**
- * 更新角色请求
- */
-export interface UpdateRoleRequest {
-  /** 角色显示名称 */
-  displayName?: string;
-  /** 角色描述 */
-  description?: string;
-  /** 功能权限（位标志值） */
-  permissions?: number;
-  /** 默认存储配额（字节） */
-  defaultStorageLimit?: number;
-  /** 默认单文件限制（字节） */
-  defaultSingleFileLimit?: number;
-}
-
-/**
- * 功能权限检查请求
- */
-export interface CheckFeaturePermissionRequest {
-  /** 要检查的权限 */
-  permission: string;
-}
-
-/**
- * 资源权限检查请求
- */
-export interface CheckResourcePermissionRequest {
-  /** 资源 ID */
-  resourceId: string;
-  /** 要检查的权限 */
-  permission: ResourcePermission;
-}
-
-/**
- * 权限检查结果
- */
-export interface PermissionCheckResult {
-  /** 是否拥有权限 */
-  hasPermission: boolean;
-  /** 检查的权限 */
-  permission: string;
-  /** 资源 ID（如果是资源权限检查） */
-  resourceId?: string;
-}
-
-/**
- * 上传预检查请求
- */
-export interface PreCheckUploadRequest {
-  /** 文件大小（字节） */
-  fileSize: number;
-  /** 文件名（可选，用于日志） */
-  fileName?: string;
-}
-
-/**
- * 批量上传预检查请求
- */
-export interface BatchPreCheckUploadRequest {
-  /** 文件列表 */
-  files: PreCheckUploadFileInfo[];
-}
-
-/**
- * 预检查文件信息
- */
-export interface PreCheckUploadFileInfo {
-  /** 文件名 */
-  fileName: string;
-  /** 文件大小（字节） */
-  fileSize: number;
-}
-
-/**
- * 单个文件预检查结果
- */
-export interface FilePreCheckResult {
-  /** 文件名 */
-  fileName: string;
-  /** 文件大小（字节） */
-  fileSize: number;
-  /** 是否允许上传 */
-  isAllowed: boolean;
-  /** 错误码（如果不允许） */
-  errorCode: string | null;
-  /** 错误消息（如果不允许） */
-  errorMessage: string | null;
-}
-
-/**
- * 批量上传预检查结果
- */
-export interface BatchPreCheckUploadResult {
-  /** 是否允许所有文件上传 */
-  isAllowed: boolean;
-  /** 总文件大小（字节） */
-  totalSize: number;
-  /** 可用空间（字节） */
-  availableSpace: number;
-  /** 每个文件的检查结果 */
-  results: FilePreCheckResult[];
-}
-
-/**
  * 存储使用趋势 DTO
  */
 export interface StorageUsageTrend {
@@ -225,85 +121,15 @@ export interface SystemQuotaStats {
 }
 
 /**
- * 更新用户配额请求（扩展版）
- */
-export interface UpdateUserQuotaExtendedRequest {
-  /** 存储配额限制（字节），-1 表示无限 */
-  storageLimit?: number;
-  /** 单文件大小限制（字节），-1 表示无限 */
-  singleFileLimit?: number;
-  /** 文件数量限制，null 表示无限 */
-  fileCountLimit?: number | null;
-  /** 是否启用无限存储 */
-  unlimitedStorage?: boolean;
-}
-
-/**
- * 权限错误码
- */
-export const PermissionErrorCodes = {
-  /** 用户没有执行该操作的权限 */
-  PERM_001: 'PermissionDenied',
-  /** 用户没有访问该资源的权限 */
-  PERM_002: 'ResourcePermissionDenied',
-  /** 指定的角色不存在或无效 */
-  PERM_003: 'InvalidRole',
-  /** 用户不能修改自己的角色 */
-  PERM_004: 'CannotModifyOwnRole',
-  /** 不能撤销资源所有者的权限 */
-  PERM_005: 'CannotRevokeOwnerPermission',
-  /** 指定的文件夹不存在 */
-  PERM_006: 'FolderNotFound',
-  /** 指定的用户不存在 */
-  PERM_007: 'UserNotFound',
-} as const;
-
-/**
- * 配额错误码
- */
-export const QuotaErrorCodes = {
-  /** 存储配额不足 */
-  QUOTA_001: 'StorageQuotaExceeded',
-  /** 单文件大小超过限制 */
-  QUOTA_002: 'SingleFileLimitExceeded',
-  /** 配额值无效 */
-  QUOTA_003: 'InvalidQuotaValue',
-  /** 用户配额记录不存在 */
-  QUOTA_004: 'QuotaNotFound',
-  /** 不能将配额设置为低于当前使用量 */
-  QUOTA_005: 'CannotReduceQuotaBelowUsed',
-} as const;
-
-/**
- * 权限错误消息
- */
-export const PermissionErrorMessages: Record<string, string> = {
-  PERM_001: '您没有执行该操作的权限',
-  PERM_002: '您没有访问该资源的权限',
-  PERM_003: '指定的角色不存在或无效',
-  PERM_004: '您不能修改自己的角色',
-  PERM_005: '不能撤销资源所有者的权限',
-  PERM_006: '指定的文件夹不存在',
-  PERM_007: '指定的用户不存在',
-};
-
-/**
  * 配额错误消息
  */
-export const QuotaErrorMessages: Record<string, string> = {
+const QuotaErrorMessages: Record<string, string> = {
   QUOTA_001: '存储配额不足',
   QUOTA_002: '单文件大小超过限制',
   QUOTA_003: '配额值无效（必须为正数或 -1）',
   QUOTA_004: '用户配额记录不存在',
   QUOTA_005: '不能将配额设置为低于当前使用量',
 };
-
-/**
- * 获取权限错误消息
- */
-export function getPermissionErrorMessage(errorCode: string): string {
-  return PermissionErrorMessages[errorCode] || '权限验证失败';
-}
 
 /**
  * 获取配额错误消息

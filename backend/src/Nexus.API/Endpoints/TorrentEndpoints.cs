@@ -1,5 +1,5 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
+using Nexus.API.Helpers;
 using Nexus.Core.DTOs;
 using Nexus.Core.Interfaces;
 
@@ -60,7 +60,7 @@ public static class TorrentEndpoints
         HttpContext context,
         ITorrentService torrentService)
     {
-        var (userId, _) = GetCaller(context);
+        var (userId, _) = CallerHelper.GetCaller(context);
         if (string.IsNullOrEmpty(userId))
         {
             return Results.Unauthorized();
@@ -83,7 +83,7 @@ public static class TorrentEndpoints
         ITorrentService torrentService,
         ISettingsService settingsService)
     {
-        var (userId, _) = GetCaller(context);
+        var (userId, _) = CallerHelper.GetCaller(context);
         if (string.IsNullOrEmpty(userId))
         {
             return Results.Unauthorized();
@@ -115,7 +115,7 @@ public static class TorrentEndpoints
 
     private static IResult ListTasksAsync(HttpContext context, ITorrentService torrentService)
     {
-        var (userId, isAdmin) = GetCaller(context);
+        var (userId, isAdmin) = CallerHelper.GetCaller(context);
         if (string.IsNullOrEmpty(userId))
         {
             return Results.Unauthorized();
@@ -127,7 +127,7 @@ public static class TorrentEndpoints
 
     private static async Task<IResult> PauseAsync(string id, HttpContext context, ITorrentService torrentService)
     {
-        var (userId, isAdmin) = GetCaller(context);
+        var (userId, isAdmin) = CallerHelper.GetCaller(context);
         var paused = await torrentService.PauseAsync(id, userId ?? string.Empty, isAdmin);
         return paused
             ? Results.Ok(ApiResponse<object>.Ok(null, "已暂停"))
@@ -136,7 +136,7 @@ public static class TorrentEndpoints
 
     private static async Task<IResult> ResumeAsync(string id, HttpContext context, ITorrentService torrentService)
     {
-        var (userId, isAdmin) = GetCaller(context);
+        var (userId, isAdmin) = CallerHelper.GetCaller(context);
         var resumed = await torrentService.ResumeAsync(id, userId ?? string.Empty, isAdmin);
         return resumed
             ? Results.Ok(ApiResponse<object>.Ok(null, "已恢复"))
@@ -149,16 +149,12 @@ public static class TorrentEndpoints
         HttpContext context,
         ITorrentService torrentService)
     {
-        var (userId, isAdmin) = GetCaller(context);
+        var (userId, isAdmin) = CallerHelper.GetCaller(context);
         var removed = await torrentService.RemoveAsync(id, deleteData ?? false, userId ?? string.Empty, isAdmin);
         return removed
             ? Results.Ok(ApiResponse<object>.Ok(null, "已移除"))
             : Results.NotFound(ApiResponse<object>.Fail("TASK_NOT_FOUND", "任务不存在"));
     }
-
-    /// <summary>调用者身份与管理员标记</summary>
-    private static (string? UserId, bool IsAdmin) GetCaller(HttpContext context) =>
-        (context.User.FindFirstValue(ClaimTypes.NameIdentifier), context.User.IsInRole("Admin"));
 }
 
 /// <summary>

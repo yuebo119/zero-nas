@@ -27,4 +27,3 @@
 
 - 根目录 `AGENTS.md`：语言、最小改动、验证命令、先测试后文字。
 - `README.md` 与 `docs/`：人类文档，不自动进入上下文；与代码冲突时以代码和测试为准。
-- `.kiro/hooks/save-session-log.kiro.hook`：只生成 `docs/sessions/` 记录，不作为指令加载。

@@ -50,12 +50,12 @@ const BACKUP_HUB_URL = '/hubs/backup';
 /**
  * 连接状态类型
  */
-export type ConnectionState = 'connecting' | 'connected' | 'disconnected' | 'reconnecting';
+type ConnectionState = 'connecting' | 'connected' | 'disconnected' | 'reconnecting';
 
 /**
  * 备份结果类型
  */
-export interface BackupResult {
+interface BackupResult {
   taskId: string;
   planId: string;
   planName: string;
@@ -73,7 +73,7 @@ export interface BackupResult {
 /**
  * 备份错误类型
  */
-export interface BackupError {
+interface BackupError {
   taskId: string;
   planId: string;
   planName: string;
@@ -87,7 +87,7 @@ export interface BackupError {
 /**
  * 恢复结果类型
  */
-export interface RestoreResult {
+interface RestoreResult {
   taskId: string;
   backupId: string;
   status: string;
@@ -102,7 +102,7 @@ export interface RestoreResult {
 /**
  * 恢复错误类型
  */
-export interface RestoreError {
+interface RestoreError {
   taskId: string;
   backupId: string;
   errorMessage: string;
