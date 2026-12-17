@@ -44,7 +44,7 @@ const nextConfig: NextConfig = {
   },
 
   // 需要转译的第三方包（ESM 格式的包需要在此声明以支持 Jest 测试和 SSR）
-  // next-intl 及其完整依赖链均使用 ESM 格式发布
+  // next-intl 及其完整依赖链均使用 ESM 格式发布；fast-check 5 起为纯 ESM（仅测试使用）
   transpilePackages: [
     'next-intl',
     'use-intl',
@@ -55,6 +55,7 @@ const nextConfig: NextConfig = {
     '@formatjs/icu-messageformat-parser',
     '@formatjs/icu-skeleton-parser',
     '@formatjs/intl-localematcher',
+    'fast-check',
   ],
 
   // 编译优化

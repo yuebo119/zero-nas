@@ -22,7 +22,7 @@
     </PackageReference>
     
     <!-- 断言库 -->
-    <PackageReference Include="FluentAssertions" Version="8.11.0" />
+    <PackageReference Include="FluentAssertions" Version="8.12.0" />
     
     <!-- Mock 框架 -->
     <PackageReference Include="NSubstitute" Version="6.2.0" />

@@ -21,7 +21,7 @@
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.1" />
     
     <!-- 断言库 -->
-    <PackageReference Include="FluentAssertions" Version="8.11.0" />
+    <PackageReference Include="FluentAssertions" Version="8.12.0" />
     
     <!-- Mock 框架 -->
     <PackageReference Include="Moq" Version="4.21.0" />

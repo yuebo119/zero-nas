@@ -13,7 +13,7 @@
 环境要求：
 
 - .NET 11 SDK
-- Node.js 20+（CI 使用 Node.js 22）
+- Node.js 24（至少 22.12；CI 与 Docker 镜像使用 Node.js 24）
 - 可选：Docker（仅 Docker 管理功能/容器部署需要）
 
 ```bash
