@@ -1,0 +1,170 @@
+# 自动发布：推送 v* tag 触发；workflow_dispatch 用于补发已有 tag。
+# 流程：复用 ci.yml 全量验证 → production 环境审批（required reviewer = 仓库所有者）
+#      → 构建并推送 GHCR 镜像 → 创建 GitHub Release。
+# 前置配置（仓库外，仅需一次）：
+#   1) 获取开源免费的 sixlabors.lic 并在仓库或 production 环境 Secrets 配置
+#      SIXLABORS_LICENSE_KEY（完整文件内容，见 docs/07-部署运维文档.md）；
+#   2) production 环境已配置 required reviewer（yuebo119）。
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '版本号（不带 v，必须与根目录 VERSION 及已有 tag 一致，如 0.1.0）'
+        required: true
+        type: string
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: 全量验证
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    name: 构建镜像并发布 Release
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production
+    permissions:
+      contents: write # 创建 GitHub Release
+      packages: write # 推送 GHCR 镜像
+    steps:
+      - name: 检出版本对应提交
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && format('v{0}', inputs.version) || github.ref }}
+          fetch-depth: 0
+
+      - name: 解析并校验版本
+        id: ver
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            VERSION="$INPUT_VERSION"
+            git rev-parse -q --verify "refs/tags/v${VERSION}" >/dev/null || {
+              echo "::error::tag v${VERSION} 不存在；请先按 docs/release-process.md 创建并推送 tag"
+              exit 1
+            }
+          else
+            VERSION="${GITHUB_REF_NAME#v}"
+          fi
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+            echo "::error::版本号不符合 SemVer：$VERSION"
+            exit 1
+          fi
+          REPO_VERSION="$(tr -d '[:space:]' < VERSION)"
+          PKG_VERSION="$(python3 -c "import json; print(json.load(open('frontend/package.json', encoding='utf-8'))['version'])")"
+          if [ "$VERSION" != "$REPO_VERSION" ] || [ "$VERSION" != "$PKG_VERSION" ]; then
+            echo "::error::版本不一致：tag/input=$VERSION，VERSION=$REPO_VERSION，frontend/package.json=$PKG_VERSION"
+            exit 1
+          fi
+          NOTES="docs/releases/v${VERSION}.md"
+          if [ ! -f "$NOTES" ]; then
+            echo "::error::缺少发布说明 $NOTES"
+            exit 1
+          fi
+          MAJOR_MINOR="${VERSION%.*}"
+          OWNER_LC="$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')"
+          {
+            echo "version=$VERSION"
+            echo "notes=$NOTES"
+            echo "backend_tags<<EOF"
+            echo "ghcr.io/${OWNER_LC}/zero-nas-backend:${VERSION}"
+            echo "ghcr.io/${OWNER_LC}/zero-nas-backend:${MAJOR_MINOR}"
+            if [ "${VERSION#*-}" = "$VERSION" ]; then
+              echo "ghcr.io/${OWNER_LC}/zero-nas-backend:latest"
+            fi
+            echo "EOF"
+            echo "frontend_tags<<EOF"
+            echo "ghcr.io/${OWNER_LC}/zero-nas-frontend:${VERSION}"
+            echo "ghcr.io/${OWNER_LC}/zero-nas-frontend:${MAJOR_MINOR}"
+            if [ "${VERSION#*-}" = "$VERSION" ]; then
+              echo "ghcr.io/${OWNER_LC}/zero-nas-frontend:latest"
+            fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+          echo "已解析版本：$VERSION"
+
+      - name: 检查 ImageSharp 许可密钥
+        env:
+          SIXLABORS_LICENSE_KEY: ${{ secrets.SIXLABORS_LICENSE_KEY }}
+        run: |
+          if [ -z "$SIXLABORS_LICENSE_KEY" ]; then
+            echo "::error::未配置 Secrets.SIXLABORS_LICENSE_KEY，无法执行 Release 构建；获取与配置方式见 docs/07-部署运维文档.md「ImageSharp 许可配置」"
+            exit 1
+          fi
+
+      - name: 配置 Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: 登录 GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 构建并推送后端镜像
+        id: build-backend
+        uses: docker/build-push-action@v7
+        with:
+          context: ./backend
+          file: ./backend/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.ver.outputs.backend_tags }}
+          build-args: |
+            SIXLABORS_LICENSE_KEY=${{ secrets.SIXLABORS_LICENSE_KEY }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.ver.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+
+      - name: 构建并推送前端镜像
+        id: build-frontend
+        uses: docker/build-push-action@v7
+        with:
+          context: ./frontend
+          file: ./frontend/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.ver.outputs.frontend_tags }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.ver.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+
+      - name: 写入发布摘要
+        env:
+          BACKEND_DIGEST: ${{ steps.build-backend.outputs.digest }}
+          FRONTEND_DIGEST: ${{ steps.build-frontend.outputs.digest }}
+        run: |
+          {
+            echo "### Zero-NAS v${{ steps.ver.outputs.version }}"
+            echo ""
+            echo "- 后端镜像 \`ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/zero-nas-backend\` digest: \`${BACKEND_DIGEST}\`"
+            echo "- 前端镜像 \`ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/zero-nas-frontend\` digest: \`${FRONTEND_DIGEST}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 创建 GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: Zero-NAS v${{ steps.ver.outputs.version }}
+          body_path: ${{ steps.ver.outputs.notes }}
+          prerelease: ${{ contains(steps.ver.outputs.version, '-') }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

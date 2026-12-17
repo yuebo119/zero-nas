@@ -82,9 +82,12 @@ Desktop.ini
 *.vssscc
 
 # --- AI/IDE 工具本机状态（各机器独立生成，不入库）---
+.ai/
 .cortex/
+.kiro/
 .serena/
 .zcode/
+.code-review-graph/
 .history/
 .cursor/
 *.code-workspace.tmp
@@ -111,7 +114,9 @@ node_modules/.cache/
 # --- forge (central workflow system) ---
 forge
 .backup/
-/.github
+
+# --- GitHub 本机提示词配置（工作流与社区模板需要入库）---
+.github/prompts/
 
 # --- project specific ---
 .zzone-pids.json

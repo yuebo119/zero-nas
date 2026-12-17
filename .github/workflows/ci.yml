@@ -1,0 +1,87 @@
+# 持续集成：push/PR 到 main 时运行；release.yml 复用本工作流作为发布前验证。
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_VERSION: '11.0.x'
+  NODE_VERSION: '22'
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  NEXT_TELEMETRY_DISABLED: '1'
+
+jobs:
+  backend-test:
+    name: 后端构建与测试
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: 安装 .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: 恢复依赖
+        run: dotnet restore backend/src/Nexus.slnx
+
+      # Debug 配置用于 PR 门禁：Release 构建需要 sixlabors.lic（见 docs/07-部署运维文档.md），
+      # 公开仓库的 Fork PR 没有该 secret，因此只有发布镜像时使用 Release + secret。
+      - name: 编译（Debug）
+        run: dotnet build backend/src/Nexus.slnx --no-restore --configuration Debug
+
+      - name: 运行测试
+        run: >
+          dotnet test backend/src/Nexus.slnx --no-build --configuration Debug
+          --verbosity normal --logger "trx;LogFileName=test-results.trx"
+
+      - name: 上传测试结果
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-test-results
+          path: backend/tests/**/TestResults/*.trx
+          retention-days: 7
+
+  frontend-test:
+    name: 前端构建与测试
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: 安装 Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 静态检查（i18n 键 + 类型 + lint）
+        run: npm run verify
+
+      - name: 运行测试
+        run: npm test -- --ci
+
+      - name: 构建
+        run: npm run build

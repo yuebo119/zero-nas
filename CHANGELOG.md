@@ -1,0 +1,34 @@
+# 更新日志
+
+格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/)，版本号遵循 [SemVer 2.0](https://semver.org/lang/zh-CN/)。本文件记录简版累积变化；每个版本的面向用户说明见 [docs/releases/](./docs/releases/)。
+
+## 未发布
+
+### 新功能
+
+- 无。
+
+### 优化
+
+- 无。
+
+### 问题修复
+
+- 无。
+
+## v0.1.0（2026-12-17）
+
+首个公开版本：基于 .NET 11 与 Next.js 16 的现代化个人云存储系统（Nexus NAS）。
+
+### 新功能
+
+- 文件管理：OS 原生文件操作、分块上传、回收站、预览、缩略图与文件监听同步。
+- 媒体中心与 AI 相册：本地 ONNX 推理（人脸识别聚类、CLIP 语义搜索/场景标签、OCR）、ffmpeg 一键安装。
+- AI 助手：本地知识库检索 + OpenAI Chat Completions 兼容模型（流式 SSE、多轮上下文）。
+- 全文检索：Lucene.NET 文件名/正文/OCR 内容索引与中英文检索。
+- 分享链接、WebDAV、Passkey/WebAuthn、两步验证、防火墙与会话管理。
+- Docker 容器/Compose 管理与日志终端、HTTP/HTTPS 下载、BT 下载、备份恢复、目录快照、外网访问（frpc）。
+- 多用户/角色权限/配额、审计日志、计划任务、系统设置与可观测性（Serilog / OpenTelemetry / Prometheus / 健康检查）。
+- 三套主题（SpaceOS / Apple / Minimal）与中英文国际化。
+
+完整说明见 [docs/releases/v0.1.0.md](./docs/releases/v0.1.0.md)。

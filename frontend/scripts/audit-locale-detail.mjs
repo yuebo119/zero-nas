@@ -1,8 +1,15 @@
 /**
  * 一次性诊断：抓取英文页面残留中文片段，用于定位 i18n 缺口。
- * 用法：node scripts/audit-locale-detail.mjs
+ * 用法：AUDIT_USERNAME=admin AUDIT_PASSWORD=... node scripts/audit-locale-detail.mjs
  */
 import { chromium } from '@playwright/test';
+
+const username = process.env.AUDIT_USERNAME;
+const password = process.env.AUDIT_PASSWORD;
+if (!username || !password) {
+  console.error('请先设置 AUDIT_USERNAME 与 AUDIT_PASSWORD 环境变量（本地开发默认账号见 README）');
+  process.exit(1);
+}
 
 const PAGES = process.argv.slice(2).length
   ? process.argv.slice(2)
@@ -12,7 +19,7 @@ const browser = await chromium.launch({ channel: 'chrome' });
 const ctx = await browser.newContext();
 const page = await ctx.newPage();
 await page.request.post('http://localhost:3200/api/v1/auth/login', {
-  data: { username: 'admin', password: 'AuditPass123!' },
+  data: { username, password },
 });
 await ctx.addCookies([{ name: 'NEXT_LOCALE', value: 'en', domain: 'localhost', path: '/' }]);
 

@@ -33,6 +33,13 @@ function isNoise(text, url) {
   return false;
 }
 
+const username = process.env.NEXUS_USER;
+const password = process.env.NEXUS_PASS;
+if (!username || !password) {
+  console.error('请先设置 NEXUS_USER 与 NEXUS_PASS 环境变量（本地开发默认账号见 README）');
+  process.exit(1);
+}
+
 const browser = await chromium.launch({
   channel: 'chrome',
 });
@@ -41,7 +48,7 @@ const page = await ctx.newPage();
 
 // 先登录
 const login = await page.request.post(`${BASE}/api/v1/auth/login`, {
-  data: { username: process.env.NEXUS_USER ?? 'auditadmin', password: process.env.NEXUS_PASS ?? 'AuditPass123!' },
+  data: { username, password },
 });
 console.log('login status:', login.status());
 

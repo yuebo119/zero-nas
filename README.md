@@ -14,6 +14,12 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/yuebo119/zero-nas/actions/workflows/ci.yml"><img src="https://github.com/yuebo119/zero-nas/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/yuebo119/zero-nas/releases"><img src="https://img.shields.io/github/v/release/yuebo119/zero-nas?include_prereleases&sort=semver" alt="Release" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/github/license/yuebo119/zero-nas" alt="License" /></a>
+</p>
+
+<p align="center">
   <a href="#-核心亮点">核心亮点</a> •
   <a href="#-功能全景">功能全景</a> •
   <a href="#-技术栈">技术栈</a> •
@@ -191,8 +197,8 @@ OpenTelemetry 原生集成，生产环境开箱即用：
 ### 1. 克隆项目
 
 ```bash
-git clone https://github.com/yourusername/nexus-nas.git
-cd nexus-nas
+git clone https://github.com/yuebo119/zero-nas.git
+cd zero-nas
 ```
 
 ### 2. 一键启动（推荐）
@@ -246,14 +252,14 @@ stop.bat                # Windows 一键停止
 | Prometheus | http://localhost:5000/metrics | 指标端点 |
 | 健康检查 | http://localhost:5000/health/detail | 详细健康状态 |
 
-> 默认管理员账号：`admin` / `admin123`（首次运行自动创建，请及时修改密码）
+> 默认管理员用户名：`admin`。本地开发（Development/Testing）默认口令为 `admin123`；生产（Production）未配置 `DefaultAdmin:Password` 时首次启动会生成一次性随机口令并输出到启动日志，请及时登录修改。
 
 ---
 
 ## 🏗️ 项目结构
 
 ```
-nexus-nas/
+zero-nas/
 ├── backend/                        # .NET 11 后端
 │   ├── src/
 │   │   ├── Nexus.API/              # API 入口层（端点、中间件、Hub）
@@ -278,8 +284,8 @@ nexus-nas/
 │   │   └── i18n/                   # 国际化配置
 │   └── public/
 │
+├── .github/                        # GitHub Actions 工作流、Issue/PR 模板与 CODEOWNERS
 ├── docs/                           # 项目文档
-├── ci/                             # CI/CD 配置
 ├── scripts/                        # 工具脚本
 ├── docker-compose.yml              # Docker 编排
 ├── .env.example                    # 环境变量模板
@@ -359,18 +365,21 @@ npm run test:e2e
 | [性能优化与 AI 助手](./docs/12-性能优化与AI助手-2026-12-17.md) | 2026-12-17 请求链路/缩略图性能优化、功能取舍与 Ask AI 知识库问答 |
 | [第二轮性能优化与 AI 助手 2.0](./docs/13-第二轮性能优化与AI助手2.0-2026-12-17.md) | 2026-12-17 全文检索缓存/批量索引、搜索链路优化、视频封面占位与流式多轮 AI 问答 |
 | [ffmpeg 安装与 AI 功能实测](./docs/14-ffmpeg安装与AI功能实测-2026-12-17.md) | 2026-12-17 ffmpeg 一键安装、全部 AI 功能实测（CLIP/人脸/OCR/流式问答）与全功能运行期检查 |
+| [发布流程](./docs/release-process.md) | 版本规则、发布前检查与自动化发布步骤 |
+| [发布说明](./docs/releases/) | 各版本面向用户的更新说明 |
+| [贡献指南](./CONTRIBUTING.md) | Fork、开发、提交与 PR 流程 |
+| [安全策略](./SECURITY.md) | 支持的版本与漏洞私密报告方式 |
 
 ---
 
 ## 🤝 贡献指南
 
-1. Fork 项目
-2. 创建功能分支 (`git checkout -b feat/amazing-feature`)
-3. 提交更改 (`git commit -m 'feat: 添加某功能'`)
-4. 推送到分支 (`git push origin feat/amazing-feature`)
-5. 创建 Pull Request
+1. Fork 项目并创建功能分支 (`git checkout -b feat/amazing-feature`)
+2. 提交更改 (`git commit -m 'feat: 添加某功能'`)，确保测试通过
+3. 推送到分支 (`git push origin feat/amazing-feature`)
+4. 创建 Pull Request，等待 CI 通过并接受维护者审查（`main` 仅维护者可合并）
 
-请阅读 [开发规范](./docs/10-开发规范.md) 了解代码风格和工作流。
+请阅读 [贡献指南](./CONTRIBUTING.md) 与 [开发规范](./docs/10-开发规范.md) 了解完整流程。
 
 ---
 

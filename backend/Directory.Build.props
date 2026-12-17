@@ -1,0 +1,6 @@
+<Project>
+  <!-- 版本号单一事实源是仓库根目录的 VERSION；发布流程会校验 tag 与此文件一致。 -->
+  <PropertyGroup>
+    <Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../VERSION').Trim())</Version>
+  </PropertyGroup>
+</Project>
