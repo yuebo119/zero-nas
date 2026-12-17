@@ -6,11 +6,11 @@
 
 ### 新功能
 
-- 无。
+- 容器管理：按操作系统探测 Docker 与 Windows WSL/wslc 运行时（含 wslc-only 提示与权威来源安装选项），管理员可从 Docker/WSL 官方源一键下载安装并查看进度。
 
 ### 优化
 
-- 无。
+- 后端图像处理库保持 SixLabors.ImageSharp 3.1.12：4.x 起 Release 构建需要 `sixlabors.lic` 许可文件，受许可阻断固定 3.1.12，无需许可即可执行 Release / Docker 构建。
 
 ### 问题修复
 

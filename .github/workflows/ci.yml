@@ -39,8 +39,6 @@ jobs:
       - name: 恢复依赖
         run: dotnet restore backend/src/Nexus.slnx
 
-      # Debug 配置用于 PR 门禁：Release 构建需要 sixlabors.lic（见 docs/07-部署运维文档.md），
-      # 公开仓库的 Fork PR 没有该 secret，因此只有发布镜像时使用 Release + secret。
       - name: 编译（Debug）
         run: dotnet build backend/src/Nexus.slnx --no-restore --configuration Debug
 

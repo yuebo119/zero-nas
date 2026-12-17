@@ -142,11 +142,11 @@ flowchart LR
 | FluentValidation | 服务端输入验证 |
 | Scalar + OpenAPI | 开发环境交互式 API 文档（`/scalar`） |
 | Fido2 / Otp.NET / BCrypt.Net-Next | Passkey、TOTP、密码哈希 |
-| SixLabors.ImageSharp 4.1.4 / MetadataExtractor | 图像处理、缩略图与 EXIF |
+| SixLabors.ImageSharp 3.1.12 / MetadataExtractor | 图像处理、缩略图与 EXIF |
 | Lucene.NET | 全文检索与 OCR 文本索引 |
 | SimdPaddleOCR 3.0 / ONNX Runtime | 本地 OCR、人脸与 CLIP 推理 |
 | MonoTorrent | BT/PT 下载 |
-| Docker.DotNet / YamlDotNet | Docker 与 Compose 管理 |
+| Docker.DotNet / YamlDotNet | Docker 与 Compose 管理；按操作系统探测 Docker / WSL+wslc 运行时并支持从官方源安装 |
 | MathNet.Numerics | 向量相似度计算 |
 
 ### 前端
@@ -185,7 +185,6 @@ flowchart LR
 | Node.js | 20+（CI 使用 22） |
 | Docker + Docker Compose | 可选；容器部署与 Docker 管理功能需要 |
 | ffmpeg | 可选；视频封面与媒体处理，可在应用内一键安装（Windows / Linux） |
-| ImageSharp 许可 | 仅 Release / Docker 构建需要 `sixlabors.lic`（开源项目可免费申请，见 [部署运维文档](./docs/07-部署运维文档.md)） |
 
 ### 方式一：Docker Compose（推荐）
 
@@ -198,7 +197,6 @@ cp .env.example .env
 编辑 `.env`：
 
 - `JWT_SECRET`（必填）：至少 32 字符的随机密钥，例如 `openssl rand -base64 48`
-- `SIXLABORS_LICENSE_KEY`：ImageSharp 4.x 社区许可的完整内容。**Docker 镜像使用 Release 构建，未提供许可时后端镜像构建会失败**；申请与配置方式见 [docs/07-部署运维文档.md](./docs/07-部署运维文档.md)
 - 按需调整 `FRONTEND_URL`、`FRONTEND_PORT`、`BACKEND_PORT` 等
 
 ```bash
@@ -274,7 +272,6 @@ npm run dev
 | `BACKEND_URL` | `http://backend:5000` | Next.js 服务端 rewrites 目标（容器网络内） |
 | `NEXT_PUBLIC_API_ORIGIN` | 留空 | 浏览器访问 SignalR 的源站；同源代理部署可留空 |
 | `ASPNETCORE_ENVIRONMENT` | `Production` | 运行环境 |
-| `SIXLABORS_LICENSE_KEY` | 留空 | 后端镜像 Release 构建所需的 ImageSharp 许可内容 |
 
 ### 后端运行时配置
 
@@ -369,7 +366,7 @@ npm run test:e2e
 ### CI / CD 与版本发布
 
 - **CI**（[`.github/workflows/ci.yml`](./.github/workflows/ci.yml)）：push / PR 到 `main` 时运行后端 Debug 构建与全量测试、前端 `verify` + Jest + `next build`。
-  - 后端 CI 使用 Debug 配置，不依赖 ImageSharp 许可，保证 Fork PR 也能正常验证；Release/Docker 构建在发布流程中单独校验许可。
+  - 后端 CI 与 Release 镜像构建均使用开源组件，无需额外许可文件或 Secret。
 - **Release**（[`.github/workflows/release.yml`](./.github/workflows/release.yml)）：推送 `v*` tag 或手动补发后，复用 CI 验证 → 经 `production` 环境审批 → 构建并推送后端/前端镜像到 GHCR → 创建 GitHub Release。
 - **版本规则**：遵循 SemVer 2.0，版本号单一事实源为 [`VERSION`](./VERSION)（后端程序集版本自动同步）；完整检查与发布步骤见 [发布流程](./docs/release-process.md)。
 - 变更记录见 [`CHANGELOG.md`](./CHANGELOG.md) 与 [`docs/releases/`](./docs/releases/)。
@@ -381,7 +378,7 @@ npm run test:e2e
 | [01-需求文档](./docs/01-需求文档.md) | 功能与非功能需求 |
 | [02-设计方案文档](./docs/02-设计方案文档.md) | 系统架构、数据库设计与 OS 文件操作方案 |
 | [06-API 接口文档](./docs/06-API接口文档.md) | 跨端点约定；完整接口以运行时 OpenAPI/Scalar 为准 |
-| [07-部署运维文档](./docs/07-部署运维文档.md) | Docker/原生部署、ImageSharp 许可、反向代理、HTTPS、监控与运维 |
+| [07-部署运维文档](./docs/07-部署运维文档.md) | Docker/原生部署、反向代理、HTTPS、监控与运维 |
 | [08-错误码规范](./docs/08-错误码规范.md) | 错误码规则（注册表在 `ErrorCodes.cs`） |
 | [09-日志规范](./docs/09-日志规范.md) | 日志级别、脱敏与告警阈值 |
 | [10-开发规范](./docs/10-开发规范.md) | 分支、提交、审查与验证约定 |
@@ -403,10 +400,10 @@ npm run test:e2e
 - **AI 语义搜索**：OpenAI CLIP 模型以英文语义为主，中文查询依赖场景标签兜底；OCR 与 CLIP 模型需分别下载到数据目录。
 - **AI 助手**：需要配置可用的 OpenAI Chat Completions 兼容端点；知识召回基于 Lucene 词项匹配与 OCR 文本，未引入向量嵌入。
 - **ffmpeg**：一键安装支持 Windows 与 Linux；macOS 请手动安装 ffmpeg 并通过 `NEXUS_FFMPEG_PATH` 指定。
-- **外部集成**：Docker/Compose、frpc、TMDB 刮削与真实 BT/HTTP 下载任务依赖外部引擎、配置或凭据，未配置时以状态/空态呈现；完整端到端验证需在对应环境中进行。
+- **外部集成**：Docker/Compose、frpc、TMDB 刮削与真实 BT/HTTP 下载任务依赖外部引擎、配置或凭据，未配置时以状态/空态呈现；完整端到端验证需在对应环境中进行。容器管理页会按操作系统探测 Docker 与 Windows 的 WSL/wslc（仅 wslc 时提示其不提供 Docker Engine API），管理员可从 Docker/WSL 官方源触发安装。
 - **硬链接快照**：与源文件共享 inode，可防误删与改名覆盖，但不防源文件的原地改写。
 - **兼容性验证**：主要面向 Windows 与 Linux；macOS 路径未在实机验证。E2E 测试当前不纳入 CI，需启动服务后手动运行。
-- **ImageSharp 许可**：Release 构建与 Docker 镜像构建需要免费开源的社区许可（`sixlabors.lic` / `SIXLABORS_LICENSE_KEY`）。
+- **ImageSharp 版本**：固定 3.1.12（4.x Release 构建需 `sixlabors.lic`，受许可阻断）；NuGet 漏洞库对 3.1.12 仍报告 5 条已知公告（3 High / 2 Moderate），解除许可阻断后应升级 4.1.x 修复。
 
 后续候选方向：
 
@@ -431,7 +428,7 @@ npm run test:e2e
 
 本项目采用 [MIT](./LICENSE) 许可证。
 
-第三方组件遵循各自许可证；其中 **SixLabors.ImageSharp 4.x** 采用 Six Labors Split License——本项目作为 MIT 开源项目按 Apache License 2.0 使用，无需购买商业许可，但 **Release 构建与 Docker 镜像构建需配置免费的社区许可文件 `sixlabors.lic`**（见 [部署运维文档](./docs/07-部署运维文档.md)）。
+第三方组件遵循各自许可证；图像处理使用 **SixLabors.ImageSharp 3.1.12**（Six Labors Split License，本项目作为 MIT 开源项目按 Apache License 2.0 使用，无需商业许可）。4.x 起 Release 构建需要 `sixlabors.lic` 许可文件，受许可阻断固定保持在 3.1.12。
 
 ---
 

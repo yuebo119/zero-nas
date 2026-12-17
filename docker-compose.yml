@@ -9,12 +9,6 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-      args:
-        # ImageSharp 4.x 构建期许可（Split License，本项目 MIT 开源按 Apache 2.0
-        # 授权、免费申请）。未设置且 src/Nexus.Core|Infrastructure 下无 sixlabors.lic
-        # 时镜像构建会失败。设置方式：shell 里 export，或写入本文件同级的 .env。
-        # 说明见 docs/07-部署运维文档.md「ImageSharp 许可配置」
-        - SIXLABORS_LICENSE_KEY=${SIXLABORS_LICENSE_KEY:-}
     container_name: zero-nas-backend
     restart: unless-stopped
     ports:

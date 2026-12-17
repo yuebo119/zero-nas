@@ -48,7 +48,6 @@
    cd frontend && npm run verify && npm test && npm run build
    ```
 4. 不兼容项、配置键变更、数据库迁移与默认口令/安全策略变化已写入发布说明。
-5. 涉及发布工作流或 Docker 构建时，确认仓库/`production` 环境已配置 `SIXLABORS_LICENSE_KEY`（获取方式见 [部署运维文档](./07-部署运维文档.md)「ImageSharp 许可配置」）。
 
 ## 4. 发布步骤
 
@@ -96,13 +95,12 @@ git rev-list -n1 vX.Y.Z   # 必须等于 4.1 的发布提交哈希
 | `ghcr.io/yuebo119/zero-nas-backend` | `X.Y.Z`、`X.Y`、`latest` | `X.Y.Z`、`X.Y` |
 | `ghcr.io/yuebo119/zero-nas-frontend` | `X.Y.Z`、`X.Y`、`latest` | `X.Y.Z`、`X.Y` |
 
-镜像标签不带 `v` 前缀（例如 `0.1.0`、`0.1`、`latest`）。镜像构建需要 `SIXLABORS_LICENSE_KEY`（repository 或 `production` 环境 secret，值为 `sixlabors.lic` 完整内容）；未配置时 `publish` 会明确失败，PR CI 不受影响。
+镜像标签不带 `v` 前缀（例如 `0.1.0`、`0.1`、`latest`）。镜像构建无需额外许可 Secret。
 
 前置配置（仓库设置，一次性）：
 
-1. Secrets：`SIXLABORS_LICENSE_KEY`
-2. Environments → `production`：required reviewer `yuebo119`（已配置）
-3. Rulesets → `main-protection`：仅所有者可直推/合并；其他人只能通过 PR，且需 CODEOWNERS 审查、1 个批准、CI 检查通过
+1. Environments → `production`：required reviewer `yuebo119`（已配置）
+2. Rulesets → `main-protection`：仅所有者可直推/合并；其他人只能通过 PR，且需 CODEOWNERS 审查、1 个批准、CI 检查通过
 
 ### 4.5 发布后核对
 
@@ -117,12 +115,11 @@ git rev-list -n1 vX.Y.Z   # 必须等于 4.1 的发布提交哈希
 |------|------|
 | 镜像或 Release 有缺陷 | 修复后发布更高补丁版本；不移动已推送 tag，不 force push |
 | tag 打错（尚未推送） | 本地删除 tag 后重新打 |
-| 缺少许可 secret 导致 publish 失败 | 配置 `SIXLABORS_LICENSE_KEY` 后在 Actions 手动运行 Release 工作流补发 |
 | 需要回退部署 | 将部署镜像改回上一版本 tag，随后发布修复版本 |
 
 ## 6. 禁止事项
 
 - 不在脏工作树或未通过 CI 的提交上打发布 tag。
 - 不移动、删除已推送的 tag，不对 `main` 强推或硬重置。
-- 不把 `sixlabors.lic`、`.env`、SQLite 数据库、日志或任何密钥提交进仓库。
+- 不把 `.env`、SQLite 数据库、日志或任何密钥提交进仓库。
 - 不自行合并他人 PR、不自行推送 tag 或触发发布；外发动作需单独授权。

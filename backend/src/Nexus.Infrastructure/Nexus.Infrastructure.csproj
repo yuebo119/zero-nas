@@ -35,9 +35,9 @@
     <PackageReference Include="Sdcb.SimdPaddleOCR" Version="3.0.0" />
     <PackageReference Include="Sdcb.SimdPaddleOCR.Models.ChineseV6Tiny" Version="1.0.1" />
     
-    <!-- 图像处理（Split License：本项目 MIT 开源，按 Apache 2.0 授权；
-         4.x 构建期需 sixlabors.lic，配置见部署运维文档） -->
-    <PackageReference Include="SixLabors.ImageSharp" Version="4.1.4" />
+    <!-- 图像处理（Six Labors Split License：本项目 MIT 开源按 Apache 2.0 授权；
+         固定 3.1.12：4.x 起 Release 构建需 sixlabors.lic 许可文件，受许可阻断不升级） -->
+    <PackageReference Include="SixLabors.ImageSharp" Version="3.1.12" />
     
     <!-- ONNX Runtime AI 推理 -->
     <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />

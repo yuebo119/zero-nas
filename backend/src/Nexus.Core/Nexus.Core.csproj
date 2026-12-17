@@ -34,10 +34,9 @@
          （>=10.0.0 <=10.0.15 受影响，High），显式钉 11.0.1 修复线（与 net11.0 运行时同轨） -->
     <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
     
-    <!-- 图像处理（Six Labors Split License：zero-nas 为 MIT 开源项目，
-         按许可证第一条按 Apache 2.0 授权；4.x 构建期需 sixlabors.lic，
-         见 docs/07-部署运维文档.md 许可配置说明） -->
-    <PackageReference Include="SixLabors.ImageSharp" Version="4.1.4" />
+    <!-- 图像处理（Six Labors Split License：本项目 MIT 开源按 Apache 2.0 授权；
+         固定 3.1.12：4.x 起 Release 构建需 sixlabors.lic 许可文件，受许可阻断不升级） -->
+    <PackageReference Include="SixLabors.ImageSharp" Version="3.1.12" />
     
     <!-- EXIF 元数据提取 -->
     <PackageReference Include="MetadataExtractor" Version="2.10.0" />

@@ -2,9 +2,7 @@
 # 流程：复用 ci.yml 全量验证 → production 环境审批（required reviewer = 仓库所有者）
 #      → 构建并推送 GHCR 镜像 → 创建 GitHub Release。
 # 前置配置（仓库外，仅需一次）：
-#   1) 获取开源免费的 sixlabors.lic 并在仓库或 production 环境 Secrets 配置
-#      SIXLABORS_LICENSE_KEY（完整文件内容，见 docs/07-部署运维文档.md）；
-#   2) production 环境已配置 required reviewer（yuebo119）。
+#   production 环境已配置 required reviewer（yuebo119）。
 name: Release
 
 on:
@@ -98,15 +96,6 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "已解析版本：$VERSION"
 
-      - name: 检查 ImageSharp 许可密钥
-        env:
-          SIXLABORS_LICENSE_KEY: ${{ secrets.SIXLABORS_LICENSE_KEY }}
-        run: |
-          if [ -z "$SIXLABORS_LICENSE_KEY" ]; then
-            echo "::error::未配置 Secrets.SIXLABORS_LICENSE_KEY，无法执行 Release 构建；获取与配置方式见 docs/07-部署运维文档.md「ImageSharp 许可配置」"
-            exit 1
-          fi
-
       - name: 配置 Docker Buildx
         uses: docker/setup-buildx-action@v4
 
@@ -126,8 +115,6 @@ jobs:
           platforms: linux/amd64
           push: true
           tags: ${{ steps.ver.outputs.backend_tags }}
-          build-args: |
-            SIXLABORS_LICENSE_KEY=${{ secrets.SIXLABORS_LICENSE_KEY }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.version=${{ steps.ver.outputs.version }}

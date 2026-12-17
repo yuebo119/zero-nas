@@ -17,15 +17,13 @@
 - 可选：Docker（仅 Docker 管理功能/容器部署需要）
 
 ```bash
-# 后端依赖与编译（Debug 不需要 ImageSharp 许可）
+# 后端依赖与编译
 dotnet restore backend/src/Nexus.slnx
 dotnet build backend/src/Nexus.slnx
 
 # 前端依赖
 cd frontend && npm ci
 ```
-
-> ImageSharp 4.x 只有 Release 构建和 Docker 镜像构建需要 `sixlabors.lic`，本地开发与 PR CI 使用 Debug 配置。需要 Release 构建时按 [部署运维文档](./docs/07-部署运维文档.md) 申请免费开源许可，且**不要提交许可文件**。
 
 ## 开发与验证
 
@@ -52,7 +50,7 @@ cd frontend && npm run build
 - 从 `main` Fork 并创建分支：`feat/xxx` 或 `fix/xxx`。
 - 提交信息使用 Conventional Commits：`<type>(<scope>): <subject>`，`type` 取 `feat|fix|docs|style|refactor|perf|test|chore|ci`。
 - 一次提交只做一件事，不夹带无关清理。
-- 不要提交 `.env`、`sixlabors.lic`、`.db` 数据库、日志或任何密钥/令牌。
+- 不要提交 `.env`、`.db` 数据库、日志或任何密钥/令牌。
 
 ## Pull Request
 
