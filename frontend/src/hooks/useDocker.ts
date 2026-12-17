@@ -1,7 +1,7 @@
 // Docker 管理相关 Hooks
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { api } from '@/lib/api';
+import { api, post } from '@/lib/api';
 import type {
   DockerStats,
   Container,
@@ -22,6 +22,8 @@ import type {
   ImageSearchResult,
   BatchContainerOperationRequest,
   BatchContainerOperationResult,
+  ContainerRuntimeInfo,
+  RuntimeInstallProgress,
 } from '@/types/docker';
 
 // 查询键
@@ -80,13 +82,17 @@ export function useDockerStatus() {
   });
 }
 
-// Docker 服务详细信息
-interface DockerServiceInfo {
+// Docker 服务详细信息（含跨平台容器运行时探测结果与安装进度）
+export interface DockerServiceInfo {
   available: boolean;
   platform: string;
   version: string | null;
   status: 'running' | 'stopped';
+  runtime?: ContainerRuntimeInfo;
+  installProgress?: RuntimeInstallProgress;
 }
+
+const ACTIVE_RUNTIME_INSTALL_STATES = new Set(['downloading', 'installing', 'configuring']);
 
 export function useDockerServiceInfo() {
   return useQuery({
@@ -97,8 +103,37 @@ export function useDockerServiceInfo() {
     },
     staleTime: 15 * 1000,
     refetchInterval: (query) => {
-      // Docker 未运行时每 5 秒轮询，运行中时不轮询
-      return query.state.data?.available ? false : 5000;
+      const info = query.state.data;
+      // 安装进行中每秒刷新进度；Docker 未运行时每 5 秒轮询；运行中时不轮询
+      if (info?.installProgress && ACTIVE_RUNTIME_INSTALL_STATES.has(info.installProgress.state)) {
+        return 1000;
+      }
+      return info?.available ? false : 5000;
+    },
+  });
+}
+
+// 从权威源下载安装容器运行时（Docker Desktop / Docker Engine / WSL+wslc）
+export function useStartRuntimeInstall() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (runtime: string) =>
+      post<RuntimeInstallProgress>('/docker/runtime/install', { runtime }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: DOCKER_KEYS.serviceInfo });
+    },
+  });
+}
+
+// 取消进行中的容器运行时安装
+export function useCancelRuntimeInstall() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: () => post<RuntimeInstallProgress>('/docker/runtime/install/cancel'),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: DOCKER_KEYS.serviceInfo });
     },
   });
 }

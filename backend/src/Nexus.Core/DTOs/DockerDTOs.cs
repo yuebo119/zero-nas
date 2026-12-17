@@ -390,3 +390,112 @@ public record ContainerOperationResultItem(
     bool Success,
     string? Message
 );
+
+// ============================================
+// 容器运行时探测与安装相关 DTO
+// ============================================
+
+/// <summary>
+/// 容器运行时类型常量
+/// </summary>
+public static class ContainerRuntimeKinds
+{
+    public const string Docker = "docker";
+    public const string Wslc = "wslc";
+}
+
+/// <summary>
+/// 容器运行时探测状态常量
+/// </summary>
+public static class ContainerRuntimeStates
+{
+    /// <summary>Docker 守护进程可用，容器管理功能就绪</summary>
+    public const string Ready = "ready";
+
+    /// <summary>已安装 Docker 但守护进程未运行</summary>
+    public const string DockerStopped = "docker-stopped";
+
+    /// <summary>仅检测到 wslc（可运行 Linux 容器，但不提供 Docker Engine API）</summary>
+    public const string WslcOnly = "wslc-only";
+
+    /// <summary>未检测到 Docker 或 wslc</summary>
+    public const string NotInstalled = "not-installed";
+}
+
+/// <summary>
+/// Docker 探测结果
+/// </summary>
+public record DockerRuntimeStatusDto(
+    bool Installed,
+    bool DaemonAvailable,
+    bool DesktopInstalled,
+    string? ExecutablePath,
+    string? Version,
+    string? Endpoint
+);
+
+/// <summary>
+/// WSL / wslc 容器支持探测结果
+/// </summary>
+public record WslcRuntimeStatusDto(
+    bool PlatformSupported,
+    bool Installed,
+    string? Version,
+    string? ExecutablePath,
+    bool WslInstalled,
+    string? WslVersion,
+    string? WslExecutablePath
+);
+
+/// <summary>
+/// 容器运行时安装选项（权威来源与建议命令）
+/// </summary>
+public record ContainerRuntimeInstallOptionDto(
+    string Runtime,
+    string DisplayName,
+    string SourceName,
+    string SourceUrl,
+    string Command,
+    bool AutoInstallSupported,
+    bool RequiresAdmin
+);
+
+/// <summary>
+/// 容器运行时探测结果（按操作系统检测 Docker 与 wslc 支持）
+/// </summary>
+public record ContainerRuntimeInfoDto(
+    string Platform,
+    string Architecture,
+    string State,
+    string ActiveRuntime,
+    bool DockerManagerAvailable,
+    DockerRuntimeStatusDto Docker,
+    WslcRuntimeStatusDto Wslc,
+    IReadOnlyList<ContainerRuntimeInstallOptionDto> InstallOptions
+);
+
+/// <summary>
+/// 容器运行时安装进度快照
+/// </summary>
+public record RuntimeInstallProgressDto(
+    /// <summary>idle/downloading/installing/configuring/completed/failed/cancelled</summary>
+    string State,
+    string Runtime,
+    long DownloadedBytes,
+    long TotalBytes,
+    double Percent,
+    string Message,
+    string? Error,
+    string? SourceUrl,
+    string? Version,
+    DateTime? StartedAt,
+    DateTime? CompletedAt);
+
+/// <summary>
+/// 启动容器运行时安装请求
+/// </summary>
+public record StartRuntimeInstallRequest
+{
+    /// <summary>docker 或 wslc（Windows 上安装/更新 WSL 以启用 wslc）</summary>
+    public string? Runtime { get; init; }
+}

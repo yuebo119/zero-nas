@@ -4,6 +4,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Nexus.Core.DTOs;
 using Nexus.Core.Interfaces;
+using Nexus.Shared.Constants;
 
 namespace Nexus.API.Endpoints;
 
@@ -162,13 +163,32 @@ public static class DockerEndpoints
         group.MapGet("/service/info", GetDockerServiceInfo)
             .WithName("GetDockerServiceInfo")
             .WithSummary("获取 Docker 服务详细信息")
-            .WithDescription("获取 Docker 守护进程的版本、平台、运行时等详细信息")
-            .CacheOutput(policy => policy.Expire(TimeSpan.FromSeconds(30)));
+            .WithDescription("获取 Docker 守护进程的版本、平台、运行时探测与安装进度等详细信息");
 
         group.MapPost("/service/start", StartDockerService)
             .WithName("StartDockerService")
             .WithSummary("启动 Docker 服务")
-            .WithDescription("尝试启动 Docker 守护进程服务（兼容 Windows/Linux）");
+            .WithDescription("尝试启动 Docker 守护进程服务（兼容 Windows/Linux/macOS）");
+
+        // 容器运行时探测与安装（跨平台检测 Docker / WSL+wslc）
+        group.MapGet("/runtime", GetContainerRuntimeInfo)
+            .WithName("GetContainerRuntimeInfo")
+            .WithSummary("探测容器运行时")
+            .WithDescription("按操作系统探测本机 Docker 与 WSL/wslc 容器支持状态，并返回权威来源安装选项");
+
+        group.MapGet("/runtime/install/progress", GetRuntimeInstallProgress)
+            .WithName("GetRuntimeInstallProgress")
+            .WithSummary("获取容器运行时安装进度")
+            .WithDescription("读取当前/最近一次 Docker 或 WSL/wslc 安装的下载、安装、校验进度");
+
+        group.MapPost("/runtime/install", StartRuntimeInstall)
+            .WithName("StartRuntimeInstall")
+            .WithSummary("下载安装容器运行时（管理员）")
+            .WithDescription("从权威来源下载并安装 Docker Desktop / Docker Engine，或在 Windows 更新 WSL 以启用 wslc");
+
+        group.MapPost("/runtime/install/cancel", CancelRuntimeInstall)
+            .WithName("CancelRuntimeInstall")
+            .WithSummary("取消容器运行时安装（管理员）");
     }
 
     private static async Task<IResult> GetDockerStatus(IDockerService dockerService)
@@ -506,67 +526,88 @@ public static class DockerEndpoints
             : Results.BadRequest(result);
     }
 
-    private static async Task<IResult> GetDockerServiceInfo(IDockerService dockerService)
+    private static async Task<IResult> GetDockerServiceInfo(
+        IContainerRuntimeService runtimeService,
+        CancellationToken ct)
     {
-        var available = await dockerService.IsDockerAvailableAsync();
-        var platform = System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(
-            System.Runtime.InteropServices.OSPlatform.Windows) ? "windows" : "linux";
-
-        string? version = null;
-        if (available)
-        {
-            try
-            {
-                var process = new System.Diagnostics.Process
-                {
-                    StartInfo = new System.Diagnostics.ProcessStartInfo
-                    {
-                        FileName = "docker",
-                        ArgumentList = { "version", "--format", "{{.Server.Version}}" },
-                        RedirectStandardOutput = true,
-                        UseShellExecute = false,
-                        CreateNoWindow = true,
-                    }
-                };
-                process.Start();
-                version = (await process.StandardOutput.ReadToEndAsync()).Trim();
-                await process.WaitForExitAsync();
-            }
-            catch
-            {
-                // 忽略版本获取失败
-            }
-        }
+        var runtime = await runtimeService.GetRuntimeInfoAsync(ct);
+        var available = runtime.DockerManagerAvailable;
 
         return Results.Ok(ApiResponse<object>.Ok(new
         {
             available,
-            platform,
-            version,
-            status = available ? "running" : "stopped"
+            platform = runtime.Platform,
+            version = runtime.Docker.Version,
+            status = available ? "running" : "stopped",
+            runtime,
+            installProgress = runtimeService.GetInstallProgress()
         }));
+    }
+
+    private static async Task<IResult> GetContainerRuntimeInfo(
+        IContainerRuntimeService runtimeService,
+        CancellationToken ct)
+    {
+        var runtime = await runtimeService.GetRuntimeInfoAsync(ct);
+        return Results.Ok(ApiResponse<ContainerRuntimeInfoDto>.Ok(runtime));
+    }
+
+    private static IResult GetRuntimeInstallProgress(IContainerRuntimeService runtimeService)
+    {
+        return Results.Ok(ApiResponse<RuntimeInstallProgressDto>.Ok(runtimeService.GetInstallProgress()));
+    }
+
+    private static async Task<IResult> StartRuntimeInstall(
+        [FromBody] StartRuntimeInstallRequest? request,
+        IContainerRuntimeService runtimeService,
+        CancellationToken ct)
+    {
+        try
+        {
+            var progress = await runtimeService.StartInstallAsync(request?.Runtime ?? string.Empty, ct);
+            return Results.Ok(ApiResponse<RuntimeInstallProgressDto>.Ok(progress, "容器运行时安装已开始"));
+        }
+        catch (ArgumentException ex)
+        {
+            return Results.BadRequest(ApiResponse<object>.Fail(ErrorCodes.InvalidArgument, ex.Message));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.BadRequest(ApiResponse<object>.Fail(ErrorCodes.InvalidOperation, ex.Message));
+        }
+    }
+
+    private static async Task<IResult> CancelRuntimeInstall(
+        IContainerRuntimeService runtimeService,
+        CancellationToken ct)
+    {
+        var progress = await runtimeService.CancelInstallAsync(ct);
+        return Results.Ok(ApiResponse<RuntimeInstallProgressDto>.Ok(progress, "已请求取消容器运行时安装"));
     }
 
     private static async Task<IResult> StartDockerService(
         IDockerService dockerService,
+        IContainerRuntimeService runtimeService,
         ILoggerFactory loggerFactory)
     {
         var logger = loggerFactory.CreateLogger("DockerService");
-        var isWindows = System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(
-            System.Runtime.InteropServices.OSPlatform.Windows);
 
         try
         {
             System.Diagnostics.Process process;
 
-            if (isWindows)
+            if (OperatingSystem.IsWindows())
             {
                 // Windows: 尝试启动 Docker Desktop
                 var dockerDesktopPath = FindDockerDesktopPath();
                 if (dockerDesktopPath == null)
                 {
-                    return Results.Ok(ApiResponse<object>.Fail("NOT_FOUND",
-                        "未找到 Docker Desktop，请手动安装或启动 Docker Desktop"));
+                    var runtimeInfo = await runtimeService.GetRuntimeInfoAsync();
+                    var hint = runtimeInfo.Wslc.Installed
+                        ? $"未找到 Docker Desktop（当前检测到 wslc {runtimeInfo.Wslc.Version ?? "unknown"}，"
+                          + "但 wslc 不提供 Docker Engine API）；请通过运行时安装功能从 Docker 官方源安装 Docker Desktop"
+                        : "未找到 Docker Desktop，请通过运行时安装功能从 Docker 官方源安装 Docker Desktop";
+                    return Results.Ok(ApiResponse<object>.Fail("NOT_FOUND", hint));
                 }
 
                 process = new System.Diagnostics.Process
@@ -580,6 +621,29 @@ public static class DockerEndpoints
                 };
                 process.Start();
                 logger.LogInformation("已启动 Docker Desktop: {Path}", dockerDesktopPath);
+            }
+            else if (OperatingSystem.IsMacOS())
+            {
+                process = new System.Diagnostics.Process
+                {
+                    StartInfo = new System.Diagnostics.ProcessStartInfo
+                    {
+                        FileName = "open",
+                        ArgumentList = { "-a", "Docker" },
+                        UseShellExecute = false,
+                        CreateNoWindow = true,
+                    }
+                };
+                process.Start();
+                await process.WaitForExitAsync();
+
+                if (process.ExitCode != 0)
+                {
+                    return Results.Ok(ApiResponse<object>.Fail("START_FAILED",
+                        "启动 Docker Desktop 失败，请手动从应用程序中启动 Docker"));
+                }
+
+                logger.LogInformation("已通过 open -a Docker 启动 Docker Desktop");
             }
             else
             {
@@ -610,30 +674,15 @@ public static class DockerEndpoints
                 logger.LogInformation("已通过 systemctl 启动 Docker 服务");
             }
 
-            // 等待 Docker 就绪（最多 30 秒）
+            // 等待 Docker 就绪（最多 30 秒）：使用 DockerService 探测，不依赖外部 docker CLI
             for (var i = 0; i < 15; i++)
             {
                 await Task.Delay(2000);
                 try
                 {
-                    var checkProcess = new System.Diagnostics.Process
+                    dockerService.InvalidateAvailabilityCache();
+                    if (await dockerService.IsDockerAvailableAsync())
                     {
-                        StartInfo = new System.Diagnostics.ProcessStartInfo
-                        {
-                            FileName = "docker",
-                            ArgumentList = { "info" },
-                            RedirectStandardOutput = true,
-                            RedirectStandardError = true,
-                            UseShellExecute = false,
-                            CreateNoWindow = true,
-                        }
-                    };
-                    checkProcess.Start();
-                    await checkProcess.WaitForExitAsync();
-                    if (checkProcess.ExitCode == 0)
-                    {
-                        // 清除可用性缓存，使后续请求立即检测到 Docker 已启动
-                        dockerService.InvalidateAvailabilityCache();
                         return Results.Ok(ApiResponse<object>.Ok(new { started = true }, "Docker 服务已启动"));
                     }
                 }
@@ -661,11 +710,13 @@ public static class DockerEndpoints
     /// </summary>
     private static string? FindDockerDesktopPath()
     {
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         var candidates = new[]
         {
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Docker", "Docker", "Docker Desktop.exe"),
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Docker", "Docker", "Docker Desktop.exe"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Docker", "Docker Desktop.exe"),
+            Path.Combine(localAppData, "Docker", "Docker Desktop.exe"),
+            Path.Combine(localAppData, "Programs", "DockerDesktop", "Docker Desktop.exe"),
         };
 
         return candidates.FirstOrDefault(File.Exists);

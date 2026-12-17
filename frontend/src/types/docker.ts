@@ -311,3 +311,78 @@ export interface BatchContainerOperationResult {
   failedCount: number;
   results: ContainerOperationResultItem[];
 }
+
+// ============================================
+// 容器运行时探测与安装相关类型
+// ============================================
+
+export type ContainerRuntimeKind = 'docker' | 'wslc';
+
+export type ContainerRuntimeState =
+  | 'ready'
+  | 'docker-stopped'
+  | 'wslc-only'
+  | 'not-installed';
+
+export interface DockerRuntimeStatus {
+  installed: boolean;
+  daemonAvailable: boolean;
+  desktopInstalled: boolean;
+  executablePath: string | null;
+  version: string | null;
+  endpoint: string | null;
+}
+
+export interface WslcRuntimeStatus {
+  platformSupported: boolean;
+  installed: boolean;
+  version: string | null;
+  executablePath: string | null;
+  wslInstalled: boolean;
+  wslVersion: string | null;
+  wslExecutablePath: string | null;
+}
+
+export interface RuntimeInstallOption {
+  runtime: ContainerRuntimeKind;
+  displayName: string;
+  sourceName: string;
+  sourceUrl: string;
+  command: string;
+  autoInstallSupported: boolean;
+  requiresAdmin: boolean;
+}
+
+export interface ContainerRuntimeInfo {
+  platform: string;
+  architecture: string;
+  state: ContainerRuntimeState;
+  activeRuntime: ContainerRuntimeKind | 'none';
+  dockerManagerAvailable: boolean;
+  docker: DockerRuntimeStatus;
+  wslc: WslcRuntimeStatus;
+  installOptions: RuntimeInstallOption[];
+}
+
+export type RuntimeInstallState =
+  | 'idle'
+  | 'downloading'
+  | 'installing'
+  | 'configuring'
+  | 'completed'
+  | 'failed'
+  | 'cancelled';
+
+export interface RuntimeInstallProgress {
+  state: RuntimeInstallState;
+  runtime: string;
+  downloadedBytes: number;
+  totalBytes: number;
+  percent: number;
+  message: string;
+  error: string | null;
+  sourceUrl: string | null;
+  version: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+}

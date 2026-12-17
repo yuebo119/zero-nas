@@ -22,6 +22,14 @@ public static class InfraServiceExtensions
         // Docker 管理服务
         services.AddSingleton<IDockerService, DockerService>();
 
+        // 容器运行时探测与一键安装（Docker Desktop / Docker Engine / WSL+wslc）
+        services.AddHttpClient("ContainerRuntimeInstaller", client =>
+        {
+            client.Timeout = TimeSpan.FromMinutes(30);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("NexusNAS/1.0");
+        });
+        services.AddSingleton<IContainerRuntimeService, ContainerRuntimeService>();
+
         // 容器终端服务
         services.AddSingleton<ITerminalSessionManager, TerminalSessionManager>();
         services.AddSingleton<ITerminalService, TerminalService>();
