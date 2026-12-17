@@ -701,9 +701,12 @@ with(StringComparer.OrdinalIgnoreCase),         "video/mp4", "video/webm", "vide
 
                 try
                 {
+                    // PhysicalPath 按操作系统原生分隔符入库（FileService 用 GetFullPath）；
+                    // 媒体目录配置可能保存为正斜杠，扫描路径不归一化会查不到已有 FileItem，
+                    // 继而按新建写入并撞上「同目录同名活跃文件」唯一索引。
                     var files = Directory.GetFiles(dir.Path, "*.*", SearchOption.AllDirectories)
                         .Where(f => ShouldIncludeFile(f, dir.Type))
-                        .Select(f => (f, dir));
+                        .Select(f => (Path.GetFullPath(f), dir));
                     mediaFiles.AddRange(files);
                 }
                 catch (Exception ex)
@@ -817,6 +820,7 @@ with(StringComparer.OrdinalIgnoreCase),         "video/mp4", "video/webm", "vide
         var result = new MediaProcessResult();
 
         // 检查文件是否已存在于数据库
+        filePath = Path.GetFullPath(filePath);
         var existingFile = await fileRepository.GetByPhysicalPathAsync(filePath);
         
         FileItem fileItem;

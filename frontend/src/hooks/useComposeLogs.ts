@@ -30,8 +30,6 @@ import {
 } from '@/types/compose';
 import type {
   ComposeDeployProgress,
-  ComposeLogEntry,
-  ComposeServiceStatusChanged,
 } from '@/types/compose';
 import type { DockerOperationResult } from '@/types/docker';
 import { COMPOSE_KEYS } from './useCompose';
@@ -46,7 +44,6 @@ import { getHubUrl } from '@/lib/constants';
 const COMPOSE_HUB_URL = '/hubs/compose';
 
 /** 日志缓冲区最大行数，防止内存溢出 */
-const MAX_LOG_LINES = 5000;
 
 // ============================================
 // 类型定义
@@ -109,24 +106,6 @@ export interface UseComposeDeployProgressOptions {
   onCompleted?: (result: DockerOperationResult) => void;
   /** 部署失败回调 */
   onFailed?: (error: ComposeDeployError) => void;
-}
-
-/**
- * useComposeServiceLogs Hook 配置选项
- */
-interface UseComposeServiceLogsOptions {
-  /** 日志缓冲区最大行数（默认 5000） */
-  maxLines?: number;
-  /** 新日志行回调 */
-  onLogEntry?: (entry: ComposeLogEntry) => void;
-}
-
-/**
- * useComposeServiceStatus Hook 配置选项
- */
-interface UseComposeServiceStatusOptions {
-  /** 状态变更回调 */
-  onStatusChanged?: (status: ComposeServiceStatusChanged) => void;
 }
 
 // ============================================
@@ -557,213 +536,5 @@ export function useComposeDeployProgress(
     progress,
     /** 是否正在部署 */
     isDeploying,
-  };
-}
-
-// ============================================
-// useComposeServiceLogs - 监听服务实时日志
-// ============================================
-
-/**
- * Compose 服务实时日志监听 Hook
- *
- * 订阅指定服务的实时日志流，维护日志缓冲区。
- * 组件卸载时自动取消订阅并释放资源。
- *
- * @param projectId - 项目 ID
- * @param serviceName - 服务名称
- * @param hub - useComposeHub 返回的 Hub 实例
- * @param options - 配置选项
- * @returns 日志行列表和控制方法
- *
- * @example
- * ```tsx
- * const hub = useComposeHub({ autoConnect: true });
- * const { logs, clearLogs, isSubscribed } = useComposeServiceLogs(
- *   'project-123',
- *   'nginx',
- *   hub,
- *   { maxLines: 1000 },
- * );
- * ```
- *
- * Requirements: 4.3, 4.4, 9.1, 9.3
- */
-export function useComposeServiceLogs(
-  projectId: string | null | undefined,
-  serviceName: string | null | undefined,
-  hub: UseComposeHubReturn,
-  options: UseComposeServiceLogsOptions = {},
-) {
-  const { maxLines = MAX_LOG_LINES } = options;
-
-  /** 日志行缓冲区 */
-  const [logs, setLogs] = useState<ComposeLogEntry[]>([]);
-
-  /** 是否已订阅（使用 ref 避免异步 Promise 在组件卸载后触发状态更新警告） */
-  const isSubscribedRef = useRef(false);
-
-  /** 回调引用 */
-  const callbacksRef = useRef(options);
-  useEffect(() => {
-    callbacksRef.current = options;
-  }, [options]);
-
-  useEffect(() => {
-    if (!projectId || !serviceName || !hub.isConnected) return;
-
-    const connection = hub.getConnection();
-    if (!connection) return;
-
-    // 日志条目处理器
-    const handleLogEntry = (entry: ComposeLogEntry) => {
-      // 仅处理当前订阅的项目和服务的日志
-      if (entry.projectId !== projectId || entry.serviceName !== serviceName) return;
-
-      setLogs((prev) => {
-        const updated = [...prev, entry];
-        // 超过最大行数时，裁剪旧日志
-        if (updated.length > maxLines) {
-          return updated.slice(updated.length - maxLines);
-        }
-        return updated;
-      });
-
-      callbacksRef.current.onLogEntry?.(entry);
-    };
-
-    // 注册事件处理器
-    connection.on(ComposeHubEvents.OnServiceLog, handleLogEntry);
-
-    // 订阅服务日志流
-    isSubscribedRef.current = false;
-    hub.subscribeToServiceLogs(projectId, serviceName)
-      .then(() => {
-        isSubscribedRef.current = true;
-      })
-      .catch(console.error);
-
-    // 清理：取消订阅并移除事件处理器
-    return () => {
-      connection.off(ComposeHubEvents.OnServiceLog, handleLogEntry);
-
-      hub.unsubscribeFromServiceLogs(projectId, serviceName).catch(console.error);
-      isSubscribedRef.current = false;
-    };
-  }, [projectId, serviceName, hub.isConnected, hub, maxLines]);
-
-  /**
-   * 清空日志缓冲区
-   */
-  const clearLogs = useCallback(() => {
-    setLogs([]);
-  }, []);
-
-  return {
-    /** 日志行列表 */
-    logs,
-    /** 是否已订阅日志流 */
-    isSubscribed: isSubscribedRef.current,
-    /** 清空日志缓冲区 */
-    clearLogs,
-  };
-}
-
-// ============================================
-// useComposeServiceStatus - 监听服务状态变更
-// ============================================
-
-/**
- * Compose 服务状态变更监听 Hook
- *
- * 订阅指定项目中所有服务的状态变更事件。
- * 状态变更时自动刷新相关的 TanStack Query 缓存。
- *
- * @param projectId - 项目 ID
- * @param hub - useComposeHub 返回的 Hub 实例
- * @param options - 配置选项
- * @returns 最近的状态变更列表
- *
- * @example
- * ```tsx
- * const hub = useComposeHub({ autoConnect: true });
- * const { statusChanges } = useComposeServiceStatus('project-123', hub, {
- *   onStatusChanged: (status) => {
- *     console.log(`${status.serviceName}: ${status.oldStatus} -> ${status.newStatus}`);
- *   },
- * });
- * ```
- *
- * Requirements: 3.4, 4.3
- */
-export function useComposeServiceStatus(
-  projectId: string | null | undefined,
-  hub: UseComposeHubReturn,
-  options: UseComposeServiceStatusOptions = {},
-) {
-  const queryClient = useQueryClient();
-
-  /** 最近的状态变更记录（保留最近 50 条） */
-  const [statusChanges, setStatusChanges] = useState<ComposeServiceStatusChanged[]>([]);
-
-  /** 回调引用 */
-  const callbacksRef = useRef(options);
-  useEffect(() => {
-    callbacksRef.current = options;
-  }, [options]);
-
-  useEffect(() => {
-    if (!projectId || !hub.isConnected) return;
-
-    const connection = hub.getConnection();
-    if (!connection) return;
-
-    // 状态变更处理器
-    const handleStatusChanged = (data: ComposeServiceStatusChanged) => {
-      if (data.projectId !== projectId) return;
-
-      setStatusChanges((prev) => {
-        const updated = [...prev, data];
-        // 保留最近 50 条状态变更记录
-        if (updated.length > 50) {
-          return updated.slice(updated.length - 50);
-        }
-        return updated;
-      });
-
-      callbacksRef.current.onStatusChanged?.(data);
-
-      // 刷新项目和服务状态缓存
-      queryClient.invalidateQueries({ queryKey: COMPOSE_KEYS.project(projectId) });
-      queryClient.invalidateQueries({ queryKey: COMPOSE_KEYS.services(projectId) });
-      queryClient.invalidateQueries({ queryKey: COMPOSE_KEYS.projects() });
-    };
-
-    // 注册事件处理器
-    connection.on(ComposeHubEvents.OnServiceStatusChanged, handleStatusChanged);
-
-    // 订阅项目事件（状态变更通过项目订阅接收）
-    hub.subscribeToProject(projectId).catch(console.error);
-
-    // 清理：移除事件处理器并取消订阅
-    return () => {
-      connection.off(ComposeHubEvents.OnServiceStatusChanged, handleStatusChanged);
-
-      hub.unsubscribeFromProject(projectId).catch(console.error);
-    };
-  }, [projectId, hub.isConnected, hub, queryClient]);
-
-  /**
-   * 清空状态变更记录
-   */
-  const clearStatusChanges = useCallback(() => {
-    setStatusChanges([]);
-  }, []);
-
-  return {
-    /** 最近的状态变更记录列表 */
-    statusChanges,
-    /** 清空状态变更记录 */
-    clearStatusChanges,
   };
 }

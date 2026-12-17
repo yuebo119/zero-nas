@@ -517,8 +517,11 @@ public static class FileEndpoints
         {
             var result = await fileService.GetThumbnailAsync(id, width ?? 200, height ?? 200, ct);
 
-            // 缩略图内容不变，设置长缓存（7天）
-            httpContext.Response.Headers.CacheControl = "public, max-age=604800, immutable";
+            // 真实缩略图内容不变，设置长缓存（7天）；视频占位封面不缓存，
+            // 这样安装 ffmpeg 后浏览器会立即重新拉取真实首帧。
+            httpContext.Response.Headers.CacheControl = result.IsPlaceholder
+                ? "no-store"
+                : "public, max-age=604800, immutable";
             
             return Results.File(
                 result.Stream,

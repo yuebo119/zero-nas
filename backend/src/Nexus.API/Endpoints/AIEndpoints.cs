@@ -698,13 +698,15 @@ public static class AIEndpoints
             "https://huggingface.co/fofr/comfyui/resolve/main/insightface/models/buffalo_l/det_10g.onnx",
             "https://huggingface.co/uwg/upscaler/resolve/main/Face_Restore/FaceFusion/retinaface_10g.onnx"
         ]),
-        // 人脸识别模型 - ArcFace ResNet100 (~249MB)
+        // 人脸识别模型 - ArcFace (~174MB)
+        // 注意：`onnxmodelzoo/arcfaceresnet100-8` 实测不同输入输出余弦仍约 0.96-0.98
+        // （几乎恒定，导致所有人脸聚成同一人），不可作为首选；immich buffalo_l 区分度正常。
         ["faceRecognition"] = new ModelDownloadInfo("arcface.onnx", "人脸识别模型", [
+            "https://huggingface.co/immich-app/buffalo_l_batch/resolve/main/recognition/model.onnx",
+            "https://huggingface.co/mertguvencli/comfyui/resolve/main/insightface/models/buffalo_l/w600k_r50.onnx",
             "https://huggingface.co/onnxmodelzoo/arcfaceresnet100-8/resolve/main/arcfaceresnet100-8.onnx",
             "https://github.com/onnx/models/raw/main/validated/vision/body_analysis/arcface/model/arcfaceresnet100-8.onnx",
-            "https://huggingface.co/garavv/arcface-onnx/resolve/main/arcface.onnx",
-            "https://huggingface.co/immich-app/buffalo_l_batch/resolve/main/recognition/model.onnx",
-            "https://huggingface.co/mertguvencli/comfyui/resolve/main/insightface/models/buffalo_l/w600k_r50.onnx"
+            "https://huggingface.co/garavv/arcface-onnx/resolve/main/arcface.onnx"
         ]),
         // CLIP 图像编码器 (~350MB)
         ["clipImage"] = new ModelDownloadInfo("clip-vit-base-patch32-image.onnx", "CLIP图像编码器", [

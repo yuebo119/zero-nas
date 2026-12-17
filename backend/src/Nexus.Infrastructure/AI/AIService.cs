@@ -496,8 +496,11 @@ public class AIService(
                 var name = input.Key.ToLowerInvariant();
                 try
                 {
-                    if (name.Contains("input_ids") || name.Contains("inputid"))
+                    if (name.Contains("input_ids") || name.Contains("inputid")
+                        || name == "text" || name == "tokens" || name == "token_ids")
                     {
+                        // immich ViT-B-32 导出使用单输入 text [1,77] (Int32)；
+                        // HF CLIP 导出使用 input_ids [1,77] (Int64)，两者共享同一套 BPE token id
                         inputs.Add(BuildIntInput(input.Key, inputIds, input.Value.ElementDataType));
                     }
                     else if (name.Contains("attention"))
@@ -775,6 +778,8 @@ public class AIService(
             _logger.LogInformation("人脸检测完成: {FileName}, 检测到 {Count} 个人脸", file.Name, faces.Length);
             
             // 2. 保存人脸信息并收集用于增量聚类的数据
+            // 重新分析先清掉该照片旧的人脸记录，否则重复分析会累积重复人脸
+            await _aiRepository.DeleteFacesByPhotoIdAsync(fileId, ct);
             var faceEntities = new List<Face>();
             var faceEmbeddingsForClustering = new List<FaceEmbedding>();
             

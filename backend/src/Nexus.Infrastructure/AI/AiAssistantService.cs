@@ -25,6 +25,8 @@ public class AiAssistantService(
     private const int DefaultMaxSources = 4;
     private const int MaxSourcesLimit = 8;
     private const int MaxQuestionLength = 2000;
+    private const int MaxHistoryMessages = 8;
+    private const int MaxHistoryContentLength = 2000;
     private const int ContextCharsPerSource = 1500;
     private const int ContextCharsTotal = 6000;
     private const int SnippetChars = 400;
@@ -96,22 +98,9 @@ public class AiAssistantService(
             throw new ArgumentException("用户标识不能为空");
         }
 
-        var question = request.Question?.Trim() ?? string.Empty;
-        if (question.Length == 0)
-        {
-            throw new ArgumentException("问题不能为空");
-        }
-        if (question.Length > MaxQuestionLength)
-        {
-            throw new ArgumentException($"问题过长（最多 {MaxQuestionLength} 字符）");
-        }
-
+        var question = NormalizeQuestion(request);
         var config = await LoadConfigAsync(ct);
-        if (!IsConfigured(config) || !config.Enabled)
-        {
-            throw new AiAssistantNotConfiguredException(
-                "AI 助手尚未配置或未启用：请管理员在「AI 助手 → 模型设置」中填写 OpenAI 兼容端点与模型");
-        }
+        EnsureConfigured(config);
 
         var maxSources = Math.Clamp(request.MaxSources ?? DefaultMaxSources, 1, MaxSourcesLimit);
         var hits = fullTextSearchService.Search(userId, question, maxSources);
@@ -120,18 +109,19 @@ public class AiAssistantService(
         if (sources.Count == 0)
         {
             return new AskAiResponse(
-                Answer: "没有在你的文件中找到与该问题相关的内容。可以尝试更换关键词，或先重建全文索引。",
+                Answer: NoResultAnswer,
                 Sources: [],
                 UsedLlm: false,
                 Model: config.Model);
         }
 
         var userPrompt = BuildUserPrompt(question, sources);
+        var history = NormalizeHistory(request.History);
         string answer;
         try
         {
             answer = await llmClient.ChatAsync(
-                new LlmChatRequest(config.BaseUrl, config.Model, config.ApiKey, SystemPrompt, userPrompt), ct);
+                new LlmChatRequest(config.BaseUrl, config.Model, config.ApiKey, SystemPrompt, userPrompt, history), ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -154,6 +144,46 @@ public class AiAssistantService(
             Sources: sources.Select(s => s.ToDto()).ToList(),
             UsedLlm: true,
             Model: config.Model);
+    }
+
+    public async Task<AiAssistantStreamPlan> PrepareStreamAsync(
+        string userId, AskAiRequest request, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            throw new ArgumentException("用户标识不能为空");
+        }
+
+        var question = NormalizeQuestion(request);
+        var config = await LoadConfigAsync(ct);
+        EnsureConfigured(config);
+
+        var maxSources = Math.Clamp(request.MaxSources ?? DefaultMaxSources, 1, MaxSourcesLimit);
+        var hits = fullTextSearchService.Search(userId, question, maxSources);
+        var sources = await BuildSourcesAsync(userId, hits, ct);
+
+        if (sources.Count == 0)
+        {
+            return new AiAssistantStreamPlan(
+                UsedLlm: false,
+                ImmediateAnswer: NoResultAnswer,
+                Sources: [],
+                Model: config.Model,
+                Deltas: null);
+        }
+
+        var userPrompt = BuildUserPrompt(question, sources);
+        var history = NormalizeHistory(request.History);
+        var llmRequest = new LlmChatRequest(
+            config.BaseUrl, config.Model, config.ApiKey, SystemPrompt, userPrompt, history);
+
+        logger.LogInformation("AI 助手流式回答开始: UserId={UserId}, Sources={SourceCount}", userId, sources.Count);
+        return new AiAssistantStreamPlan(
+            UsedLlm: true,
+            ImmediateAnswer: null,
+            Sources: sources.Select(s => s.ToDto()).ToList(),
+            Model: config.Model,
+            Deltas: llmClient.ChatStreamAsync(llmRequest, ct));
     }
 
     public async Task<AiAssistantTestResponse> TestConnectionAsync(CancellationToken ct = default)
@@ -195,6 +225,62 @@ public class AiAssistantService(
             var snippet = string.IsNullOrWhiteSpace(Text) ? "（文件名匹配，无文本内容）" : Truncate(Text, SnippetChars);
             return new AskAiSourceDto(FileId, FileName, snippet, Score);
         }
+    }
+
+    private const string NoResultAnswer =
+        "没有在你的文件中找到与该问题相关的内容。可以尝试更换关键词，或先重建全文索引。";
+
+    private static string NormalizeQuestion(AskAiRequest request)
+    {
+        var question = request.Question?.Trim() ?? string.Empty;
+        if (question.Length == 0)
+        {
+            throw new ArgumentException("问题不能为空");
+        }
+        if (question.Length > MaxQuestionLength)
+        {
+            throw new ArgumentException($"问题过长（最多 {MaxQuestionLength} 字符）");
+        }
+        return question;
+    }
+
+    private static void EnsureConfigured(AssistantConfig config)
+    {
+        if (!IsConfigured(config) || !config.Enabled)
+        {
+            throw new AiAssistantNotConfiguredException(
+                "AI 助手尚未配置或未启用：请管理员在「AI 助手 → 模型设置」中填写 OpenAI 兼容端点与模型");
+        }
+    }
+
+    private static IReadOnlyList<LlmChatMessage>? NormalizeHistory(List<AskAiMessage>? history)
+    {
+        if (history == null || history.Count == 0)
+        {
+            return null;
+        }
+
+        var messages = new List<LlmChatMessage>();
+        foreach (var item in history.Skip(Math.Max(0, history.Count - MaxHistoryMessages)))
+        {
+            var role = item.Role?.Trim().ToLowerInvariant();
+            if (role != "user" && role != "assistant")
+            {
+                continue;
+            }
+            var content = item.Content?.Trim() ?? string.Empty;
+            if (content.Length == 0)
+            {
+                continue;
+            }
+            if (content.Length > MaxHistoryContentLength)
+            {
+                content = content[..MaxHistoryContentLength];
+            }
+            messages.Add(new LlmChatMessage(role, content));
+        }
+
+        return messages.Count == 0 ? null : messages;
     }
 
     private static bool IsConfigured(AssistantConfig config) =>

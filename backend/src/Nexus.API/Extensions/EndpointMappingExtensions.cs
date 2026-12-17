@@ -40,6 +40,7 @@ public static class EndpointMappingExtensions
         app.MapSystemEndpoints();
         app.MapAIEndpoints();
         app.MapAiAssistantEndpoints();
+        app.MapFfmpegEndpoints();
         app.MapStorageEndpoints();
         app.MapSettingsEndpoints();
         app.MapDatabaseConfigEndpoints();

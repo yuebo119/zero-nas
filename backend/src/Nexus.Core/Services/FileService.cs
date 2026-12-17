@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Security;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.StaticFiles;
@@ -9,6 +10,7 @@ using Nexus.Core.Exceptions;
 using Nexus.Core.Helpers;
 using Nexus.Core.Interfaces;
 using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
 using SixLabors.ImageSharp.Formats.Jpeg;
 
@@ -1959,7 +1961,8 @@ with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/png", "imag
 
         // 检查文件是否支持缩略图
         var mimeType = file.MimeType ?? "application/octet-stream";
-        if (!IsThumbnailable(mimeType))
+        var isVideo = IsVideoMime(mimeType);
+        if (!IsThumbnailable(mimeType) && !isVideo)
         {
             throw new InvalidOperationException($"不支持生成此类型文件的缩略图: {mimeType}");
         }
@@ -1971,6 +1974,15 @@ with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/png", "imag
 
         // 检查是否已有缓存的缩略图
         var thumbnailPath = GetThumbnailCachePath(file.Id, width, height);
+
+        // 视频缩略图走独立缓存策略：有 ffmpeg 时生成真实首帧并缓存标准路径；
+        // 缺 ffmpeg（或抽帧失败）时只缓存到独立的 .placeholder.jpg，避免占位图
+        // 在安装 ffmpeg 后继续命中，导致真实封面永远不生成。
+        if (isVideo)
+        {
+            return await GetVideoThumbnailAsync(file, width, height, thumbnailPath, ct);
+        }
+
         var gate = ThumbnailGates.GetOrAdd(thumbnailPath, _ => new SemaphoreSlim(1, 1));
         await gate.WaitAsync(ct);
         try
@@ -1994,7 +2006,6 @@ with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/png", "imag
                 ? (file.MimeType ?? "application/octet-stream")
                 : "image/jpeg";
 
-            // 缓存缩略图。
             // 兜底结果不写缓存：缓存文件固定按 .jpg 命名、命中分支固定声明 image/jpeg，
             // 把原图字节写进去会让「缓存命中」这条旁路重现同一个 MIME 错标问题。
             if (!isFallback)
@@ -2034,6 +2045,238 @@ with(StringComparer.OrdinalIgnoreCase),         "image/jpeg", "image/png", "imag
     private static bool IsThumbnailable(string mimeType)
     {
         return ThumbnailableMimeTypes.Contains(mimeType);
+    }
+
+    /// <summary>
+    /// 视频 MIME：没有 ffmpeg 时生成占位封面（而不是让视频卡片缩略图接口 500）
+    /// </summary>
+    private static readonly HashSet<string> VideoMimeTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "video/mp4", "video/webm", "video/ogg", "video/quicktime",
+        "video/x-msvideo", "video/x-matroska", "video/x-ms-wmv"
+    };
+
+    private static bool IsVideoMime(string mimeType) => VideoMimeTypes.Contains(mimeType);
+
+    /// <summary>
+    /// 视频封面：有 ffmpeg 时优先抽帧（第 1 秒，失败再试第 0 秒）并缓存到标准路径；
+    /// 无 ffmpeg 或抽帧失败时生成占位封面，单独缓存到 .placeholder.jpg（安装后自动失效）。
+    /// </summary>
+    private async Task<ThumbnailResult> GetVideoThumbnailAsync(
+        FileItem file, int width, int height, string posterCachePath, CancellationToken ct)
+    {
+        var ffmpegPath = FfmpegLocator.ResolveExecutablePath();
+        if (ffmpegPath != null)
+        {
+            var poster = await TryGetOrGeneratePosterAsync(file, width, height, posterCachePath, ffmpegPath, ct);
+            if (poster != null)
+            {
+                return poster;
+            }
+        }
+
+        var placeholderPath = GetVideoPlaceholderCachePath(file.Id, width, height);
+        var gate = ThumbnailGates.GetOrAdd(placeholderPath, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(ct);
+        try
+        {
+            if (File.Exists(placeholderPath))
+            {
+                var cachedStream = new FileStream(placeholderPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+                var cachedSize = new FileInfo(placeholderPath).Length;
+                return new ThumbnailResult(cachedStream, "image/jpeg", cachedSize, IsPlaceholder: true);
+            }
+
+            var placeholder = await GenerateVideoPlaceholderAsync(width, height, ct);
+            await CacheThumbnailAsync(placeholderPath, placeholder, ct);
+            placeholder.Position = 0;
+
+            _logger.LogInformation("视频占位封面生成完成: FileId={FileId}, Size={Width}x{Height}",
+                file.Id, width, height);
+
+            return new ThumbnailResult(placeholder, "image/jpeg", placeholder.Length, IsPlaceholder: true);
+        }
+        finally
+        {
+            gate.Release();
+            if (gate.CurrentCount == 1)
+            {
+                ThumbnailGates.TryRemove(new KeyValuePair<string, SemaphoreSlim>(placeholderPath, gate));
+            }
+        }
+    }
+
+    private async Task<ThumbnailResult?> TryGetOrGeneratePosterAsync(
+        FileItem file, int width, int height, string posterCachePath, string ffmpegPath, CancellationToken ct)
+    {
+        var gate = ThumbnailGates.GetOrAdd(posterCachePath, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(ct);
+        try
+        {
+            if (File.Exists(posterCachePath))
+            {
+                var cachedStream = new FileStream(posterCachePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+                var cachedSize = new FileInfo(posterCachePath).Length;
+                return new ThumbnailResult(cachedStream, "image/jpeg", cachedSize);
+            }
+
+            MemoryStream? poster = null;
+            foreach (var seek in new[] { "1", "0" })
+            {
+                poster = await TryExtractVideoFrameAsync(ffmpegPath, file.PhysicalPath, width, seek, ct);
+                if (poster != null)
+                {
+                    break;
+                }
+            }
+            if (poster == null)
+            {
+                return null;
+            }
+
+            await CacheThumbnailAsync(posterCachePath, poster, ct);
+            poster.Position = 0;
+
+            _logger.LogInformation("视频封面生成完成: FileId={FileId}, Size={Width}x{Height}",
+                file.Id, width, height);
+
+            return new ThumbnailResult(poster, "image/jpeg", poster.Length);
+        }
+        finally
+        {
+            gate.Release();
+            if (gate.CurrentCount == 1)
+            {
+                ThumbnailGates.TryRemove(new KeyValuePair<string, SemaphoreSlim>(posterCachePath, gate));
+            }
+        }
+    }
+
+    private static string GetVideoPlaceholderCachePath(string fileId, int width, int height)
+    {
+        var cacheDir = PathHelper.ThumbnailCacheDirectory;
+        Directory.CreateDirectory(cacheDir);
+        return Path.Combine(cacheDir, $"{fileId}_{width}x{height}.placeholder.jpg");
+    }
+
+    private async Task<MemoryStream?> TryExtractVideoFrameAsync(
+        string ffmpegPath, string sourcePath, int width, string seek, CancellationToken ct)
+    {
+        var tempFile = Path.Combine(Path.GetTempPath(), $"nexus-poster-{Guid.NewGuid():N}.jpg");
+        try
+        {
+            var startInfo = new ProcessStartInfo(ffmpegPath)
+            {
+                RedirectStandardError = true,
+                RedirectStandardOutput = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            // ArgumentList 逐参数传递，避免路径/参数拼接注入
+            startInfo.ArgumentList.Add("-y");
+            startInfo.ArgumentList.Add("-loglevel");
+            startInfo.ArgumentList.Add("error");
+            startInfo.ArgumentList.Add("-ss");
+            startInfo.ArgumentList.Add(seek);
+            startInfo.ArgumentList.Add("-i");
+            startInfo.ArgumentList.Add(sourcePath);
+            startInfo.ArgumentList.Add("-frames:v");
+            startInfo.ArgumentList.Add("1");
+            startInfo.ArgumentList.Add("-vf");
+            startInfo.ArgumentList.Add($"scale={width}:-2");
+            startInfo.ArgumentList.Add("-q:v");
+            startInfo.ArgumentList.Add("5");
+            startInfo.ArgumentList.Add(tempFile);
+
+            using var process = new Process { StartInfo = startInfo };
+            if (!process.Start())
+            {
+                return null;
+            }
+
+            // 并发读走 stderr 防止管道写满阻塞子进程
+            var stderrTask = process.StandardError.ReadToEndAsync(ct);
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeoutCts.CancelAfter(TimeSpan.FromSeconds(15));
+            try
+            {
+                await process.WaitForExitAsync(timeoutCts.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                try { process.Kill(entireProcessTree: true); } catch { /* 进程可能已退出 */ }
+                if (ct.IsCancellationRequested) throw;
+                return null;
+            }
+
+            await stderrTask;
+            if (process.ExitCode != 0 || !File.Exists(tempFile) || new FileInfo(tempFile).Length == 0)
+            {
+                return null;
+            }
+
+            var bytes = await File.ReadAllBytesAsync(tempFile, ct);
+            return new MemoryStream(bytes);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "使用 ffmpeg 提取视频封面失败: {SourcePath}", sourcePath);
+            return null;
+        }
+        finally
+        {
+            try
+            {
+                if (File.Exists(tempFile)) File.Delete(tempFile);
+            }
+            catch
+            {
+                // 临时文件清理失败忽略
+            }
+        }
+    }
+
+    private static async Task<MemoryStream> GenerateVideoPlaceholderAsync(int width, int height, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        using var image = new Image<Rgba32>(width, height);
+
+        // 深色渐变底 + 中央播放三角
+        var playSize = Math.Max(8, Math.Min(width, height) / 4);
+        var centerX = width / 2;
+        var centerY = height / 2;
+        var left = centerX - playSize / 2;
+
+        image.ProcessPixelRows(accessor =>
+        {
+            for (var y = 0; y < accessor.Height; y++)
+            {
+                var row = accessor.GetRowSpan(y);
+                var dy = Math.Abs(y - centerY);
+                var triangleLimit = dy <= playSize ? left + (playSize - dy) : -1;
+                for (var x = 0; x < row.Length; x++)
+                {
+                    if (x >= left && x <= triangleLimit)
+                    {
+                        row[x] = new Rgba32(226, 232, 240, 255);
+                    }
+                    else
+                    {
+                        var t = (x + y) / (double)Math.Max(1, accessor.Width + accessor.Height);
+                        row[x] = new Rgba32((byte)(17 + 17 * t), (byte)(24 + 22 * t), (byte)(39 + 26 * t), 255);
+                    }
+                }
+            }
+        });
+
+        var output = new MemoryStream();
+        await image.SaveAsync(output, new JpegEncoder { Quality = 82 }, ct);
+        output.Position = 0;
+        return output;
     }
 
     /// <summary>

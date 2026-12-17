@@ -15,6 +15,12 @@ public interface IFullTextSearchService
     /// </summary>
     void IndexFile(FileItem file, string? ocrText = null);
 
+    /// <summary>
+    /// 批量索引（一次 commit）：用于全量重建与夜间兜底任务，
+    /// ocrTexts 为「文件 ID → OCR 文字」映射（无则传 null）。
+    /// </summary>
+    void IndexFiles(IEnumerable<FileItem> files, IReadOnlyDictionary<string, string>? ocrTexts = null);
+
     /// <summary>从索引移除文件</summary>
     void RemoveFile(string fileId);
 

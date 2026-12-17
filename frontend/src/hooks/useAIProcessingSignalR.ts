@@ -121,62 +121,55 @@ export interface UseAIProcessingSignalROptions {
  * @returns Hook 返回值
  */
 export function useAIProcessingSignalR(options: UseAIProcessingSignalROptions = {}) {
-  const {
-    autoConnect = true,
-    onProcessingStarted,
-    onProcessingProgress,
-    onNewPersonDetected,
-    onProcessingCompleted,
-    onProcessingError,
-    onModelStatusChanged,
-  } = options;
+  const { autoConnect = true } = options;
 
   const connectionRef = useRef<HubConnection | null>(null);
   const { isAuthenticated, user } = useAuthStore();
   const queryClient = useQueryClient();
   const t = useTranslations('errors.ai');
-  
+
+  // 回调与翻译函数放 ref：调用方通常传内联箭头函数，若进入 connect 依赖会每次渲染
+  // 重建 connect → effect 清理重连形成无限连接循环（失败时每秒数百次重试）。
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
+  const tRef = useRef(t);
+  tRef.current = t;
+
   const [connectionState, setConnectionState] = useState<ConnectionState>('disconnected');
   const [currentProgress, setCurrentProgress] = useState<AIProcessingProgress | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
 
   // 处理开始通知
-  const handleProcessingStarted = useCallback(
-    (notification: ProcessingStartedNotification) => {
-      setIsProcessing(true);
-      setCurrentProgress(null);
-      
-      onProcessingStarted?.(notification);
-      
-      toast.info(t('processingStarted', { count: notification.totalPhotos }), {
-        description: t('processingStartedDesc'),
-      });
-    },
-    [onProcessingStarted, t]
-  );
+  const handleProcessingStarted = useCallback((notification: ProcessingStartedNotification) => {
+    setIsProcessing(true);
+    setCurrentProgress(null);
+
+    optionsRef.current.onProcessingStarted?.(notification);
+
+    toast.info(tRef.current('processingStarted', { count: notification.totalPhotos }), {
+      description: tRef.current('processingStartedDesc'),
+    });
+  }, []);
 
   // 处理进度通知
-  const handleProcessingProgress = useCallback(
-    (progress: AIProcessingProgress) => {
-      setCurrentProgress(progress);
-      onProcessingProgress?.(progress);
-    },
-    [onProcessingProgress]
-  );
+  const handleProcessingProgress = useCallback((progress: AIProcessingProgress) => {
+    setCurrentProgress(progress);
+    optionsRef.current.onProcessingProgress?.(progress);
+  }, []);
 
   // 新人物检测通知
   const handleNewPersonDetected = useCallback(
     (notification: NewPersonDetectedNotification) => {
-      onNewPersonDetected?.(notification);
-      
+      optionsRef.current.onNewPersonDetected?.(notification);
+
       // 刷新人物列表
       queryClient.invalidateQueries({ queryKey: ['persons'] });
-      
-      toast.success(t('newPersonDetected'), {
-        description: notification.personName || t('unnamed'),
+
+      toast.success(tRef.current('newPersonDetected'), {
+        description: notification.personName || tRef.current('unnamed'),
       });
     },
-    [onNewPersonDetected, queryClient, t]
+    [queryClient]
   );
 
   // 处理完成通知
@@ -184,54 +177,51 @@ export function useAIProcessingSignalR(options: UseAIProcessingSignalROptions = 
     (notification: ProcessingCompletedNotification) => {
       setIsProcessing(false);
       setCurrentProgress(null);
-      
-      onProcessingCompleted?.(notification);
-      
+
+      optionsRef.current.onProcessingCompleted?.(notification);
+
       // 刷新相关数据
       queryClient.invalidateQueries({ queryKey: ['persons'] });
       queryClient.invalidateQueries({ queryKey: ['ai-status'] });
       queryClient.invalidateQueries({ queryKey: ['ai-stats'] });
-      
-      toast.success(t('processingCompleted'), {
-        description: t('processingCompletedDesc', {
+
+      toast.success(tRef.current('processingCompleted'), {
+        description: tRef.current('processingCompletedDesc', {
           totalProcessed: notification.totalProcessed,
           totalFaces: notification.totalFaces,
           newPersons: notification.newPersons,
         }),
       });
     },
-    [onProcessingCompleted, queryClient, t]
+    [queryClient]
   );
 
   // 处理错误通知
-  const handleProcessingError = useCallback(
-    (notification: ProcessingErrorNotification) => {
-      onProcessingError?.(notification);
-      
-      toast.error(t('processingFailed', { photoName: notification.photoName }), {
-        description: notification.error,
-      });
-    },
-    [onProcessingError, t]
-  );
+  const handleProcessingError = useCallback((notification: ProcessingErrorNotification) => {
+    optionsRef.current.onProcessingError?.(notification);
+
+    toast.error(tRef.current('processingFailed', { photoName: notification.photoName }), {
+      description: notification.error,
+    });
+  }, []);
 
   // 模型状态变更通知
   const handleModelStatusChanged = useCallback(
     (notification: ModelStatusChangedNotification) => {
-      onModelStatusChanged?.(notification);
-      
+      optionsRef.current.onModelStatusChanged?.(notification);
+
       // 刷新模型状态
       queryClient.invalidateQueries({ queryKey: ['ai-models'] });
-      
+
       if (notification.isLoaded) {
-        toast.success(t('modelLoaded', { modelName: notification.modelName }));
+        toast.success(tRef.current('modelLoaded', { modelName: notification.modelName }));
       } else if (notification.error) {
-        toast.error(t('modelLoadFailed', { modelName: notification.modelName }), {
+        toast.error(tRef.current('modelLoadFailed', { modelName: notification.modelName }), {
           description: notification.error,
         });
       }
     },
-    [onModelStatusChanged, queryClient, t]
+    [queryClient]
   );
 
   // 建立连接

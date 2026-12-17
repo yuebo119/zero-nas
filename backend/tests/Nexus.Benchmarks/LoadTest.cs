@@ -166,6 +166,7 @@ public static class LoadTest
         "login" => (HttpMethod.Post, "api/v1/auth/login"),
         "files" => (HttpMethod.Get, "api/v1/files/?Page=1&PageSize=50"),
         "search" => (HttpMethod.Get, "api/v1/search?q=file&page=1&PageSize=50"),
+        "fulltext" => (HttpMethod.Get, "api/v1/search/fulltext?q=file&limit=20"),
         "media" => (HttpMethod.Get, "api/v1/media/photos?page=1&PageSize=50"),
         "mixed" => rng.Next(100) switch
         {
@@ -174,7 +175,7 @@ public static class LoadTest
             < 90 => (HttpMethod.Get, "api/v1/media/photos?page=1&PageSize=50"),
             _ => (HttpMethod.Get, "health/live")
         },
-        _ => throw new ArgumentException($"未知场景 {scenario}（可选 health/login/files/search/media/mixed）")
+        _ => throw new ArgumentException($"未知场景 {scenario}（可选 health/login/files/search/fulltext/media/mixed）")
     };
 
     private static void RecordStatus(SortedDictionary<int, long> counts, int status)

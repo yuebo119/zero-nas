@@ -134,6 +134,15 @@ public class ErrorMiddleware(
                 null
             ),
 
+            // 缺少必填查询/路由参数或请求体 JSON 格式错误时，Minimal API 绑定层抛
+            // BadHttpRequestException；此前落入兜底 500，现按客户端参数错误返回 400。
+            Microsoft.AspNetCore.Http.BadHttpRequestException => (
+                (int)HttpStatusCode.BadRequest,
+                ErrorCodes.InvalidArgument,
+                GetLocalizedMessage(ErrorCodes.InvalidArgument, "请求参数无效"),
+                null
+            ),
+
             ArgumentNullException argNullEx => (
                 (int)HttpStatusCode.BadRequest,
                 "ARGUMENT_NULL",

@@ -23,6 +23,7 @@ import {
   Server,
   Settings2,
   Sparkles,
+  Square,
   Trash2,
   User as UserIcon,
 } from 'lucide-react';
@@ -30,12 +31,12 @@ import { useAuthStore } from '@/stores/authStore';
 import {
   useAiAssistantConfig,
   useAiAssistantStatus,
-  useAskAi,
   useTestAiAssistant,
   useUpdateAiAssistantConfig,
+  streamAiAnswer,
 } from '@/hooks/useAssistant';
 import { getErrorMessage } from '@/lib/errorHandler';
-import type { AskAiSource } from '@/types/assistant';
+import type { AskAiMessage, AskAiSource } from '@/types/assistant';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -50,6 +51,7 @@ interface ChatMessage {
   sources?: AskAiSource[];
   usedLlm?: boolean;
   isError?: boolean;
+  streaming?: boolean;
 }
 
 function createId(): string {
@@ -65,11 +67,12 @@ export default function AssistantPage() {
   const isAdmin = user?.role === 'admin';
 
   const { data: status, isLoading: statusLoading } = useAiAssistantStatus();
-  const askMutation = useAskAi();
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [showSettings, setShowSettings] = useState(false);
+  const [isStreaming, setIsStreaming] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   const examples = t.raw('chat.examples') as string[];
@@ -77,54 +80,99 @@ export default function AssistantPage() {
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView?.({ behavior: 'smooth' });
-  }, [messages, askMutation.isPending]);
+  }, [messages, isStreaming]);
 
   const submitQuestion = useCallback(
-    (raw?: string) => {
+    async (raw?: string) => {
       const question = (raw ?? input).trim();
-      if (!question || askMutation.isPending) return;
+      if (!question || isStreaming) return;
+
+      // 多轮上下文：只带最近 8 条有效消息（不含错误提示），与服务端截断规则一致
+      const history: AskAiMessage[] = messages
+        .filter((m) => !m.isError && m.content.trim().length > 0)
+        .slice(-8)
+        .map((m) => ({ role: m.role, content: m.content.slice(0, 2000) }));
 
       setInput('');
-      setMessages((prev) => [...prev, { id: createId(), role: 'user', content: question }]);
+      const assistantId = createId();
+      setMessages((prev) => [
+        ...prev,
+        { id: createId(), role: 'user', content: question },
+        { id: assistantId, role: 'assistant', content: '', streaming: true },
+      ]);
 
-      askMutation.mutate(
-        { question },
-        {
-          onSuccess: (data) => {
-            setMessages((prev) => [
-              ...prev,
-              {
-                id: createId(),
-                role: 'assistant',
-                content: data.answer,
-                sources: data.sources,
-                usedLlm: data.usedLlm,
-              },
-            ]);
+      setIsStreaming(true);
+      const controller = new AbortController();
+      abortRef.current = controller;
+
+      try {
+        await streamAiAnswer(
+          { question, history },
+          {
+            onSources: (sources, usedLlm) => {
+              setMessages((prev) =>
+                prev.map((m) => (m.id === assistantId ? { ...m, sources, usedLlm } : m))
+              );
+            },
+            onDelta: (content) => {
+              setMessages((prev) =>
+                prev.map((m) => (m.id === assistantId ? { ...m, content: m.content + content } : m))
+              );
+            },
+            onDone: (usedLlm) => {
+              setMessages((prev) =>
+                prev.map((m) => (m.id === assistantId ? { ...m, streaming: false, usedLlm } : m))
+              );
+            },
           },
-          onError: (err) => {
-            const message = getErrorMessage(err);
-            toast.error(message);
-            setMessages((prev) => [
-              ...prev,
-              {
-                id: createId(),
-                role: 'assistant',
-                content: t('chat.askFailed', { message }),
-                isError: true,
-              },
-            ]);
-          },
+          controller.signal
+        );
+      } catch (err) {
+        if (controller.signal.aborted) {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantId
+                ? { ...m, streaming: false, content: m.content || t('chat.stopped') }
+                : m
+            )
+          );
+          return;
         }
-      );
+        const message = getErrorMessage(err);
+        toast.error(message);
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantId
+              ? {
+                  ...m,
+                  streaming: false,
+                  isError: true,
+                  content: m.content
+                    ? `${m.content}\n\n${t('chat.askFailed', { message })}`
+                    : t('chat.askFailed', { message }),
+                }
+              : m
+          )
+        );
+      } finally {
+        setMessages((prev) =>
+          prev.map((m) => (m.id === assistantId && m.streaming ? { ...m, streaming: false } : m))
+        );
+        setIsStreaming(false);
+        abortRef.current = null;
+      }
     },
-    [askMutation, input, t]
+    [input, isStreaming, messages, t]
   );
+
+  const stopStreaming = useCallback(() => {
+    abortRef.current?.abort();
+  }, []);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
-      submitQuestion();
+      void submitQuestion();
     }
   };
 
@@ -206,7 +254,7 @@ export default function AssistantPage() {
             variant="ghost"
             size="sm"
             onClick={() => setMessages([])}
-            disabled={messages.length === 0 || askMutation.isPending}
+            disabled={messages.length === 0 || isStreaming}
             aria-label={t('chat.clear')}
           >
             <Trash2 className="mr-1 h-4 w-4" />
@@ -227,8 +275,8 @@ export default function AssistantPage() {
                   <button
                     key={example}
                     type="button"
-                    onClick={() => submitQuestion(example)}
-                    disabled={askMutation.isPending}
+                    onClick={() => { void submitQuestion(example); }}
+                    disabled={isStreaming}
                     className="rounded-lg border bg-muted/40 px-3 py-2 text-left text-sm transition-colors hover:bg-accent disabled:opacity-50"
                   >
                     {example}
@@ -261,7 +309,21 @@ export default function AssistantPage() {
                           : 'border bg-muted/40'
                     }`}
                   >
-                    <div className="whitespace-pre-wrap break-words">{message.content}</div>
+                    <div className="whitespace-pre-wrap break-words">
+                      {message.content}
+                      {message.streaming && (
+                        <span className="ml-0.5 inline-flex items-center gap-1 align-middle">
+                          {message.content ? (
+                            <span className="inline-block h-4 w-1.5 animate-pulse bg-current opacity-70" aria-hidden />
+                          ) : (
+                            <>
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              <span className="text-xs text-muted-foreground">{t('chat.sending')}</span>
+                            </>
+                          )}
+                        </span>
+                      )}
+                    </div>
 
                     {message.role === 'assistant' && message.sources && message.sources.length > 0 && (
                       <div className="mt-3 space-y-1.5 border-t pt-2">
@@ -300,12 +362,6 @@ export default function AssistantPage() {
                   )}
                 </div>
               ))}
-              {askMutation.isPending && (
-                <div className="flex items-center gap-3 text-sm text-muted-foreground">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  {t('chat.sending')}
-                </div>
-              )}
               <div ref={bottomRef} />
             </div>
           )}
@@ -324,14 +380,25 @@ export default function AssistantPage() {
               className="min-h-[56px] flex-1 resize-none rounded-md border bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               aria-label={t('chat.inputPlaceholder')}
             />
-            <Button
-              onClick={() => submitQuestion()}
-              disabled={askMutation.isPending || input.trim().length === 0}
-              aria-label={t('chat.send')}
-            >
-              {askMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-              <span className="ml-1 hidden sm:inline">{t('chat.send')}</span>
-            </Button>
+            {isStreaming ? (
+              <Button
+                variant="outline"
+                onClick={stopStreaming}
+                aria-label={t('chat.stop')}
+              >
+                <Square className="h-4 w-4" fill="currentColor" />
+                <span className="ml-1 hidden sm:inline">{t('chat.stop')}</span>
+              </Button>
+            ) : (
+              <Button
+                onClick={() => { void submitQuestion(); }}
+                disabled={input.trim().length === 0}
+                aria-label={t('chat.send')}
+              >
+                <Send className="h-4 w-4" />
+                <span className="ml-1 hidden sm:inline">{t('chat.send')}</span>
+              </Button>
+            )}
           </div>
         </div>
       </Card>

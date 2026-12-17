@@ -21,6 +21,11 @@ public interface IAiAssistantService
     /// <summary>在指定用户自己的文件范围内检索并回答问题</summary>
     Task<AskAiResponse> AskAsync(string userId, AskAiRequest request, CancellationToken ct = default);
 
+    /// <summary>
+    /// 准备流式问答：先完成校验与检索，返回来源与增量文本流（未命中时不调用模型）
+    /// </summary>
+    Task<AiAssistantStreamPlan> PrepareStreamAsync(string userId, AskAiRequest request, CancellationToken ct = default);
+
     /// <summary>用当前已保存配置向模型发一次最小请求验证连通性</summary>
     Task<AiAssistantTestResponse> TestConnectionAsync(CancellationToken ct = default);
 }
@@ -31,14 +36,23 @@ public interface IAiAssistantService
 public interface ILlmClient
 {
     Task<string> ChatAsync(LlmChatRequest request, CancellationToken ct = default);
+
+    /// <summary>流式补全：逐段产出模型增量的文本内容</summary>
+    IAsyncEnumerable<string> ChatStreamAsync(LlmChatRequest request, CancellationToken ct = default);
 }
 
 /// <summary>
-/// 一次最小化的对话补全请求（system + user 两条消息）
+/// 一次对话补全请求（system + 可选历史消息 + user）
 /// </summary>
 public record LlmChatRequest(
     string BaseUrl,
     string Model,
     string ApiKey,
     string SystemPrompt,
-    string UserPrompt);
+    string UserPrompt,
+    IReadOnlyList<LlmChatMessage>? History = null);
+
+/// <summary>
+/// 发给模型的历史消息（role 仅 user/assistant）
+/// </summary>
+public record LlmChatMessage(string Role, string Content);

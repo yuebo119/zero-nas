@@ -118,4 +118,59 @@ public class FileServiceThumbnailOptimizationTests : IDisposable
         var tempFiles = Directory.GetFiles(Path.GetDirectoryName(_generatedCachePath)!, $"{_file.Id}_128x80.jpg.*.tmp");
         tempFiles.Should().BeEmpty();
     }
+
+    [Fact]
+    public async Task 视频文件缩略图_无ffmpeg或抽帧失败时返回可用JPEG占位封面并缓存()
+    {
+        var videoPath = Path.Combine(Path.GetTempPath(), $"nexus_video_{Guid.NewGuid():N}.mp4");
+        File.WriteAllBytes(videoPath, [0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70]); // 非法 mp4，ffmpeg 抽帧会失败
+        var videoId = Guid.NewGuid().ToString();
+        var videoFile = new FileItem
+        {
+            Id = videoId,
+            Name = "clip.mp4",
+            Path = "/clip.mp4",
+            PhysicalPath = videoPath,
+            MimeType = "video/mp4",
+            IsDirectory = false,
+            IsDeleted = false,
+            OwnerId = _user.Id,
+            Size = 8,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
+        _fileRepository.GetByIdAsync(videoId, Arg.Any<CancellationToken>()).Returns(videoFile);
+        // 占位封面与真实首帧缓存隔离：占位写 .placeholder.jpg，标准路径必须保持空缺，
+        // 否则安装 ffmpeg 后仍会继续命中占位图。
+        var placeholderCachePath = Path.Combine(Path.GetTempPath(), "nexus-thumbnails", $"{videoId}_128x80.placeholder.jpg");
+        var posterCachePath = Path.Combine(Path.GetTempPath(), "nexus-thumbnails", $"{videoId}_128x80.jpg");
+
+        try
+        {
+            var service = CreateService();
+            var result = await service.GetThumbnailAsync(videoId, 128, 80, CancellationToken.None);
+            try
+            {
+                result.ContentType.Should().Be("image/jpeg");
+                result.Size.Should().BeGreaterThan(0);
+                result.IsPlaceholder.Should().BeTrue("无 ffmpeg 或非法视频应标记为占位封面");
+                using var image = await Image.LoadAsync(result.Stream);
+                image.Width.Should().Be(128);
+                image.Height.Should().Be(80);
+            }
+            finally
+            {
+                result.Stream.Dispose();
+            }
+
+            File.Exists(placeholderCachePath).Should().BeTrue();
+            File.Exists(posterCachePath).Should().BeFalse("占位封面不应污染真实封面缓存路径");
+        }
+        finally
+        {
+            try { File.Delete(videoPath); } catch { /* 清理失败不影响结论 */ }
+            try { File.Delete(placeholderCachePath); } catch { /* 同上 */ }
+            try { File.Delete(posterCachePath); } catch { /* 同上 */ }
+        }
+    }
 }

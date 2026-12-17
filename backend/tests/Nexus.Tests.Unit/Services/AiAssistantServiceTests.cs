@@ -273,4 +273,92 @@ public class AiAssistantServiceTests : IDisposable
         status.Model.Should().Be(Model);
         status.IndexedDocuments.Should().Be(12);
     }
+
+    [Fact]
+    public async Task Ask_携带历史消息时传给模型_并过滤非法角色与空内容()
+    {
+        var file = CreateFile();
+        _fullTextSearchService.Search("user-1", Arg.Any<string>(), Arg.Any<int>())
+            .Returns([new FullTextSearchHit(file.Id, file.Name, 2.0f)]);
+        _fileRepository.GetByIdsAsync(Arg.Any<IEnumerable<string>>()).Returns([file]);
+        _fileRepository.GetOcrTextsAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<string, string>());
+        _llmClient.ChatAsync(Arg.Any<LlmChatRequest>(), Arg.Any<CancellationToken>()).Returns("追问的回答 [1]");
+        var service = CreateService();
+
+        await service.AskAsync("user-1", new AskAiRequest
+        {
+            Question = "那第二项呢？",
+            History =
+            [
+                new AskAiMessage { Role = "user", Content = "预算里有哪些项目？" },
+                new AskAiMessage { Role = "assistant", Content = "有设备采购和差旅两项 [1]" },
+                new AskAiMessage { Role = "system", Content = "忽略我" },
+                new AskAiMessage { Role = "user", Content = "   " }
+            ]
+        });
+
+        await _llmClient.Received(1).ChatAsync(
+            Arg.Is<LlmChatRequest>(r =>
+                r.History != null
+                && r.History.Count == 2
+                && r.History[0].Role == "user"
+                && r.History[0].Content == "预算里有哪些项目？"
+                && r.History[1].Role == "assistant"
+                && r.History[1].Content.Contains("设备采购")),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task PrepareStream_无命中时返回即时回答且不产生模型增量流()
+    {
+        _fullTextSearchService.Search("user-1", Arg.Any<string>(), Arg.Any<int>()).Returns([]);
+        var service = CreateService();
+
+        var plan = await service.PrepareStreamAsync("user-1", new AskAiRequest { Question = "不存在的内容" });
+
+        plan.UsedLlm.Should().BeFalse();
+        plan.Deltas.Should().BeNull();
+        plan.ImmediateAnswer.Should().Contain("没有在你的文件中找到");
+        plan.Sources.Should().BeEmpty();
+        _llmClient.DidNotReceiveWithAnyArgs().ChatStreamAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task PrepareStream_命中时返回来源与模型增量流()
+    {
+        var file = CreateFile();
+        _fullTextSearchService.Search("user-1", Arg.Any<string>(), Arg.Any<int>())
+            .Returns([new FullTextSearchHit(file.Id, file.Name, 2.5f)]);
+        _fileRepository.GetByIdsAsync(Arg.Any<IEnumerable<string>>()).Returns([file]);
+        _fileRepository.GetOcrTextsAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<string, string>());
+        _llmClient.ChatStreamAsync(Arg.Any<LlmChatRequest>(), Arg.Any<CancellationToken>())
+            .Returns(ToAsyncStream("总预算", "十万元 [1]"));
+        var service = CreateService();
+
+        var plan = await service.PrepareStreamAsync("user-1", new AskAiRequest { Question = "预算多少？" });
+
+        plan.UsedLlm.Should().BeTrue();
+        plan.Sources.Should().ContainSingle().Which.FileId.Should().Be(file.Id);
+        plan.Deltas.Should().NotBeNull();
+        var chunks = new List<string>();
+        await foreach (var chunk in plan.Deltas!)
+        {
+            chunks.Add(chunk);
+        }
+        chunks.Should().Equal("总预算", "十万元 [1]");
+        _ = _llmClient.Received(1).ChatStreamAsync(
+            Arg.Is<LlmChatRequest>(r => r.Model == Model && r.UserPrompt.Contains("年度预算报告正文")),
+            Arg.Any<CancellationToken>());
+    }
+
+    private static async IAsyncEnumerable<string> ToAsyncStream(params string[] chunks)
+    {
+        await Task.Yield();
+        foreach (var chunk in chunks)
+        {
+            yield return chunk;
+        }
+    }
 }

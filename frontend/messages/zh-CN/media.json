@@ -139,6 +139,34 @@
     "viewerLabel": "照片查看器"
   },
   "loading": "加载中...",
+  "ffmpeg": {
+    "missingTitle": "未检测到 ffmpeg",
+    "failedTitle": "ffmpeg 安装失败",
+    "missingDescription": "视频封面目前使用占位图。安装 ffmpeg 后会自动启用真实首帧封面，文件放在所选目录并自动配置可用。",
+    "targetLabel": "安装位置",
+    "targetProject": "项目默认目录（推荐）",
+    "targetSystem": "系统用户目录",
+    "downloadStart": "下载并安装 ffmpeg",
+    "retry": "重试下载",
+    "cancel": "取消下载",
+    "adminOnly": "请联系管理员下载并安装 ffmpeg。",
+    "unsupported": "当前系统不支持自动安装，请手动安装 ffmpeg 并配置 NEXUS_FFMPEG_PATH。",
+    "sourceHint": "将从 ffmpeg.org 官方推荐的构建源下载最新版，自动校验 ffmpeg -version 后配置可用。",
+    "states": {
+      "idle": "准备中",
+      "downloading": "正在下载 ffmpeg...",
+      "extracting": "正在解压...",
+      "verifying": "正在校验可执行文件...",
+      "completed": "安装完成",
+      "failed": "安装失败",
+      "cancelled": "已取消"
+    },
+    "progressBytes": "{done} MB / {total} MB",
+    "progressBytesUnknown": "已下载 {done} MB",
+    "installedToast": "ffmpeg 安装完成，已自动配置可用",
+    "failedToast": "ffmpeg 安装失败",
+    "ready": "ffmpeg 已就绪：{version}"
+  },
   "scrape": {
     "entry": "影视刮削",
     "title": "影视刮削",

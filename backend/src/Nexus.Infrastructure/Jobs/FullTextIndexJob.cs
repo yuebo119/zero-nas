@@ -37,16 +37,13 @@ public class FullTextIndexJob(
             if (fileList.Count == 0) break;
 
             // 图片没有可读文本内容，OCR 文字是其进入全文检索的唯一途径，故按页批量取回
+            var nonDirectories = fileList.Where(f => !f.IsDirectory).ToList();
             var ocrTexts = await _fileRepository.GetOcrTextsAsync(
-                fileList.Where(f => !f.IsDirectory).Select(f => f.Id));
+                nonDirectories.Select(f => f.Id));
 
-            foreach (var file in fileList)
-            {
-                if (file.IsDirectory) continue;
-                ocrTexts.TryGetValue(file.Id, out var ocrText);
-                _fullTextSearchService.IndexFile(file, ocrText);
-                indexed++;
-            }
+            // 一页一次 commit：逐条提交在 1 万+ 文件的全量重建中会放大到分钟级
+            _fullTextSearchService.IndexFiles(nonDirectories, ocrTexts);
+            indexed += nonDirectories.Count;
 
             if (page * PageSize >= total) break;
             page++;

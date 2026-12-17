@@ -184,6 +184,13 @@ public class AIRepository(PalSessionPool pool) : IAIRepository
     }
 
     /// <inheritdoc />
+    public async Task<int> DeleteFacesByPhotoIdAsync(string photoId, CancellationToken ct = default)
+    {
+        await using var db = await _pool.RentAsync(ct);
+        return await db.ExecuteAsync($"DELETE FROM Faces WHERE PhotoId = {photoId}", ct);
+    }
+
+    /// <inheritdoc />
     public async Task<int> GetFaceCountByPersonIdAsync(string personId, CancellationToken ct = default)
     {
         await using var db = await _pool.RentAsync(ct);

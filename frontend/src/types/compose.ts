@@ -264,23 +264,6 @@ export interface ComposeLogEntry {
   timestamp: string;
 }
 
-/**
- * 服务状态变更通知（通过 SignalR 实时推送）
- * 对应后端 ComposeServiceStatusChangedDto
- */
-export interface ComposeServiceStatusChanged {
-  /** 项目 ID */
-  projectId: string;
-  /** 服务名称 */
-  serviceName: string;
-  /** 变更前状态 */
-  oldStatus: ComposeServiceStatus;
-  /** 变更后状态 */
-  newStatus: ComposeServiceStatus;
-  /** 状态变更时间（ISO 8601 格式） */
-  timestamp: string;
-}
-
 // ============================================
 // 请求类型
 // ============================================

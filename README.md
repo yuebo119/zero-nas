@@ -87,9 +87,9 @@ OpenTelemetry 原生集成，生产环境开箱即用：
 |------|------|----------|
 | **仪表盘** | Dashboard | 系统状态总览、存储分布图表、最近活动 |
 | **文件管理** | Files | 上传/下载/预览/移动/复制、拖拽操作、分块上传 |
-| **媒体中心** | Media | 照片墙、视频库、按日期/目录浏览 |
+| **媒体中心** | Media | 照片墙、视频库、按日期/目录浏览；无 ffmpeg 时提示并可一键从官方源下载安装（可选项目默认目录/系统用户目录）
 | **AI 相册** | AI Album | 人脸识别、语义搜索、自动标签、SignalR 实时进度 |
-| **AI 助手** | AI Assistant | 本地知识库问答（Lucene + OCR 检索引用，OpenAI 兼容 BYOM 模型，管理员可配置端点与连接测试） |
+| **AI 助手** | AI Assistant | 本地知识库问答（Lucene + OCR 检索引用，OpenAI 兼容 BYOM 模型，流式 SSE 回答与多轮上下文，管理员可配置端点与连接测试） |
 | **下载中心** | Download | HTTP/HTTPS 下载任务管理、进度追踪 |
 | **分享管理** | Shares | 链接分享、密码保护、有效期、访问统计 |
 | **回收站** | Recycle Bin | 已删除文件恢复、永久删除、批量操作 |
@@ -117,7 +117,8 @@ OpenTelemetry 原生集成，生产环境开箱即用：
 - **WebDAV** - /webdav 文件协议端点（PROPFIND/PUT/MKCOL/COPY/MOVE，Basic 认证）
 - **Passkey** - FIDO2/WebAuthn 无密码登录（注册/断言两阶段）
 - **全文检索** - Lucene.NET 索引文件名与文本内容（中英文分词）
-- **AI 知识库问答** - 用户文件（正文/OCR 文字）检索 + OpenAI Chat Completions 兼容模型生成带引用回答（支持本地 Ollama/llama.cpp/vLLM）
+- **AI 知识库问答** - 用户文件（正文/OCR 文字）检索 + OpenAI Chat Completions 兼容模型生成带引用回答（流式 SSE、多轮上下文，支持本地 Ollama/llama.cpp/vLLM）
+- **ffmpeg 一键安装** - 视频封面依赖检测；缺失时管理员可选安装目录，后台从官方推荐构建源下载最新版并自动校验配置（默认 `{NEXUS_DATA_PATH}/tools/ffmpeg`）
 - **影视刮削** - TMDB 元数据（海报/简介/评分），批量补刮
 - **外网访问** - frpc 配置生成与进程托管
 - **性能优化** - OutputCache、内存缓存、数据库索引、动态导入
@@ -356,6 +357,8 @@ npm run test:e2e
 | [性能基准基线](./docs/performance/benchmark-baseline-net10-sqlsugar.md) | R1 基线（net10 + SqlSugar）微基准与负载测试报告 |
 | [功能完善批次说明](./docs/11-功能完善批次-2026-10-18.md) | 2026-10-18 对标主流 NAS 的 13 项功能与已知边界 |
 | [性能优化与 AI 助手](./docs/12-性能优化与AI助手-2026-12-17.md) | 2026-12-17 请求链路/缩略图性能优化、功能取舍与 Ask AI 知识库问答 |
+| [第二轮性能优化与 AI 助手 2.0](./docs/13-第二轮性能优化与AI助手2.0-2026-12-17.md) | 2026-12-17 全文检索缓存/批量索引、搜索链路优化、视频封面占位与流式多轮 AI 问答 |
+| [ffmpeg 安装与 AI 功能实测](./docs/14-ffmpeg安装与AI功能实测-2026-12-17.md) | 2026-12-17 ffmpeg 一键安装、全部 AI 功能实测（CLIP/人脸/OCR/流式问答）与全功能运行期检查 |
 
 ---
 

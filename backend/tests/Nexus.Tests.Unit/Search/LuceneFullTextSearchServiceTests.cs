@@ -142,6 +142,48 @@ public class LuceneFullTextSearchServiceTests : IDisposable
         _service.IndexedDocumentCount.Should().Be(0, "已删除文件不进索引");
     }
 
+    [Fact]
+    public void IndexFiles_批量索引应一次提交并全部可检索_含OCR文字()
+    {
+        var path1 = CreateFile("batch1.txt", "quantum ledger alpha");
+        var path2 = CreateFile("batch2.txt", "quantum ledger beta");
+        var imagePath = CreateFile("batch3.png", "not-an-image-binary");
+        var deleted = NewFile("b4", "user-1", "deleted.txt", path1);
+        deleted.IsDeleted = true;
+        var files = new[]
+        {
+            NewFile("b1", "user-1", "batch1.txt", path1),
+            NewFile("b2", "user-1", "batch2.txt", path2),
+            NewFile("b3", "user-1", "batch3.png", imagePath),
+            deleted
+        };
+        // 先让检索器缓存建立，再验证批量写入后的刷新可见性
+        _service.Search("user-1", "quantum").Should().BeEmpty();
+
+        _service.IndexFiles(files, new Dictionary<string, string> { ["b3"] = "ocr-token-xyz" });
+
+        _service.IndexedDocumentCount.Should().Be(3, "已删除文件跳过，其余批量写入");
+        _service.Search("user-1", "quantum").Should().HaveCount(2);
+        _service.Search("user-1", "ocr-token-xyz").Should().ContainSingle().Which.FileId.Should().Be("b3");
+    }
+
+    [Fact]
+    public void Search_在移除和清空后应看到最新索引状态()
+    {
+        var path = CreateFile("cache.txt", "cache-test-word");
+        _service.IndexFile(NewFile("c1", "user-1", "cache.txt", path));
+        _service.Search("user-1", "cache-test-word").Should().ContainSingle();
+
+        _service.RemoveFile("c1");
+        _service.Search("user-1", "cache-test-word").Should().BeEmpty();
+
+        _service.IndexFile(NewFile("c2", "user-1", "cache.txt", path));
+        _service.Search("user-1", "cache-test-word").Should().ContainSingle();
+
+        _service.ClearIndex();
+        _service.Search("user-1", "cache-test-word").Should().BeEmpty();
+    }
+
     private static FileItem NewFile(string id, string userId, string name, string physicalPath) => new()
     {
         Id = id,

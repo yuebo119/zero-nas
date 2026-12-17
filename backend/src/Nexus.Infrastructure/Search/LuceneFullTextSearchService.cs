@@ -33,6 +33,8 @@ public partial class LuceneFullTextSearchService : IFullTextSearchService, IDisp
     // ocr 与 content 共用 CJK：图片里的中文同样需要二元切分
     private readonly PerFieldAnalyzerWrapper _analyzer;
     private readonly object _writeGate = new();
+    private readonly object _searcherGate = new();
+    private SearcherManager? _searcherManager;
     private bool _disposed;
 
     public LuceneFullTextSearchService(ILogger<LuceneFullTextSearchService> logger, string indexPath)
@@ -57,6 +59,20 @@ public partial class LuceneFullTextSearchService : IFullTextSearchService, IDisp
     {
         get
         {
+            var manager = GetOrCreateSearcherManager();
+            if (manager != null)
+            {
+                var searcher = manager.Acquire();
+                try
+                {
+                    return searcher.IndexReader.NumDocs;
+                }
+                finally
+                {
+                    manager.Release(searcher);
+                }
+            }
+
             try
             {
                 using var reader = DirectoryReader.Open(_directory);
@@ -80,29 +96,11 @@ public partial class LuceneFullTextSearchService : IFullTextSearchService, IDisp
     {
         if (file.IsDeleted || string.IsNullOrEmpty(file.PhysicalPath)) return;
 
+        var indexed = false;
         try
         {
-            string? content = null;
-            if (IndexableTextReader.IsIndexable(file.Name) && File.Exists(file.PhysicalPath))
-            {
-                var fileInfo = new FileInfo(file.PhysicalPath);
-                if (fileInfo.Length <= IndexableTextReader.MaxIndexableFileSize)
-                {
-                    content = IndexableTextReader.ReadTextContent(file.PhysicalPath);
-                }
-            }
-
-            var document = new Document
-            {
-                new StringField("fileId", file.Id, Field.Store.YES),
-                new StringField("userId", file.OwnerId, Field.Store.NO),
-                // 文件名建两个字段：name 走 Simple（拉丁按标点切分），nameCjk 走 CJK（中文二元切分）
-                new TextField("name", file.Name, Field.Store.YES),
-                new TextField("nameCjk", file.Name, Field.Store.NO),
-                new TextField("content", content ?? string.Empty, Field.Store.NO),
-                new TextField("ocr", ocrText ?? string.Empty, Field.Store.NO),
-                new Int64Field("lastModified", new DateTimeOffset(file.UpdatedAt == default ? file.CreatedAt : file.UpdatedAt).ToUnixTimeSeconds(), Field.Store.NO)
-            };
+            var document = BuildDocument(file, ocrText);
+            if (document == null) return;
 
             lock (_writeGate)
             {
@@ -111,16 +109,61 @@ public partial class LuceneFullTextSearchService : IFullTextSearchService, IDisp
                 writer.UpdateDocument(new Term("fileId", file.Id), document);
                 writer.Commit();
             }
+            indexed = true;
         }
         catch (Exception ex)
         {
             // 索引失败不影响文件操作本身
             _logger.LogWarning(ex, "索引文件失败: {FileId}, {FileName}", file.Id, file.Name);
         }
+        finally
+        {
+            if (indexed) RefreshSearcherManager();
+        }
+    }
+
+    /// <summary>
+    /// 批量索引：所有文档共享一次 IndexWriter.Commit（重建 1 万+ 文件时，
+    /// 逐条 commit 的 fsync 开销会达到数分钟级）。单条失败跳过，不影响同批其他文件。
+    /// </summary>
+    public void IndexFiles(IEnumerable<FileItem> files, IReadOnlyDictionary<string, string>? ocrTexts = null)
+    {
+        var indexedAny = false;
+        lock (_writeGate)
+        {
+            try
+            {
+                using var writer = CreateWriter();
+                foreach (var file in files)
+                {
+                    try
+                    {
+                        var ocrText = ocrTexts != null && ocrTexts.TryGetValue(file.Id, out var text) ? text : null;
+                        var document = BuildDocument(file, ocrText);
+                        if (document == null) continue;
+                        writer.UpdateDocument(new Term("fileId", file.Id), document);
+                        indexedAny = true;
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning(ex, "批量索引文件失败，跳过: {FileId}, {FileName}", file.Id, file.Name);
+                    }
+                }
+
+                if (indexedAny) writer.Commit();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "批量索引失败");
+            }
+        }
+
+        if (indexedAny) RefreshSearcherManager();
     }
 
     public void RemoveFile(string fileId)
     {
+        var removed = false;
         try
         {
             lock (_writeGate)
@@ -129,10 +172,15 @@ public partial class LuceneFullTextSearchService : IFullTextSearchService, IDisp
                 writer.DeleteDocuments(new Term("fileId", fileId));
                 writer.Commit();
             }
+            removed = true;
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "从索引移除文件失败: {FileId}", fileId);
+        }
+        finally
+        {
+            if (removed) RefreshSearcherManager();
         }
     }
 
@@ -143,10 +191,18 @@ public partial class LuceneFullTextSearchService : IFullTextSearchService, IDisp
             return [];
         }
 
+        SearcherManager? manager = null;
+        IndexSearcher? searcher = null;
         try
         {
-            using var reader = DirectoryReader.Open(_directory);
-            var searcher = new IndexSearcher(reader);
+            manager = GetOrCreateSearcherManager();
+            if (manager == null)
+            {
+                // 尚未建立索引
+                return [];
+            }
+
+            searcher = manager.Acquire();
             var userFilter = new TermQuery(new Term("userId", userId));
             BooleanQuery combined;
             try
@@ -239,18 +295,97 @@ public partial class LuceneFullTextSearchService : IFullTextSearchService, IDisp
             _logger.LogError(ex, "全文检索失败: UserId={UserId}, Query={Query}", userId, query);
             return [];
         }
+        finally
+        {
+            if (manager != null && searcher != null)
+            {
+                manager.Release(searcher);
+            }
+        }
     }
 
     public void ClearIndex()
     {
+        var cleared = false;
         lock (_writeGate)
         {
             using var writer = CreateWriter();
             writer.DeleteAll();
             writer.Commit();
+            cleared = true;
         }
 
+        if (cleared) RefreshSearcherManager();
         _logger.LogInformation("全文索引已清空");
+    }
+
+    private static Document? BuildDocument(FileItem file, string? ocrText)
+    {
+        if (file.IsDeleted || file.IsDirectory || string.IsNullOrEmpty(file.PhysicalPath)) return null;
+
+        string? content = null;
+        if (IndexableTextReader.IsIndexable(file.Name) && File.Exists(file.PhysicalPath))
+        {
+            var fileInfo = new FileInfo(file.PhysicalPath);
+            if (fileInfo.Length <= IndexableTextReader.MaxIndexableFileSize)
+            {
+                content = IndexableTextReader.ReadTextContent(file.PhysicalPath);
+            }
+        }
+
+        return new Document
+        {
+            new StringField("fileId", file.Id, Field.Store.YES),
+            new StringField("userId", file.OwnerId, Field.Store.NO),
+            // 文件名建两个字段：name 走 Simple（拉丁按标点切分），nameCjk 走 CJK（中文二元切分）
+            new TextField("name", file.Name, Field.Store.YES),
+            new TextField("nameCjk", file.Name, Field.Store.NO),
+            new TextField("content", content ?? string.Empty, Field.Store.NO),
+            new TextField("ocr", ocrText ?? string.Empty, Field.Store.NO),
+            new Int64Field("lastModified", new DateTimeOffset(file.UpdatedAt == default ? file.CreatedAt : file.UpdatedAt).ToUnixTimeSeconds(), Field.Store.NO)
+        };
+    }
+
+    private SearcherManager? GetOrCreateSearcherManager()
+    {
+        lock (_searcherGate)
+        {
+            if (_disposed) return null;
+            if (_searcherManager != null) return _searcherManager;
+
+            try
+            {
+                _searcherManager = new SearcherManager(_directory, null);
+            }
+            catch (IndexNotFoundException)
+            {
+                return null;
+            }
+            return _searcherManager;
+        }
+    }
+
+    private void RefreshSearcherManager()
+    {
+        SearcherManager? manager;
+        lock (_searcherGate)
+        {
+            manager = _searcherManager;
+        }
+        if (manager == null) return;
+
+        try
+        {
+            manager.MaybeRefreshBlocking();
+        }
+        catch (ObjectDisposedException)
+        {
+            // 服务已释放
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "刷新全文检索器失败");
+        }
     }
 
     private IndexWriter CreateWriter() =>
@@ -261,12 +396,18 @@ public partial class LuceneFullTextSearchService : IFullTextSearchService, IDisp
 
     public void Dispose()
     {
-        if (!_disposed)
+        SearcherManager? manager;
+        lock (_searcherGate)
         {
+            if (_disposed) return;
             _disposed = true;
-            _analyzer.Dispose();
-            _directory.Dispose();
+            manager = _searcherManager;
+            _searcherManager = null;
         }
+
+        manager?.Dispose();
+        _analyzer.Dispose();
+        _directory.Dispose();
         GC.SuppressFinalize(this);
     }
 }

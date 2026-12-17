@@ -59,9 +59,31 @@ public class AiAssistantEndpointsTests(NexusWebApplicationFactory factory) : Int
         }
     }
 
+    private async Task ResetAssistantConfigAsync()
+    {
+        var adminToken = await GetAdminTokenAsync();
+        SetAuthHeader(adminToken);
+        try
+        {
+            var response = await Client.PutAsJsonAsync("/api/v1/ai/assistant/config", new
+            {
+                enabled = false,
+                baseUrl = "",
+                model = "",
+                apiKey = ""
+            });
+            response.EnsureSuccessStatusCode();
+        }
+        finally
+        {
+            ClearAuthHeader();
+        }
+    }
+
     [Fact]
     public async Task Ask_未配置时返回400与明确错误码()
     {
+        await ResetAssistantConfigAsync();
         var token = await RegisterAndLoginAsync($"assistant_ask_{Guid.NewGuid():N}");
         SetAuthHeader(token);
         try
@@ -145,6 +167,78 @@ public class AiAssistantEndpointsTests(NexusWebApplicationFactory factory) : Int
             response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
             var body = await response.Content.ReadAsStringAsync();
             body.Should().Contain("INVALID_ARGUMENT");
+        }
+        finally
+        {
+            ClearAuthHeader();
+        }
+    }
+
+    [Fact]
+    public async Task AskStream_未配置返回400()
+    {
+        await ResetAssistantConfigAsync();
+        var token = await RegisterAndLoginAsync($"asst_s_unconf_{Guid.NewGuid():N}");
+        SetAuthHeader(token);
+        try
+        {
+            var response = await Client.PostAsJsonAsync("/api/v1/ai/assistant/ask/stream", new { question = "预算多少？" });
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            var body = await response.Content.ReadAsStringAsync();
+            body.Should().Contain("AI_ASSISTANT_NOT_CONFIGURED");
+        }
+        finally
+        {
+            ClearAuthHeader();
+        }
+    }
+
+    [Fact]
+    public async Task AskStream_空问题返回400()
+    {
+        var token = await RegisterAndLoginAsync($"asst_s_empty_{Guid.NewGuid():N}");
+        SetAuthHeader(token);
+        try
+        {
+            var response = await Client.PostAsJsonAsync("/api/v1/ai/assistant/ask/stream", new { question = "" });
+
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            var body = await response.Content.ReadAsStringAsync();
+            body.Should().Contain("INVALID_ARGUMENT");
+        }
+        finally
+        {
+            ClearAuthHeader();
+        }
+    }
+
+    [Fact]
+    public async Task AskStream_无检索命中时返回SSE事件与即时回答且不调用模型()
+    {
+        var adminToken = await GetAdminTokenAsync();
+        SetAuthHeader(adminToken);
+        try
+        {
+            var config = await Client.PutAsJsonAsync("/api/v1/ai/assistant/config", new
+            {
+                enabled = true,
+                baseUrl = "http://127.0.0.1:1/v1",
+                model = "unreachable-model"
+            });
+            config.EnsureSuccessStatusCode();
+
+            var response = await Client.PostAsJsonAsync("/api/v1/ai/assistant/ask/stream",
+                new { question = "完全不存在的关键词zzz" });
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            response.Content.Headers.ContentType!.MediaType.Should().Be("text/event-stream");
+            var body = await response.Content.ReadAsStringAsync();
+            body.Should().Contain("event: sources");
+            body.Should().Contain("\"usedLlm\":false");
+            body.Should().Contain("event: delta");
+            body.Should().Contain("没有在你的文件中找到");
+            body.Should().Contain("event: done");
         }
         finally
         {

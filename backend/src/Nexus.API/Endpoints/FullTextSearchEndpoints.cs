@@ -83,17 +83,13 @@ public static class FullTextSearchEndpoints
             var fileList = items.ToList();
             if (fileList.Count == 0) break;
 
-            // 图片靠 OCR 文字进入全文检索，按页批量取回后逐条索引
+            // 图片靠 OCR 文字进入全文检索，按页批量取回后整页一次 commit
+            var nonDirectories = fileList.Where(f => !f.IsDirectory).ToList();
             var ocrTexts = await fileRepository.GetOcrTextsAsync(
-                fileList.Where(f => !f.IsDirectory).Select(f => f.Id));
+                nonDirectories.Select(f => f.Id));
 
-            foreach (var file in fileList)
-            {
-                if (file.IsDirectory) continue;
-                ocrTexts.TryGetValue(file.Id, out var ocrText);
-                fullTextSearchService.IndexFile(file, ocrText);
-                indexed++;
-            }
+            fullTextSearchService.IndexFiles(nonDirectories, ocrTexts);
+            indexed += nonDirectories.Count;
 
             if (page * pageSize >= total) break;
             page++;

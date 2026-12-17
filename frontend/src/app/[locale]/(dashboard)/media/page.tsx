@@ -22,6 +22,8 @@ import {
 import { Pagination } from '@/components/common';
 import { AlbumManager } from '@/components/media/AlbumManager';
 import { ScrapeDialog } from '@/components/media/ScrapePanel';
+import { FfmpegSetupPrompt } from '@/components/media/FfmpegSetupPrompt';
+import { useFfmpegStatus } from '@/hooks/useFfmpeg';
 import type { Photo } from '@/components/media/PhotoGrid';
 import { 
   usePhotos, 
@@ -78,6 +80,9 @@ export default function MediaPage() {
 
   const { data: photosData, isLoading: photosLoading } = usePhotos({ page: photoPage, pageSize: 50 });
   const { data: videosData, isLoading: videosLoading } = useVideos({ page: videoPage, pageSize: 20 });
+  const { data: ffmpegStatus } = useFfmpegStatus();
+  // 安装/更新 ffmpeg 后版本变化，给视频缩略图 URL 加 v 参数强制重新拉取真实首帧
+  const ffmpegVersion = ffmpegStatus?.available ? ffmpegStatus.version : null;
   const { data: albums } = useAlbums();
   const albumsCount = albums?.length ?? 0;
   const semanticSearch = useSemanticSearch();
@@ -112,16 +117,21 @@ export default function MediaPage() {
     tags: item.tags || [],
   }));
 
-  const videos: Video[] = (videosData?.items || []).map((item) => ({
-    id: item.id,
-    name: item.name,
-    thumbnailUrl: getAuthenticatedThumbnailUrl(item.thumbnailUrl),
-    streamUrl: getAuthenticatedThumbnailUrl(item.streamUrl),
-    width: item.width,
-    height: item.height,
-    duration: item.duration,
-    createdAt: item.createdAt,
-  }));
+  const videos: Video[] = (videosData?.items || []).map((item) => {
+    const posterUrl = ffmpegVersion
+      ? `${item.thumbnailUrl}${item.thumbnailUrl.includes('?') ? '&' : '?'}v=${encodeURIComponent(ffmpegVersion)}`
+      : item.thumbnailUrl;
+    return {
+      id: item.id,
+      name: item.name,
+      thumbnailUrl: getAuthenticatedThumbnailUrl(posterUrl),
+      streamUrl: getAuthenticatedThumbnailUrl(item.streamUrl),
+      width: item.width,
+      height: item.height,
+      duration: item.duration,
+      createdAt: item.createdAt,
+    };
+  });
 
   const handlePhotoClick = (_photo: Photo, index: number) => {
     setViewerIndex(index);
@@ -310,6 +320,7 @@ export default function MediaPage() {
                 groups={groupedData.groups} 
                 onPhotoClick={handlePhotoClick}
                 onVideoClick={handleVideoClick}
+                ffmpegVersion={ffmpegVersion}
               />
             ) : (
               <EmptyMediaState type="photos" onOpenSettings={handleOpenSettings} />
@@ -340,6 +351,8 @@ export default function MediaPage() {
 
         {activeTab === 'videos' && (
           <>
+            {/* ffmpeg 缺失提示与一键安装；已安装时仅显示就绪信息 */}
+            <FfmpegSetupPrompt className="mx-4 mb-3" />
             {/* 刮削入口始终可见：无视频时也能手动搜索或批量补刮 */}
             <div className="flex justify-end px-4 pb-2">
               <Button
@@ -447,9 +460,10 @@ interface GroupedMediaViewProps {
   groups: MediaGroupItem[];
   onPhotoClick: (photo: Photo, index: number) => void;
   onVideoClick: (video: Video) => void;
+  ffmpegVersion?: string | null;
 }
 
-function GroupedMediaView({ groups, onPhotoClick, onVideoClick }: GroupedMediaViewProps) {
+function GroupedMediaView({ groups, onPhotoClick, onVideoClick, ffmpegVersion }: GroupedMediaViewProps) {
   const t = useTranslations('media');
 
   // 计算照片在全局列表中的索引
@@ -511,7 +525,10 @@ function GroupedMediaView({ groups, onPhotoClick, onVideoClick }: GroupedMediaVi
 
             {/* 视频 */}
             {group.videos.map((video) => {
-              const authThumbnailUrl = getAuthenticatedThumbnailUrl(video.thumbnailUrl);
+              const posterUrl = ffmpegVersion
+                ? `${video.thumbnailUrl}${video.thumbnailUrl.includes('?') ? '&' : '?'}v=${encodeURIComponent(ffmpegVersion)}`
+                : video.thumbnailUrl;
+              const authThumbnailUrl = getAuthenticatedThumbnailUrl(posterUrl);
               const authStreamUrl = getAuthenticatedThumbnailUrl(video.streamUrl);
               return (
                 <div

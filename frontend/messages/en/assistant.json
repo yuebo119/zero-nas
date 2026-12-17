@@ -42,6 +42,8 @@
     "inputPlaceholder": "Type a question, Enter to send, Shift+Enter for a new line...",
     "send": "Send",
     "sending": "Thinking...",
+    "stop": "Stop generating",
+    "stopped": "Generation stopped",
     "clear": "Clear chat",
     "sources": "Sources",
     "noSources": "No relevant material found; the model was not called",

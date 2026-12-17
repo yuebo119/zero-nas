@@ -327,7 +327,12 @@ public record ThumbnailResult(
     /// <summary>
     /// 缩略图大小
     /// </summary>
-    long Size
+    long Size,
+
+    /// <summary>
+    /// 是否为无 ffmpeg 时的视频占位封面（不得被浏览器长期缓存，安装后需重新拉取真实首帧）
+    /// </summary>
+    bool IsPlaceholder = false
 );
 
 

@@ -25,9 +25,15 @@ export interface UpdateAiAssistantConfigRequest {
   apiKey?: string;
 }
 
+export interface AskAiMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
 export interface AskAiRequest {
   question: string;
   maxSources?: number;
+  history?: AskAiMessage[];
 }
 
 export interface AskAiSource {
@@ -35,13 +41,6 @@ export interface AskAiSource {
   fileName: string;
   snippet: string;
   score: number;
-}
-
-export interface AskAiResponse {
-  answer: string;
-  sources: AskAiSource[];
-  usedLlm: boolean;
-  model: string | null;
 }
 
 export interface AiAssistantTestResponse {

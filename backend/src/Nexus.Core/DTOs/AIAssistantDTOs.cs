@@ -40,6 +40,20 @@ public record AskAiRequest
 
     /// <summary>最多检索几篇资料作为上下文（默认 4，范围 1-8）</summary>
     public int? MaxSources { get; init; }
+
+    /// <summary>
+    /// 最近几轮对话历史（可选，用于多轮追问）；服务端只接受 user/assistant 角色并截断长度
+    /// </summary>
+    public List<AskAiMessage>? History { get; init; }
+}
+
+/// <summary>
+/// 一轮历史对话消息
+/// </summary>
+public record AskAiMessage
+{
+    public string Role { get; init; } = "user";
+    public string Content { get; init; } = string.Empty;
 }
 
 /// <summary>
@@ -64,3 +78,14 @@ public record AskAiResponse(
 /// 模型连接测试结果
 /// </summary>
 public record AiAssistantTestResponse(bool Success, string Message);
+
+/// <summary>
+/// 流式问答规划：来源在开头即可推给前端；无命中时 ImmediateAnswer 直接返回文本，
+/// 有命中时 Deltas 为上游模型的增量文本流。
+/// </summary>
+public record AiAssistantStreamPlan(
+    bool UsedLlm,
+    string? ImmediateAnswer,
+    List<AskAiSourceDto> Sources,
+    string Model,
+    IAsyncEnumerable<string>? Deltas);

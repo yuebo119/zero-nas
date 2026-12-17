@@ -73,20 +73,7 @@ public class SearchRepository(PalSessionPool pool) : ISearchRepository
             .Take(pageSize)
             .ToListAsync();
 
-        // 加载 Owner（与原实现一致的单次批量加载）
-        if (items.Count > 0)
-        {
-            var owners = await db.From<User>()
-                .WhereIn(u => u.Id, [.. items.Select(i => i.OwnerId).Distinct()])
-                .ToListAsync();
-            var ownerDict = owners.ToDictionary(u => u.Id);
-            foreach (var item in items)
-            {
-                if (ownerDict.TryGetValue(item.OwnerId, out var owner))
-                    item.Owner = owner;
-            }
-        }
-
+        // SearchResultItem.FromFileItem 不读取 Owner；此前每次搜索额外查一次 Users 纯属浪费
         return (items, (int)total);
     }
 
@@ -132,29 +119,28 @@ public class SearchRepository(PalSessionPool pool) : ISearchRepository
     public async Task SaveSearchHistoryAsync(SearchHistory history, CancellationToken ct = default)
     {
         await using var db = await _pool.RentAsync(ct);
-        var existing = await db.From<SearchHistory>()
-            .Where($"UserId = {history.UserId} AND Query = {history.Query}")
-            .OrderByDescending(h => h.SearchedAt)
-            .ToListAsync(ct);
 
-        if (existing.Count > 0)
-        {
-            var row = existing[0];
-            row.SearchedAt = history.SearchedAt;
-            row.ResultCount = history.ResultCount;
-            await db.UpdateAsync(row, ct);
-        }
-        else
-        {
-            await db.InsertAsync(history, ct);
+        // 先 UPDATE 命中行：重复搜索同一关键词只需一条语句（原实现先 SELECT 再 UPDATE 是两条）；
+        // 仅首次出现的关键词才 INSERT 并裁剪到 100 条
+        var updated = await db.ExecuteAsync(
+            FormattableStringFactory.Create(
+                "UPDATE SearchHistories SET SearchedAt = {0}, ResultCount = {1} WHERE UserId = {2} AND Query = {3}",
+                history.SearchedAt, history.ResultCount, history.UserId, history.Query),
+            ct);
 
-            // 限制每个用户的历史记录数量（最多保留 100 条），单条 SQL 完成
-            await db.ExecuteAsync(
-                FormattableStringFactory.Create(
-                    $"DELETE FROM SearchHistories WHERE UserId = {history.UserId} AND Id NOT IN (" +
-                    $"SELECT Id FROM SearchHistories WHERE UserId = {history.UserId} ORDER BY SearchedAt DESC LIMIT 100)"),
-                ct);
+        if (updated > 0)
+        {
+            return;
         }
+
+        await db.InsertAsync(history, ct);
+
+        // 限制每个用户的历史记录数量（最多保留 100 条），单条 SQL 完成
+        await db.ExecuteAsync(
+            FormattableStringFactory.Create(
+                $"DELETE FROM SearchHistories WHERE UserId = {history.UserId} AND Id NOT IN (" +
+                $"SELECT Id FROM SearchHistories WHERE UserId = {history.UserId} ORDER BY SearchedAt DESC LIMIT 100)"),
+            ct);
     }
 
     /// <summary>

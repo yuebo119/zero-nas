@@ -71,6 +71,11 @@ public interface IAIRepository
     /// 添加人脸记录
     /// </summary>
     Task AddFaceAsync(Face face, CancellationToken ct = default);
+
+    /// <summary>
+    /// 删除某张照片的全部人脸记录（重新分析前清理旧结果，保证幂等）
+    /// </summary>
+    Task<int> DeleteFacesByPhotoIdAsync(string photoId, CancellationToken ct = default);
     /// <summary>
     /// 获取人物的人脸数量
     /// </summary>

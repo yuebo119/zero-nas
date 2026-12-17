@@ -10,7 +10,7 @@ const BASE = process.argv[2] ?? 'http://localhost:3200';
 const OUT = process.argv[3] ?? 'audit-pages.json';
 
 const PAGES = [
-  '/dashboard', '/files', '/shares', '/media', '/ai-album', '/storage',
+  '/dashboard', '/files', '/shares', '/media', '/ai-album', '/assistant', '/storage',
   '/docker', '/download', '/backup', '/health', '/users', '/audit',
   '/scheduler', '/security', '/settings', '/recycle-bin', '/access-denied',
 ];

@@ -74,6 +74,16 @@ public static class InfraServiceExtensions
         });
         services.AddScoped<IAiAssistantService, AiAssistantService>();
 
+        // ffmpeg 一键安装：下载超时按分钟计（约 120MB 官方构建），进度在内存快照中维护
+        services.AddHttpClient("FfmpegDownloader", client =>
+        {
+            client.Timeout = TimeSpan.FromMinutes(30);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("NexusNAS/1.0");
+        });
+        services.AddSingleton<IFfmpegService>(sp => new Nexus.Infrastructure.Tools.FfmpegService(
+            sp.GetRequiredService<IHttpClientFactory>(),
+            sp.GetRequiredService<ILogger<Nexus.Infrastructure.Tools.FfmpegService>>()));
+
         // 后台任务
         services.AddScoped<PhotoProcessingJob>();
         services.AddScoped<AuditCleanupJob>();

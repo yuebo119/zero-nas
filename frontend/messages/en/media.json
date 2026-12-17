@@ -139,6 +139,34 @@
     "viewerLabel": "Photo viewer"
   },
   "loading": "Loading...",
+  "ffmpeg": {
+    "missingTitle": "ffmpeg not found",
+    "failedTitle": "ffmpeg installation failed",
+    "missingDescription": "Video covers are currently using placeholder images. Install ffmpeg to generate real first-frame posters; it will be placed in the selected directory and configured automatically.",
+    "targetLabel": "Install location",
+    "targetProject": "Project default directory (recommended)",
+    "targetSystem": "System user directory",
+    "downloadStart": "Download & install ffmpeg",
+    "retry": "Retry download",
+    "cancel": "Cancel download",
+    "adminOnly": "Ask an administrator to download and install ffmpeg.",
+    "unsupported": "Automatic installation is not supported on this platform. Install ffmpeg manually and set NEXUS_FFMPEG_PATH.",
+    "sourceHint": "Downloads the latest build recommended on ffmpeg.org, verifies it with ffmpeg -version, then configures it automatically.",
+    "states": {
+      "idle": "Preparing",
+      "downloading": "Downloading ffmpeg...",
+      "extracting": "Extracting...",
+      "verifying": "Verifying executable...",
+      "completed": "Installed",
+      "failed": "Installation failed",
+      "cancelled": "Cancelled"
+    },
+    "progressBytes": "{done} MB / {total} MB",
+    "progressBytesUnknown": "{done} MB downloaded",
+    "installedToast": "ffmpeg installed and configured",
+    "failedToast": "ffmpeg installation failed",
+    "ready": "ffmpeg ready: {version}"
+  },
   "scrape": {
     "entry": "Scrape metadata",
     "title": "Scrape metadata",
