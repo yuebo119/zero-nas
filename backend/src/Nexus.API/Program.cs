@@ -403,6 +403,26 @@ try
     // 生效值写回 IConfiguration，后续 PalORM 注册、Hangfire、备份、健康检查无感读取。
     var dataDirectory = Environment.GetEnvironmentVariable("NEXUS_DATA_PATH")
         ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "NexusData");
+
+    // 生产/单机零配置启动：未显式设置 Jwt:Secret 时在数据目录生成并持久化随机签名密钥。
+    // 所有非 Testing 环境生效；显式配置（外部 appsettings / 环境变量 JWT__SECRET）始终优先。
+    if (!builder.Environment.IsEnvironment("Testing")
+        && Nexus.API.Security.JwtSecretBootstrapper.Ensure(
+            builder.Configuration, dataDirectory, out var jwtSecretPath, out var jwtSecretPersisted))
+    {
+        if (jwtSecretPersisted)
+        {
+            Log.Information(
+                "未配置 Jwt:Secret，已自动生成随机签名密钥并持久化到数据目录: {SecretPath}（多实例部署请统一设置环境变量 JWT__SECRET 或共享该文件）",
+                jwtSecretPath);
+        }
+        else
+        {
+            Log.Warning(
+                "未配置 Jwt:Secret 且数据目录不可写，本次启动使用临时随机签名密钥（重启后登录会话将失效；请显式设置 Jwt__Secret）");
+        }
+    }
+
     var databaseOptionsStore = new Nexus.Infrastructure.Configuration.DatabaseOptionsStore(
         builder.Configuration, dataDirectory);
     databaseOptionsStore.ApplyToConfiguration(builder.Configuration);
@@ -429,9 +449,9 @@ try
     var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>()
         ?? throw new InvalidOperationException("缺少 Jwt 配置节，无法启动");
 
-    // 测试环境用进程内随机密钥兜底：仓库不再分发可用签名密钥，
-    // 集成测试宿主（WebApplicationFactory 走 Testing 环境）不应因此启动失败。
-    // 生产/预发没有这个兜底，缺 JWT__SECRET 时 [Required] 校验会让启动直接失败。
+    // 测试环境用进程内随机密钥兜底（不落盘，避免测试互相影响）。
+    // 非 Testing 环境缺失密钥已在上方由 JwtSecretBootstrapper 自动生成并持久化到数据目录；
+    // 仅当显式配置了仓库内置/示例占位密钥时在下方拒绝启动。
     if (builder.Environment.IsEnvironment("Testing") && string.IsNullOrWhiteSpace(jwtSettings.Secret))
     {
         jwtSettings.Secret = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));

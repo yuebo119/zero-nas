@@ -290,7 +290,14 @@ node scripts/build-single-exe.mjs win-x64
 # 产物: dist/zero-nas-0.1.0-win-x64.exe 与 .sha256 校验文件
 ```
 
-运行前设置最小环境变量（默认 Production）：
+直接运行即可启动（无需预先配置环境变量）：
+
+```powershell
+.\dist\zero-nas-0.1.0-win-x64.exe
+```
+
+- 零配置启动：Production 等非 Testing 环境未配置 `Jwt:Secret` 时，首次启动会在数据目录自动生成并持久化随机 JWT 签名密钥（`{NEXUS_DATA_PATH}/jwt-secret.key`，Unix 上仅当前用户可读写），重启继续复用；数据目录不可写时退化为进程内临时密钥并告警（仍可启动）。未设置 `DefaultAdmin__Password` 时首次启动生成一次性管理员口令并输出到启动日志（Production）。
+- 需要固定密钥或自定义初始口令时可显式覆盖：
 
 ```powershell
 $env:JWT__SECRET = "<至少 32 字符的随机密钥>"
@@ -309,7 +316,7 @@ $env:DefaultAdmin__Password = "<至少 12 位的初始管理员口令>"
 - 本地开发 / 测试环境（Development / Testing）：默认口令 `admin123`
 - 生产环境（Production）：未配置 `DefaultAdmin__Password` 时，首次启动会生成一次性随机口令并输出到启动日志；也可通过环境变量 `DefaultAdmin__Password`（至少 12 字符，且不能是 `admin123`）指定。首次登录后请立即修改密码。
 
-> **安全提示**：生产环境请务必设置随机 `JWT_SECRET`，不要使用仓库内的开发默认值或示例占位值；对外提供服务时请通过 Nginx/Caddy 等反向代理启用 HTTPS，并不要将 5000/3200 端口直接暴露到公网。
+> **安全提示**：生产环境使用随机 JWT 签名密钥——可显式设置 `JWT__SECRET`，未配置时启动会自动在数据目录生成并持久化随机密钥（多实例部署须统一显式设置）；不要使用仓库内的开发默认值或示例占位值。对外提供服务时请通过 Nginx/Caddy 等反向代理启用 HTTPS，并不要将 5000/3200 端口直接暴露到公网。
 
 ## 配置参考
 
