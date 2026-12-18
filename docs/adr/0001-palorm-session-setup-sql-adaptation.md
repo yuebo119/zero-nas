@@ -7,7 +7,7 @@
 
 PalORM 6.7.0 起，`DataSessionPool.RentAsync` 在租出时无条件调用 `PrepareForRentAsync` → `InitializeConnectionAsync`。而 `DbOptions.SessionSetupSql` 只在会话自身被标脏（`_connectionStateMayBeDirty`）时执行。新建会话路径 `CreateAsync` 先执行 SessionSetupSql，随后 `CreateFreshSessionAsync` 的 `PrepareForRentAsync` 因句柄已被 `InvalidateConnectionInitialization` 摘除登记而重跑完整 Provider PRAGMA（`cache_size=-65536`、`busy_timeout=5000` 等），把用户配置覆盖回默认值。6.6.0 无 `PrepareForRentAsync`，无此问题。
 
-7.1.0 实测仍存在（`PragmaPerSessionTests` 红：期望 `cache_size=-12345`，实际 `-65536`）。上游为第三方库（github.com/yuebo119/PalORM），无修复版本。
+7.1.0 实测仍存在（`PragmaPerSessionTests` 红：期望 `cache_size=-12345`，实际 `-65536`）；2026-12-17 升级 7.8.0 时裸池复测仍存在（新建会话 `cache_size=-2000`，即 Provider 默认 2MB）。上游为第三方库（github.com/yuebo119/PalORM），至 7.8.0 无修复版本。
 
 ## 决策
 
@@ -26,4 +26,4 @@ PalORM 6.7.0 起，`DataSessionPool.RentAsync` 在租出时无条件调用 `Prep
 
 - 每次租出多执行一组 PRAGMA（Provider 注释实测约 8.6µs/3KB），换取 `database.json` 的调优配置在池化形态下确定生效。
 - `SessionSetupSql` 为空时包装层不注入额外命令（`PalSessionPoolTests.RentAsync_WithoutSessionSetupSql_LeavesProviderDefaults` 锁定）。
-- 上游修复（Initialize 后保证 SessionSetupSql 最后生效）后，可移除 `PalSessionPool` 并恢复直接注入 `DataSessionPool<SqliteProvider>`；届时 `PragmaPerSessionTests` 与 `PalSessionPoolTests` 需同步调整。
+- 上游修复（Initialize 后保证 SessionSetupSql 最后生效）后，可移除 `PalSessionPool` 并恢复直接注入 `DataSessionPool<SqliteProvider>`；届时 `PragmaPerSessionTests` 与 `PalSessionPoolTests` 需同步调整。升级 PalORM 时先以裸池（不经包装层）复测租出后的 `PRAGMA cache_size` 是否保持，再决定是否继续保留本层。

@@ -12,7 +12,7 @@ namespace Nexus.Tests.Integration.Database;
 /// 每会话 PRAGMA：database.json 的连接级设置必须对连接池里每个物理连接生效，
 /// 而不是只作用于启动时那一个会话。
 /// <para>
-/// 回归背景（PalORM 7.1.0 实测）：<c>DataSessionPool.RentAsync</c> 在租出时无条件重跑
+/// 回归背景（PalORM 7.1.0 实测，7.8.0 复测仍存在）：<c>DataSessionPool.RentAsync</c> 在租出时无条件重跑
 /// Provider 初始化，把 <c>SessionSetupSql</c> 应用的连接级 PRAGMA 覆盖为 Provider 默认值。
 /// 生产与测试统一经 <see cref="PalSessionPool"/> 租出会话，本测试锁定该适配层：
 /// 新建连接与复用连接（归还后再租）都必须带自定义 PRAGMA。

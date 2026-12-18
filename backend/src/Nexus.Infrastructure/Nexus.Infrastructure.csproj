@@ -30,8 +30,8 @@
     <PackageReference Include="Lucene.Net.Analysis.Common" Version="4.8.0-beta00018" />
     <PackageReference Include="Lucene.Net.QueryParser" Version="4.8.0-beta00018" />
     <PackageReference Include="MonoTorrent" Version="3.9.0-alpha.unstable.rev0000" />
-    <PackageReference Include="PalORM.Sqlite" Version="7.7.0" />
-    <PackageReference Include="palorm.sourcegen" Version="7.7.0" />
+    <PackageReference Include="PalORM.Sqlite" Version="7.8.0" />
+    <PackageReference Include="palorm.sourcegen" Version="7.8.0" />
     <PackageReference Include="Sdcb.SimdPaddleOCR" Version="3.0.0" />
     <PackageReference Include="Sdcb.SimdPaddleOCR.Models.ChineseV6Tiny" Version="1.0.1" />
     

@@ -7,7 +7,7 @@ namespace Nexus.Infrastructure.Data;
 /// <summary>
 /// PalORM 会话池的 PRAGMA 适配包装（单一事实源：所有数据访问经此租出会话）。
 /// <para>
-/// 回归背景（PalORM 7.1.0 实测）：<c>DataSessionPool.RentAsync</c> 在租出时无条件调用
+/// 回归背景（PalORM 7.1.0 实测，7.8.0 复测仍存在）：<c>DataSessionPool.RentAsync</c> 在租出时无条件调用
 /// Provider 初始化（PrepareForRentAsync），而 <c>DbOptions.SessionSetupSql</c> 只在会话自身
 /// 被标脏时执行。新建会话路径 CreateAsync 先执行 SessionSetupSql、随后 PrepareForRentAsync
 /// 重新完整初始化，把 cache_size 等连接级 PRAGMA 覆盖回 Provider 默认值（-65536），

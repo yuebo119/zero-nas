@@ -7,8 +7,8 @@ using Nexus.Infrastructure.Data;
 namespace Nexus.Tests.Integration.Database;
 
 /// <summary>
-/// PalSessionPool 适配层契约：租出后重放 SessionSetupSql（PalORM 7.1 池租出会覆盖 Provider
-/// 默认 PRAGMA 的上游回归），失败时会话不得以半初始化状态返池。
+/// PalSessionPool 适配层契约：租出后重放 SessionSetupSql（PalORM 6.7+ 池租出会覆盖 Provider
+/// 默认 PRAGMA 的上游回归，7.8.0 复测仍存在），失败时会话不得以半初始化状态返池。
 /// </summary>
 public class PalSessionPoolTests
 {
