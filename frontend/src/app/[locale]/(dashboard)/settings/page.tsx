@@ -18,6 +18,7 @@ import {
   Database,
   Globe,
   UserCog,
+  ArrowUpCircle,
 } from "lucide-react";
 import { useAuthStore } from "@/stores/authStore";
 import {
@@ -30,9 +31,10 @@ import {
   DatabaseConfigPanel,
   RemoteAccessPanel,
   ProfilePanel,
+  UpdatePanel,
 } from "@/components/settings";
 
-type TabValue = 'system' | 'directories' | 'database' | 'timezone' | 'security' | 'notification' | 'remote' | 'preferences' | 'profile';
+type TabValue = 'system' | 'update' | 'directories' | 'database' | 'timezone' | 'security' | 'notification' | 'remote' | 'preferences' | 'profile';
 
 /**
  * 系统设置页面组件
@@ -52,6 +54,7 @@ export default function SettingsPage() {
   // 标签页配置（使用翻译）
   const adminTabs = useMemo(() => [
     { value: 'system' as const, label: t('tabs.system.label'), shortLabel: t('tabs.system.shortLabel'), icon: Server },
+    { value: 'update' as const, label: t('tabs.update.label'), shortLabel: t('tabs.update.shortLabel'), icon: ArrowUpCircle },
     { value: 'directories' as const, label: t('tabs.directories.label'), shortLabel: t('tabs.directories.shortLabel'), icon: FolderCog },
     { value: 'database' as const, label: t('tabs.database.label'), shortLabel: t('tabs.database.shortLabel'), icon: Database },
     { value: 'timezone' as const, label: t('tabs.timezone.label'), shortLabel: t('tabs.timezone.shortLabel'), icon: Clock },
@@ -125,6 +128,13 @@ export default function SettingsPage() {
         {isAdmin && (
           <TabsContent value="system" className="mt-0">
             <SystemConfigPanel />
+          </TabsContent>
+        )}
+
+        {/* 系统更新面板（管理员） */}
+        {isAdmin && (
+          <TabsContent value="update" className="mt-0">
+            <UpdatePanel />
           </TabsContent>
         )}
 

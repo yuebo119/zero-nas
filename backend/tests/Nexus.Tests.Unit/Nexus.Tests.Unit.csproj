@@ -40,6 +40,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- 前端静态托管单元测试夹具（内嵌资源 FileProvider） -->
+    <EmbeddedResource Include="Frontend/Fixtures/**/*" LogicalName="TestFrontendAssets/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- 项目引用 -->
     <ProjectReference Include="..\..\src\Nexus.API\Nexus.API.csproj" />
     <ProjectReference Include="..\..\src\Nexus.Core\Nexus.Core.csproj" />

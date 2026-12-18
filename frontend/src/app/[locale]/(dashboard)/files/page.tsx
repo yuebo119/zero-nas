@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { Suspense, useState, useCallback, useEffect, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
@@ -90,7 +90,7 @@ const SORT_FIELDS = ['name', 'size', 'createdAt', 'updatedAt'] as const;
  * 文件管理页面
  * 优化：对话框组件使用动态导入，减少首屏加载
  */
-export default function FilesPage() {
+function FilesPageContent() {
   const t = useTranslations('files');
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -725,5 +725,22 @@ export default function FilesPage() {
         folder={permissionFolder}
       />
     </div>
+  );
+}
+
+/**
+ * 文件管理页面出口：useSearchParams 需要 Suspense 边界（静态导出构建强制要求）
+ */
+export default function FilesPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex items-center justify-center p-8">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+        </div>
+      }
+    >
+      <FilesPageContent />
+    </Suspense>
   );
 }

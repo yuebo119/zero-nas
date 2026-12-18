@@ -1,8 +1,8 @@
 using System.Diagnostics;
-using System.Reflection;
 using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging;
 using Nexus.Core.DTOs;
+using Nexus.Core.Helpers;
 using Nexus.Core.Interfaces;
 
 namespace Nexus.Core.Services;
@@ -26,8 +26,8 @@ public class SystemService(
     private readonly Func<Task<bool>> _checkDatabaseConnection = checkDatabaseConnection ?? (() => Task.FromResult(true));
     private readonly Func<bool> _checkAiServiceStatus = checkAiServiceStatus ?? (() => false);
     
-    // 系统版本（从程序集获取）
-    private static readonly string SystemVersion = Assembly.GetEntryAssembly()?.GetName().Version?.ToString() ?? "1.0.0";
+    // 系统版本（与升级检测共用单一版本来源：Nexus.Core 程序集版本，形如 0.1.0）
+    private static readonly string SystemVersion = AppVersion.Current;
     
     // 资源告警阈值
     private const double CpuWarningThreshold = 80.0;

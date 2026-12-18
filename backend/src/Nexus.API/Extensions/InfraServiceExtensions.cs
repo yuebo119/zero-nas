@@ -1,4 +1,6 @@
+using Microsoft.Extensions.Options;
 using Nexus.API.Hubs;
+using Nexus.Core.Configuration;
 using Nexus.Core.Interfaces;
 using Nexus.Core.Services;
 using Nexus.Infrastructure.AI;
@@ -91,6 +93,18 @@ public static class InfraServiceExtensions
         services.AddSingleton<IFfmpegService>(sp => new Nexus.Infrastructure.Tools.FfmpegService(
             sp.GetRequiredService<IHttpClientFactory>(),
             sp.GetRequiredService<ILogger<Nexus.Infrastructure.Tools.FfmpegService>>()));
+
+        // 升级检测与升级包下载（GitHub Releases API）。
+        // Timeout 设为无限：检查请求由 UpdateService 内部 15s 超时控制，下载为长时间流式传输。
+        services.AddHttpClient("UpdateCheck", client =>
+        {
+            client.Timeout = Timeout.InfiniteTimeSpan;
+            client.DefaultRequestHeaders.UserAgent.ParseAdd($"NexusNAS/{Nexus.Core.Helpers.AppVersion.Current}");
+        });
+        services.AddSingleton<IUpdateService>(sp => new Nexus.Infrastructure.Updates.UpdateService(
+            sp.GetRequiredService<IHttpClientFactory>(),
+            sp.GetRequiredService<IOptions<UpdateCheckOptions>>(),
+            sp.GetRequiredService<ILogger<Nexus.Infrastructure.Updates.UpdateService>>()));
 
         // 后台任务
         services.AddScoped<PhotoProcessingJob>();

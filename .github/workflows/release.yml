@@ -134,6 +134,25 @@ jobs:
             org.opencontainers.image.version=${{ steps.ver.outputs.version }}
             org.opencontainers.image.revision=${{ github.sha }}
 
+      - name: 安装 Node.js（构建单文件 exe）
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: 安装 .NET SDK（构建单文件 exe）
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: 安装前端依赖
+        working-directory: frontend
+        run: npm ci
+
+      - name: 构建单文件 exe（内嵌前端静态资源）
+        run: node scripts/build-single-exe.mjs win-x64
+
       - name: 写入发布摘要
         env:
           BACKEND_DIGEST: ${{ steps.build-backend.outputs.digest }}
@@ -144,6 +163,7 @@ jobs:
             echo ""
             echo "- 后端镜像 \`ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/zero-nas-backend\` digest: \`${BACKEND_DIGEST}\`"
             echo "- 前端镜像 \`ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/zero-nas-frontend\` digest: \`${FRONTEND_DIGEST}\`"
+            echo "- 单文件 exe \`zero-nas-${{ steps.ver.outputs.version }}-win-x64.exe\`（内嵌前端静态资源）"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: 创建 GitHub Release
@@ -153,5 +173,8 @@ jobs:
           name: Zero-NAS v${{ steps.ver.outputs.version }}
           body_path: ${{ steps.ver.outputs.notes }}
           prerelease: ${{ contains(steps.ver.outputs.version, '-') }}
+          files: |
+            dist/zero-nas-${{ steps.ver.outputs.version }}-win-x64.exe
+            dist/zero-nas-${{ steps.ver.outputs.version }}-win-x64.exe.sha256
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

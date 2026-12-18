@@ -7,6 +7,10 @@
       "label": "系统配置",
       "shortLabel": "系统"
     },
+    "update": {
+      "label": "系统更新",
+      "shortLabel": "更新"
+    },
     "directories": {
       "label": "目录配置",
       "shortLabel": "目录"
@@ -347,5 +351,97 @@
     "changePassword": "修改密码",
     "passwordChanged": "密码已修改",
     "passwordChangeFailed": "修改密码失败，请检查当前密码是否正确"
+  },
+  "update": {
+    "title": "系统更新",
+    "description": "自动检测 GitHub 发布版本，下载升级包并查看完整升级流程",
+    "loading": "正在加载更新状态...",
+    "loadFailed": "加载更新状态失败",
+    "checkNow": "检查更新",
+    "checking": "检查中...",
+    "currentVersion": "当前版本",
+    "latestVersion": "最新版本",
+    "repositoryLabel": "版本仓库：{repository}",
+    "includePrereleases": "包含预发布版本",
+    "lastChecked": "上次检查：{time}",
+    "neverChecked": "上次检查：从未",
+    "autoCheckInterval": "自动检查间隔：每 {hours} 小时",
+    "disabled": "更新检查已通过服务端配置禁用（UpdateCheck:Enabled=false）",
+    "updateAvailable": "发现新版本 v{version}",
+    "upToDate": "当前已是最新版本",
+    "noRelease": "未发现可用的发布版本",
+    "releaseNotes": "更新说明",
+    "prerelease": "预发布",
+    "publishedAt": "发布于 {time}",
+    "viewRelease": "查看 GitHub 发布页",
+    "noReleaseNotes": "该版本没有填写更新说明。",
+    "headerBadge": "新版本 v{version}",
+    "headerBadgeAria": "发现新版本 v{version}，查看升级",
+    "checkFoundToast": "发现新版本 v{version}",
+    "checkLatestToast": "当前已是最新版本",
+    "download": {
+      "title": "下载升级包",
+      "description": "下载 GitHub Release 对应版本的升级包到服务器更新目录，完成后计算 SHA-256 校验值。",
+      "start": "下载升级包",
+      "restart": "重新下载",
+      "cancel": "取消下载",
+      "inProgress": "正在下载升级包",
+      "progress": "正在下载：{done} MB / {total} MB",
+      "progressUnknown": "正在下载：{done} MB",
+      "verifying": "下载完成，正在校验升级包...",
+      "completedVerified": "升级包下载完成并通过发布摘要校验",
+      "completedComputed": "升级包下载完成，已记录 SHA-256（发布未提供可比对摘要）",
+      "savedPath": "保存位置",
+      "sha256": "SHA-256",
+      "verified": "已通过发布摘要校验",
+      "recomputed": "已计算校验值，可在执行升级前手动核对",
+      "failed": "升级包下载失败",
+      "cancelled": "已取消升级包下载",
+      "sourceHint": "优先下载发布附件中的升级包；若发布未附带升级包，则下载该标签的 GitHub 源码归档。",
+      "startedToast": "已开始下载升级包",
+      "completedToast": "升级包下载完成",
+      "failedToast": "升级包下载失败"
+    },
+    "upgrade": {
+      "title": "完整升级流程",
+      "description": "按当前部署环境生成的升级步骤；应用无法自行重启宿主机上的服务或容器，请按步骤在宿主机执行。",
+      "deploymentDocker": "Docker 部署",
+      "deploymentNative": "原生部署",
+      "dataDirectory": "数据目录",
+      "updateDirectory": "升级包目录",
+      "downloadScript": "下载升级脚本",
+      "downloadingScript": "生成脚本...",
+      "scriptDownloaded": "已下载升级脚本 {fileName}，请先阅读再执行",
+      "scriptHint": "升级脚本按当前系统与部署方式生成；涉及文件路径与服务重启，执行前请阅读并按实际安装目录调整。",
+      "copy": "复制",
+      "copied": "已复制",
+      "copyFailed": "复制失败",
+      "steps": {
+        "backup": {
+          "title": "备份数据",
+          "description": "升级前请先备份数据库与数据目录（Docker 部署备份 nexus-data / nexus-storage 数据卷；原生部署复制 nexus.db 与配置文件）。"
+        },
+        "dockerCompose": {
+          "title": "更新并重启容器",
+          "description": "在宿主机 docker-compose.yml 所在目录执行：使用发布镜像时拉取新版本镜像并重启；若使用本地源码构建，先拉取或解压源码，再用 docker compose up -d --build 重建。"
+        },
+        "extract": {
+          "title": "解压升级包",
+          "description": "将下载的升级包解压到临时目录，解压后的顶层目录即新版本源码根目录。"
+        },
+        "build": {
+          "title": "构建并发布",
+          "description": "按部署文档重新发布后端并构建前端；示例中的安装路径来自文档默认值，请按实际部署目录调整。"
+        },
+        "restart": {
+          "title": "重启服务",
+          "description": "重启后端与前端服务（Linux systemd 服务名 nexus-api / nexus-web；Windows 为 NexusAPI 服务或重新运行 start.bat）。"
+        },
+        "verify": {
+          "title": "验证升级",
+          "description": "健康检查返回 Healthy 后刷新页面，确认当前版本已更新为 v{version}。"
+        }
+      }
+    }
   }
 }

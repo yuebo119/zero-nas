@@ -6,6 +6,7 @@ import { NotificationCenter } from '@/components/notifications';
 import { ThemeSwitcher } from '@/components/theme';
 import { GlobalSearch } from '@/components/common/GlobalSearch';
 import { LanguageSwitcher } from '@/components/common/LanguageSwitcher';
+import { UpdateAvailableIndicator } from '@/components/layout/UpdateAvailableIndicator';
 
 interface DashboardHeaderProps {
   onOpenMobileMenu: () => void;
@@ -88,6 +89,7 @@ export const DashboardHeader = memo(function DashboardHeader({
 
       {/* 右侧操作区 - 集成 Language Switcher */}
       <div className="flex items-center gap-2">
+        <UpdateAvailableIndicator />
         <LanguageSwitcher variant="compact" />
         <NotificationCenter />
         <ThemeSwitcher />

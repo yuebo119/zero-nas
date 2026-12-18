@@ -97,6 +97,13 @@ git rev-list -n1 vX.Y.Z   # 必须等于 4.1 的发布提交哈希
 
 镜像标签不带 `v` 前缀（例如 `0.1.0`、`0.1`、`latest`）。镜像构建无需额外许可 Secret。
 
+同一 `publish` job 还会执行 `node scripts/build-single-exe.mjs win-x64`（先 `npm run build:static` 生成前端静态导出，再内嵌进后端自包含单文件），并把以下资产附加到 GitHub Release：
+
+| 资产 | 说明 |
+|------|------|
+| `zero-nas-X.Y.Z-win-x64.exe` | Windows x64 单文件可执行程序（内嵌前端静态页面 + 默认配置，无需 Node.js/.NET 运行时） |
+| `zero-nas-X.Y.Z-win-x64.exe.sha256` | 单文件 exe 的 SHA-256 校验文件 |
+
 前置配置（仓库设置，一次性）：
 
 1. Environments → `production`：required reviewer `yuebo119`（已配置）

@@ -6,10 +6,11 @@
  * - 导航请求（页面）：network-first，离线回退到已缓存的页面或 /offline
  * - API 请求（/api/）：network-only（数据必须实时，失败时由页面处理错误态）
  */
-const CACHE_VERSION = 'nexus-v1';
+const CACHE_VERSION = 'nexus-v2';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const PAGE_CACHE = `${CACHE_VERSION}-pages`;
-const OFFLINE_URL = '/offline';
+// standalone（as-needed）与单 exe 静态导出（always 前缀）的离线页地址不同，安装时逐个尝试预缓存
+const OFFLINE_URLS = ['/offline', '/zh-CN/offline/', '/en/offline/'];
 
 const STATIC_PATTERNS = [/\/_next\/static\//, /\.(?:js|css|woff2?|png|jpg|jpeg|svg|webp|ico)$/];
 
@@ -17,7 +18,15 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(PAGE_CACHE);
-      await cache.add(new Request(OFFLINE_URL, { cache: 'reload' }));
+      await Promise.all(
+        OFFLINE_URLS.map(async (url) => {
+          try {
+            await cache.add(new Request(url, { cache: 'reload' }));
+          } catch {
+            // 当前构建模式不存在的离线页地址直接跳过
+          }
+        })
+      );
       await self.skipWaiting();
     })()
   );
@@ -64,9 +73,12 @@ async function handleNavigation(request) {
     return response;
   } catch {
     const cache = await caches.open(PAGE_CACHE);
+    const pathname = new URL(request.url).pathname;
+    const offlineUrl = pathname.startsWith('/en/') ? '/en/offline/' : '/zh-CN/offline/';
     return (
       (await cache.match(request)) ||
-      (await cache.match(OFFLINE_URL)) ||
+      (await cache.match(offlineUrl)) ||
+      (await cache.match('/offline')) ||
       new Response('离线且无缓存页面', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } })
     );
   }

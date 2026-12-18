@@ -49,6 +49,11 @@ function getApiOrigin(): string {
     return "";
   }
 
+  // 单文件静态导出模式：前端由后端同源托管，API/SignalR 一律使用当前页面源
+  if (process.env.NEXT_PUBLIC_STATIC_EXPORT === "true") {
+    return window.location.origin;
+  }
+
   if (process.env.NODE_ENV === "development") {
     return "http://localhost:5000";
   }

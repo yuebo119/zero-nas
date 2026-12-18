@@ -1,4 +1,5 @@
 using Nexus.API.Endpoints;
+using Nexus.API.Frontend;
 using Nexus.API.Hubs;
 using Nexus.API.Middleware;
 using Nexus.Core.DTOs;
@@ -41,6 +42,7 @@ public static class EndpointMappingExtensions
         app.MapAIEndpoints();
         app.MapAiAssistantEndpoints();
         app.MapFfmpegEndpoints();
+        app.MapUpdateEndpoints();
         app.MapStorageEndpoints();
         app.MapSettingsEndpoints();
         app.MapDatabaseConfigEndpoints();
@@ -85,6 +87,9 @@ public static class EndpointMappingExtensions
         {
             MapTestEndpoints(app);
         }
+
+        // 前端 SPA fallback（单文件 exe / Frontend:StaticPath 时启用；必须最后注册）
+        app.MapFrontendFallback();
 
         return app;
     }

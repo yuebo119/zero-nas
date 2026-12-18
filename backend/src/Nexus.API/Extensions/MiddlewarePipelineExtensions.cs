@@ -1,5 +1,6 @@
 using Hangfire;
 using Microsoft.Extensions.DependencyInjection;
+using Nexus.API.Frontend;
 using Nexus.API.Middleware;
 using Nexus.Core.Interfaces;
 using Scalar.AspNetCore;

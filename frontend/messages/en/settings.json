@@ -7,6 +7,10 @@
       "label": "System Configuration",
       "shortLabel": "System"
     },
+    "update": {
+      "label": "System Updates",
+      "shortLabel": "Update"
+    },
     "directories": {
       "label": "Directory Configuration",
       "shortLabel": "Directories"
@@ -347,5 +351,97 @@
     "changePassword": "Change password",
     "passwordChanged": "Password changed",
     "passwordChangeFailed": "Failed to change password. Check that the current password is correct"
+  },
+  "update": {
+    "title": "System Updates",
+    "description": "Automatically check GitHub releases, download upgrade packages and follow the complete upgrade flow",
+    "loading": "Loading update status...",
+    "loadFailed": "Failed to load update status",
+    "checkNow": "Check for updates",
+    "checking": "Checking...",
+    "currentVersion": "Current version",
+    "latestVersion": "Latest version",
+    "repositoryLabel": "Release repository: {repository}",
+    "includePrereleases": "Include pre-releases",
+    "lastChecked": "Last checked: {time}",
+    "neverChecked": "Last checked: never",
+    "autoCheckInterval": "Auto check interval: every {hours} h",
+    "disabled": "Update checks are disabled by server configuration (UpdateCheck:Enabled=false)",
+    "updateAvailable": "New version v{version} available",
+    "upToDate": "You are running the latest version",
+    "noRelease": "No published release found",
+    "releaseNotes": "Release notes",
+    "prerelease": "Pre-release",
+    "publishedAt": "Published at {time}",
+    "viewRelease": "View on GitHub",
+    "noReleaseNotes": "This release has no notes.",
+    "headerBadge": "Update v{version}",
+    "headerBadgeAria": "New version v{version} available, view upgrade",
+    "checkFoundToast": "New version v{version} available",
+    "checkLatestToast": "You are running the latest version",
+    "download": {
+      "title": "Download upgrade package",
+      "description": "Download the upgrade package for this GitHub Release to the server update directory and compute its SHA-256 checksum.",
+      "start": "Download upgrade package",
+      "restart": "Download again",
+      "cancel": "Cancel download",
+      "inProgress": "Downloading upgrade package",
+      "progress": "Downloading: {done} MB / {total} MB",
+      "progressUnknown": "Downloading: {done} MB",
+      "verifying": "Download complete, verifying upgrade package...",
+      "completedVerified": "Upgrade package downloaded and verified against the release digest",
+      "completedComputed": "Upgrade package downloaded; SHA-256 recorded (no release digest to compare)",
+      "savedPath": "Saved to",
+      "sha256": "SHA-256",
+      "verified": "Verified against release digest",
+      "recomputed": "Checksum computed; compare manually before upgrading",
+      "failed": "Failed to download upgrade package",
+      "cancelled": "Upgrade package download cancelled",
+      "sourceHint": "Downloads the upgrade package attached to the release; if none is attached, downloads the GitHub source archive for the tag.",
+      "startedToast": "Upgrade package download started",
+      "completedToast": "Upgrade package downloaded",
+      "failedToast": "Failed to download upgrade package"
+    },
+    "upgrade": {
+      "title": "Complete upgrade flow",
+      "description": "Steps generated for the current deployment environment; the app cannot restart host services or containers, so run them on the host.",
+      "deploymentDocker": "Docker deployment",
+      "deploymentNative": "Native deployment",
+      "dataDirectory": "Data directory",
+      "updateDirectory": "Update directory",
+      "downloadScript": "Download upgrade script",
+      "downloadingScript": "Generating script...",
+      "scriptDownloaded": "Downloaded upgrade script {fileName}; read it before running",
+      "scriptHint": "The script is generated for the current OS and deployment mode; it touches file paths and restarts services, so review and adjust it for your installation.",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyFailed": "Copy failed",
+      "steps": {
+        "backup": {
+          "title": "Back up data",
+          "description": "Back up the database and data directory first (Docker: back up nexus-data / nexus-storage volumes; native: copy nexus.db and configuration files)."
+        },
+        "dockerCompose": {
+          "title": "Update and restart containers",
+          "description": "Run in the host directory containing docker-compose.yml: pull and restart with published images; if building from local source, pull or extract the source and rebuild with docker compose up -d --build."
+        },
+        "extract": {
+          "title": "Extract upgrade package",
+          "description": "Extract the downloaded upgrade package into a temporary directory; its top-level folder is the new source root."
+        },
+        "build": {
+          "title": "Build and publish",
+          "description": "Republish the backend and build the frontend as described in the deployment guide; paths in the examples are defaults and should be adjusted to your installation."
+        },
+        "restart": {
+          "title": "Restart services",
+          "description": "Restart backend and frontend services (Linux systemd units nexus-api / nexus-web; Windows NexusAPI service or start.bat)."
+        },
+        "verify": {
+          "title": "Verify upgrade",
+          "description": "After the health check returns Healthy, refresh this page and confirm the current version is v{version}."
+        }
+      }
+    }
   }
 }

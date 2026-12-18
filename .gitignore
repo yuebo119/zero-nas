@@ -92,6 +92,7 @@ Desktop.ini
 # --- .NET 发布与本地包 ---
 artifacts/
 publish/
+dist/
 *.nupkg
 *.snupkg
 *.tgz

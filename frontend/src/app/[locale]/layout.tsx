@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { NextIntlClientProvider, hasLocale } from 'next-intl';
-import { getMessages } from 'next-intl/server';
+import { getMessages, setRequestLocale } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { Toaster } from 'sonner';
 import { QueryProvider, ThemeProvider } from '@/providers';
@@ -74,6 +74,10 @@ export const viewport: Viewport = {
  * 4. 包裹 QueryProvider 和 ThemeProvider 提供全局状态
  * 5. 渲染 html/body 标签和全局样式
  */
+export function generateStaticParams() {
+  return routing.locales.map((locale) => ({ locale }));
+}
+
 export default async function LocaleLayout({
   children,
   params,
@@ -88,6 +92,9 @@ export default async function LocaleLayout({
   if (!hasLocale(routing.locales, locale)) {
     notFound();
   }
+
+  // 启用静态渲染：静态导出（单文件 exe）下 next-intl 需要显式 locale 上下文
+  setRequestLocale(locale);
 
   // 加载当前 locale 的所有消息文件
   const messages = await getMessages();

@@ -7,6 +7,8 @@
 ### 新功能
 
 - 容器管理：按操作系统探测 Docker 与 Windows WSL/wslc 运行时（含 wslc-only 提示与权威来源安装选项），管理员可从 Docker/WSL 官方源一键下载安装并查看进度。
+- 系统更新：自动检查 GitHub Releases 新版本并按 SemVer 比对（后台定时 + 手动检查，可切换预发布）；页头角标与设置页展示发布说明，管理员可下载升级包（SHA-256 校验）并获取按 Docker/原生部署生成的完整升级步骤与升级脚本。
+- 单文件部署：支持前端静态导出（HTML/CSS/JS）内嵌进后端自包含单文件 exe，一个可执行文件同时提供页面与 API，无需 Node.js 或 .NET 运行时；`npm run build:static` 产出静态前端，`node scripts/build-single-exe.mjs win-x64` 生成 `dist/zero-nas-{version}-win-x64.exe`（约 194MB）与 `.sha256`，Release 自动附加该资产；Docker Compose 前后端分离部署保持不变。
 
 ### 优化
 

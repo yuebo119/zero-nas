@@ -22,6 +22,8 @@ public class NexusWebApplicationFactory : WebApplicationFactory<Program>
     {
         // 设置测试环境（Program.cs 会跳过 Serilog 配置）
         builder.UseEnvironment("Testing");
+        // 集成测试禁用升级检查外部请求：端点鉴权与状态形状可测，不访问 GitHub
+        builder.UseSetting("UpdateCheck:Enabled", "false");
 
         // 使用静默 Logger（不写入任何 Sink），彻底避免 disposed object 崩溃
         Log.Logger = new LoggerConfiguration()

@@ -4,6 +4,8 @@
     <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- 允许在 Linux/macOS 上交叉发布 win-x64 单文件 exe（release.yml 在 ubuntu 上构建） -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
   </PropertyGroup>
 
   <ItemGroup>
@@ -50,6 +52,24 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Nexus.Tests.Unit" />
   </ItemGroup>
+
+  <!-- 单文件 exe 发布：默认配置内嵌（外部 appsettings.json 与环境变量仍可覆盖） -->
+  <ItemGroup>
+    <EmbeddedResource Include="appsettings.json" LogicalName="Nexus.API.Embedded.appsettings.json" />
+  </ItemGroup>
+
+  <!-- 单文件 exe 发布：内嵌前端静态导出产物（frontend/out）。
+       普通构建/开发不设置 EmbedFrontend，由前端独立服务或 Frontend:StaticPath 提供。 -->
+  <PropertyGroup>
+    <FrontendOutDir Condition="'$(FrontendOutDir)' == ''">$(MSBuildProjectDirectory)/../../../frontend/out</FrontendOutDir>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(EmbedFrontend)' == 'true'">
+    <EmbeddedResource Include="$(FrontendOutDir)/**/*" LogicalName="FrontendAssets/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+  <Target Name="ValidateFrontendOut" BeforeTargets="BeforeBuild" Condition="'$(EmbedFrontend)' == 'true'">
+    <Error Condition="!Exists('$(FrontendOutDir)/zh-CN/index.html')"
+           Text="EmbedFrontend=true 但前端静态导出目录缺少 zh-CN/index.html：$(FrontendOutDir)。请先在 frontend 执行 npm run build:static。" />
+  </Target>
 
   <ItemGroup>
     <ProjectReference Include="..\Nexus.Core\Nexus.Core.csproj" />

@@ -83,3 +83,6 @@ jobs:
 
       - name: 构建
         run: npm run build
+
+      - name: 静态导出构建（单文件 exe 内嵌前端产物）
+        run: npm run build:static

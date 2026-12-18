@@ -40,6 +40,26 @@ try
     var builder = WebApplication.CreateBuilder(args);
 
     // ========================================
+    // 单文件 exe：以程序集内嵌的 appsettings.json 作为默认配置兜底
+    // 插在配置源首位（最低优先级）：外部 appsettings.json、环境变量（JWT__SECRET 等）与命令行仍可覆盖。
+    // ========================================
+    using (var embeddedDefaults = typeof(Nexus.API.Frontend.FrontendAssets).Assembly
+        .GetManifestResourceStream("Nexus.API.Embedded.appsettings.json"))
+    {
+        if (embeddedDefaults is not null)
+        {
+            // 配置源在 Build 时读取流，复制到内存后即可安全释放文件资源引用
+            var memory = new MemoryStream();
+            embeddedDefaults.CopyTo(memory);
+            memory.Position = 0;
+            builder.Configuration.Sources.Insert(0, new Microsoft.Extensions.Configuration.Json.JsonStreamConfigurationSource
+            {
+                Stream = memory
+            });
+        }
+    }
+
+    // ========================================
     // 请求并发闸门（数据库并发约束）
     // SQLite 在 Windows 高连接数下存在并发天花板（实测 32 连接时吞吐从约
     // 12.5k 跌到约 4k ops/s，每请求耗时 0.08ms 劣化到约 8ms；原生
@@ -537,6 +557,25 @@ try
     // HTTP 上下文访问器
     // ========================================
     builder.Services.AddHttpContextAccessor();
+
+    // ========================================
+    // 升级检测配置（GitHub Releases）
+    // ========================================
+    builder.Services.Configure<UpdateCheckOptions>(
+        builder.Configuration.GetSection(UpdateCheckOptions.SectionName));
+    // 后台自动检查更新：测试环境不注册，避免自动访问外部网络
+    if (!builder.Environment.IsEnvironment("Testing"))
+    {
+        builder.Services.AddHostedService<Nexus.Infrastructure.Updates.UpdateCheckBackgroundService>();
+    }
+
+    // ========================================
+    // 前端静态资源：单文件 exe 读取内嵌产物，或由 Frontend:StaticPath 指定物理目录
+    // ========================================
+    builder.Services.AddSingleton<Nexus.API.Frontend.FrontendAssets>(sp =>
+        Nexus.API.Frontend.FrontendAssets.Create(
+            builder.Configuration,
+            sp.GetRequiredService<IWebHostEnvironment>()));
 
     // ========================================
     // 业务服务注册（详见 Extensions/ 目录）

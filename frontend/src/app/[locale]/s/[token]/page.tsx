@@ -7,8 +7,7 @@
  * 重新设计的详情页，更加详细和美观
  */
 
-import { useState, useCallback, useMemo } from "react";
-import { useParams } from "next/navigation";
+import { useState, useCallback, useEffect, useMemo } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { formatDateByLocale, formatDateTimeByLocale } from '@/lib/i18n-utils';
 import { api } from '@/lib/api';
@@ -213,11 +212,30 @@ function StatsCard({ icon, label, value, color }: { icon: React.ReactNode; label
   );
 }
 
+/**
+ * 从地址栏解析分享 token（支持 /s/{token}、/zh-CN/s/{token}、/en/s/{token}）。
+ * 静态导出（单文件 exe）下所有分享链接由后端重写到占位 HTML，不能依赖构建期路由参数。
+ */
+function readShareTokenFromLocation(): string {
+  if (typeof window === 'undefined') return '';
+  const segments = window.location.pathname.split('/').filter(Boolean);
+  const index = segments.indexOf('s');
+  if (index < 0 || index + 1 >= segments.length) return '';
+  try {
+    return decodeURIComponent(segments[index + 1]);
+  } catch {
+    return segments[index + 1];
+  }
+}
+
 export default function SharePage() {
   const t = useTranslations('share');
   const locale = useLocale();
-  const params = useParams();
-  const token = params.token as string;
+  const [token, setToken] = useState("");
+
+  useEffect(() => {
+    setToken(readShareTokenFromLocation());
+  }, []);
 
   const [password, setPassword] = useState("");
   const [isPasswordVerified, setIsPasswordVerified] = useState(false);
@@ -292,8 +310,8 @@ export default function SharePage() {
     }
   }, [token, password, shareInfo, t]);
 
-  // 加载中
-  if (isLoading) {
+  // 加载中（token 尚未从地址栏解析完成时同样显示加载态）
+  if (!token || isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background text-foreground">
         <div className="text-center">
