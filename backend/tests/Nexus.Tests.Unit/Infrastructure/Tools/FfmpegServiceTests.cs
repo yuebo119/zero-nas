@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO.Compression;
 using System.Net;
 using System.Text;
@@ -10,8 +11,8 @@ namespace Nexus.Tests.Unit.Infrastructure.Tools;
 
 /// <summary>
 /// ffmpeg 一键安装服务测试：
-/// 用内存 ZIP 模拟官方构建下载，锁定目标目录选择、进度状态流转、
-/// 解压白名单（只取 bin/ffmpeg.exe 与 ffprobe.exe）、版本校验与失败状态。
+/// 按平台构造内存归档模拟官方构建下载（Windows ZIP / Unix tar.xz），锁定目标目录选择、
+/// 进度状态流转、解压白名单（只取 bin 下的 ffmpeg 与 ffprobe）、版本校验与失败状态。
 /// </summary>
 public class FfmpegServiceTests : IDisposable
 {
@@ -74,11 +75,56 @@ public class FfmpegServiceTests : IDisposable
         stream.Write(bytes);
     }
 
+    private static byte[] BuildTestArchive()
+        => OperatingSystem.IsWindows() ? BuildWindowsZip() : BuildUnixTarXz();
+
+    private static byte[] BuildUnixTarXz()
+    {
+        var workDir = Path.Combine(Path.GetTempPath(), $"nexus-ffmpeg-archive-{Guid.NewGuid():N}");
+        var binDir = Path.Combine(workDir, "ffmpeg-test", "bin");
+        Directory.CreateDirectory(binDir);
+        try
+        {
+            File.WriteAllBytes(Path.Combine(binDir, "ffmpeg"), [0x7F, 0x45, 0x4C, 0x46]);
+            File.WriteAllBytes(Path.Combine(binDir, "ffprobe"), [0x7F, 0x45, 0x4C, 0x46]);
+            File.WriteAllText(Path.Combine(workDir, "ffmpeg-test", "README.txt"), "readme");
+
+            var archivePath = Path.Combine(workDir, "ffmpeg-test.tar.xz");
+            var psi = new ProcessStartInfo("tar")
+            {
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            psi.ArgumentList.Add("-cJf");
+            psi.ArgumentList.Add(archivePath);
+            psi.ArgumentList.Add("-C");
+            psi.ArgumentList.Add(workDir);
+            psi.ArgumentList.Add("ffmpeg-test");
+
+            using var process = Process.Start(psi)
+                ?? throw new InvalidOperationException("无法启动 tar 生成测试归档");
+            var stderr = process.StandardError.ReadToEnd();
+            process.WaitForExit();
+            if (process.ExitCode != 0)
+            {
+                throw new InvalidOperationException($"tar 生成测试归档失败: {stderr}");
+            }
+
+            return File.ReadAllBytes(archivePath);
+        }
+        finally
+        {
+            try { Directory.Delete(workDir, recursive: true); }
+            catch { /* 清理失败不影响结论 */ }
+        }
+    }
+
     private static StubFactory OkFactory(out StubHandler handler)
     {
         handler = new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
         {
-            Content = new ByteArrayContent(BuildWindowsZip())
+            Content = new ByteArrayContent(BuildTestArchive())
         });
         return new StubFactory(handler);
     }

@@ -1,5 +1,6 @@
 using FluentValidation;
 using Nexus.Core.DTOs;
+using Nexus.Core.Helpers;
 
 namespace Nexus.Core.Validators;
 
@@ -19,8 +20,7 @@ public class CreateFolderRequestValidator : AbstractValidator<CreateFolderReques
     private static bool BeValidFileName(string name)
     {
         if (string.IsNullOrWhiteSpace(name)) return false;
-        var invalidChars = Path.GetInvalidFileNameChars();
-        return !name.Any(c => invalidChars.Contains(c));
+        return !PathHelper.ContainsInvalidFileNameChars(name);
     }
 }
 
@@ -40,8 +40,7 @@ public class RenameRequestValidator : AbstractValidator<RenameRequest>
     private static bool BeValidFileName(string name)
     {
         if (string.IsNullOrWhiteSpace(name)) return false;
-        var invalidChars = Path.GetInvalidFileNameChars();
-        return !name.Any(c => invalidChars.Contains(c));
+        return !PathHelper.ContainsInvalidFileNameChars(name);
     }
 }
 

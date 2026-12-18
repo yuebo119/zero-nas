@@ -51,14 +51,24 @@ public class StoragePathHelperTests
     }
 
     [Fact]
-    public void CombineUnderUserRoot_WithRootedAbsolutePath_ShouldThrow()
+    public void CombineUnderUserRoot_WithRootedAbsolutePath_ShouldNotEscapeUserRoot()
     {
         var userRoot = PathHelper.ResolveUserRoot(null, "user-1");
 
-        // Path.Combine 遇到绝对路径会丢弃根，逃逸必须被拒绝
-        var act = () => PathHelper.CombineUnderUserRoot(userRoot, Path.GetTempPath());
+        if (OperatingSystem.IsWindows())
+        {
+            // Path.Combine 遇到带盘符的绝对路径会丢弃根，逃逸必须被拒绝
+            var act = () => PathHelper.CombineUnderUserRoot(userRoot, Path.GetTempPath());
 
-        act.Should().Throw<SecurityException>();
+            act.Should().Throw<SecurityException>();
+        }
+        else
+        {
+            // Unix 上以 / 开头是虚拟路径的根锚点（先 TrimStart），结果仍必须落在用户根内
+            var physical = PathHelper.CombineUnderUserRoot(userRoot, Path.GetTempPath());
+
+            PathHelper.IsWithinRoot(physical, userRoot).Should().BeTrue("虚拟绝对路径不得逃逸用户物理根");
+        }
     }
 
     [Fact]

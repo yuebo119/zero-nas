@@ -217,6 +217,22 @@ public static class PathHelper
         Path.Combine(Path.GetTempPath(), "nexus-thumbnails");
 
     /// <summary>
+    /// 跨平台统一视为非法的文件名字符：Windows 保留字符与控制字符，加上两种路径分隔符。
+    /// 不随宿主操作系统变化，避免同一文件名在 Linux 通过校验、流转到 Windows 客户端后不可用。
+    /// </summary>
+    private static readonly char[] InvalidFileNameChars =
+    [
+        .. Enumerable.Range(0, 32).Select(i => (char)i),
+        '"', '<', '>', '|', ':', '*', '?', '\\', '/'
+    ];
+
+    /// <summary>
+    /// 判断名称是否包含跨平台非法文件名字符
+    /// </summary>
+    public static bool ContainsInvalidFileNameChars(string name)
+        => !string.IsNullOrEmpty(name) && name.IndexOfAny(InvalidFileNameChars) >= 0;
+
+    /// <summary>
     /// Windows 保留设备名：作为文件名（含带扩展名形式）时会被解析为设备而不是普通文件
     /// </summary>
     private static readonly HashSet<string> ReservedDeviceNames = new(StringComparer.OrdinalIgnoreCase)
@@ -244,8 +260,13 @@ public static class PathHelper
             return string.Empty;
         }
 
-        var invalidChars = Path.GetInvalidFileNameChars();
-        var name = string.Join("_", fileName.Split(invalidChars, StringSplitOptions.RemoveEmptyEntries));
+        var name = string.Join("_", fileName.Split(InvalidFileNameChars, StringSplitOptions.RemoveEmptyEntries));
+
+        // "." 与 ".." 在任意平台都是特殊目录项，不能作为普通文件名；调用方据此拒绝
+        if (name is "." or "..")
+        {
+            return string.Empty;
+        }
 
         if (IsWindows)
         {

@@ -162,19 +162,33 @@ public class TorrentService : ITorrentService, IDisposable
     /// 校验种子内每个文件的最终落点都在下载根内。
     /// 单文件种子的 Path 等于 name，多文件种子虽有 PathValidator，
     /// 仍在本地做一次根包含校验作为第二道防线。
+    /// 路径按跨平台语义检查（统一 '/' 分隔并识别 Windows 盘符），
+    /// 避免在 Linux 上放行 Windows 风格的越界种子路径。
     /// </summary>
     private static void ValidateDownloadPaths(TorrentManager manager, string savePath)
     {
         foreach (var file in manager.Files)
         {
+            var relativePath = file.Path ?? string.Empty;
+            var portablePath = relativePath.Replace('\\', '/');
+            var hasEscapingSegment = portablePath
+                .Split('/', StringSplitOptions.RemoveEmptyEntries)
+                .Any(segment => segment == "..");
+            var escapesRoot = portablePath.StartsWith('/')
+                || HasWindowsDrivePrefix(portablePath)
+                || hasEscapingSegment;
+
             var fullPath = Path.GetFullPath(file.FullPath);
-            if (!PathHelper.IsWithinRoot(fullPath, savePath))
+            if (escapesRoot || !PathHelper.IsWithinRoot(fullPath, savePath))
             {
                 throw new UnauthorizedAccessException(
                     $"种子内文件路径越出下载目录: {file.Path}");
             }
         }
     }
+
+    private static bool HasWindowsDrivePrefix(string path)
+        => path.Length >= 2 && char.IsAsciiLetter(path[0]) && path[1] == ':';
 
     private async Task RemoveUnsafeManagerAsync(TorrentManager manager)
     {

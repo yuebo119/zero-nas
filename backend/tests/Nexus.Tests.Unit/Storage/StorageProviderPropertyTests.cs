@@ -209,17 +209,20 @@ public class StorageProviderPropertyTests : IDisposable
         await File.WriteAllBytesAsync(sourcePath, content);
 
         var progressValues = new List<double>();
-        var progress = new Progress<double>(p => progressValues.Add(p));
+        // 用同步收集器：Progress<T> 会把回调投递到同步上下文/线程池，固定 Task.Delay 在 Linux CI 上存在时序竞态
+        var progress = new SynchronousProgress(progressValues.Add);
 
         // Act
         await _storageProvider.CopyAsync(sourcePath, destPath, progress);
 
-        // 等待进度回调完成
-        await Task.Delay(100);
-
         // Assert
         progressValues.Should().NotBeEmpty("应该有进度回调");
         progressValues.Last().Should().BeApproximately(100, 1, "最终进度应该接近 100%");
+    }
+
+    private sealed class SynchronousProgress(Action<double> onReport) : IProgress<double>
+    {
+        public void Report(double value) => onReport(value);
     }
 
     #endregion
