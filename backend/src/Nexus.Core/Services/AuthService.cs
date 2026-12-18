@@ -45,6 +45,16 @@ public class AuthService(
     // 活跃会话计数器（线程安全）
     private static int _activeSessionCount;
 
+    // 刷新令牌家族级串行锁（64 个分片，控制内存占用）
+    private static readonly SemaphoreSlim[] RefreshFamilyLocks =
+        Enumerable.Range(0, 64).Select(_ => new SemaphoreSlim(1, 1)).ToArray();
+
+    private static SemaphoreSlim GetRefreshFamilyLock(string? familyId)
+    {
+        var hash = (uint)StringComparer.Ordinal.GetHashCode(familyId ?? string.Empty);
+        return RefreshFamilyLocks[hash % (uint)RefreshFamilyLocks.Length];
+    }
+
     // 不存在用户时也做一次等价 BCrypt 校验：否则"用户不存在"立即返回、
     // "密码错误"要等 BCrypt，响应时间差可用来枚举有效用户名。
     private static readonly string DummyPasswordHash =
@@ -369,6 +379,31 @@ public class AuthService(
     private async Task<TokenResult> RefreshTokenViaTableAsync(string refreshToken)
     {
         var tokenHash = HashToken(refreshToken);
+        var initialToken = await _refreshTokenRepository!.GetByTokenHashAsync(tokenHash);
+
+        if (initialToken == null)
+        {
+            _logger.LogWarning("刷新 Token 失败: Token 不存在（独立表）");
+            throw new TokenExpiredException("Refresh Token 无效");
+        }
+
+        // 进程内按家族分片加锁：并发刷新同一家族时串行执行，确保失败方的家族撤销
+        // 一定发生在成功方创建新 Token 之后（条件 UPDATE 仍负责跨进程互斥）。
+        var gate = GetRefreshFamilyLock(initialToken.FamilyId);
+        await gate.WaitAsync();
+        try
+        {
+            return await RefreshTokenUnderFamilyLockAsync(tokenHash);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private async Task<TokenResult> RefreshTokenUnderFamilyLockAsync(string tokenHash)
+    {
+        // 进锁后重读：等待期间并发的同家族刷新可能已经完成轮换
         var storedToken = await _refreshTokenRepository!.GetByTokenHashAsync(tokenHash);
 
         if (storedToken == null)

@@ -392,10 +392,17 @@ public class AuthEndpointsTests(NexusWebApplicationFactory factory) : Integratio
         var registered = await register.Content.ReadFromJsonAsync<ApiResponse<AuthResult>>(JsonOptions);
         var refreshToken = registered!.Data!.Tokens.RefreshToken;
 
+        // 用不共享 Cookie 容器的独立客户端：否则先完成的响应会更新 Cookie，
+        // 后一个请求会优先读取新 Cookie 而不是请求体里的旧 token，竞争同一枚令牌的场景就失效了
+        using var refreshClientA = Factory.CreateClient(
+            new WebApplicationFactoryClientOptions { HandleCookies = false });
+        using var refreshClientB = Factory.CreateClient(
+            new WebApplicationFactoryClientOptions { HandleCookies = false });
+
         // 同一 refresh token 并发刷新：条件 UPDATE 只允许一个成功
         var responses = await Task.WhenAll(
-            Client.PostAsJsonAsync("/api/v1/auth/refresh", new { refreshToken }),
-            Client.PostAsJsonAsync("/api/v1/auth/refresh", new { refreshToken }));
+            refreshClientA.PostAsJsonAsync("/api/v1/auth/refresh", new { refreshToken }),
+            refreshClientB.PostAsJsonAsync("/api/v1/auth/refresh", new { refreshToken }));
 
         responses.Count(r => r.StatusCode == HttpStatusCode.OK).Should().Be(1,
             "并发刷新只能有一个赢家");
@@ -408,7 +415,9 @@ public class AuthEndpointsTests(NexusWebApplicationFactory factory) : Integratio
         using var doc = System.Text.Json.JsonDocument.Parse(winnerBody);
         var newRefresh = doc.RootElement.GetProperty("data").GetProperty("refreshToken").GetString();
 
-        var reuse = await Client.PostAsJsonAsync("/api/v1/auth/refresh", new { refreshToken = newRefresh });
+        using var reuseClient = Factory.CreateClient(
+            new WebApplicationFactoryClientOptions { HandleCookies = false });
+        var reuse = await reuseClient.PostAsJsonAsync("/api/v1/auth/refresh", new { refreshToken = newRefresh });
         reuse.StatusCode.Should().Be(HttpStatusCode.Unauthorized,
             "检测到并发重放后整个令牌家族必须被撤销");
     }
