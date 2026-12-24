@@ -4,7 +4,7 @@
 # ============================================
 
 # Stage 1: 依赖安装
-FROM node:24-alpine AS deps
+FROM node:26-alpine AS deps
 WORKDIR /app
 
 # 复制依赖描述文件
@@ -14,7 +14,7 @@ COPY package.json package-lock.json ./
 RUN npm ci
 
 # Stage 2: 构建阶段
-FROM node:24-alpine AS builder
+FROM node:26-alpine AS builder
 WORKDIR /app
 
 # 复制依赖
@@ -33,7 +33,7 @@ ENV BACKEND_URL=${BACKEND_URL}
 RUN npm run build
 
 # Stage 3: 运行阶段
-FROM node:24-alpine AS runner
+FROM node:26-alpine AS runner
 WORKDIR /app
 
 # 安全：使用非 root 用户运行
